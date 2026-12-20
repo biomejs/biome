@@ -106,7 +106,7 @@ fn compute_marker_indent(p: &MarkdownParser) -> usize {
         let pos: usize = p.cur_range().start().into();
 
         // Find the start of the current line
-        let line_start = source[..pos].rfind('\n').map_or(0, |i| i + 1);
+        let line_start = source[..pos].rfind(['\n', '\r']).map_or(0, |i| i + 1);
 
         // Whether the line's leading whitespace (the run before the first
         // non-whitespace character) contains a tab. This is true both when the

@@ -9,7 +9,7 @@ use crate::markdown::auxiliary::newline::FormatMdNewlineOptions;
 use crate::markdown::auxiliary::paragraph::{FormatMdParagraph, FormatMdParagraphOptions};
 use crate::markdown::auxiliary::quote_prefix::FormatMdQuotePrefixOptions;
 use crate::markdown::auxiliary::setext_header::setext_header_keeps_underline;
-use crate::markdown::lists::block_list::list_ends_with_line_break;
+use crate::markdown::lists::block_list::{block_ends_with_line_break, list_ends_with_line_break};
 use crate::quote::quote_line_prefix;
 use crate::shared::{TextContext, TextPrintMode};
 use crate::words::is_block_marker_word;
@@ -542,6 +542,7 @@ impl Format<MarkdownFormatContext> for ListBullet {
         let content = ListBlockList {
             content: content.clone(),
             block_indent: self.block_indent(prefix_width, f),
+            loose: std::cell::OnceCell::new(),
         };
         write!(f, [align(" ".repeat(prefix_width.printed), &content),])
     }
@@ -760,6 +761,7 @@ fn has_indented_code_block_after_content(content: &MdBlockList) -> bool {
 
 /// It's responsible for formatting a [MdBlockList] that is inside a bullet list
 struct ListBlockList {
+    loose: std::cell::OnceCell<bool>,
     content: MdBlockList,
     /// The spaces that indent the blocks after the first one past the list
     /// marker prefix. See [ListBullet::block_indent].
@@ -767,42 +769,70 @@ struct ListBlockList {
 }
 
 impl ListBlockList {
-    /// Whether a blank line separates two lines of the item's content, also
-    /// inside a code block. Prettier then treats the list item as loose and
-    /// puts a blank line before a fenced code block that follows a paragraph
-    /// or a list; in a tight item, the code block stays on the next line.
-    fn has_inner_blank_line(&self) -> bool {
-        let syntax = self.content.syntax();
-        let quote_depth = syntax
-            .ancestors()
-            .filter(|node| MdQuote::can_cast(node.kind()))
-            .count();
-        let mut seen_content = false;
+    /// Only separators between the item's own blocks or before the next
+    /// bullet make it loose. Blank lines within a fence or a nested list
+    /// belong to that block.
+    fn formats_as_loose(&self) -> bool {
+        let mut previous = None;
+        let mut at_line_start = false;
         let mut pending_blank = false;
-        for line in biome_formatter::normalize_newlines(&syntax.to_string(), ['\r']).lines() {
-            // A literal '>' in a fenced code block belongs to the code.
-            let mut rest = line.trim_start();
-            for _ in 0..quote_depth {
-                let Some(content) = rest.strip_prefix('>') else {
-                    break;
-                };
-                rest = content.trim_start();
+        for block in self.content.iter() {
+            if block.is_continuation_indent() || matches!(block, AnyMdBlock::MdQuotePrefix(_)) {
+                continue;
             }
-            if rest.is_empty() {
-                pending_blank |= seen_content;
-            } else if pending_blank {
-                return true;
+
+            if let AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdNewline(newline)) = &block
+                && !Self::newline_has_comments(newline)
+            {
+                // A paragraph owns its last line break, but a closing fence
+                // leaves that break as the next newline node.
+                pending_blank |= previous.is_some() && at_line_start;
+                at_line_start = true;
             } else {
-                seen_content = true;
+                // Account for the separators we print around a thematic break
+                // on the first pass, including when it prevents a setext heading.
+                if pending_blank
+                    || (block.is_thematic_break()
+                        && !previous.as_ref().is_some_and(AnyMdBlock::is_fenced_block))
+                {
+                    return true;
+                }
+                // A heading or link definition's following newline also prints as a separator.
+                at_line_start = block_ends_with_line_break(&block)
+                    || matches!(
+                        &block,
+                        AnyMdBlock::AnyMdLeafBlock(
+                            AnyMdLeafBlock::MdHeader(_)
+                                | AnyMdLeafBlock::MdSetextHeader(_)
+                                | AnyMdLeafBlock::MdLinkReferenceDefinition(_)
+                        )
+                    );
+                previous = Some(block);
             }
         }
 
-        // A blank before the next bullet separates items in the same list.
         pending_blank
-            && syntax
+            && self
+                .content
+                .syntax()
                 .parent()
                 .and_then(|bullet| bullet.next_sibling())
                 .is_some()
+    }
+
+    fn breaks_after(previous: Option<&AnyMdBlock>, content: &AnyMdBlock) -> (u8, bool) {
+        if content.is_thematic_break() {
+            // A rule immediately following a fence can stay tight. Consume
+            // its terminator separately from any blank before the next item.
+            if previous.is_some_and(AnyMdBlock::is_fenced_block) {
+                return (1, true);
+            }
+            return (2, false);
+        }
+        (
+            1,
+            content.is_html_block() || content.is_fenced_block() || content.is_mdx_block(),
+        )
     }
 
     fn newline_has_comments(newline: &biome_markdown_syntax::MdNewline) -> bool {
@@ -826,18 +856,24 @@ impl ListBlockList {
     /// use the formatted list alignment. Blank lines contain only quote
     /// markers; list alignment is emitted only on the following content line.
     fn emit_pending_breaks(
+        &self,
         pending_breaks: u8,
         pending_quote_continuation: &mut bool,
-        previous_content_was_fenced_code_block: bool,
-        blank_before_fence: bool,
+        previous: Option<&AnyMdBlock>,
         content: &AnyMdBlock,
         f: &mut Formatter<MarkdownFormatContext>,
     ) -> FormatResult<()> {
-        let breaks = if pending_breaks > 0
-            && (previous_content_was_fenced_code_block
-                || content.is_thematic_break()
-                || blank_before_fence)
+        // A blank after a tight fence would make the item loose on the
+        // next pass, even when a thematic break follows the fence.
+        let needs_blank = if previous.is_some_and(AnyMdBlock::is_fenced_block)
+            || (content.is_fenced_block()
+                && previous.is_some_and(content_needs_blank_before_fenced_code_block))
         {
+            *self.loose.get_or_init(|| self.formats_as_loose())
+        } else {
+            content.is_thematic_break()
+        };
+        let breaks = if pending_breaks > 0 && needs_blank {
             2
         } else if content.is_list() {
             let after_comment = content
@@ -902,18 +938,16 @@ impl ListBlockList {
         &self,
         pending_breaks: u8,
         pending_quote_continuation: &mut bool,
-        previous_content_was_fenced_code_block: bool,
-        blank_before_fence: bool,
+        previous: Option<&AnyMdBlock>,
         content: &AnyMdBlock,
         f: &mut Formatter<MarkdownFormatContext>,
     ) -> FormatResult<()> {
         let content_indent = self.content_indent(content, pending_breaks, f);
         let separated_content = format_once(|f| {
-            Self::emit_pending_breaks(
+            self.emit_pending_breaks(
                 pending_breaks,
                 pending_quote_continuation,
-                previous_content_was_fenced_code_block,
-                blank_before_fence,
+                previous,
                 content,
                 f,
             )?;
@@ -1036,11 +1070,7 @@ impl Format<MarkdownFormatContext> for ListBlockList {
         let iter = BlockListIterator::new(self.content.iter());
         let mut pending_breaks: u8 = 0;
         let mut pending_quote_continuation = false;
-        let mut last_content_was_thematic_break = false;
-        let mut last_content_was_fenced_code_block = false;
-        let mut last_content_needs_blank_before_fenced_code_block = false;
-        // Only scan the item's text when spacing next to a fence depends on it.
-        let item_is_loose = std::cell::LazyCell::new(|| self.has_inner_blank_line());
+        let mut previous = None;
         let mut last_content_has_trailing_newline = false;
         let mut at_line_terminator = false;
         for item in iter {
@@ -1126,10 +1156,7 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         self.fmt_separated_list_content(
                             pending_breaks,
                             &mut pending_quote_continuation,
-                            last_content_was_fenced_code_block,
-                            last_content_needs_blank_before_fenced_code_block
-                                && content.is_fenced_block()
-                                && *item_is_loose,
+                            previous.as_ref(),
                             &content,
                             f,
                         )?;
@@ -1137,7 +1164,10 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                     }
 
                     let middle_is_terminator = middle_block.is_newline()
-                        && (content.is_html_block() || content.is_fenced_block());
+                        && (content.is_html_block()
+                            || content.is_fenced_block()
+                            || (content.is_thematic_break()
+                                && previous.as_ref().is_some_and(AnyMdBlock::is_fenced_block)));
                     if let AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdNewline(newline)) =
                         &middle_block
                     {
@@ -1166,13 +1196,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         1
                     };
                     at_line_terminator = false;
-                    last_content_was_thematic_break = content.is_thematic_break();
-                    last_content_was_fenced_code_block =
-                        content.is_fenced_block() && *item_is_loose;
-                    last_content_needs_blank_before_fenced_code_block =
-                        content_needs_blank_before_fenced_code_block(&content);
                     last_content_has_trailing_newline = middle_block.is_newline();
                     pending_quote_continuation |= has_following_quote_prefix;
+                    previous = Some(content);
                 }
 
                 BlockListIteratorItem::OnlyContinuationIndent {
@@ -1195,11 +1221,10 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                     if let AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdNewline(newline)) = &content
                     {
                         if Self::newline_has_comments(newline) {
-                            Self::emit_pending_breaks(
+                            self.emit_pending_breaks(
                                 pending_breaks,
                                 &mut pending_quote_continuation,
-                                last_content_was_fenced_code_block,
-                                false,
+                                previous.as_ref(),
                                 &content,
                                 f,
                             )?;
@@ -1247,10 +1272,7 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                     self.fmt_separated_list_content(
                         pending_breaks,
                         &mut pending_quote_continuation,
-                        last_content_was_fenced_code_block,
-                        last_content_needs_blank_before_fenced_code_block
-                            && content.is_fenced_block()
-                            && *item_is_loose,
+                        previous.as_ref(),
                         &content,
                         f,
                     )?;
@@ -1263,17 +1285,11 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                                 should_remove: true
                             })]
                     )?;
-                    pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
-                    last_content_was_thematic_break = content.is_thematic_break();
-                    last_content_was_fenced_code_block =
-                        content.is_fenced_block() && *item_is_loose;
-                    last_content_needs_blank_before_fenced_code_block =
-                        content_needs_blank_before_fenced_code_block(&content);
+                    (pending_breaks, at_line_terminator) =
+                        Self::breaks_after(previous.as_ref(), &content);
                     last_content_has_trailing_newline = false;
-                    at_line_terminator = content.is_html_block()
-                        || content.is_fenced_block()
-                        || content.is_mdx_block();
                     pending_quote_continuation |= has_following_quote_prefix;
+                    previous = Some(content);
                 }
 
                 BlockListIteratorItem::Simple((content, quote_prefix)) => {
@@ -1289,11 +1305,10 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                     if let AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdNewline(newline)) = &content
                     {
                         if Self::newline_has_comments(newline) {
-                            Self::emit_pending_breaks(
+                            self.emit_pending_breaks(
                                 pending_breaks,
                                 &mut pending_quote_continuation,
-                                last_content_was_fenced_code_block,
-                                false,
+                                previous.as_ref(),
                                 &content,
                                 f,
                             )?;
@@ -1329,25 +1344,16 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                             self.fmt_separated_list_content(
                                 pending_breaks,
                                 &mut pending_quote_continuation,
-                                last_content_was_fenced_code_block,
-                                last_content_needs_blank_before_fenced_code_block
-                                    && content.is_fenced_block()
-                                    && *item_is_loose,
+                                previous.as_ref(),
                                 &content,
                                 f,
                             )?;
                         }
                         pending_quote_continuation |= Self::ends_with_quote_prefix(&content);
-                        pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
-                        last_content_was_thematic_break = content.is_thematic_break();
-                        last_content_was_fenced_code_block =
-                            content.is_fenced_block() && *item_is_loose;
-                        last_content_needs_blank_before_fenced_code_block =
-                            content_needs_blank_before_fenced_code_block(&content);
+                        (pending_breaks, at_line_terminator) =
+                            Self::breaks_after(previous.as_ref(), &content);
                         last_content_has_trailing_newline = false;
-                        at_line_terminator = content.is_html_block()
-                            || content.is_fenced_block()
-                            || content.is_mdx_block();
+                        previous = Some(content);
                     }
                 }
             }
@@ -1356,7 +1362,8 @@ impl Format<MarkdownFormatContext> for ListBlockList {
         if pending_breaks > 0 {
             match (
                 pending_breaks,
-                last_content_was_thematic_break && !last_content_has_trailing_newline,
+                previous.as_ref().is_some_and(AnyMdBlock::is_thematic_break)
+                    && !last_content_has_trailing_newline,
             ) {
                 (_, true) => write!(f, [hard_line_break()])?,
                 (1, false) => write!(f, [hard_line_break()])?,
