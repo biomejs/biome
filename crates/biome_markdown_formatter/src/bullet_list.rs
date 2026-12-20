@@ -767,6 +767,34 @@ struct ListBlockList {
 }
 
 impl ListBlockList {
+    /// Whether a blank line separates two lines of the item's content, also
+    /// inside a code block. Prettier then treats the list item as loose and
+    /// puts a blank line before a fenced code block that follows a paragraph
+    /// or a list; in a tight item, the code block stays on the next line.
+    fn has_inner_blank_line(&self) -> bool {
+        let syntax = self.content.syntax();
+        let in_quote = syntax
+            .ancestors()
+            .any(|node| MdQuote::can_cast(node.kind()));
+        let mut seen_content = false;
+        let mut pending_blank = false;
+        for line in syntax.text_trimmed().to_string().lines() {
+            let rest = if in_quote {
+                line.trim_start_matches(|c: char| c == '>' || c.is_whitespace())
+            } else {
+                line.trim_start()
+            };
+            if rest.is_empty() {
+                pending_blank |= seen_content;
+            } else if pending_blank {
+                return true;
+            } else {
+                seen_content = true;
+            }
+        }
+        false
+    }
+
     fn newline_has_comments(newline: &biome_markdown_syntax::MdNewline) -> bool {
         newline.value_token().is_ok_and(|token| {
             token
@@ -1002,6 +1030,7 @@ impl Format<MarkdownFormatContext> for ListBlockList {
         let mut last_content_was_thematic_break = false;
         let mut last_content_was_fenced_code_block = false;
         let mut last_content_needs_blank_before_fenced_code_block = false;
+        let item_is_loose = self.has_inner_blank_line();
         let mut last_content_has_trailing_newline = false;
         let mut at_line_terminator = false;
         for item in iter {
@@ -1126,9 +1155,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                     };
                     at_line_terminator = false;
                     last_content_was_thematic_break = content.is_thematic_break();
-                    last_content_was_fenced_code_block = content.is_fenced_block();
+                    last_content_was_fenced_code_block = item_is_loose && content.is_fenced_block();
                     last_content_needs_blank_before_fenced_code_block =
-                        content_needs_blank_before_fenced_code_block(&content);
+                        item_is_loose && content_needs_blank_before_fenced_code_block(&content);
                     last_content_has_trailing_newline = middle_block.is_newline();
                     pending_quote_continuation |= has_following_quote_prefix;
                 }
@@ -1221,9 +1250,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                     )?;
                     pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
                     last_content_was_thematic_break = content.is_thematic_break();
-                    last_content_was_fenced_code_block = content.is_fenced_block();
+                    last_content_was_fenced_code_block = item_is_loose && content.is_fenced_block();
                     last_content_needs_blank_before_fenced_code_block =
-                        content_needs_blank_before_fenced_code_block(&content);
+                        item_is_loose && content_needs_blank_before_fenced_code_block(&content);
                     last_content_has_trailing_newline = false;
                     at_line_terminator = content.is_html_block()
                         || content.is_fenced_block()
@@ -1293,9 +1322,10 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         pending_quote_continuation |= Self::ends_with_quote_prefix(&content);
                         pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
                         last_content_was_thematic_break = content.is_thematic_break();
-                        last_content_was_fenced_code_block = content.is_fenced_block();
+                        last_content_was_fenced_code_block =
+                            item_is_loose && content.is_fenced_block();
                         last_content_needs_blank_before_fenced_code_block =
-                            content_needs_blank_before_fenced_code_block(&content);
+                            item_is_loose && content_needs_blank_before_fenced_code_block(&content);
                         last_content_has_trailing_newline = false;
                         at_line_terminator = content.is_html_block()
                             || content.is_fenced_block()

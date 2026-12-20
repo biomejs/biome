@@ -64,14 +64,6 @@ info: markdown/list/parser-regression/issue-10063.md
    - Sibling item after
  
  # Example 3 (like example 2, but doesn't trigger the bug)
-@@ -30,6 +28,7 @@
- - It works as expected
-   - If the code block
-   - Does not have a line break
-+
-     ```javascript
-     const foo = "bar";
-     console.log(foo);
 ```
 
 # Output
@@ -107,7 +99,6 @@ info: markdown/list/parser-regression/issue-10063.md
 - It works as expected
   - If the code block
   - Does not have a line break
-
     ```javascript
     const foo = "bar";
     console.log(foo);

@@ -22,10 +22,7 @@ info: markdown/list/issue-17746-code-sibling-nested-list.md
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,7 +1,7 @@
- - a
-+
-   ```
+@@ -3,5 +3,4 @@
    b
    ```
  - c
@@ -37,7 +34,6 @@ info: markdown/list/issue-17746-code-sibling-nested-list.md
 
 ```md
 - a
-
   ```
   b
   ```
