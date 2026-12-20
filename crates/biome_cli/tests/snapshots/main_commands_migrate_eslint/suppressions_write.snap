@@ -1,0 +1,150 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome migrate eslint --include-suppressions --write
+```
+
+## `biome.json`
+
+```json
+{
+  "files": { "includes": ["**", "!**/ignored.js"] },
+  "linter": {
+    "rules": {
+      "preset": "none",
+      "suspicious": { "noConsole": "warn", "noDebugger": "error" }
+    },
+    "includes": [
+      "**",
+      "dist/**",
+      "**",
+      "!**/ignore-from-file.js",
+      "!**/generated-dir/"
+    ]
+  }
+}
+```
+
+## `.eslintignore`
+
+```eslintignore
+ignore-from-file.js
+generated-dir/
+
+```
+
+## `.eslintrc.json`
+
+```json
+{"ignorePatterns":["dist/**"],"rules":{"no-debugger":"error","no-console":"warn"}}
+```
+
+## `dist/generated.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `generated-dir/build.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `node_modules/dependency/index.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `src/ignore-from-file.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `src/ignored.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `src/input.js`
+
+```js
+// biome-ignore lint/suspicious/noDebugger: temporary
+debugger;
+/* biome-ignore lint/suspicious/noConsole lint/suspicious/noDebugger: migrated from ESLint */
+console.log("test"); debugger;
+// eslint-disable-next-line unknown-rule
+debugger;
+// eslint-disable-next-line no-debugger --not-a-reason
+debugger;
+// biome-ignore lint/suspicious/noConsole: existing
+// eslint-disable-next-line no-debugger
+console.log("test"); debugger;
+// eslint-disable no-debugger
+debugger;
+// eslint-enable no-debugger
+const text = "eslint-disable-next-line no-debugger";
+const view = <div />;
+
+```
+
+## `src/input.ts`
+
+```ts
+// biome-ignore lint/suspicious/noExplicitAny: external API
+const value: any = 0;
+
+```
+
+# Emitted Messages
+
+```block
+.eslintignore has been successfully migrated.
+```
+
+```block
+migrate ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i 2 ESLint rules found
+    - 2 have been migrated to Biome's rules
+    - 100% (2) of your ESLint rules are fully covered by Biome
+      - 100% (2) via direct migration to Biome rules
+  
+  
+
+```
+
+```block
+Migrated ESLint suppressions in src/input.js.
+```
+
+```block
+Migrated ESLint suppressions in src/input.ts.
+```
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Migration results:
+  
+  - biome.json: configuration successfully migrated.
+  
+
+```

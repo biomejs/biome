@@ -20,10 +20,12 @@ pub(crate) fn read_ignore_file(
 #[derive(Debug)]
 pub(crate) struct IgnorePatterns {
     pub(crate) patterns: Box<[biome_glob::NormalizedGlob]>,
+    pub(crate) has_unsupported_patterns: bool,
 }
 impl IgnorePatterns {
     pub(crate) fn from(content: &str) -> Self {
         let mut patterns = Vec::new();
+        let mut has_unsupported_patterns = false;
         if let Ok(glob) = "**".parse() {
             patterns.push(glob);
         }
@@ -36,10 +38,13 @@ impl IgnorePatterns {
             }
             if let Ok(glob) = convert_pattern(line).parse() {
                 patterns.push(glob);
+            } else {
+                has_unsupported_patterns = true;
             }
         }
         Self {
             patterns: patterns.into_boxed_slice(),
+            has_unsupported_patterns,
         }
     }
 }

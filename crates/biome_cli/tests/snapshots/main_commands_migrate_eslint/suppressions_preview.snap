@@ -1,0 +1,183 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome migrate eslint --include-suppressions
+```
+
+## `biome.json`
+
+```json
+{ "files": { "includes": ["**", "!**/ignored.js"] } }
+```
+
+## `.eslintignore`
+
+```eslintignore
+ignore-from-file.js
+generated-dir/
+
+```
+
+## `.eslintrc.json`
+
+```json
+{"ignorePatterns":["dist/**"],"rules":{"no-debugger":"error","no-console":"warn"}}
+```
+
+## `dist/generated.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `generated-dir/build.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `node_modules/dependency/index.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `src/ignore-from-file.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `src/ignored.js`
+
+```js
+// eslint-disable-next-line no-debugger
+debugger;
+
+```
+
+## `src/input.js`
+
+```js
+// eslint-disable-next-line no-debugger -- temporary
+debugger;
+/* eslint-disable-next-line no-console, no-debugger */
+console.log("test"); debugger;
+// eslint-disable-next-line unknown-rule
+debugger;
+// eslint-disable-next-line no-debugger --not-a-reason
+debugger;
+// biome-ignore lint/suspicious/noConsole: existing
+// eslint-disable-next-line no-debugger
+console.log("test"); debugger;
+// eslint-disable no-debugger
+debugger;
+// eslint-enable no-debugger
+const text = "eslint-disable-next-line no-debugger";
+const view = <div />;
+
+```
+
+## `src/input.ts`
+
+```ts
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- external API
+const value: any = 0;
+
+```
+
+# Emitted Messages
+
+```block
+biome.json migrate ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Configuration file can be updated.
+  
+    1    │ - {"files":{"includes":["**","!**/ignored.js"]}}
+       1 │ + {
+       2 │ + → "files":·{·"includes":·["**",·"!**/ignored.js"]·},
+       3 │ + → "linter":·{
+       4 │ + → → "rules":·{
+       5 │ + → → → "preset":·"none",
+       6 │ + → → → "suspicious":·{·"noConsole":·"warn",·"noDebugger":·"error"·}
+       7 │ + → → },
+       8 │ + → → "includes":·[
+       9 │ + → → → "**",
+      10 │ + → → → "dist/**",
+      11 │ + → → → "**",
+      12 │ + → → → "!**/ignore-from-file.js",
+      13 │ + → → → "!**/generated-dir/"
+      14 │ + → → ]
+      15 │ + → }
+      16 │ + }
+      17 │ + 
+  
+
+```
+
+```block
+migrate ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i 2 ESLint rules found
+    - 2 can be migrated to Biome's rules (run with --write to migrate)
+    - 100% (2) of your ESLint rules are fully covered by Biome
+      - 100% (2) via direct migration to Biome rules
+  
+  
+
+```
+
+```block
+src/input.js migrate ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i ESLint suppressions can be migrated. Use --write to apply the changes.
+  
+     1    │ - //·eslint-disable-next-line·no-debugger·--·temporary
+        1 │ + //·biome-ignore·lint/suspicious/noDebugger:·temporary
+     2  2 │   debugger;
+     3    │ - /*·eslint-disable-next-line·no-console,·no-debugger·*/
+        3 │ + /*·biome-ignore·lint/suspicious/noConsole·lint/suspicious/noDebugger:·migrated·from·ESLint·*/
+     4  4 │   console.log("test"); debugger;
+     5  5 │   // eslint-disable-next-line unknown-rule
+  
+
+```
+
+```block
+src/input.ts migrate ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i ESLint suppressions can be migrated. Use --write to apply the changes.
+  
+    1   │ - //·eslint-disable-next-line·@typescript-eslint/no-explicit-any·--·external·API
+      1 │ + //·biome-ignore·lint/suspicious/noExplicitAny:·external·API
+    2 2 │   const value: any = 0;
+    3 3 │   
+  
+
+```
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Migration results:
+  
+  - biome.json: configuration needs migration.
+  
+  i Use --write to apply the changes.
+  
+  $ biome migrate --write
+  
+
+```

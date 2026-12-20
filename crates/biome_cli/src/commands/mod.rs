@@ -712,6 +712,9 @@ pub enum MigrateSubCommand {
         /// Includes nursery rules in the migration.
         #[bpaf(long("include-nursery"))]
         include_nursery: bool,
+        /// Migrates supported ESLint next-line suppression comments in JavaScript and TypeScript files.
+        #[bpaf(long("include-suppressions"))]
+        include_suppressions: bool,
     },
     /// Imports a Stylelint configuration and ignore settings from the current working directory into the Biome configuration.
     #[bpaf(command)]

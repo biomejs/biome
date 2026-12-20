@@ -6,6 +6,105 @@ use biome_fs::MemoryFileSystem;
 use camino::Utf8Path;
 
 #[test]
+fn migrate_eslint_suppressions() {
+    let before = r#"// eslint-disable-next-line no-debugger -- temporary
+debugger;
+/* eslint-disable-next-line no-console, no-debugger */
+console.log("test"); debugger;
+// eslint-disable-next-line unknown-rule
+debugger;
+// eslint-disable-next-line no-debugger --not-a-reason
+debugger;
+// biome-ignore lint/suspicious/noConsole: existing
+// eslint-disable-next-line no-debugger
+console.log("test"); debugger;
+// eslint-disable no-debugger
+debugger;
+// eslint-enable no-debugger
+const text = "eslint-disable-next-line no-debugger";
+const view = <div />;
+"#;
+    for (name, args) in [
+        (
+            "suppressions_preview",
+            vec!["migrate", "eslint", "--include-suppressions"],
+        ),
+        (
+            "suppressions_write",
+            vec!["migrate", "eslint", "--include-suppressions", "--write"],
+        ),
+        ("suppressions_opt_in", vec!["migrate", "eslint", "--write"]),
+    ] {
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            Utf8Path::new("biome.json").into(),
+            br#"{"files":{"includes":["**","!**/ignored.js"]}}"#,
+        );
+        fs.insert(
+            Utf8Path::new(".eslintrc.json").into(),
+            br#"{"ignorePatterns":["dist/**"],"rules":{"no-debugger":"error","no-console":"warn"}}"#,
+        );
+        fs.insert(
+            Utf8Path::new(".eslintignore").into(),
+            b"ignore-from-file.js\ngenerated-dir/\n",
+        );
+        fs.insert(Utf8Path::new("src/input.js").into(), before.as_bytes());
+        let ignored = b"// eslint-disable-next-line no-debugger\ndebugger;\n";
+        fs.insert(Utf8Path::new("src/ignored.js").into(), ignored);
+        fs.insert(Utf8Path::new("dist/generated.js").into(), ignored);
+        fs.insert(Utf8Path::new("src/ignore-from-file.js").into(), ignored);
+        fs.insert(Utf8Path::new("generated-dir/build.js").into(), ignored);
+        fs.insert(
+            Utf8Path::new("node_modules/dependency/index.js").into(),
+            ignored,
+        );
+        fs.insert(Utf8Path::new("src/input.ts").into(), b"// eslint-disable-next-line @typescript-eslint/no-explicit-any -- external API\nconst value: any = 0;\n");
+        let mut console = BufferConsole::default();
+        let (fs, result) = run_cli(fs, &mut console, Args::from(args.as_slice()));
+        assert!(result.is_ok(), "run_cli returned {result:?}");
+        assert_cli_snapshot(SnapshotPayload::new(
+            module_path!(),
+            name,
+            fs,
+            console,
+            result,
+        ));
+    }
+}
+
+#[test]
+fn migrate_eslint_suppressions_unsupported_ignore() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8Path::new("biome.json").into(), b"{}");
+    fs.insert(
+        Utf8Path::new(".eslintrc.json").into(),
+        br#"{"rules":{"no-debugger":"error"}}"#,
+    );
+    fs.insert(
+        Utf8Path::new(".eslintignore").into(),
+        b"dist/file[0-9].js\n",
+    );
+    fs.insert(
+        Utf8Path::new("dist/file0.js").into(),
+        b"// eslint-disable-next-line no-debugger\ndebugger;\n",
+    );
+    let mut console = BufferConsole::default();
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["migrate", "eslint", "--include-suppressions", "--write"].as_slice()),
+    );
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "suppressions_unsupported_ignore",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
 fn migrate_eslintrcjson() {
     let biomejson = r#"{ "linter": { "enabled": true } }"#;
     let eslintrc = r##"{
