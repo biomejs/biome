@@ -779,7 +779,7 @@ impl ListBlockList {
             .count();
         let mut seen_content = false;
         let mut pending_blank = false;
-        for line in syntax.to_string().lines() {
+        for line in biome_formatter::normalize_newlines(&syntax.to_string(), ['\r']).lines() {
             // A literal '>' in a fenced code block belongs to the code.
             let mut rest = line.trim_start();
             for _ in 0..quote_depth {
