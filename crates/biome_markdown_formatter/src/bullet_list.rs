@@ -829,15 +829,14 @@ impl ListBlockList {
         pending_breaks: u8,
         pending_quote_continuation: &mut bool,
         previous_content_was_fenced_code_block: bool,
-        previous_content_needs_blank_before_fenced_code_block: bool,
+        blank_before_fence: bool,
         content: &AnyMdBlock,
         f: &mut Formatter<MarkdownFormatContext>,
     ) -> FormatResult<()> {
         let breaks = if pending_breaks > 0
             && (previous_content_was_fenced_code_block
                 || content.is_thematic_break()
-                || (content.is_fenced_block()
-                    && previous_content_needs_blank_before_fenced_code_block))
+                || blank_before_fence)
         {
             2
         } else if content.is_list() {
@@ -904,7 +903,7 @@ impl ListBlockList {
         pending_breaks: u8,
         pending_quote_continuation: &mut bool,
         previous_content_was_fenced_code_block: bool,
-        previous_content_needs_blank_before_fenced_code_block: bool,
+        blank_before_fence: bool,
         content: &AnyMdBlock,
         f: &mut Formatter<MarkdownFormatContext>,
     ) -> FormatResult<()> {
@@ -914,7 +913,7 @@ impl ListBlockList {
                 pending_breaks,
                 pending_quote_continuation,
                 previous_content_was_fenced_code_block,
-                previous_content_needs_blank_before_fenced_code_block,
+                blank_before_fence,
                 content,
                 f,
             )?;
@@ -1040,7 +1039,8 @@ impl Format<MarkdownFormatContext> for ListBlockList {
         let mut last_content_was_thematic_break = false;
         let mut last_content_was_fenced_code_block = false;
         let mut last_content_needs_blank_before_fenced_code_block = false;
-        let item_is_loose = self.has_inner_blank_line();
+        // Only scan the item's text when spacing next to a fence depends on it.
+        let item_is_loose = std::cell::LazyCell::new(|| self.has_inner_blank_line());
         let mut last_content_has_trailing_newline = false;
         let mut at_line_terminator = false;
         for item in iter {
@@ -1127,7 +1127,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                             pending_breaks,
                             &mut pending_quote_continuation,
                             last_content_was_fenced_code_block,
-                            last_content_needs_blank_before_fenced_code_block,
+                            last_content_needs_blank_before_fenced_code_block
+                                && content.is_fenced_block()
+                                && *item_is_loose,
                             &content,
                             f,
                         )?;
@@ -1165,9 +1167,10 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                     };
                     at_line_terminator = false;
                     last_content_was_thematic_break = content.is_thematic_break();
-                    last_content_was_fenced_code_block = item_is_loose && content.is_fenced_block();
+                    last_content_was_fenced_code_block =
+                        content.is_fenced_block() && *item_is_loose;
                     last_content_needs_blank_before_fenced_code_block =
-                        item_is_loose && content_needs_blank_before_fenced_code_block(&content);
+                        content_needs_blank_before_fenced_code_block(&content);
                     last_content_has_trailing_newline = middle_block.is_newline();
                     pending_quote_continuation |= has_following_quote_prefix;
                 }
@@ -1196,7 +1199,7 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                                 pending_breaks,
                                 &mut pending_quote_continuation,
                                 last_content_was_fenced_code_block,
-                                last_content_needs_blank_before_fenced_code_block,
+                                false,
                                 &content,
                                 f,
                             )?;
@@ -1245,7 +1248,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         pending_breaks,
                         &mut pending_quote_continuation,
                         last_content_was_fenced_code_block,
-                        last_content_needs_blank_before_fenced_code_block,
+                        last_content_needs_blank_before_fenced_code_block
+                            && content.is_fenced_block()
+                            && *item_is_loose,
                         &content,
                         f,
                     )?;
@@ -1260,9 +1265,10 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                     )?;
                     pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
                     last_content_was_thematic_break = content.is_thematic_break();
-                    last_content_was_fenced_code_block = item_is_loose && content.is_fenced_block();
+                    last_content_was_fenced_code_block =
+                        content.is_fenced_block() && *item_is_loose;
                     last_content_needs_blank_before_fenced_code_block =
-                        item_is_loose && content_needs_blank_before_fenced_code_block(&content);
+                        content_needs_blank_before_fenced_code_block(&content);
                     last_content_has_trailing_newline = false;
                     at_line_terminator = content.is_html_block()
                         || content.is_fenced_block()
@@ -1287,7 +1293,7 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                                 pending_breaks,
                                 &mut pending_quote_continuation,
                                 last_content_was_fenced_code_block,
-                                last_content_needs_blank_before_fenced_code_block,
+                                false,
                                 &content,
                                 f,
                             )?;
@@ -1324,7 +1330,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                                 pending_breaks,
                                 &mut pending_quote_continuation,
                                 last_content_was_fenced_code_block,
-                                last_content_needs_blank_before_fenced_code_block,
+                                last_content_needs_blank_before_fenced_code_block
+                                    && content.is_fenced_block()
+                                    && *item_is_loose,
                                 &content,
                                 f,
                             )?;
@@ -1333,9 +1341,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
                         last_content_was_thematic_break = content.is_thematic_break();
                         last_content_was_fenced_code_block =
-                            item_is_loose && content.is_fenced_block();
+                            content.is_fenced_block() && *item_is_loose;
                         last_content_needs_blank_before_fenced_code_block =
-                            item_is_loose && content_needs_blank_before_fenced_code_block(&content);
+                            content_needs_blank_before_fenced_code_block(&content);
                         last_content_has_trailing_newline = false;
                         at_line_terminator = content.is_html_block()
                             || content.is_fenced_block()
