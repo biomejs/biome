@@ -713,16 +713,54 @@ impl<'db> InferredType<'db> {
         self.data.callable_function(self.db).is_some()
     }
 
-    /// Returns whether this type is an instance of the built-in `Function` class.
+    /// Returns whether the non-nullish variants of this type resolve to the built-in `Function` instance.
     pub fn is_builtin_function_instance(self) -> bool {
-        let TypeData::InstanceOf(instance) = self.data else {
-            return false;
-        };
-        let target = instance.ty(self.db);
-        target == TypeData::GlobalType(FUNCTION_ID_GLOBAL_TYPE_ID)
-            || matches!(target, TypeData::Class(class)
-                if class.is_builtin(self.db)
-                    && class.name(self.db).as_ref().is_some_and(|name| name.text() == "Function"))
+        let mut pending = Vec::new();
+        let mut current = self.data;
+        let mut has_function = false;
+        for _ in 0..MAX_TYPE_VARIANT_STEPS {
+            let generic = match current.expand_global_local(self.db) {
+                TypeData::Generic(generic) => Some(generic),
+                TypeData::InstanceOf(instance) => {
+                    let target = instance.ty(self.db);
+                    match target {
+                        TypeData::Generic(generic) => Some(generic),
+                        target
+                            if target == TypeData::GlobalType(FUNCTION_ID_GLOBAL_TYPE_ID)
+                                || matches!(target, TypeData::Class(class)
+                                if class.is_builtin(self.db)
+                                    && class.name(self.db).as_ref().is_some_and(|name| name.text() == "Function")) =>
+                        {
+                            has_function = true;
+                            None
+                        }
+                        _ => return false,
+                    }
+                }
+                TypeData::Union(union) => {
+                    let variants = union.types(self.db);
+                    if pending.len().saturating_add(variants.len()) > MAX_TYPE_VARIANT_STEPS {
+                        return false;
+                    }
+                    pending.extend(variants.iter().copied());
+                    None
+                }
+                TypeData::Null | TypeData::Undefined => None,
+                _ => return false,
+            };
+            if let Some(generic) = generic {
+                let Some(constraint) = generic.constraint(self.db) else {
+                    return false;
+                };
+                current = constraint;
+                continue;
+            }
+            let Some(next) = pending.pop() else {
+                return has_function;
+            };
+            current = next;
+        }
+        false
     }
 
     /// Returns `Some(true)` when this type or any of its variants is callable,

@@ -17,3 +17,11 @@ function local() {
     const f: Function = () => 1;
     return f();
 }
+function typedGeneric<T extends () => number>(callback: T) {
+    callback();
+}
+function unconstrained<T>(callback: T) {
+    callback();
+}
+declare const mixedFunction: Function | string;
+mixedFunction();

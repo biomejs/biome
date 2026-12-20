@@ -29,6 +29,16 @@ declare const alias: Alias;
 alias();
 declare const mixed: any | (() => void);
 mixed();
+declare const optionalFunction: Function | undefined;
+optionalFunction?.();
+declare const nullableFunction: Function | null;
+nullableFunction?.();
+function constrained<T extends Function>(callback: T) {
+    callback();
+}
+function chained<T extends Function, U extends T>(callback: U) {
+    callback();
+}
 
 ```
 
@@ -357,7 +367,92 @@ invalid.ts:25:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
     24 │ declare const mixed: any | (() => void);
   > 25 │ mixed();
        │ ^^^^^
-    26 │ 
+    26 │ declare const optionalFunction: Function | undefined;
+    27 │ optionalFunction?.();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:27:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is called.
+  
+    25 │ mixed();
+    26 │ declare const optionalFunction: Function | undefined;
+  > 27 │ optionalFunction?.();
+       │ ^^^^^^^^^^^^^^^^
+    28 │ declare const nullableFunction: Function | null;
+    29 │ nullableFunction?.();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:29:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is called.
+  
+    27 │ optionalFunction?.();
+    28 │ declare const nullableFunction: Function | null;
+  > 29 │ nullableFunction?.();
+       │ ^^^^^^^^^^^^^^^^
+    30 │ function constrained<T extends Function>(callback: T) {
+    31 │     callback();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:31:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is called.
+  
+    29 │ nullableFunction?.();
+    30 │ function constrained<T extends Function>(callback: T) {
+  > 31 │     callback();
+       │     ^^^^^^^^
+    32 │ }
+    33 │ function chained<T extends Function, U extends T>(callback: U) {
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:34:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is called.
+  
+    32 │ }
+    33 │ function chained<T extends Function, U extends T>(callback: U) {
+  > 34 │     callback();
+       │     ^^^^^^^^
+    35 │ }
+    36 │ 
   
   i TypeScript cannot check that the value accepts these arguments or returns the expected type.
   

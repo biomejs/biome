@@ -23,3 +23,13 @@ declare const alias: Alias;
 alias();
 declare const mixed: any | (() => void);
 mixed();
+declare const optionalFunction: Function | undefined;
+optionalFunction?.();
+declare const nullableFunction: Function | null;
+nullableFunction?.();
+function constrained<T extends Function>(callback: T) {
+    callback();
+}
+function chained<T extends Function, U extends T>(callback: U) {
+    callback();
+}
