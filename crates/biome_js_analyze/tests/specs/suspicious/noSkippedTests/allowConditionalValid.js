@@ -48,3 +48,14 @@ test("parenthesised callback", (async () => {
         test.skip();
     }
 }));
+
+const baseReason = "Not supported on WebKit";
+const aliasedReason = baseReason;
+test("reason through an alias", async ({ browserName }) => {
+    test.skip(browserName === "webkit", aliasedReason);
+});
+
+const templateReason = `Not supported on ${platform}`;
+test("template reason in a variable", async () => {
+    test.skip(isLinux, templateReason);
+});

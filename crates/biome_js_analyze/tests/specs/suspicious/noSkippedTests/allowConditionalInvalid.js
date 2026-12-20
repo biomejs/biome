@@ -56,3 +56,25 @@ test.beforeAll(() => {
         test.skip();
     }
 });
+
+test.beforeEach(() => {
+    if (isLinux) {
+        test.skip();
+    }
+});
+
+test.afterEach(() => {
+    if (isLinux) {
+        test.skip();
+    }
+});
+
+function body() {}
+const callback = body;
+test.skip(name, callback);
+
+function registerSkipped(testCallback) {
+    test.skip(name, testCallback);
+}
+
+test.skip(name, globalCallback);

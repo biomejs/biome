@@ -63,6 +63,28 @@ test.beforeAll(() => {
     }
 });
 
+test.beforeEach(() => {
+    if (isLinux) {
+        test.skip();
+    }
+});
+
+test.afterEach(() => {
+    if (isLinux) {
+        test.skip();
+    }
+});
+
+function body() {}
+const callback = body;
+test.skip(name, callback);
+
+function registerSkipped(testCallback) {
+    test.skip(name, testCallback);
+}
+
+test.skip(name, globalCallback);
+
 ```
 
 # Diagnostics
@@ -633,6 +655,143 @@ allowConditionalInvalid.js:56:14 lint/suspicious/noSkippedTests  FIXABLE  ━━
        56 │ + ········test();
     57 57 │       }
     58 58 │   });
+  
+
+```
+
+```
+allowConditionalInvalid.js:62:14 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    60 │ test.beforeEach(() => {
+    61 │     if (isLinux) {
+  > 62 │         test.skip();
+       │              ^^^^
+    63 │     }
+    64 │ });
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    60 60 │   test.beforeEach(() => {
+    61 61 │       if (isLinux) {
+    62    │ - ········test.skip();
+       62 │ + ········test();
+    63 63 │       }
+    64 64 │   });
+  
+
+```
+
+```
+allowConditionalInvalid.js:68:14 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    66 │ test.afterEach(() => {
+    67 │     if (isLinux) {
+  > 68 │         test.skip();
+       │              ^^^^
+    69 │     }
+    70 │ });
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    66 66 │   test.afterEach(() => {
+    67 67 │       if (isLinux) {
+    68    │ - ········test.skip();
+       68 │ + ········test();
+    69 69 │       }
+    70 70 │   });
+  
+
+```
+
+```
+allowConditionalInvalid.js:74:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    72 │ function body() {}
+    73 │ const callback = body;
+  > 74 │ test.skip(name, callback);
+       │      ^^^^
+    75 │ 
+    76 │ function registerSkipped(testCallback) {
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    72 72 │   function body() {}
+    73 73 │   const callback = body;
+    74    │ - test.skip(name,·callback);
+       74 │ + test(name,·callback);
+    75 75 │   
+    76 76 │   function registerSkipped(testCallback) {
+  
+
+```
+
+```
+allowConditionalInvalid.js:77:10 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    76 │ function registerSkipped(testCallback) {
+  > 77 │     test.skip(name, testCallback);
+       │          ^^^^
+    78 │ }
+    79 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    75 75 │   
+    76 76 │   function registerSkipped(testCallback) {
+    77    │ - ····test.skip(name,·testCallback);
+       77 │ + ····test(name,·testCallback);
+    78 78 │   }
+    79 79 │   
+  
+
+```
+
+```
+allowConditionalInvalid.js:80:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    78 │ }
+    79 │ 
+  > 80 │ test.skip(name, globalCallback);
+       │      ^^^^
+    81 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    78 78 │   }
+    79 79 │   
+    80    │ - test.skip(name,·globalCallback);
+       80 │ + test(name,·globalCallback);
+    81 81 │   
   
 
 ```

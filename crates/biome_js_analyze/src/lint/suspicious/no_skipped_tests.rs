@@ -376,7 +376,8 @@ fn is_inside_if_block(call_expr: &JsCallExpression) -> bool {
 }
 
 /// Returns `true` when `function` is passed directly as an argument to a `test` or `it` call,
-/// such as `test("name", async () => {})`, and not to `describe`, `suite`, `beforeAll` or `afterAll`.
+/// such as `test("name", async () => {})`, and not to `describe`, `suite` or a hook such as
+/// `beforeAll` or `beforeEach`.
 fn is_test_callback(function: &JsSyntaxNode) -> bool {
     let Some(call_expr) = function
         .ancestors()
@@ -403,7 +404,7 @@ fn is_test_callback(function: &JsSyntaxNode) -> bool {
     matches!(names.first(), Some((_, root)) if matches!(root.text(), "test" | "it"))
         && !names
             .iter()
-            .any(|(_, name)| matches!(name.text(), "describe" | "suite" | "beforeAll" | "afterAll"))
+            .any(|(_, name)| matches!(name.text(), "describe" | "suite" | "beforeAll" | "afterAll" | "beforeEach" | "afterEach"))
 }
 
 fn annotation_for(name: &str) -> &'static str {
@@ -458,7 +459,7 @@ fn collect_callee_names_rec(
     }
 }
 
-/// Checks if the first argument of a call expression is a string literal or template literal.
+/// Checks if a skip call is Playwright's conditional overload, `test.skip(condition, reason?)`.
 fn is_conditional_skip_overload(call_expr: &JsCallExpression, model: &SemanticModel) -> bool {
     let Ok(args) = call_expr.arguments() else {
         return false;
@@ -480,40 +481,46 @@ fn is_conditional_skip_overload(call_expr: &JsCallExpression, model: &SemanticMo
     match reason.omit_parentheses() {
         AnyJsExpression::AnyJsLiteralExpression(lit) => lit.as_js_string_literal_expression().is_some(),
         AnyJsExpression::JsTemplateExpression(_) => true,
-        // A variable holding the reason, unless it refers to a function used as the test callback
-        AnyJsExpression::JsIdentifierExpression(id) => {
-            id.name().is_ok_and(|name| !refers_to_function(&name, model))
-        }
+        // A variable that is known to hold a string reason. Anything else, such as a
+        // callback alias, a parameter or an unresolved name, is treated as a test callback.
+        AnyJsExpression::JsIdentifierExpression(id) => id
+            .name()
+            .is_ok_and(|name| holds_known_string(&name, model, MAX_ALIAS_DEPTH)),
         _ => false,
     }
 }
 
-/// Returns `true` when `reference` may hold a function: a function declaration, a variable
-/// initialised with a function, or a binding whose value isn't known locally, such as an import.
-fn refers_to_function(reference: &JsReferenceIdentifier, model: &SemanticModel) -> bool {
+/// How many `const a = b` aliases are followed when resolving a skip reason.
+const MAX_ALIAS_DEPTH: u8 = 8;
+
+/// Returns `true` only when `reference` is a variable initialised with a string or template
+/// literal, directly or through other variables. Unknown values are treated as callbacks so
+/// that named skipped tests keep being reported.
+fn holds_known_string(reference: &JsReferenceIdentifier, model: &SemanticModel, depth: u8) -> bool {
+    if depth == 0 {
+        return false;
+    }
     let Some(binding) = model.binding(reference) else {
-        // An unresolved global, such as a reason defined by the test environment
         return false;
     };
-    let Some(declaration) = binding.tree().declaration() else {
-        return true;
+    let Some(AnyJsBindingDeclaration::JsVariableDeclarator(declarator)) =
+        binding.tree().declaration()
+    else {
+        return false;
     };
-    match declaration
-        .parent_binding_pattern_declaration()
-        .unwrap_or(declaration)
-    {
-        AnyJsBindingDeclaration::JsVariableDeclarator(declarator) => declarator
-            .initializer()
-            .and_then(|initializer| initializer.expression().ok())
-            .is_none_or(|value| {
-                matches!(
-                    value.omit_parentheses(),
-                    AnyJsExpression::JsArrowFunctionExpression(_)
-                        | AnyJsExpression::JsFunctionExpression(_)
-                )
-            }),
-        AnyJsBindingDeclaration::JsFormalParameter(_) => false,
-        _ => true,
+    let Some(value) = declarator
+        .initializer()
+        .and_then(|initializer| initializer.expression().ok())
+    else {
+        return false;
+    };
+    match value.omit_parentheses() {
+        AnyJsExpression::AnyJsLiteralExpression(lit) => lit.as_js_string_literal_expression().is_some(),
+        AnyJsExpression::JsTemplateExpression(_) => true,
+        AnyJsExpression::JsIdentifierExpression(id) => id
+            .name()
+            .is_ok_and(|name| holds_known_string(&name, model, depth - 1)),
+        _ => false,
     }
 }
 
