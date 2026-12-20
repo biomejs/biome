@@ -31,3 +31,16 @@ const name = "computed name";
 test.skip(name, () => {});
 test["skip"](name, () => {});
 it.fixme(name, function () {});
+const callback = () => {};
+test.skip(name, callback);
+test.skip(name, (() => {}));
+
+if (isLinux) {
+    test.skip();
+}
+
+describe("skip inside an if in a suite callback", () => {
+    if (isLinux) {
+        it.skip();
+    }
+});

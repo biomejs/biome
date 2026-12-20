@@ -37,6 +37,19 @@ const name = "computed name";
 test.skip(name, () => {});
 test["skip"](name, () => {});
 it.fixme(name, function () {});
+const callback = () => {};
+test.skip(name, callback);
+test.skip(name, (() => {}));
+
+if (isLinux) {
+    test.skip();
+}
+
+describe("skip inside an if in a suite callback", () => {
+    if (isLinux) {
+        it.skip();
+    }
+});
 
 ```
 
@@ -378,7 +391,7 @@ allowConditionalInvalid.js:32:6 lint/suspicious/noSkippedTests  FIXABLE  ━━�
   > 32 │ test["skip"](name, () => {});
        │      ^^^^^^
     33 │ it.fixme(name, function () {});
-    34 │ 
+    34 │ const callback = () => {};
   
   i Disabling tests is useful when debugging or creating placeholder while working.
   
@@ -400,7 +413,8 @@ allowConditionalInvalid.js:33:4 lint/suspicious/noSkippedTests  FIXABLE  ━━�
     32 │ test["skip"](name, () => {});
   > 33 │ it.fixme(name, function () {});
        │    ^^^^^
-    34 │ 
+    34 │ const callback = () => {};
+    35 │ test.skip(name, callback);
   
   i Disabling tests is useful when debugging or creating placeholder while working.
   
@@ -412,7 +426,119 @@ allowConditionalInvalid.js:33:4 lint/suspicious/noSkippedTests  FIXABLE  ━━�
     32 32 │   test["skip"](name, () => {});
     33    │ - it.fixme(name,·function·()·{});
        33 │ + it(name,·function·()·{});
-    34 34 │   
+    34 34 │   const callback = () => {};
+    35 35 │   test.skip(name, callback);
+  
+
+```
+
+```
+allowConditionalInvalid.js:35:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    33 │ it.fixme(name, function () {});
+    34 │ const callback = () => {};
+  > 35 │ test.skip(name, callback);
+       │      ^^^^
+    36 │ test.skip(name, (() => {}));
+    37 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    33 33 │   it.fixme(name, function () {});
+    34 34 │   const callback = () => {};
+    35    │ - test.skip(name,·callback);
+       35 │ + test(name,·callback);
+    36 36 │   test.skip(name, (() => {}));
+    37 37 │   
+  
+
+```
+
+```
+allowConditionalInvalid.js:36:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    34 │ const callback = () => {};
+    35 │ test.skip(name, callback);
+  > 36 │ test.skip(name, (() => {}));
+       │      ^^^^
+    37 │ 
+    38 │ if (isLinux) {
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    34 34 │   const callback = () => {};
+    35 35 │   test.skip(name, callback);
+    36    │ - test.skip(name,·(()·=>·{}));
+       36 │ + test(name,·(()·=>·{}));
+    37 37 │   
+    38 38 │   if (isLinux) {
+  
+
+```
+
+```
+allowConditionalInvalid.js:39:10 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    38 │ if (isLinux) {
+  > 39 │     test.skip();
+       │          ^^^^
+    40 │ }
+    41 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    37 37 │   
+    38 38 │   if (isLinux) {
+    39    │ - ····test.skip();
+       39 │ + ····test();
+    40 40 │   }
+    41 41 │   
+  
+
+```
+
+```
+allowConditionalInvalid.js:44:12 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    42 │ describe("skip inside an if in a suite callback", () => {
+    43 │     if (isLinux) {
+  > 44 │         it.skip();
+       │            ^^^^
+    45 │     }
+    46 │ });
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    42 42 │   describe("skip inside an if in a suite callback", () => {
+    43 43 │       if (isLinux) {
+    44    │ - ········it.skip();
+       44 │ + ········it();
+    45 45 │       }
+    46 46 │   });
   
 
 ```

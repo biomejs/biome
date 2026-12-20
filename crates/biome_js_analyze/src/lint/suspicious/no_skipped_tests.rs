@@ -5,7 +5,7 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
-use biome_js_syntax::{AnyJsExpression, JsCallExpression, JsIfStatement};
+use biome_js_syntax::{AnyJsExpression, JsCallExpression, JsIfStatement, JsSyntaxKind, JsSyntaxNode};
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TextRange};
 use biome_rule_options::no_skipped_tests::NoSkippedTestsOptions;
 
@@ -302,10 +302,11 @@ fn detect_bare_skip_call(
             }
             // 1-2 arg conditional skip
             if (arg_count == 1 || arg_count == 2) && !has_string_first_arg(call_expr) {
-                // A function as the second argument means a named test with a
-                // computed name, such as `test.skip(name, () => {})`, not a
-                // conditional skip.
-                if allow_conditional && !has_function_second_arg(call_expr) {
+                // Only `test.skip(condition)` and `test.skip(condition, "reason")` are
+                // conditional skips. Any other second argument, such as a callback
+                // in `test.skip(name, () => {})` or `test.skip(name, callback)`, means
+                // a named skipped test.
+                if allow_conditional && is_conditional_skip_overload(call_expr) {
                     return None;
                 }
                 return Some(SkipState {
@@ -345,22 +346,53 @@ fn detect_bare_skip_call(
 
 /// Returns `true` if the call is in the consequent or the `else` branch of an `if` statement
 /// within the same function. A call in the condition of the `if` statement doesn't count.
+/// Returns `true` when the call sits in the body or `else` branch of an `if` statement,
+/// and that `if` belongs to the callback of a `test(...)` or `it(...)` call.
 fn is_inside_if_block(call_expr: &JsCallExpression) -> bool {
     let mut child = call_expr.syntax().clone();
+    let mut found_if = false;
     for ancestor in call_expr.syntax().ancestors().skip(1) {
         if is_function_boundary(ancestor.kind()) {
-            return false;
+            return found_if && is_test_callback(&ancestor);
         }
-        if let Some(if_statement) = JsIfStatement::cast_ref(&ancestor)
+        if !found_if
+            && let Some(if_statement) = JsIfStatement::cast_ref(&ancestor)
             && if_statement
                 .test()
                 .is_ok_and(|test| test.syntax() != &child)
         {
-            return true;
+            found_if = true;
         }
         child = ancestor;
     }
     false
+}
+
+/// Returns `true` when `function` is passed directly as an argument to a `test` or `it` call,
+/// such as `test("name", async () => {})`, and not to `describe` or `suite`.
+fn is_test_callback(function: &JsSyntaxNode) -> bool {
+    let Some(call_expr) = function
+        .ancestors()
+        .skip(1)
+        .take_while(|node| {
+            node.kind() == JsSyntaxKind::JS_CALL_ARGUMENT_LIST
+                || node.kind() == JsSyntaxKind::JS_CALL_ARGUMENTS
+                || node.kind() == JsSyntaxKind::JS_CALL_EXPRESSION
+        })
+        .find_map(JsCallExpression::cast)
+    else {
+        return false;
+    };
+    let Ok(callee) = call_expr.callee() else {
+        return false;
+    };
+    let Some(names) = collect_callee_names(&callee) else {
+        return false;
+    };
+    matches!(names.first(), Some((_, root)) if matches!(root.text(), "test" | "it"))
+        && !names
+            .iter()
+            .any(|(_, name)| matches!(name.text(), "describe" | "suite"))
 }
 
 fn annotation_for(name: &str) -> &'static str {
@@ -416,17 +448,24 @@ fn collect_callee_names_rec(
 }
 
 /// Checks if the first argument of a call expression is a string literal or template literal.
-fn has_function_second_arg(call_expr: &JsCallExpression) -> bool {
+fn is_conditional_skip_overload(call_expr: &JsCallExpression) -> bool {
     let Ok(args) = call_expr.arguments() else {
         return false;
     };
-    let Some(Ok(second_arg)) = args.args().iter().nth(1) else {
+    let Some(second_arg) = args.args().iter().nth(1) else {
+        return true;
+    };
+    let Ok(second_arg) = second_arg else {
+        return false;
+    };
+    let Some(expr) = second_arg.as_any_js_expression() else {
         return false;
     };
     matches!(
-        second_arg.as_any_js_expression(),
-        Some(AnyJsExpression::JsArrowFunctionExpression(_) | AnyJsExpression::JsFunctionExpression(_))
-    )
+        expr.clone().omit_parentheses(),
+        AnyJsExpression::AnyJsLiteralExpression(lit)
+            if lit.as_js_string_literal_expression().is_some()
+    ) || matches!(expr.clone().omit_parentheses(), AnyJsExpression::JsTemplateExpression(_))
 }
 
 fn has_string_first_arg(call_expr: &JsCallExpression) -> bool {
