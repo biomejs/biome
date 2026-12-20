@@ -6,6 +6,7 @@ pub use boolean_coercion::BooleanCoercion;
 pub use spread_misuse::ObjectSpreadMisuse;
 
 use crate::TypeDb;
+use crate::generated::global_types::ids::FUNCTION_ID_GLOBAL_TYPE_ID;
 use crate::interned_types::{
     ConditionalType, Literal, ReturnType, TypeData, TypeMember, TypeMemberKind,
 };
@@ -710,6 +711,18 @@ impl<'db> InferredType<'db> {
 
     pub fn is_function(self) -> bool {
         self.data.callable_function(self.db).is_some()
+    }
+
+    /// Returns whether this type is an instance of the built-in `Function` class.
+    pub fn is_builtin_function_instance(self) -> bool {
+        let TypeData::InstanceOf(instance) = self.data else {
+            return false;
+        };
+        let target = instance.ty(self.db);
+        target == TypeData::GlobalType(FUNCTION_ID_GLOBAL_TYPE_ID)
+            || matches!(target, TypeData::Class(class)
+                if class.is_builtin(self.db)
+                    && class.name(self.db).as_ref().is_some_and(|name| name.text() == "Function"))
     }
 
     /// Returns `Some(true)` when this type or any of its variants is callable,

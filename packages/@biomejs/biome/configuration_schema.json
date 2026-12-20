@@ -8117,6 +8117,13 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoUnsafeCallConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnsafeCallOptions" }
+			]
+		},
+		"NoUnsafeCallOptions": { "type": "object", "additionalProperties": false },
 		"NoUnsafeDeclarationMergingConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10896,6 +10903,13 @@
 					"description": "Disallow default imports from modules that have no default export.\nSee https://biomejs.dev/linter/rules/no-unresolved-default-import",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoUnresolvedDefaultImportConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noUnsafeCall": {
+					"description": "Disallow calling values typed as any or the built-in Function type.\nSee https://biomejs.dev/linter/rules/no-unsafe-call",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnsafeCallConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -17783,6 +17797,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUnresolvedImportsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnsafeCallOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnsafeCallOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]

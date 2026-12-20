@@ -1,0 +1,25 @@
+/* should generate diagnostics */
+declare const unsafe: any;
+unsafe();
+unsafe?.();
+new unsafe();
+unsafe`text`;
+(unsafe)();
+declare const cfg: { callback: any };
+cfg.callback();
+new cfg.callback();
+cfg.callback`text`;
+const callback = JSON.parse("{}");
+callback();
+JSON.parse("{}")();
+declare const callbacks: any[];
+callbacks[0]();
+declare const unsafeFunction: Function;
+unsafeFunction();
+new unsafeFunction();
+unsafeFunction`text`;
+type Alias = Function;
+declare const alias: Alias;
+alias();
+declare const mixed: any | (() => void);
+mixed();

@@ -3702,6 +3702,11 @@ export interface Nursery {
 	 */
 	noUnresolvedDefaultImport?: NoUnresolvedDefaultImportConfiguration;
 	/**
+	 * Disallow calling values typed as any or the built-in Function type.
+	 * See https://biomejs.dev/linter/rules/no-unsafe-call
+	 */
+	noUnsafeCall?: NoUnsafeCallConfiguration;
+	/**
 	 * Disallow allow-scripts together with allow-same-origin in an iframe sandbox.
 	 * See https://biomejs.dev/linter/rules/no-unsafe-iframe-sandbox
 	 */
@@ -7237,6 +7242,8 @@ export type NoUnreadableIifeConfiguration =
 	RulePlainConfiguration | RuleWithNoUnreadableIifeOptions;
 export type NoUnresolvedDefaultImportConfiguration =
 	RulePlainConfiguration | RuleWithNoUnresolvedDefaultImportOptions;
+export type NoUnsafeCallConfiguration =
+	RulePlainConfiguration | RuleWithNoUnsafeCallOptions;
 export type NoUnsafeIframeSandboxConfiguration =
 	RulePlainConfiguration | RuleWithNoUnsafeIframeSandboxOptions;
 export type NoUnsafeMemberAccessConfiguration =
@@ -10346,6 +10353,10 @@ export interface RuleWithNoUnreadableIifeOptions {
 export interface RuleWithNoUnresolvedDefaultImportOptions {
 	level: RulePlainConfiguration;
 	options?: NoUnresolvedDefaultImportOptions;
+}
+export interface RuleWithNoUnsafeCallOptions {
+	level: RulePlainConfiguration;
+	options?: NoUnsafeCallOptions;
 }
 export interface RuleWithNoUnsafeIframeSandboxOptions {
 	level: RulePlainConfiguration;
@@ -14149,6 +14160,7 @@ export type NoUnnecessaryStringTrimOptions = {};
 export type NoUnreadableForOfExpressionOptions = {};
 export type NoUnreadableIifeOptions = {};
 export type NoUnresolvedDefaultImportOptions = {};
+export type NoUnsafeCallOptions = {};
 export type NoUnsafeIframeSandboxOptions = {};
 export type NoUnsafeMemberAccessOptions = {};
 export type NoUnsafePlusOperandsOptions = {};
@@ -16612,6 +16624,7 @@ export type Category =
 	| "lint/nursery/noUnreadableForOfExpression"
 	| "lint/nursery/noUnreadableIife"
 	| "lint/nursery/noUnresolvedDefaultImport"
+	| "lint/nursery/noUnsafeCall"
 	| "lint/nursery/noUnsafeIframeSandbox"
 	| "lint/nursery/noUnsafeMemberAccess"
 	| "lint/nursery/noUnsafePlusOperands"
@@ -16766,8 +16779,8 @@ export type Category =
 	| "lint/nursery/useFencedCodeLanguage"
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
-	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowJobName"
+	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowStepName"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"

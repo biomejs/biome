@@ -19,13 +19,18 @@ pub enum AnyTypeKind {
 }
 
 impl<'db> InferredType<'db> {
+    /// Returns whether this type is the `any` keyword.
+    pub fn is_any_keyword(self) -> bool {
+        is_any(self.db, self.data)
+    }
+
     /// Classifies whether this type is `any`, an array of `any`, or a Promise
     /// that resolves to `any`.
     ///
     /// Returns `None` for every other type, including types that inference
     /// could not resolve.
     pub fn any_type_kind(self) -> Option<AnyTypeKind> {
-        if is_any(self.db, self.data) {
+        if self.is_any_keyword() {
             return Some(AnyTypeKind::Any);
         }
         if is_any_array(self.db, self.data) {

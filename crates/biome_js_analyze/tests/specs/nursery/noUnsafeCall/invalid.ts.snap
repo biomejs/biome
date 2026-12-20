@@ -1,0 +1,369 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+declare const unsafe: any;
+unsafe();
+unsafe?.();
+new unsafe();
+unsafe`text`;
+(unsafe)();
+declare const cfg: { callback: any };
+cfg.callback();
+new cfg.callback();
+cfg.callback`text`;
+const callback = JSON.parse("{}");
+callback();
+JSON.parse("{}")();
+declare const callbacks: any[];
+callbacks[0]();
+declare const unsafeFunction: Function;
+unsafeFunction();
+new unsafeFunction();
+unsafeFunction`text`;
+type Alias = Function;
+declare const alias: Alias;
+alias();
+declare const mixed: any | (() => void);
+mixed();
+
+```
+
+# Diagnostics
+```
+invalid.ts:3:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is called.
+  
+    1 │ /* should generate diagnostics */
+    2 │ declare const unsafe: any;
+  > 3 │ unsafe();
+      │ ^^^^^^
+    4 │ unsafe?.();
+    5 │ new unsafe();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:4:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is called.
+  
+    2 │ declare const unsafe: any;
+    3 │ unsafe();
+  > 4 │ unsafe?.();
+      │ ^^^^^^
+    5 │ new unsafe();
+    6 │ unsafe`text`;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:5:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is used as a constructor.
+  
+    3 │ unsafe();
+    4 │ unsafe?.();
+  > 5 │ new unsafe();
+      │     ^^^^^^
+    6 │ unsafe`text`;
+    7 │ (unsafe)();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:6:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is used as a template tag.
+  
+    4 │ unsafe?.();
+    5 │ new unsafe();
+  > 6 │ unsafe`text`;
+      │ ^^^^^^
+    7 │ (unsafe)();
+    8 │ declare const cfg: { callback: any };
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:7:2 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is called.
+  
+    5 │ new unsafe();
+    6 │ unsafe`text`;
+  > 7 │ (unsafe)();
+      │  ^^^^^^
+    8 │ declare const cfg: { callback: any };
+    9 │ cfg.callback();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:9:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is called.
+  
+     7 │ (unsafe)();
+     8 │ declare const cfg: { callback: any };
+   > 9 │ cfg.callback();
+       │ ^^^^^^^^^^^^
+    10 │ new cfg.callback();
+    11 │ cfg.callback`text`;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:10:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is used as a constructor.
+  
+     8 │ declare const cfg: { callback: any };
+     9 │ cfg.callback();
+  > 10 │ new cfg.callback();
+       │     ^^^^^^^^^^^^
+    11 │ cfg.callback`text`;
+    12 │ const callback = JSON.parse("{}");
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:11:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is used as a template tag.
+  
+     9 │ cfg.callback();
+    10 │ new cfg.callback();
+  > 11 │ cfg.callback`text`;
+       │ ^^^^^^^^^^^^
+    12 │ const callback = JSON.parse("{}");
+    13 │ callback();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:13:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is called.
+  
+    11 │ cfg.callback`text`;
+    12 │ const callback = JSON.parse("{}");
+  > 13 │ callback();
+       │ ^^^^^^^^
+    14 │ JSON.parse("{}")();
+    15 │ declare const callbacks: any[];
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:14:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is called.
+  
+    12 │ const callback = JSON.parse("{}");
+    13 │ callback();
+  > 14 │ JSON.parse("{}")();
+       │ ^^^^^^^^^^^^^^^^
+    15 │ declare const callbacks: any[];
+    16 │ callbacks[0]();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:16:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is called.
+  
+    14 │ JSON.parse("{}")();
+    15 │ declare const callbacks: any[];
+  > 16 │ callbacks[0]();
+       │ ^^^^^^^^^^^^
+    17 │ declare const unsafeFunction: Function;
+    18 │ unsafeFunction();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:18:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is called.
+  
+    16 │ callbacks[0]();
+    17 │ declare const unsafeFunction: Function;
+  > 18 │ unsafeFunction();
+       │ ^^^^^^^^^^^^^^
+    19 │ new unsafeFunction();
+    20 │ unsafeFunction`text`;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:19:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is used as a constructor.
+  
+    17 │ declare const unsafeFunction: Function;
+    18 │ unsafeFunction();
+  > 19 │ new unsafeFunction();
+       │     ^^^^^^^^^^^^^^
+    20 │ unsafeFunction`text`;
+    21 │ type Alias = Function;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:20:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is used as a template tag.
+  
+    18 │ unsafeFunction();
+    19 │ new unsafeFunction();
+  > 20 │ unsafeFunction`text`;
+       │ ^^^^^^^^^^^^^^
+    21 │ type Alias = Function;
+    22 │ declare const alias: Alias;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:23:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type Function is called.
+  
+    21 │ type Alias = Function;
+    22 │ declare const alias: Alias;
+  > 23 │ alias();
+       │ ^^^^^
+    24 │ declare const mixed: any | (() => void);
+    25 │ mixed();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:25:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A value of type any is called.
+  
+    23 │ alias();
+    24 │ declare const mixed: any | (() => void);
+  > 25 │ mixed();
+       │ ^^^^^
+    26 │ 
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
