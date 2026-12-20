@@ -8,6 +8,7 @@ use biome_fs::{FileSystem, OpenOptions};
 use biome_json_parser::JsonParserOptions;
 use camino::Utf8Path;
 use std::borrow::Cow;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use super::eslint_eslint;
@@ -82,26 +83,60 @@ pub(crate) fn read_eslint_config(
             return load_flat_config_data(path, console).map(|data| Config {
                 path: config_path_str,
                 data: data.into(),
+                package_ignore_range: 0..0,
             });
         }
     }
     for config_path_str in LEGACY_CONFIG_FILES {
         let path = Utf8Path::new(config_path_str);
         if fs.path_exists(path) {
-            return load_legacy_config_data(fs, path, console).map(|data| Config {
-                path: config_path_str,
-                data: data.into(),
-            });
+            return load_legacy_config_data(fs, path, console).map(
+                |(data, package_ignore_range)| Config {
+                    path: config_path_str,
+                    data: data.into(),
+                    package_ignore_range,
+                },
+            );
         }
     }
     // We don't report an error if ESLint config is not embedded in `PACKAGE_JSON`.
-    if let Ok(data) = load_legacy_config_data(fs, Utf8Path::new(PACKAGE_JSON), console) {
+    if let Ok((data, package_ignore_range)) =
+        load_legacy_config_data(fs, Utf8Path::new(PACKAGE_JSON), console)
+    {
         return Ok(Config {
             path: PACKAGE_JSON,
             data: data.into(),
+            package_ignore_range,
         });
     }
     Err(CliDiagnostic::MigrateError(MigrationDiagnostic { reason: "The default ESLint configuration file `.eslintrc[.*]` was not found in the working directory.".to_string()}))
+}
+
+pub(super) fn read_package_json(
+    fs: &dyn FileSystem,
+    directory: &Utf8Path,
+) -> Option<serde_json::Value> {
+    let path = directory.join(PACKAGE_JSON);
+    let mut file = match fs.open_with_options(&path, OpenOptions::default().read(true)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Some(serde_json::Value::Null);
+        }
+        Err(_) => return None,
+    };
+    let mut content = String::new();
+    file.read_to_string(&mut content).ok()?;
+    serde_json::from_str(&content).ok()
+}
+
+pub(super) fn has_nested_config(fs: &dyn FileSystem, directory: &Utf8Path) -> bool {
+    FLAT_CONFIG_FILES
+        .iter()
+        .chain(&LEGACY_CONFIG_FILES)
+        .chain(&["eslint.config.ts", "eslint.config.mts", "eslint.config.cts"])
+        .any(|name| fs.path_exists(&directory.join(name)))
+        || read_package_json(fs, directory)
+            .is_none_or(|package| package.get("eslintConfig").is_some())
 }
 
 #[derive(Debug)]
@@ -110,6 +145,7 @@ pub(crate) struct Config {
     pub(crate) path: &'static str,
     /// Resolved ESlint config
     pub(crate) data: eslint_eslint::AnyConfigData,
+    pub(crate) package_ignore_range: Range<usize>,
 }
 
 /// Load an ESlint Flat config
@@ -152,7 +188,8 @@ fn load_legacy_config_data(
     fs: &dyn FileSystem,
     path: &Utf8Path,
     console: &mut dyn Console,
-) -> Result<eslint_eslint::LegacyConfigData, CliDiagnostic> {
+) -> Result<(eslint_eslint::LegacyConfigData, Range<usize>), CliDiagnostic> {
+    let mut package_ignore_range = 0..0;
     let (deserialized, diagnostics) = match path.extension() {
         None | Some("json") => {
             let mut file = fs.open_with_options(path, OpenOptions::default().read(true))?;
@@ -171,9 +208,11 @@ fn load_legacy_config_data(
                 (
                     deserialized.and_then(|mut packagejson| {
                         if let Some(eslint_config) = packagejson.eslint_config.as_mut() {
+                            let start = eslint_config.ignore_patterns.len();
                             eslint_config
                                 .ignore_patterns
                                 .extend(packagejson.eslint_ignore);
+                            package_ignore_range = start..eslint_config.ignore_patterns.len();
                         }
                         packagejson.eslint_config
                     }),
@@ -224,7 +263,7 @@ fn load_legacy_config_data(
         while !result.extends.is_empty() {
             resolve_extends(&mut result, console);
         }
-        Ok(result)
+        Ok((result, package_ignore_range))
     } else {
         Err(CliDiagnostic::MigrateError(MigrationDiagnostic {
             reason: "Could not deserialize the Eslint configuration file".to_string(),
@@ -409,6 +448,20 @@ impl EslintPackage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nested_typescript_configs() {
+        let fs = biome_fs::MemoryFileSystem::default();
+        for (directory, name) in [
+            ("ts", "eslint.config.ts"),
+            ("mts", "eslint.config.mts"),
+            ("cts", "eslint.config.cts"),
+        ] {
+            let directory = Utf8Path::new(directory);
+            fs.insert(directory.join(name), b"");
+            assert!(has_nested_config(&fs, directory));
+        }
+    }
 
     #[test]
     fn eslint_package_resolve_name() {

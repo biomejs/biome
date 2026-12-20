@@ -73,6 +73,69 @@ const view = <div />;
 }
 
 #[test]
+fn migrate_eslint_suppressions_ignore_precedence() {
+    let source = b"// eslint-disable-next-line no-debugger\ndebugger;\n";
+    for (name, package_config, ignore_file) in [
+        ("suppressions_package_fallback", false, None),
+        (
+            "suppressions_package_config",
+            true,
+            Some(b"!src/input.js\n!.build\n.build/*\n!.build/input.js\n".as_slice()),
+        ),
+    ] {
+        let fs = MemoryFileSystem::default();
+        fs.insert(Utf8Path::new("biome.json").into(), b"{}");
+        let config =
+            r#"{"ignorePatterns":["src/input.js","generated/"],"rules":{"no-debugger":"error"}}"#;
+        let package = if package_config {
+            format!(r#"{{"eslintConfig":{config},"eslintIgnore":["package-ignored.js"]}}"#)
+        } else {
+            fs.insert(Utf8Path::new(".eslintrc.json").into(), config.as_bytes());
+            r#"{"eslintIgnore":["/package-ignored.js "]}"#.to_string()
+        };
+        fs.insert(Utf8Path::new("package.json").into(), package.as_bytes());
+        if let Some(ignore_file) = ignore_file {
+            fs.insert(Utf8Path::new(".eslintignore").into(), ignore_file);
+        }
+        fs.insert(
+            Utf8Path::new("nested/.eslintrc.json").into(),
+            br#"{"ignorePatterns":["input.js"]}"#,
+        );
+        fs.insert(
+            Utf8Path::new("package/nested/package.json").into(),
+            br#"{"eslintConfig":{"ignorePatterns":["input.js"]}}"#,
+        );
+        for path in [
+            "src/input.js",
+            "src/other.js",
+            "generated/output.js",
+            "PACKAGE-ignored.js",
+            ".cache/input.js",
+            ".build/input.js",
+            ".build/other.js",
+            "nested/input.js",
+            "package/nested/input.js",
+        ] {
+            fs.insert(Utf8Path::new(path).into(), source);
+        }
+        let mut console = BufferConsole::default();
+        let (fs, result) = run_cli(
+            fs,
+            &mut console,
+            Args::from(["migrate", "eslint", "--include-suppressions", "--write"].as_slice()),
+        );
+        assert!(result.is_ok(), "run_cli returned {result:?}");
+        assert_cli_snapshot(SnapshotPayload::new(
+            module_path!(),
+            name,
+            fs,
+            console,
+            result,
+        ));
+    }
+}
+
+#[test]
 fn migrate_eslint_suppressions_unsupported_ignore() {
     let fs = MemoryFileSystem::default();
     fs.insert(Utf8Path::new("biome.json").into(), b"{}");

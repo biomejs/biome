@@ -74,9 +74,9 @@ pub(crate) fn run(migrate_payload: MigratePayload) -> Result<(), CliDiagnostic> 
     configuration_list.insert(configuration_file_path.into());
     configuration_list.extend(nested_configuration_files);
     let mut diagnostic_result = MigrationResultDiagnostic::default();
-    let mut source_includes = Vec::new();
+    let mut source_includes = None;
 
-    for configuration_file_path in configuration_list {
+    for (index, configuration_file_path) in configuration_list.into_iter().enumerate() {
         let migrate_file_payload = MigrateFile {
             workspace,
             console,
@@ -84,7 +84,7 @@ pub(crate) fn run(migrate_payload: MigratePayload) -> Result<(), CliDiagnostic> 
             project_key,
             sub_command: sub_command.as_ref(),
             write,
-            source_includes: &mut source_includes,
+            source_includes: (index == 0).then_some(&mut source_includes),
         };
 
         let result = migrate_file(migrate_file_payload)?;
@@ -109,7 +109,7 @@ pub(crate) fn run(migrate_payload: MigratePayload) -> Result<(), CliDiagnostic> 
             console,
             write,
             include_nursery,
-            &source_includes,
+            source_includes.as_ref(),
         )?;
     }
 
@@ -125,7 +125,7 @@ struct MigrateFile<'a> {
     pub(crate) write: bool,
     pub(crate) configuration_file_path: &'a BiomePath,
     pub(crate) sub_command: Option<&'a MigrateSubCommand>,
-    source_includes: &'a mut Vec<Option<Vec<biome_glob::NormalizedGlob>>>,
+    source_includes: Option<&'a mut Option<eslint_suppressions::SourceIncludes>>,
 }
 
 #[derive(Debug, Default)]
@@ -328,10 +328,16 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
             let eslint::Config {
                 path: eslint_path,
                 data: eslint_config,
+                package_ignore_range,
             } = eslint::read_eslint_config(fs, console)?;
-            let collect_source_includes = *include_suppressions && source_includes.is_empty();
-            if collect_source_includes {
-                source_includes.push(eslint_suppressions::config_includes(&eslint_config));
+            let ignore_file = ignorefile::read_ignore_file(fs, eslint::IGNORE_FILE);
+            if *include_suppressions && let Some(source_includes) = source_includes {
+                *source_includes = eslint_suppressions::source_includes(
+                    fs,
+                    &eslint_config,
+                    package_ignore_range,
+                    ignore_file.as_ref(),
+                );
             }
             let biome_config =
                 deserialize_from_json_ast::<Configuration>(&parsed.tree(), "").into_deserialized();
@@ -349,20 +355,8 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                     },
                 );
             biome_config = updated_biome_config;
-            let ignore_file = ignorefile::read_ignore_file(fs, eslint::IGNORE_FILE);
-            if collect_source_includes
-                && ignore_file
-                    .as_ref()
-                    .is_err_and(|error| error.kind() != std::io::ErrorKind::NotFound)
-            {
-                source_includes.push(None);
-            }
             if let Ok(ignore_patterns) = ignore_file {
                 if !ignore_patterns.patterns.is_empty() {
-                    if collect_source_includes {
-                        source_includes
-                            .push(eslint_suppressions::ignore_file_includes(&ignore_patterns));
-                    }
                     biome_config
                         .linter
                         .get_or_insert(Default::default())

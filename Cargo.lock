@@ -283,6 +283,7 @@ dependencies = [
  "biome_rowan",
  "biome_rule_options",
  "biome_service",
+ "biome_string_case",
  "biome_suppression",
  "biome_text_edit",
  "biome_yaml_analyze",
