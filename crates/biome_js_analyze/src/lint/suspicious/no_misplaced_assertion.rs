@@ -161,6 +161,7 @@ impl Rule for NoMisplacedAssertion {
                         .ok()
                         .and_then(may_extract_nested_expr)
                         .is_some_and(|callee| callee.contains_it_call())
+                        || is_conditional_test_call_around(&call_expression, call)
                 })
             {
                 return None;
@@ -220,6 +221,44 @@ fn may_extract_nested_expr(callee: AnyJsExpression) -> Option<AnyJsExpression> {
         AnyJsExpression::JsTemplateExpression(template_expr) => template_expr.tag(),
         _ => Some(callee),
     }
+}
+
+/// Returns whether `call` is a Vitest conditional test, such as
+/// `it.skipIf(condition)(name, fn)` or `test.runIf(condition).each(table)(name, fn)`,
+/// and `assertion` is in its arguments.
+///
+/// An assertion in the condition or in the table is not inside the test.
+fn is_conditional_test_call_around(call: &JsCallExpression, assertion: &JsCallExpression) -> bool {
+    let Ok(AnyJsExpression::JsCallExpression(inner_call)) =
+        call.callee().map(|callee| callee.omit_parentheses())
+    else {
+        return false;
+    };
+    let Ok(mut condition_callee) = inner_call.callee().map(|callee| callee.omit_parentheses())
+    else {
+        return false;
+    };
+    // `it.skipIf(condition).each(table)`
+    if let AnyJsExpression::JsStaticMemberExpression(member) = &condition_callee
+        && member
+            .member()
+            .ok()
+            .and_then(|member| member.as_js_name()?.value_token().ok())
+            .is_some_and(|name| matches!(name.text_trimmed(), "each" | "for"))
+        && let Ok(AnyJsExpression::JsCallExpression(condition_call)) =
+            member.object().map(|object| object.omit_parentheses())
+        && let Ok(callee) = condition_call.callee()
+    {
+        condition_callee = callee.omit_parentheses();
+    }
+
+    condition_callee.contains_a_test_condition_pattern()
+        && call.arguments().is_ok_and(|arguments| {
+            arguments
+                .syntax()
+                .text_trimmed_range()
+                .contains_range(assertion.syntax().text_trimmed_range())
+        })
 }
 
 /// Returns whether the assertion call is an exception for the `expect` assertion function.

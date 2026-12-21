@@ -1,0 +1,51 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidVitestConditionalArguments.js
+---
+# Input
+```js
+import { expect, it, test } from "vitest";
+
+it.skipIf((expect(1).toBe(1), false))("assertion in the condition", () => {});
+
+test.runIf(true).each([expect(1).toBe(1)])("assertion in the table %s", () => {});
+
+```
+
+# Diagnostics
+```
+invalidVitestConditionalArguments.js:3:12 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    1 │ import { expect, it, test } from "vitest";
+    2 │ 
+  > 3 │ it.skipIf((expect(1).toBe(1), false))("assertion in the condition", () => {});
+      │            ^^^^^^
+    4 │ 
+    5 │ test.runIf(true).each([expect(1).toBe(1)])("assertion in the table %s", () => {});
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:5:24 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    3 │ it.skipIf((expect(1).toBe(1), false))("assertion in the condition", () => {});
+    4 │ 
+  > 5 │ test.runIf(true).each([expect(1).toBe(1)])("assertion in the table %s", () => {});
+      │                        ^^^^^^
+    6 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```

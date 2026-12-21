@@ -1185,9 +1185,7 @@ impl AnyJsExpression {
 
         match first {
             Some("test" | "it") => {
-                self.contains_a_test_pattern()
-                    || self.contains_a_test_each_pattern()
-                    || self.contains_a_test_condition_pattern()
+                self.contains_a_test_pattern() || self.contains_a_test_each_pattern()
             }
             Some("waitFor") => true,
             Some("Deno") => matches!(second, Some("test")),
@@ -2581,7 +2579,6 @@ mod test {
             let callee = call_expression.callee().unwrap();
             let inner = callee.as_js_call_expression().unwrap().callee().unwrap();
             assert!(inner.contains_a_test_condition_pattern(), "{src}");
-            assert!(inner.contains_it_call(), "{src}");
         }
     }
 
@@ -2597,7 +2594,6 @@ mod test {
             let callee = call_expression.callee().unwrap();
             let inner = callee.as_js_call_expression().unwrap().callee().unwrap();
             assert!(!inner.contains_a_test_condition_pattern(), "{src}");
-            assert!(!inner.contains_it_call(), "{src}");
         }
     }
 
