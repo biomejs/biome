@@ -8720,6 +8720,7 @@ mod scan_progress {
             force: true,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         }
     }
 

@@ -177,6 +177,7 @@ fn scanner_skips_dependency_folders_behind_symlinks() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -230,6 +231,7 @@ fn scanner_does_not_watch_dependency_folders_without_watching() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -598,6 +600,7 @@ fn scan(
             force,
             scan_kind,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 }
@@ -705,6 +708,7 @@ fn reopened_project_starts_from_the_kind_of_its_new_scan() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;

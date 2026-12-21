@@ -796,6 +796,7 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes_in_memory() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
