@@ -3,7 +3,9 @@ use crate::markdown::auxiliary::hard_line::FormatMdFormatHardLineOptions;
 use crate::markdown::auxiliary::inline_italic::FormatMdInlineItalicOptions;
 use crate::markdown::auxiliary::textual::FormatMdTextualOptions;
 use crate::prelude::*;
-use crate::shared::{TextContext, TextPrintMode, TrimMode};
+use crate::shared::{
+    TextContext, TextPrintMode, TrimMode, column_after, next_tab_stop, source_column,
+};
 use crate::words::{ProseItem, ProseItemList, WordGroup};
 use biome_formatter::Format;
 use biome_markdown_syntax::MdBullet;
@@ -197,7 +199,7 @@ use biome_markdown_syntax::{
     AnyMdInline, MarkdownLanguage, MdFencedCodeBlock, MdIndentCodeBlock, MdIndentToken,
     MdInlineItemList, MdTextual,
 };
-use biome_rowan::{AstNode, AstNodeListIterator};
+use biome_rowan::{AstNode, AstNodeListIterator, TextSize};
 use std::{
     iter::{FusedIterator, Peekable},
     ops::Range,
@@ -784,11 +786,22 @@ impl FormatMdInlineItemList {
     /// removed (the enclosing `align()` handles indentation). Spaces within
     /// lines are preserved verbatim. Trailing spaces before a newline are
     /// stripped.
+    ///
+    /// Each line loses its indentation up to the source column of the opening
+    /// fence, as in CommonMark. A tab advances to the next tab stop, so a tab
+    /// that only partly falls within that indentation is kept as spaces.
     fn fmt_fenced_code_block(
         &self,
         node: &MdInlineItemList,
         f: &mut MarkdownFormatter,
     ) -> FormatResult<()> {
+        let fence_column = node
+            .parent::<MdFencedCodeBlock>()
+            .and_then(|block| block.l_fence().ok())
+            .map_or(0, |fence| source_column(&fence));
+        // The source column of the current line, until its first text.
+        let mut line_column = None;
+
         for item in FencedCodeContentIterator::new(node.iter()) {
             match item {
                 FencedCodeContentItem::NewlineRun {
@@ -842,30 +855,65 @@ impl FormatMdInlineItemList {
                         }
                         write!(f, [hard_line_break()])?;
                     }
+                    line_column = Some(0);
                 }
                 FencedCodeContentItem::Text {
                     text: md_text,
                     next_is_newline_or_end,
                 } => {
-                    let token = md_text.value_token()?;
-                    if next_is_newline_or_end {
-                        let trimmed = token.text().trim_end();
-                        if trimmed.len() < token.text().len() {
-                            f.context()
-                                .comments()
-                                .mark_suppression_checked(md_text.syntax());
-                            write!(
-                                f,
-                                [format_replaced(
-                                    &token,
-                                    &text(trimmed, Some(token.text_trimmed_range().start()))
-                                )]
-                            )?;
-                        } else {
-                            write!(f, [md_text.format()])?;
+                    let value_token = md_text.value_token()?;
+                    let source = value_token.text();
+                    let mut start = 0;
+                    let mut tab_remainder = 0;
+                    if let Some(mut column) = line_column.take() {
+                        for byte in source.bytes() {
+                            if column >= fence_column {
+                                break;
+                            }
+                            match byte {
+                                b' ' => column += 1,
+                                b'\t' => {
+                                    column = next_tab_stop(column);
+                                    tab_remainder = column.saturating_sub(fence_column);
+                                }
+                                _ => break,
+                            }
+                            start += 1;
                         }
+                    }
+                    let end = if next_is_newline_or_end {
+                        source.trim_end().len().max(start)
                     } else {
+                        source.len()
+                    };
+
+                    if start == 0 && end == source.len() {
                         write!(f, [md_text.format()])?;
+                    } else {
+                        f.context()
+                            .comments()
+                            .mark_suppression_checked(md_text.syntax());
+                        let content = &source[start..end];
+                        let content_start =
+                            value_token.text_trimmed_range().start() + TextSize::from(start as u32);
+                        write!(
+                            f,
+                            [format_replaced(
+                                &value_token,
+                                &format_with(|f| {
+                                    if content.is_empty() {
+                                        return Ok(());
+                                    }
+                                    // A tab that only partly falls within the
+                                    // removed indentation keeps the columns
+                                    // past it as spaces.
+                                    for _ in 0..tab_remainder {
+                                        write!(f, [token(" ")])?;
+                                    }
+                                    write!(f, [text(content, Some(content_start))])
+                                })
+                            )]
+                        )?;
                     }
                 }
                 FencedCodeContentItem::Indent(indent) => {
@@ -873,9 +921,11 @@ impl FormatMdInlineItemList {
                         .comments()
                         .mark_suppression_checked(indent.syntax());
                     let char_token = indent.md_indent_char_token()?;
+                    line_column = line_column.map(|column| column_after(column, char_token.text()));
                     write!(f, [format_removed(&char_token)])?;
                 }
                 FencedCodeContentItem::Other(item) => {
+                    line_column = None;
                     write!(f, [item.format()])?;
                 }
             }

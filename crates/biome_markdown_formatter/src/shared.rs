@@ -147,8 +147,8 @@ pub(crate) fn format_removed_quote_boundary(
 ///
 /// The literal starts with the line break that ends the block's opening line.
 /// That line break isn't written, because the node that writes the opening
-/// line ends it. Each line loses up to `max_indent` leading spaces, and line
-/// breaks are written as literal line breaks.
+/// line ends it. Each line loses up to `max_indent` columns of leading spaces
+/// and tabs, and line breaks are written as literal line breaks.
 pub(crate) struct FormatLiteralLines<'a> {
     pub(crate) token: &'a MarkdownSyntaxToken,
     pub(crate) max_indent: usize,
@@ -180,17 +180,31 @@ impl Format<MarkdownFormatContext> for FormatLiteralLines<'_> {
 
         while line_start < bytes.len() {
             let mut content_start = line_start;
-            let max_content_start = line_start + self.max_indent;
-            while content_start < bytes.len()
-                && content_start < max_content_start
-                && bytes[content_start] == b' '
-            {
+            let mut column = 0;
+            let mut tab_remainder = 0;
+            while content_start < bytes.len() && column < self.max_indent {
+                match bytes[content_start] {
+                    b' ' => column += 1,
+                    b'\t' => {
+                        column = next_tab_stop(column);
+                        tab_remainder = column.saturating_sub(self.max_indent);
+                    }
+                    _ => break,
+                }
                 content_start += 1;
             }
 
             let mut line_end = content_start;
             while line_end < bytes.len() && !matches!(bytes[line_end], b'\r' | b'\n') {
                 line_end += 1;
+            }
+
+            // A tab that only partly falls within the removed indentation
+            // keeps the columns past it as spaces.
+            if content_start < line_end || line_end < bytes.len() {
+                for _ in 0..tab_remainder {
+                    write!(f, [token(" ")])?;
+                }
             }
 
             match bytes.get(line_end) {
@@ -222,6 +236,48 @@ impl Format<MarkdownFormatContext> for FormatLiteralLines<'_> {
 
         Ok(())
     }
+}
+
+/// Returns the column after a tab that starts at `column`. Tab stops are four
+/// columns apart (CommonMark §2.2).
+pub(crate) const fn next_tab_stop(column: usize) -> usize {
+    column + 4 - column % 4
+}
+
+/// Returns the source column at which `token` starts.
+pub(crate) fn source_column(token: &MarkdownSyntaxToken) -> usize {
+    // The tokens before `token` on its line, the first of which may end the
+    // previous line.
+    let mut tokens = Vec::new();
+    let mut previous = token.prev_token();
+    while let Some(token) = previous {
+        previous = if token.text().contains(['\n', '\r']) {
+            None
+        } else {
+            token.prev_token()
+        };
+        tokens.push(token);
+    }
+
+    tokens.iter().rev().fold(0, |column, token| {
+        let text = token.text();
+        let line = text
+            .rfind(['\n', '\r'])
+            .map_or(text, |index| &text[index + 1..]);
+        column_after(column, line)
+    })
+}
+
+/// Returns the column after `text`, which starts at `column` and has no line
+/// breaks.
+pub(crate) fn column_after(column: usize, text: &str) -> usize {
+    text.chars().fold(column, |column, char| {
+        if char == '\t' {
+            next_tab_stop(column)
+        } else {
+            column + 1
+        }
+    })
 }
 
 /// Returns whether the MDX block construct `node`, whose first token is

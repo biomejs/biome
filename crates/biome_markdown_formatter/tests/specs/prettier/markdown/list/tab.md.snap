@@ -46,15 +46,6 @@ info: markdown/list/tab.md
    - foo
    - foo
    - bar
-@@ -15,7 +14,7 @@
- - Text
- 
-   ```
--  foo
-+  	foo
-   ```
- 
- - Text
 ```
 
 # Output
@@ -76,7 +67,7 @@ info: markdown/list/tab.md
 - Text
 
   ```
-  	foo
+  foo
   ```
 
 - Text

@@ -1,0 +1,87 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/fenced_code_block_tab_indent.md
+---
+
+# Input
+
+```md
+  ```
+	x
+  ```
+
+- a
+
+	```
+	x
+	```
+
+* b
+
+	```
+	x
+	```
+
+1. c
+
+	```
+	x
+	```
+
+- tabs and spaces
+
+	```
+		x
+	  y
+  	z
+	```
+
+- partial tab
+
+   ```
+	x
+   ```
+
+```
+
+
+# Formatted
+
+```md
+```
+  x
+```
+
+- a
+
+  ```
+  x
+  ```
+
+* b
+
+  ```
+  x
+  ```
+
+1. c
+
+   ```
+   x
+   ```
+
+- tabs and spaces
+
+  ```
+  	x
+    y
+  z
+  ```
+
+- partial tab
+
+  ```
+   x
+  ```
+
+```
