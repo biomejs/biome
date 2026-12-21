@@ -184,6 +184,10 @@ fn migrate_token<L: Language>(
     )
 }
 
+fn is_js_comment_whitespace(c: char) -> bool {
+    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
+}
+
 fn migrate_comment(
     comment: &str,
     mappings: &RuleMappings,
@@ -192,24 +196,25 @@ fn migrate_comment(
     let body = comment
         .strip_prefix("//")
         .or_else(|| comment.strip_prefix("/*")?.strip_suffix("*/"))?
-        .trim_start();
+        .trim_start_matches(is_js_comment_whitespace);
     let rest = body.strip_prefix("eslint-disable-next-line")?;
-    if !rest.starts_with(char::is_whitespace) {
+    if !rest.starts_with(is_js_comment_whitespace) {
         return None;
     }
-    let rest = rest.trim_start();
+    let rest = rest.trim_start_matches(is_js_comment_whitespace);
     let (rules, reason) = rest
         .match_indices("--")
         .find_map(|(index, _)| {
             let before = &rest[..index];
             let after = rest[index..].trim_start_matches('-');
-            (before.ends_with(char::is_whitespace) && after.starts_with(char::is_whitespace))
-                .then_some((before, after))
+            (before.ends_with(is_js_comment_whitespace)
+                && after.starts_with(is_js_comment_whitespace))
+            .then_some((before, after))
         })
         .unwrap_or((rest, ""));
     let mut mapped = Vec::new();
     for rule in rules.split(',') {
-        let name = rule.trim();
+        let name = rule.trim_matches(is_js_comment_whitespace);
         let name = name
             .strip_prefix('"')
             .and_then(|name| name.strip_suffix('"'))
@@ -237,10 +242,10 @@ fn migrate_comment(
         .map(|key| format!("lint/{key}"))
         .collect::<Vec<_>>()
         .join(" ");
-    let reason = if reason.trim().is_empty() {
+    let reason = if reason.trim_matches(is_js_comment_whitespace).is_empty() {
         "migrated from ESLint"
     } else {
-        reason.trim()
+        reason.trim_matches(is_js_comment_whitespace)
     };
     Some(if comment.starts_with("//") {
         format!("// biome-ignore {categories}: {reason}")
@@ -301,6 +306,37 @@ mod tests {
                 Some("// biome-ignore lint/suspicious/noDebugger: why")
             );
         }
+    }
+
+    #[test]
+    fn migrate_comment_whitespace() {
+        assert_eq!(
+            migrate_comment(
+                "// eslint-disable-next-line\u{feff}no-debugger\u{feff}--\u{feff}why",
+                &MAPPINGS,
+                false
+            )
+            .as_deref(),
+            Some("// biome-ignore lint/suspicious/noDebugger: why")
+        );
+        assert!(
+            migrate_comment(
+                "// eslint-disable-next-line\u{85}no-debugger",
+                &MAPPINGS,
+                false
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn migrate_single_line_block_comment() {
+        let source = "/* eslint-disable-next-line no-debugger */\ndebugger;";
+        let parsed = parse(source, Default::default(), JsParserOptions::default());
+        assert_eq!(
+            migrate_js_suppressions(&parsed.tree(), false).as_deref(),
+            Some("/* biome-ignore lint/suspicious/noDebugger: migrated from ESLint */\ndebugger;")
+        );
     }
 
     #[test]

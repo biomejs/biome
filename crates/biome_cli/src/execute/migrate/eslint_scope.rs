@@ -117,6 +117,9 @@ fn legacy_builder(
 }
 
 fn add_legacy_pattern(builder: &mut GitignoreBuilder, pattern: &str) -> Option<()> {
+    if pattern.starts_with('#') {
+        return Some(());
+    }
     if pattern.contains(['{', '}', '\n', '\r']) {
         return None;
     }
@@ -393,6 +396,13 @@ mod tests {
             ..Default::default()
         });
         assert!(config_includes(&config, 0..0).is_none());
+    }
+
+    #[test]
+    fn gitignore_comments_can_contain_braces() {
+        let mut builder = GitignoreBuilder::new(".");
+        assert!(add_legacy_pattern(&mut builder, "# Ignore {generated} files").is_some());
+        assert!(add_legacy_pattern(&mut builder, "file{1,2}.js").is_none());
     }
 
     #[test]
