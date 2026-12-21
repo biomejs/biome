@@ -85,6 +85,16 @@ function registerSkipped(testCallback) {
 
 test.skip(name, globalCallback);
 
+let reassignedReason = "Not supported";
+reassignedReason = () => {};
+test.skip(name, reassignedReason);
+
+let mutableReason = "Not supported";
+const aliasOfMutable = mutableReason;
+test.skip(name, aliasOfMutable);
+
+test.skip(name, tag`not a plain string`);
+
 ```
 
 # Diagnostics
@@ -780,6 +790,7 @@ allowConditionalInvalid.js:80:6 lint/suspicious/noSkippedTests  FIXABLE  ━━�
   > 80 │ test.skip(name, globalCallback);
        │      ^^^^
     81 │ 
+    82 │ let reassignedReason = "Not supported";
   
   i Disabling tests is useful when debugging or creating placeholder while working.
   
@@ -792,6 +803,89 @@ allowConditionalInvalid.js:80:6 lint/suspicious/noSkippedTests  FIXABLE  ━━�
     80    │ - test.skip(name,·globalCallback);
        80 │ + test(name,·globalCallback);
     81 81 │   
+    82 82 │   let reassignedReason = "Not supported";
+  
+
+```
+
+```
+allowConditionalInvalid.js:84:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    82 │ let reassignedReason = "Not supported";
+    83 │ reassignedReason = () => {};
+  > 84 │ test.skip(name, reassignedReason);
+       │      ^^^^
+    85 │ 
+    86 │ let mutableReason = "Not supported";
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    82 82 │   let reassignedReason = "Not supported";
+    83 83 │   reassignedReason = () => {};
+    84    │ - test.skip(name,·reassignedReason);
+       84 │ + test(name,·reassignedReason);
+    85 85 │   
+    86 86 │   let mutableReason = "Not supported";
+  
+
+```
+
+```
+allowConditionalInvalid.js:88:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    86 │ let mutableReason = "Not supported";
+    87 │ const aliasOfMutable = mutableReason;
+  > 88 │ test.skip(name, aliasOfMutable);
+       │      ^^^^
+    89 │ 
+    90 │ test.skip(name, tag`not a plain string`);
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    86 86 │   let mutableReason = "Not supported";
+    87 87 │   const aliasOfMutable = mutableReason;
+    88    │ - test.skip(name,·aliasOfMutable);
+       88 │ + test(name,·aliasOfMutable);
+    89 89 │   
+    90 90 │   test.skip(name, tag`not a plain string`);
+  
+
+```
+
+```
+allowConditionalInvalid.js:90:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    88 │ test.skip(name, aliasOfMutable);
+    89 │ 
+  > 90 │ test.skip(name, tag`not a plain string`);
+       │      ^^^^
+    91 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    88 88 │   test.skip(name, aliasOfMutable);
+    89 89 │   
+    90    │ - test.skip(name,·tag`not·a·plain·string`);
+       90 │ + test(name,·tag`not·a·plain·string`);
+    91 91 │   
   
 
 ```

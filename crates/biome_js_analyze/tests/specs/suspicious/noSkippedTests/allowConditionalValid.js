@@ -59,3 +59,12 @@ const templateReason = `Not supported on ${platform}`;
 test("template reason in a variable", async () => {
     test.skip(isLinux, templateReason);
 });
+
+test("concatenated reason in a variable", () => {
+    const reason = "Not " + "supported";
+    test.skip(isLinux, reason);
+});
+
+test("concatenated reason with a value", () => {
+    test.skip(isLinux, "Not supported on " + platform);
+});

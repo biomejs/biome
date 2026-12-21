@@ -78,3 +78,13 @@ function registerSkipped(testCallback) {
 }
 
 test.skip(name, globalCallback);
+
+let reassignedReason = "Not supported";
+reassignedReason = () => {};
+test.skip(name, reassignedReason);
+
+let mutableReason = "Not supported";
+const aliasOfMutable = mutableReason;
+test.skip(name, aliasOfMutable);
+
+test.skip(name, tag`not a plain string`);

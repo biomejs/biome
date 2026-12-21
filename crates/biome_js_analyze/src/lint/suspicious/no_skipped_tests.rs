@@ -7,7 +7,7 @@ use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::binding_ext::AnyJsBindingDeclaration;
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, JsCallExpression, JsIfStatement, JsReferenceIdentifier,
+    AnyJsCallArgument, AnyJsExpression, JsBinaryOperator, JsCallExpression, JsIfStatement, JsReferenceIdentifier,
     JsSyntaxKind, JsSyntaxNode,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TextRange};
@@ -478,28 +478,43 @@ fn is_conditional_skip_overload(call_expr: &JsCallExpression, model: &SemanticMo
     let Ok(AnyJsCallArgument::AnyJsExpression(reason)) = second_arg else {
         return false;
     };
-    match reason.omit_parentheses() {
-        AnyJsExpression::AnyJsLiteralExpression(lit) => lit.as_js_string_literal_expression().is_some(),
-        AnyJsExpression::JsTemplateExpression(_) => true,
-        // A variable that is known to hold a string reason. Anything else, such as a
-        // callback alias, a parameter or an unresolved name, is treated as a test callback.
-        AnyJsExpression::JsIdentifierExpression(id) => id
-            .name()
-            .is_ok_and(|name| holds_known_string(&name, model, MAX_ALIAS_DEPTH)),
-        _ => false,
-    }
+    // A reason that is known to be a string. Anything else, such as a callback alias, a
+    // parameter or an unresolved name, is treated as a test callback.
+    is_string_valued(&reason, model, MAX_ALIAS_DEPTH)
 }
 
 /// How many `const a = b` aliases are followed when resolving a skip reason.
 const MAX_ALIAS_DEPTH: u8 = 8;
 
-/// Returns `true` only when `reference` is a variable initialised with a string or template
-/// literal, directly or through other variables. Unknown values are treated as callbacks so
-/// that named skipped tests keep being reported.
-fn holds_known_string(reference: &JsReferenceIdentifier, model: &SemanticModel, depth: u8) -> bool {
+/// Returns `true` only when `expression` can be shown to evaluate to a string: a string or
+/// untagged template literal, a `+` with a string on either side, or a `const` variable that
+/// holds one of these. Unknown values are treated as callbacks so that named skipped tests keep
+/// being reported.
+fn is_string_valued(expression: &AnyJsExpression, model: &SemanticModel, depth: u8) -> bool {
     if depth == 0 {
         return false;
     }
+    match expression.clone().omit_parentheses() {
+        AnyJsExpression::AnyJsLiteralExpression(lit) => lit.as_js_string_literal_expression().is_some(),
+        AnyJsExpression::JsTemplateExpression(template) => template.tag().is_none(),
+        AnyJsExpression::JsBinaryExpression(binary) => {
+            binary
+                .operator()
+                .is_ok_and(|operator| operator == JsBinaryOperator::Plus)
+                && [binary.left(), binary.right()].into_iter().any(|operand| {
+                    operand.is_ok_and(|operand| is_string_valued(&operand, model, depth - 1))
+                })
+        }
+        AnyJsExpression::JsIdentifierExpression(id) => id
+            .name()
+            .is_ok_and(|name| holds_known_string(&name, model, depth - 1)),
+        _ => false,
+    }
+}
+
+/// Returns `true` when `reference` is a `const` variable whose initialiser is string-valued.
+/// A `let` or `var` binding may be reassigned to a callback, so it isn't trusted.
+fn holds_known_string(reference: &JsReferenceIdentifier, model: &SemanticModel, depth: u8) -> bool {
     let Some(binding) = model.binding(reference) else {
         return false;
     };
@@ -508,20 +523,16 @@ fn holds_known_string(reference: &JsReferenceIdentifier, model: &SemanticModel, 
     else {
         return false;
     };
-    let Some(value) = declarator
+    if !declarator
+        .declaration()
+        .is_some_and(|declaration| declaration.is_const())
+    {
+        return false;
+    }
+    declarator
         .initializer()
         .and_then(|initializer| initializer.expression().ok())
-    else {
-        return false;
-    };
-    match value.omit_parentheses() {
-        AnyJsExpression::AnyJsLiteralExpression(lit) => lit.as_js_string_literal_expression().is_some(),
-        AnyJsExpression::JsTemplateExpression(_) => true,
-        AnyJsExpression::JsIdentifierExpression(id) => id
-            .name()
-            .is_ok_and(|name| holds_known_string(&name, model, depth - 1)),
-        _ => false,
-    }
+        .is_some_and(|value| is_string_valued(&value, model, depth))
 }
 
 fn has_string_first_arg(call_expr: &JsCallExpression) -> bool {
