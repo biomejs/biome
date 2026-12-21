@@ -34,6 +34,7 @@ mod eslint_eslint;
 mod eslint_jest;
 mod eslint_jsxa11y;
 mod eslint_react;
+mod eslint_scope;
 mod eslint_suppressions;
 mod eslint_svelte;
 mod eslint_to_biome;
@@ -125,7 +126,7 @@ struct MigrateFile<'a> {
     pub(crate) write: bool,
     pub(crate) configuration_file_path: &'a BiomePath,
     pub(crate) sub_command: Option<&'a MigrateSubCommand>,
-    source_includes: Option<&'a mut Option<eslint_suppressions::SourceIncludes>>,
+    source_includes: Option<&'a mut Option<eslint_scope::SourceIncludes>>,
 }
 
 #[derive(Debug, Default)]
@@ -336,7 +337,7 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                 && source_scope_supported
                 && let Some(source_includes) = source_includes
             {
-                *source_includes = eslint_suppressions::source_includes(
+                *source_includes = eslint_scope::source_includes(
                     fs,
                     &eslint_config,
                     package_ignore_range,

@@ -4,6 +4,9 @@ mod analyzers;
 mod macros;
 mod registry;
 mod services;
+mod source;
+
+pub use source::migrate_js_suppressions;
 
 use crate::registry::visit_migration_registry;
 use crate::services::IsRoot;
@@ -11,14 +14,15 @@ pub use biome_analyze::ControlFlow;
 use biome_analyze::{
     AnalysisFilter, Analyzer, AnalyzerContext, AnalyzerOptions, AnalyzerSignal,
     AnalyzerSuppression, ApplySuppression, InspectMatcher, LanguageRoot, MatchQueryParams,
-    MetadataRegistry, RuleAction, RuleRegistry, Suppression, SuppressionAction,
+    MetadataRegistry, RuleAction, RuleRegistry, RuleRegistryBuilder, ServiceBag, Suppression,
+    SuppressionAction,
 };
 use biome_diagnostics::Error;
 use biome_json_syntax::JsonLanguage;
-use biome_rowan::{BatchMutation, SyntaxToken, TextRange};
+use biome_rowan::{BatchMutation, Language, SyntaxToken, TextRange};
 use camino::Utf8Path;
 use std::convert::Infallible;
-use std::ops::Deref;
+use std::marker::PhantomData;
 use std::sync::LazyLock;
 
 /// Return the static [MetadataRegistry] for the JS analyzer rules
@@ -40,7 +44,7 @@ pub fn analyze_with_inspect_matcher<'a, V, F, B>(
     configuration_file_path: &'a Utf8Path,
     is_root: bool,
     inspect_matcher: V,
-    mut emit_signal: F,
+    emit_signal: F,
 ) -> (Option<B>, Vec<Error>)
 where
     V: FnMut(&MatchQueryParams<JsonLanguage>) + 'a,
@@ -51,17 +55,42 @@ where
     let mut registry = RuleRegistry::builder(&filter, root);
     visit_migration_registry(&mut registry);
 
-    let (migration_registry, mut services, diagnostics, visitors) = registry.build();
+    run_migration(
+        root,
+        filter.range,
+        &options,
+        &METADATA,
+        registry,
+        |services| services.insert_service(IsRoot(is_root)),
+        inspect_matcher,
+        emit_signal,
+    )
+}
 
-    // Bail if we can't parse a rule option
+#[expect(clippy::too_many_arguments)]
+fn run_migration<'a, L: Language + Default + 'static, V, F, B>(
+    root: &LanguageRoot<L>,
+    range: Option<TextRange>,
+    options: &AnalyzerOptions,
+    metadata: &MetadataRegistry,
+    registry: RuleRegistryBuilder<L>,
+    configure_services: impl FnOnce(&mut ServiceBag),
+    inspect_matcher: V,
+    mut emit_signal: F,
+) -> (Option<B>, Vec<Error>)
+where
+    V: FnMut(&MatchQueryParams<L>) + 'a,
+    F: FnMut(&dyn AnalyzerSignal<L>) -> ControlFlow<B> + 'a,
+    B: 'a,
+{
+    let (registry, mut services, diagnostics, visitors) = registry.build();
     if !diagnostics.is_empty() {
         return (None, diagnostics);
     }
+    configure_services(&mut services);
 
-    services.insert_service(IsRoot(is_root));
-
-    struct TestAction;
-    impl Suppression for TestAction {
+    struct NoSuppression<L>(PhantomData<L>);
+    impl<L> Suppression for NoSuppression<L> {
         type Diagnostic = Infallible;
 
         fn parse_comment<'a>(
@@ -73,14 +102,23 @@ where
         }
     }
 
-    impl SuppressionAction for TestAction {
-        type Language = JsonLanguage;
+    impl<L: Language> SuppressionAction for NoSuppression<L> {
+        type Language = L;
 
         fn find_token_for_inline_suppression(
             &self,
             _: SyntaxToken<Self::Language>,
         ) -> Option<ApplySuppression<Self::Language>> {
             None
+        }
+
+        fn apply_top_level_suppression(
+            &self,
+            _: &mut BatchMutation<Self::Language>,
+            _: SyntaxToken<Self::Language>,
+            _: &str,
+        ) {
+            unreachable!()
         }
 
         fn apply_inline_suppression(
@@ -91,7 +129,7 @@ where
             _: &str,
             _: &TextRange,
         ) {
-            unreachable!("")
+            unreachable!()
         }
 
         fn suppression_top_level_comment(&self, _suppression_text: &str) -> String {
@@ -99,10 +137,10 @@ where
         }
     }
     let mut analyzer = Analyzer::new(
-        METADATA.deref(),
-        InspectMatcher::new(migration_registry, inspect_matcher),
-        Box::new(TestAction),
-        Box::new(TestAction),
+        metadata,
+        InspectMatcher::new(registry, inspect_matcher),
+        Box::new(NoSuppression::<L>(PhantomData)),
+        Box::new(NoSuppression::<L>(PhantomData)),
         &mut emit_signal,
     );
 
@@ -113,9 +151,9 @@ where
     (
         analyzer.run(AnalyzerContext {
             root: root.clone(),
-            range: filter.range,
+            range,
             services,
-            options: &options,
+            options,
         }),
         diagnostics,
     )

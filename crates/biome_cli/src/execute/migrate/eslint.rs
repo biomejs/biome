@@ -27,11 +27,14 @@ use super::node;
 /// ESLint flat configuration filenames.
 ///
 /// See https://eslint.org/docs/latest/use/configure/configuration-files-new
-const FLAT_CONFIG_FILES: [&str; 3] = [
+const FLAT_CONFIG_FILES: [&str; 6] = [
     // Prefixed with `./` to ensure that it is loadable via Node.js's `import()`
     "./eslint.config.js",
     "./eslint.config.mjs",
     "./eslint.config.cjs",
+    "./eslint.config.ts",
+    "./eslint.config.mts",
+    "./eslint.config.cts",
 ];
 
 /// List of ESLint **legacy** configuration filenames.
@@ -139,7 +142,6 @@ pub(super) fn has_nested_config(fs: &dyn FileSystem, directory: &Utf8Path) -> bo
     FLAT_CONFIG_FILES
         .iter()
         .chain(&LEGACY_CONFIG_FILES)
-        .chain(&["eslint.config.ts", "eslint.config.mts", "eslint.config.cts"])
         .any(|name| fs.path_exists(&directory.join(name)))
         || read_package_json(fs, directory)
             .is_none_or(|package| package.get("eslintConfig").is_some())
@@ -209,6 +211,10 @@ fn flat_source_scope_is_supported(content: &str) -> bool {
                 };
                 !config.contains_key("basePath")
                     && !config.contains_key("extends")
+                    && !config
+                        .get("linterOptions")
+                        .and_then(|options| options.get("noInlineConfig"))
+                        .is_some_and(|value| value.as_bool() == Some(true))
                     && config.get("files").is_none_or(|files| {
                         files.as_array().is_some_and(|files| {
                             files.iter().all(|file| {
@@ -511,6 +517,7 @@ mod tests {
             r#"[{"files":[["**/*.ts","!file{1..3}.ts"]]}]"#,
             r#"[{"basePath":"src","files":["**/*.ts"]}]"#,
             r#"[{"extends":[{}]}]"#,
+            r#"[{"linterOptions":{"noInlineConfig":true}}]"#,
         ] {
             assert!(!flat_source_scope_is_supported(unsupported));
         }

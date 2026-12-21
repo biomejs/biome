@@ -145,7 +145,7 @@ fn migrate_eslint_suppressions_unsupported_ignore() {
     );
     fs.insert(
         Utf8Path::new(".eslintignore").into(),
-        b"dist/file[0-9].js\n",
+        b"dist/file{0,1}.js\n",
     );
     fs.insert(
         Utf8Path::new("dist/file0.js").into(),

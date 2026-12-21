@@ -102,6 +102,7 @@ pub(crate) struct EslintPackageJson {
 #[derive(Debug, Default, Deserializable)]
 #[deserializable(unknown_fields = "allow")]
 pub(crate) struct LegacyConfigData {
+    pub(crate) no_inline_config: bool,
     pub(crate) extends: ShorthandVec<String>,
     pub(crate) globals: Globals,
     /// The glob patterns that ignore to lint.
@@ -112,6 +113,7 @@ pub(crate) struct LegacyConfigData {
 }
 impl Merge for LegacyConfigData {
     fn merge_with(&mut self, mut other: Self) {
+        self.no_inline_config |= other.no_inline_config;
         self.extends.merge_with(other.extends);
         self.globals.merge_with(other.globals);
         self.ignore_patterns.merge_with(other.ignore_patterns);
@@ -121,16 +123,27 @@ impl Merge for LegacyConfigData {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct IgnorePattern(pub(crate) Box<str>);
+pub(crate) struct IgnorePattern {
+    converted: Box<str>,
+    pub(crate) original: Box<str>,
+}
+impl IgnorePattern {
+    pub(crate) fn new(pattern: &str) -> Self {
+        Self {
+            converted: ignorefile::convert_pattern(pattern).into_boxed_str(),
+            original: pattern.into(),
+        }
+    }
+}
 impl Deref for IgnorePattern {
     type Target = Box<str>;
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.converted
     }
 }
 impl AsRef<str> for IgnorePattern {
     fn as_ref(&self) -> &str {
-        self.0.as_ref()
+        self.converted.as_ref()
     }
 }
 impl biome_deserialize::Deserializable for IgnorePattern {
@@ -140,7 +153,7 @@ impl biome_deserialize::Deserializable for IgnorePattern {
         name: &str,
     ) -> Option<Self> {
         let s = biome_deserialize::Text::deserialize(ctx, value, name)?;
-        Some(Self(ignorefile::convert_pattern(s.text()).into_boxed_str()))
+        Some(Self::new(s.text()))
     }
 }
 
@@ -212,6 +225,7 @@ pub(crate) enum GlobalConfQualifier {
 #[derive(Debug, Default, Deserializable)]
 #[deserializable(unknown_fields = "allow")]
 pub(crate) struct OverrideConfigData {
+    pub(crate) no_inline_config: bool,
     pub(crate) extends: ShorthandVec<Box<str>>,
     pub(crate) globals: Globals,
     /// The glob patterns for excluded files.

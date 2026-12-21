@@ -14,7 +14,7 @@ biome migrate eslint --include-suppressions --write
 {
   "linter": {
     "rules": { "preset": "none", "suspicious": { "noDebugger": "error" } },
-    "includes": ["**"]
+    "includes": ["**", "!dist/file{0,1}.js"]
   }
 }
 ```
@@ -22,7 +22,7 @@ biome migrate eslint --include-suppressions --write
 ## `.eslintignore`
 
 ```eslintignore
-dist/file[0-9].js
+dist/file{0,1}.js
 
 ```
 
