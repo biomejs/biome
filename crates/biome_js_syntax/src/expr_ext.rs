@@ -1110,6 +1110,51 @@ impl AnyJsExpression {
         }
     }
 
+    /// Checks if this expression is one of Vitest's conditional test functions,
+    /// such as `test.skipIf` or `it.concurrent.runIf`.
+    ///
+    /// It must be a static member `.skipIf` or `.runIf` on a valid test pattern
+    /// (see [`contains_a_test_pattern`]). The result of calling it with the
+    /// condition is then called with the test name and callback.
+    ///
+    /// ## Examples
+    ///
+    /// ```javascript
+    /// it.skipIf // returns true
+    /// test.only.runIf // returns true
+    /// describe.skipIf // returns false
+    /// test.describe.skipIf // returns false
+    /// foo.skipIf // returns false
+    /// ```
+    ///
+    /// [`contains_a_test_pattern`]: crate::AnyJsExpression::contains_a_test_pattern
+    pub fn contains_a_test_condition_pattern(&self) -> bool {
+        let Self::JsStaticMemberExpression(member_expression) = self else {
+            return false;
+        };
+
+        let Ok(object) = member_expression.object() else {
+            return false;
+        };
+        if !object.contains_a_test_pattern() {
+            return false;
+        }
+        // `test.describe.skipIf` would declare a suite, not a test.
+        if callee_names(object).is_some_and(|names| {
+            names
+                .iter()
+                .any(|name| matches!(name.text(), "describe" | "suite"))
+        }) {
+            return false;
+        }
+
+        member_expression
+            .member()
+            .ok()
+            .and_then(|member| member.as_js_name()?.value_token().ok())
+            .is_some_and(|token| matches!(token.text_trimmed(), "skipIf" | "runIf"))
+    }
+
     /// Checks whether the current function call is:
     /// - `describe` or `suite`
     pub fn contains_describe_call(&self) -> bool {
@@ -1140,7 +1185,9 @@ impl AnyJsExpression {
 
         match first {
             Some("test" | "it") => {
-                self.contains_a_test_pattern() || self.contains_a_test_each_pattern()
+                self.contains_a_test_pattern()
+                    || self.contains_a_test_each_pattern()
+                    || self.contains_a_test_condition_pattern()
             }
             Some("waitFor") => true,
             Some("Deno") => matches!(second, Some("test")),
@@ -2520,6 +2567,38 @@ mod test {
     fn matches_static_member_expression_deep() {
         let call_expression = extract_call_expression("test.describe.parallel.only();");
         assert!(call_expression.callee().unwrap().contains_a_test_pattern());
+    }
+
+    #[test]
+    fn matches_test_condition_pattern() {
+        for src in [
+            "it.skipIf(condition)('test', () => {});",
+            "test.runIf(condition)('test', () => {});",
+            "test.only.skipIf(condition)('test', () => {});",
+            "it.concurrent.runIf(condition)('test', () => {});",
+        ] {
+            let call_expression = extract_call_expression(src);
+            let callee = call_expression.callee().unwrap();
+            let inner = callee.as_js_call_expression().unwrap().callee().unwrap();
+            assert!(inner.contains_a_test_condition_pattern(), "{src}");
+            assert!(inner.contains_it_call(), "{src}");
+        }
+    }
+
+    #[test]
+    fn doesnt_match_test_condition_pattern() {
+        for src in [
+            "describe.skipIf(condition)('suite', () => {});",
+            "test.describe.runIf(condition)('suite', () => {});",
+            "foo.skipIf(condition)('test', () => {});",
+            "it.skipUnless(condition)('test', () => {});",
+        ] {
+            let call_expression = extract_call_expression(src);
+            let callee = call_expression.callee().unwrap();
+            let inner = callee.as_js_call_expression().unwrap().callee().unwrap();
+            assert!(!inner.contains_a_test_condition_pattern(), "{src}");
+            assert!(!inner.contains_it_call(), "{src}");
+        }
     }
 
     #[test]

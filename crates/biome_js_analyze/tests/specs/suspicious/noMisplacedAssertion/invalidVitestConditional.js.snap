@@ -1,0 +1,56 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidVitestConditional.js
+---
+# Input
+```js
+import { describe, expect } from "vitest";
+
+const isCI = Boolean(process.env.CI);
+
+describe.skipIf(isCI)("suite", () => {
+	expect(1).toBe(1);
+});
+
+describe.runIf(isCI)("suite", () => {
+	expect(1).toBe(1);
+});
+
+```
+
+# Diagnostics
+```
+invalidVitestConditional.js:6:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    5 │ describe.skipIf(isCI)("suite", () => {
+  > 6 │ 	expect(1).toBe(1);
+      │ 	^^^^^^
+    7 │ });
+    8 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditional.js:10:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+     9 │ describe.runIf(isCI)("suite", () => {
+  > 10 │ 	expect(1).toBe(1);
+       │ 	^^^^^^
+    11 │ });
+    12 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
