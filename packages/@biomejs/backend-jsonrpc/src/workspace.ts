@@ -3197,6 +3197,11 @@ export interface Nursery {
 	 */
 	noFloatingPromises?: NoFloatingPromisesConfiguration;
 	/**
+	 * Require permissions for a GitHub Actions workflow to be set per job.
+	 * See https://biomejs.dev/linter/rules/no-github-actions-workflow-top-level-permissions
+	 */
+	noGithubActionsWorkflowTopLevelPermissions?: NoGithubActionsWorkflowTopLevelPermissionsConfiguration;
+	/**
 	 * Disallow wildcard permissions in a GitHub Actions workflow.
 	 * See https://biomejs.dev/linter/rules/no-github-actions-workflow-wildcard-permissions
 	 */
@@ -7039,6 +7044,9 @@ export type NoExtendNativeConfiguration =
 	RulePlainConfiguration | RuleWithNoExtendNativeOptions;
 export type NoFloatingPromisesConfiguration =
 	RulePlainConfiguration | RuleWithNoFloatingPromisesOptions;
+export type NoGithubActionsWorkflowTopLevelPermissionsConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoGithubActionsWorkflowTopLevelPermissionsOptions;
 export type NoGithubActionsWorkflowWildcardPermissionsConfiguration =
 	| RulePlainConfiguration
 	| RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions;
@@ -9826,6 +9834,10 @@ export interface RuleWithNoFloatingPromisesOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoFloatingPromisesOptions;
+}
+export interface RuleWithNoGithubActionsWorkflowTopLevelPermissionsOptions {
+	level: RulePlainConfiguration;
+	options?: NoGithubActionsWorkflowTopLevelPermissionsOptions;
 }
 export interface RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions {
 	level: RulePlainConfiguration;
@@ -13932,6 +13944,7 @@ export interface NoExtendNativeOptions {
 	ignore?: string[];
 }
 export type NoFloatingPromisesOptions = {};
+export type NoGithubActionsWorkflowTopLevelPermissionsOptions = {};
 export type NoGithubActionsWorkflowWildcardPermissionsOptions = {};
 export type NoImmediateMutationOptions = {};
 export type NoImpliedEvalOptions = {};
@@ -16508,6 +16521,7 @@ export type Category =
 	| "lint/nursery/noExpectToHaveBeenCalledOnce"
 	| "lint/nursery/noExtendNative"
 	| "lint/nursery/noFloatingPromises"
+	| "lint/nursery/noGithubActionsWorkflowTopLevelPermissions"
 	| "lint/nursery/noGithubActionsWorkflowWildcardPermissions"
 	| "lint/nursery/noImmediateMutation"
 	| "lint/nursery/noImplicitCoercion"

@@ -252,6 +252,7 @@ pub enum RuleName {
     NoForEach,
     NoForIn,
     NoFunctionAssign,
+    NoGithubActionsWorkflowTopLevelPermissions,
     NoGithubActionsWorkflowWildcardPermissions,
     NoGlobalAssign,
     NoGlobalDirnameFilename,
@@ -1155,6 +1156,9 @@ impl RuleName {
             Self::NoForEach => "noForEach",
             Self::NoForIn => "noForIn",
             Self::NoFunctionAssign => "noFunctionAssign",
+            Self::NoGithubActionsWorkflowTopLevelPermissions => {
+                "noGithubActionsWorkflowTopLevelPermissions"
+            }
             Self::NoGithubActionsWorkflowWildcardPermissions => {
                 "noGithubActionsWorkflowWildcardPermissions"
             }
@@ -2072,6 +2076,7 @@ impl RuleName {
             Self::NoForEach => RuleGroup::Complexity,
             Self::NoForIn => RuleGroup::Suspicious,
             Self::NoFunctionAssign => RuleGroup::Suspicious,
+            Self::NoGithubActionsWorkflowTopLevelPermissions => RuleGroup::Nursery,
             Self::NoGithubActionsWorkflowWildcardPermissions => RuleGroup::Nursery,
             Self::NoGlobalAssign => RuleGroup::Suspicious,
             Self::NoGlobalDirnameFilename => RuleGroup::Correctness,
@@ -2980,6 +2985,9 @@ impl std::str::FromStr for RuleName {
             "noForEach" => Ok(Self::NoForEach),
             "noForIn" => Ok(Self::NoForIn),
             "noFunctionAssign" => Ok(Self::NoFunctionAssign),
+            "noGithubActionsWorkflowTopLevelPermissions" => {
+                Ok(Self::NoGithubActionsWorkflowTopLevelPermissions)
+            }
             "noGithubActionsWorkflowWildcardPermissions" => {
                 Ok(Self::NoGithubActionsWorkflowWildcardPermissions)
             }
