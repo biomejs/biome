@@ -31,7 +31,7 @@
   "author": "Biome Developers and Contributors",
   "bugs": "https://github.com/biomejs/biome/issues",
   "devDependencies": {
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "peerDependencies": {
     "@biomejs/biome": "*"
