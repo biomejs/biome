@@ -5,7 +5,7 @@ use super::{
 };
 use crate::Watcher;
 use crate::configuration::{LoadedConfiguration, ProjectScanComputer, read_config};
-use crate::db::{DbReadGuard, DbState, ViewId, WorkspaceDb};
+use crate::db::{DbReadGuard, DbState, GitIgnoreCommit, GitIgnoreUpdate, ViewId, WorkspaceDb};
 use crate::diagnostics::{
     FileTooLarge, NoIgnoreFileFound, TailwindStylesheetIgnored, TailwindStylesheetNotFound,
     TailwindStylesheetOutsideProject, VcsDiagnostic,
@@ -30,19 +30,19 @@ use crate::module_graph::resolve_html_module;
 use crate::module_graph::resolve_js_module;
 #[cfg(feature = "module_graph")]
 use crate::module_graph::{ModuleDb, ModuleInfoKind, module_dependencies};
-use crate::projects::{GetFileFeaturesParams, ProjectDb, ProjectKey};
-use crate::scanner::ignore::{
-    IgnoreSettings, ProjectGitIgnores, read_project_git_ignores, resolve_git_info_exclude_path,
-    vcs_ignore_ancestor_directories,
+use crate::projects::{GetFileFeaturesParams, IgnoreSettings, ProjectDb, ProjectKey};
+use crate::scanner::ignore::git::{
+    ProjectGitIgnores, read_project_git_ignores, resolve_git_info_exclude_path,
 };
+use crate::scanner::ignore::vcs_ignore_ancestor_directories;
 use crate::scanner::{
     IndexRequestKind, IndexTrigger, ProjectScan, ScanOptions, ScanProgress, ScanWait, Scanner,
     ScannerWatcherBridge, WatcherInstruction, WorkspaceScannerBridge,
 };
 use crate::settings::{
-    EditorFeature, EditorFeatures, GitIgnoreMatcher, ModuleGraphResolutionKind,
-    SettingsEditorState, SettingsHandle, SettingsQuery, SettingsSelectionKey, SettingsWithEditor,
-    VcsIgnoredPatterns, settings_without_overrides,
+    EditorFeature, EditorFeatures, ModuleGraphResolutionKind, SettingsEditorState, SettingsHandle,
+    SettingsQuery, SettingsSelectionKey, SettingsWithEditor, VcsIgnoredPatterns,
+    settings_without_overrides,
 };
 use crate::utils::growth_guard::GrowthGuard;
 use crate::workspace::{
@@ -2873,13 +2873,14 @@ impl WorkspaceServerWithDb<'_> {
         } = read_project_git_ignores(self.fs.as_ref(), &vcs_root, project_path.as_deref())?;
         #[cfg(test)]
         self.scanner_test_state.enter_vcs_ignore_publish();
-        self.store_git_ignores(
-            project_key,
-            vcs_root.clone(),
-            Some(root),
-            vcs_root.to_path_buf(),
+        let update = GitIgnoreUpdate {
+            expected_vcs_root: vcs_root.clone(),
+            root: Some(root),
+            scope: vcs_root,
             nested,
-        )
+        };
+        self.db_state.store_git_ignores(project_key, update, None)?;
+        Ok(())
     }
 
     pub(crate) fn find_project_for_path(&self, path: &Utf8Path) -> Option<ProjectKey> {
@@ -3182,8 +3183,8 @@ impl WorkspaceServerWithDb<'_> {
             .prepare_project_ignore_files(self, params.project_key, &scan_options)
     }
 
-    /// Runs the setup phase of a project scan: reads the configuration files,
-    /// manifests and ignore files of the project.
+    /// Reads project configuration files and manifests using the ignore rules
+    /// loaded during scan preparation.
     fn set_up_project_scan(
         &self,
         ScanProjectParams {
@@ -5319,32 +5320,27 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
         &self,
         project_key: ProjectKey,
     ) -> Result<IgnoreSettings, WorkspaceError> {
-        let db = self.db_state.fork();
-        let project = db
-            .get_project(&project_key)
-            .ok_or_else(WorkspaceError::no_project)?;
-        Ok(IgnoreSettings {
-            project_path: project.path(&*db).clone(),
-            root: project.root_settings(&*db).clone_arc(),
-            nested: project.nested_settings(&*db).clone(),
+        retry_on_pending_write(|| {
+            let db = self.db_state.fork();
+            let project = db
+                .get_project(&project_key)
+                .ok_or_else(WorkspaceError::no_project)?;
+            Ok(IgnoreSettings {
+                project_path: project.path(&*db).clone(),
+                root_settings: project.root_settings(&*db),
+                nested_settings: project.nested_settings(&*db).clone(),
+            })
         })
     }
 
     fn store_git_ignores(
         &self,
         project_key: ProjectKey,
-        expected_vcs_root: BiomePath,
-        root_git_ignore: Option<GitIgnoreMatcher>,
-        scope: Utf8PathBuf,
-        nested_git_ignores: Vec<GitIgnoreMatcher>,
-    ) -> Result<(), WorkspaceError> {
-        self.db_state.store_git_ignores(
-            project_key,
-            expected_vcs_root,
-            root_git_ignore,
-            scope,
-            nested_git_ignores,
-        )
+        update: GitIgnoreUpdate,
+        selection: &IgnoreSettings,
+    ) -> Result<GitIgnoreCommit, WorkspaceError> {
+        self.db_state
+            .store_git_ignores(project_key, update, Some(selection))
     }
 
     fn notify(&self, notification: ServiceNotification) {
@@ -5520,18 +5516,11 @@ impl WorkspaceScannerBridge for LocalWorkspace {
     fn store_git_ignores(
         &self,
         project_key: ProjectKey,
-        expected_vcs_root: BiomePath,
-        root_git_ignore: Option<GitIgnoreMatcher>,
-        scope: Utf8PathBuf,
-        nested_git_ignores: Vec<GitIgnoreMatcher>,
-    ) -> Result<(), WorkspaceError> {
-        self.as_workspace().store_git_ignores(
-            project_key,
-            expected_vcs_root,
-            root_git_ignore,
-            scope,
-            nested_git_ignores,
-        )
+        update: GitIgnoreUpdate,
+        selection: &IgnoreSettings,
+    ) -> Result<GitIgnoreCommit, WorkspaceError> {
+        self.as_workspace()
+            .store_git_ignores(project_key, update, selection)
     }
 
     #[inline]

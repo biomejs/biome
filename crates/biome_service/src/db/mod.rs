@@ -8,8 +8,8 @@ pub(crate) use state::DbReadGuard;
 pub use state::DbState;
 
 use crate::WorkspaceError;
-use crate::projects::{NestedPath, ProjectDb, ProjectInput, ProjectKey};
-use crate::settings::{GitIgnoreMatcher, Settings, SettingsIdentity};
+use crate::projects::{IgnoreSettings, NestedPath, ProjectDb, ProjectInput, ProjectKey};
+use crate::settings::{GitIgnoreMatcher, Settings, SettingsIdentity, VcsIgnoredPatterns};
 pub(crate) use crate::workspace::views::ViewId;
 use crate::workspace::views::{ClientId, Views, new_views_map};
 use biome_configuration::Configuration;
@@ -35,7 +35,6 @@ use camino::{Utf8Path, Utf8PathBuf};
 use papaya::{Compute, HashMap, Operation};
 use parking_lot::Mutex;
 use salsa::{Setter, Storage};
-use std::convert::Infallible;
 use std::hash::RandomState;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -172,6 +171,50 @@ pub(crate) enum ProjectUpdateMode {
     ///
     /// Use this only for the Owned-mode database inside `OwnedDb::with_setter`.
     Setters,
+}
+
+/// Compiled rules for one scope, tied to the VCS root they were read from.
+pub(crate) struct GitIgnoreUpdate {
+    pub(crate) expected_vcs_root: BiomePath,
+    pub(crate) root: Option<GitIgnoreMatcher>,
+    pub(crate) scope: BiomePath,
+    pub(crate) nested: Vec<GitIgnoreMatcher>,
+}
+
+/// Tells the scanner which settings to use for the next scope.
+pub(crate) enum GitIgnoreCommit {
+    /// Continue with the root settings at publication, even if they didn't change.
+    Stored(SettingsIdentity),
+    /// Keep the scan's snapshot. The session queues any changes until commit
+    /// and skips the write entirely when the scope has no rules to replace.
+    Deferred,
+    /// Discard this walk and rediscover the scope with fresh settings.
+    Retry(BiomePath),
+}
+
+impl GitIgnoreUpdate {
+    /// Applies the rules to the live settings, returning `None` if the update is stale or changes nothing.
+    fn apply(&self, mut settings: SettingsIdentity) -> Option<SettingsIdentity> {
+        let matches = settings.as_ref().vcs_settings.ignore_matches.as_ref()?;
+        if matches.root_path() != &self.expected_vcs_root {
+            return None;
+        }
+        if self.root.is_none() && self.nested.is_empty() && !matches.has_git_matches_in(&self.scope)
+        {
+            return None;
+        }
+
+        self.replace_matches(settings.make_mut().vcs_settings.ignore_matches.as_mut()?);
+        Some(settings)
+    }
+
+    /// Applies the same scope replacement to published and inherited rules.
+    pub(crate) fn replace_matches(&self, matches: &mut VcsIgnoredPatterns) {
+        if let Some(root) = &self.root {
+            matches.replace_root_git_match(root.clone());
+        }
+        matches.replace_git_matches(&self.scope, &self.nested);
+    }
 }
 
 /// The views of the content of a file. See [views](crate::workspace::views).
@@ -1202,45 +1245,31 @@ impl WorkspaceDb {
 
     // #region Project operations
 
-    /// Replaces a project only while the project map still contains the input
-    /// from which the replacement was derived.
+    /// Recomputes the replacement if another writer changes the project.
+    ///
+    /// The callback can return `None` to keep the current input. This method
+    /// returns `None` only when the project is missing.
     fn replace_project_with(
         &self,
         project_key: ProjectKey,
-        mut replace: impl FnMut(&Self, ProjectInput) -> ProjectInput,
+        mut replace: impl FnMut(&Self, ProjectInput) -> Option<ProjectInput>,
     ) -> Option<ProjectInput> {
-        match self.try_replace_project_with(project_key, |db, project| {
-            Ok::<_, Infallible>(replace(db, project))
-        }) {
-            Ok(project) => project,
-            Err(error) => match error {},
-        }
-    }
-
-    /// Replaces a project only while the project map still contains the input
-    /// from which the replacement was derived.
-    fn try_replace_project_with<E>(
-        &self,
-        project_key: ProjectKey,
-        mut replace: impl FnMut(&Self, ProjectInput) -> Result<ProjectInput, E>,
-    ) -> Result<Option<ProjectInput>, E> {
         let projects = self.projects.pin();
-        let Some(mut current) = projects.get(&project_key).copied() else {
-            return Ok(None);
-        };
+        let mut current = projects.get(&project_key).copied()?;
 
         loop {
-            // Input allocation stays outside Papaya's callback because that
-            // callback may be replayed during a compare-and-swap retry.
-            let replacement = replace(self, current)?;
+            // Papaya may replay its callback, so allocate the Salsa input outside it.
+            let Some(replacement) = replace(self, current) else {
+                return Some(current);
+            };
             match projects.compute(project_key, |entry| match entry {
                 Some((_, actual)) if *actual == current => Operation::Insert(replacement),
                 Some((_, actual)) => Operation::Abort(Some(*actual)),
                 None => Operation::Abort(None),
             }) {
-                Compute::Updated { .. } => return Ok(Some(replacement)),
+                Compute::Updated { .. } => return Some(replacement),
                 Compute::Aborted(Some(actual)) => current = actual,
-                Compute::Aborted(None) => return Ok(None),
+                Compute::Aborted(None) => return None,
                 Compute::Inserted(..) | Compute::Removed(..) => unreachable!(),
             }
         }
@@ -1261,13 +1290,13 @@ impl WorkspaceDb {
                 self.replace_project_with(project_key, |db, project| {
                     let mut nested_settings = project.nested_settings(db).clone();
                     nested_settings.insert(path.clone(), settings.clone());
-                    ProjectInput::new(
+                    Some(ProjectInput::new(
                         db,
                         project_key,
                         project.path(db).to_path_buf(),
                         project.root_settings(db),
                         nested_settings,
-                    )
+                    ))
                 });
             }
             ProjectUpdateMode::Setters => {
@@ -1291,13 +1320,13 @@ impl WorkspaceDb {
         match mode {
             ProjectUpdateMode::Replace => {
                 self.replace_project_with(project_key, |db, project| {
-                    ProjectInput::new(
+                    Some(ProjectInput::new(
                         db,
                         project_key,
                         project.path(db).to_path_buf(),
                         root_settings.clone(),
                         project.nested_settings(db).clone(),
-                    )
+                    ))
                 });
             }
             ProjectUpdateMode::Setters => {
@@ -1360,80 +1389,47 @@ impl WorkspaceDb {
             .is_some_and(|ignore_matches| ignore_matches.has_git_matches_in(scope)))
     }
 
-    /// Replaces the supplied root matcher and the nested matchers within `scope`.
-    ///
-    /// `expected_vcs_root` identifies the live VCS root the update was derived
-    /// from. The update is dropped when the live project has a different root,
-    /// which happens when the configuration changes after its ignore files were
-    /// read.
+    /// Returns the settings at publication, or `None` if discovery must run again.
     pub(crate) fn replace_git_ignores_with_mode(
         &mut self,
         project_key: ProjectKey,
-        expected_vcs_root: &BiomePath,
-        root_git_ignore: Option<&GitIgnoreMatcher>,
-        scope: &BiomePath,
-        nested_git_ignores: &[GitIgnoreMatcher],
+        update: &GitIgnoreUpdate,
+        selection: Option<&IgnoreSettings>,
         mode: ProjectUpdateMode,
-    ) -> Result<(), WorkspaceError> {
-        // Applied to the input that the update replaces, so a compare-and-swap
-        // retry validates the live settings again instead of a stale snapshot.
-        // Returns `None` when the update is stale or changes nothing.
-        let prepare_update = |mut root_settings: SettingsIdentity| -> Option<SettingsIdentity> {
-            let ignore_matches = root_settings
-                .as_ref()
-                .vcs_settings
-                .ignore_matches
-                .as_ref()?;
-            // A matcher for another VCS root is stale: the configuration changed after its
-            // ignore files were read.
-            if ignore_matches.root_path() != expected_vcs_root {
+    ) -> Result<Option<SettingsIdentity>, WorkspaceError> {
+        // Validate inside the write, including every retry of a shared replacement.
+        let mut stale = false;
+        let mut apply = |db: &Self, project: ProjectInput| {
+            if selection.is_some_and(|expected| !expected.still_applies(db, project)) {
+                stale = true;
                 return None;
             }
-            let should_update = root_git_ignore.is_some()
-                || !nested_git_ignores.is_empty()
-                || ignore_matches.has_git_matches_in(scope);
-            if !should_update {
-                return None;
-            }
-
-            let ignore_matches = root_settings
-                .make_mut()
-                .vcs_settings
-                .ignore_matches
-                .as_mut()?;
-            if let Some(root_git_ignore) = root_git_ignore {
-                ignore_matches.replace_root_git_match(root_git_ignore.clone());
-            }
-            ignore_matches.replace_git_matches(scope, nested_git_ignores);
-            Some(root_settings)
+            update.apply(project.root_settings(db))
         };
-
-        match mode {
-            ProjectUpdateMode::Replace => {
-                match self.try_replace_project_with(project_key, |db, project| {
-                    let root_settings = prepare_update(project.root_settings(db)).ok_or(())?;
-                    Ok::<_, ()>(ProjectInput::new(
+        let project = match mode {
+            ProjectUpdateMode::Replace => self
+                .replace_project_with(project_key, |db, project| {
+                    let root_settings = apply(db, project)?;
+                    Some(ProjectInput::new(
                         db,
                         project_key,
                         project.path(db).to_path_buf(),
                         root_settings,
                         project.nested_settings(db).clone(),
                     ))
-                }) {
-                    Ok(Some(_)) | Err(()) => Ok(()),
-                    Ok(None) => Err(WorkspaceError::no_project()),
-                }
-            }
+                })
+                .ok_or_else(WorkspaceError::no_project)?,
             ProjectUpdateMode::Setters => {
                 let project = self
                     .get_project(&project_key)
                     .ok_or_else(WorkspaceError::no_project)?;
-                if let Some(root_settings) = prepare_update(project.root_settings(self)) {
+                if let Some(root_settings) = apply(self, project) {
                     project.set_root_settings(self).to(root_settings);
                 }
-                Ok(())
+                project
             }
-        }
+        };
+        Ok((!stale).then(|| project.root_settings(self)))
     }
 
     // #endregion
@@ -2755,13 +2751,13 @@ mod tests {
                         }
                         let mut nested_settings = project.nested_settings(db).clone();
                         nested_settings.insert(path.clone(), settings.clone());
-                        ProjectInput::new(
+                        Some(ProjectInput::new(
                             db,
                             project_key,
                             project.path(db).to_path_buf(),
                             project.root_settings(db),
                             nested_settings,
-                        )
+                        ))
                     })
                     .unwrap();
                 });
@@ -2796,13 +2792,13 @@ mod tests {
                     db.replace_project_with(project_key, |db, project| {
                         update_started.wait();
                         project_removed.wait();
-                        ProjectInput::new(
+                        Some(ProjectInput::new(
                             db,
                             project_key,
                             project.path(db).to_path_buf(),
                             Arc::new(Settings::default()).into(),
                             project.nested_settings(db).clone(),
-                        )
+                        ))
                     })
                 })
             };
@@ -2816,19 +2812,24 @@ mod tests {
         assert!(shared.fork().get_project(&project_key).is_none());
     }
 
+    pub(super) fn git_settings(root: &BiomePath) -> Settings {
+        let mut settings = Settings::default();
+        settings.vcs_settings.client_kind = Some(VcsClientKind::Git);
+        settings.vcs_settings.use_ignore_file = Some(true.into());
+        settings
+            .vcs_settings
+            .store_root_ignore_patterns(root, &[])
+            .unwrap();
+        settings
+    }
+
     #[test]
     fn replace_git_ignores_keeps_index_and_salsa_in_sync() {
         let mut db = test_db();
         let root_path = Utf8PathBuf::from("/project");
         let project_key = db.insert_project(root_path.clone());
         let project = assert_single_project_in_sync(&db, project_key);
-        let mut settings = Settings::default();
-        settings.vcs_settings.client_kind = Some(VcsClientKind::Git);
-        settings.vcs_settings.use_ignore_file = Some(true.into());
-        settings
-            .vcs_settings
-            .store_root_ignore_patterns(&db.biome_path(&root_path), &[])
-            .unwrap();
+        let settings = git_settings(&db.biome_path(&root_path));
         db.insert_root_settings_with_mode(project_key, settings, ProjectUpdateMode::Setters);
         let nested_path = root_path.join("package");
         let ignored_path = nested_path.join("generated.js");
@@ -2844,15 +2845,14 @@ mod tests {
         let expected_vcs_root = db.biome_path(&root_path);
         let nested = db.biome_path(&nested_path);
         let git_ignore = VcsIgnoredPatterns::git_ignore(&nested, &["generated.js"]).unwrap();
-        db.replace_git_ignores_with_mode(
-            project_key,
-            &expected_vcs_root,
-            None,
-            &nested,
-            &[git_ignore],
-            ProjectUpdateMode::Setters,
-        )
-        .unwrap();
+        let update = GitIgnoreUpdate {
+            expected_vcs_root,
+            root: None,
+            scope: nested,
+            nested: vec![git_ignore],
+        };
+        db.replace_git_ignores_with_mode(project_key, &update, None, ProjectUpdateMode::Setters)
+            .unwrap();
 
         let updated_project = assert_single_project_in_sync(&db, project_key);
         assert_eq!(updated_project.as_id(), project.as_id());
@@ -2865,91 +2865,45 @@ mod tests {
         );
     }
 
-    /// An ignore update for a VCS root that the project no longer uses is
-    /// dropped in both update modes, even though it carries matchers below the
-    /// superseded root.
     #[test]
     fn nested_git_ignores_for_superseded_vcs_root_are_dropped() {
+        let expected = BiomePath::new("/repo");
+        let nested = BiomePath::new("/repo/pkg");
+        let file = BiomePath::new("/repo/pkg/a.js");
+        let update = GitIgnoreUpdate {
+            expected_vcs_root: expected.clone(),
+            root: None,
+            scope: nested.clone(),
+            nested: vec![VcsIgnoredPatterns::git_ignore(&nested, &["*.js"]).unwrap()],
+        };
+
         for mode in [ProjectUpdateMode::Setters, ProjectUpdateMode::Replace] {
             let mut db = test_db();
-            let project_path = Utf8PathBuf::from("/repo");
-            let vcs_root = project_path.join("sub");
-            let project_key = db.insert_project(project_path.clone());
-            let mut settings = Settings::default();
-            settings.vcs_settings.client_kind = Some(VcsClientKind::Git);
-            settings.vcs_settings.use_ignore_file = Some(true.into());
-            settings
-                .vcs_settings
-                .store_root_ignore_patterns(&db.biome_path(&vcs_root), &[])
-                .unwrap();
-            db.insert_root_settings_with_mode(project_key, settings, ProjectUpdateMode::Setters);
-            let project = assert_single_project_in_sync(&db, project_key);
+            let key = db.insert_project(expected.to_path_buf());
+            for root in [&BiomePath::new("/repo/sub"), &expected] {
+                db.insert_root_settings_with_mode(
+                    key,
+                    git_settings(root),
+                    ProjectUpdateMode::Setters,
+                );
+                let before = assert_single_project_in_sync(&db, key);
+                db.replace_git_ignores_with_mode(key, &update, None, mode)
+                    .unwrap();
 
-            let nested_path = project_path.join("pkg");
-            let ignored_path = nested_path.join("a.js");
-            let expected_vcs_root = db.biome_path(&project_path);
-            let nested = db.biome_path(&nested_path);
-            let nested_git_ignore = VcsIgnoredPatterns::git_ignore(&nested, &["*.js"]).unwrap();
-
-            db.replace_git_ignores_with_mode(
-                project_key,
-                &expected_vcs_root,
-                None,
-                &nested,
-                &[nested_git_ignore],
-                mode,
-            )
-            .unwrap();
-
-            let updated_project = db.get_project(&project_key).unwrap();
-            // A stale update must not replace the project input.
-            assert_eq!(updated_project.as_id(), project.as_id());
-            let root_settings = updated_project.root_settings(&db);
-            assert!(
-                !root_settings
-                    .as_ref()
-                    .vcs_settings
-                    .ignore_matches
-                    .as_ref()
-                    .unwrap()
-                    .has_git_matches_in(&nested)
-            );
-            assert!(!root_settings.as_ref().vcs_settings.is_ignored(
-                &db.biome_path(&ignored_path),
-                false,
-                IgnoreKind::Ancestors,
-            ));
-
-            // The root is validated against the live project on every update,
-            // so the matchers install once the configuration uses the root the
-            // update was derived from.
-            let mut settings = Settings::default();
-            settings.vcs_settings.client_kind = Some(VcsClientKind::Git);
-            settings.vcs_settings.use_ignore_file = Some(true.into());
-            settings
-                .vcs_settings
-                .store_root_ignore_patterns(&expected_vcs_root, &[])
-                .unwrap();
-            db.insert_root_settings_with_mode(project_key, settings, ProjectUpdateMode::Setters);
-            let nested_git_ignore = VcsIgnoredPatterns::git_ignore(&nested, &["*.js"]).unwrap();
-            db.replace_git_ignores_with_mode(
-                project_key,
-                &expected_vcs_root,
-                None,
-                &nested,
-                &[nested_git_ignore],
-                mode,
-            )
-            .unwrap();
-
-            let updated_project = db.get_project(&project_key).unwrap();
-            assert!(
-                updated_project
-                    .root_settings(&db)
-                    .as_ref()
-                    .vcs_settings
-                    .is_ignored(&db.biome_path(&ignored_path), false, IgnoreKind::Ancestors,)
-            );
+                let after = db.get_project(&key).unwrap();
+                if root != &expected {
+                    assert_eq!(after.as_id(), before.as_id());
+                }
+                let settings = after.root_settings(&db);
+                let vcs = &settings.as_ref().vcs_settings;
+                let matches = vcs.ignore_matches.as_ref().unwrap();
+                assert_eq!(matches.root_path(), root);
+                assert_eq!(matches.has_git_matches_in(&nested), root == &expected);
+                assert_eq!(
+                    vcs.is_ignored(&file, false, IgnoreKind::Ancestors),
+                    root == &expected
+                );
+            }
         }
     }
 

@@ -1,15 +1,143 @@
-use std::sync::mpsc;
+use std::io;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, mpsc};
 
 use crate::projects::ProjectKey;
 use crate::{WatcherInstruction, WorkspaceError};
 use biome_diagnostics::serde::Diagnostic;
-use biome_fs::{BiomePath, FileSystem, PathKind};
+use biome_fs::{
+    BiomePath, File, FileSystem, FileSystemDiagnostic, OpenOptions, PathKind, TraversalScope,
+    normalize_path,
+};
 use camino::{Utf8Path, Utf8PathBuf};
 use papaya::HashSet;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 
 use super::watcher::WatcherInstructionChannel;
 use super::{ScanKind, WorkspaceWatcherBridge};
+
+/// Counts file opens and traversals on either filesystem.
+pub(crate) struct CountingFs {
+    inner: Box<dyn FileSystem>,
+    traversals: AtomicUsize,
+    opens: Mutex<FxHashMap<Utf8PathBuf, usize>>,
+    pause: Mutex<Option<TraversalPause>>,
+}
+
+struct TraversalPause {
+    index: usize,
+    entered: mpsc::Sender<()>,
+    resume: mpsc::Receiver<()>,
+}
+
+impl CountingFs {
+    pub(crate) fn new(inner: impl FileSystem + 'static) -> Self {
+        Self {
+            inner: Box::new(inner),
+            traversals: AtomicUsize::default(),
+            opens: Mutex::default(),
+            pause: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn open_count(&self, path: impl AsRef<Utf8Path>) -> usize {
+        self.opens
+            .lock()
+            .unwrap()
+            .get(&normalize_path(path.as_ref()))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Runs `change` after `skip` traversals, with the next one paused before enumeration.
+    pub(crate) fn during_traversal(
+        &self,
+        skip: usize,
+        scan: impl FnOnce() + Send,
+        change: impl FnOnce(),
+    ) {
+        let (entered, started) = mpsc::channel();
+        let (resume, wait) = mpsc::channel();
+        *self.pause.lock().unwrap() = Some(TraversalPause {
+            index: self.traversal_count() + skip,
+            entered,
+            resume: wait,
+        });
+        std::thread::scope(move |scope| {
+            scope.spawn(scan);
+            started
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap();
+            change();
+            resume.send(()).unwrap();
+        });
+    }
+
+    pub(crate) fn traversal_count(&self) -> usize {
+        self.traversals.load(Ordering::Relaxed)
+    }
+}
+
+impl FileSystem for CountingFs {
+    fn open_with_options(
+        &self,
+        path: &Utf8Path,
+        options: OpenOptions,
+    ) -> io::Result<Box<dyn File>> {
+        *self
+            .opens
+            .lock()
+            .unwrap()
+            .entry(normalize_path(path))
+            .or_default() += 1;
+        self.inner.open_with_options(path, options)
+    }
+
+    fn traversal<'scope>(
+        &'scope self,
+        func: Box<dyn FnOnce(&dyn TraversalScope<'scope>) + Send + '_>,
+    ) {
+        let index = self.traversals.fetch_add(1, Ordering::Relaxed);
+        let pause = self
+            .pause
+            .lock()
+            .unwrap()
+            .take_if(|pause| pause.index == index);
+        if let Some(pause) = pause {
+            pause.entered.send(()).unwrap();
+            pause.resume.recv().unwrap();
+        }
+        self.inner.traversal(func)
+    }
+
+    fn working_directory(&self) -> Option<Utf8PathBuf> {
+        self.inner.working_directory()
+    }
+
+    fn path_exists(&self, path: &Utf8Path) -> bool {
+        self.inner.path_exists(path)
+    }
+
+    fn path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic> {
+        self.inner.path_kind(path)
+    }
+
+    fn symlink_path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic> {
+        self.inner.symlink_path_kind(path)
+    }
+
+    fn read_link(&self, path: &Utf8Path) -> io::Result<Utf8PathBuf> {
+        self.inner.read_link(path)
+    }
+
+    fn get_changed_files(&self, base: &str) -> io::Result<Vec<String>> {
+        self.inner.get_changed_files(base)
+    }
+
+    fn get_staged_files(&self) -> io::Result<Vec<String>> {
+        self.inner.get_staged_files()
+    }
+}
 
 /// Mock bridge that can be used for testing the watcher.
 ///

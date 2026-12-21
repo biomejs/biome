@@ -168,14 +168,14 @@
 //! while the current thread holds a [`DbReadGuard`].
 
 use super::{
-    ParsedSourceUpdateMode, ProjectUpdateMode, SharedWorkspaceDb, ViewId, WorkspaceDb,
-    WorkspaceDbData,
+    GitIgnoreCommit, GitIgnoreUpdate, ParsedSourceUpdateMode, ProjectUpdateMode, SharedWorkspaceDb,
+    ViewId, WorkspaceDb, WorkspaceDbData,
 };
 use crate::WorkspaceError;
 #[cfg(feature = "module_graph")]
 use crate::module_graph::{ModuleInfo, ModuleInfoKind};
-use crate::projects::{ProjectDb, ProjectKey};
-use crate::settings::{GitIgnoreMatcher, Settings};
+use crate::projects::{IgnoreSettings, ProjectDb, ProjectKey};
+use crate::settings::Settings;
 use crate::workspace::ClientId;
 use biome_configuration::Configuration;
 use biome_db::Source;
@@ -244,10 +244,7 @@ enum ProjectUpdate {
     },
     GitIgnores {
         project_key: ProjectKey,
-        expected_vcs_root: BiomePath,
-        root_git_ignore: Option<GitIgnoreMatcher>,
-        scope: BiomePath,
-        nested_git_ignores: Vec<GitIgnoreMatcher>,
+        update: GitIgnoreUpdate,
     },
 }
 
@@ -272,19 +269,14 @@ impl ProjectUpdate {
             ),
             Self::GitIgnores {
                 project_key,
-                expected_vcs_root,
-                root_git_ignore,
-                scope,
-                nested_git_ignores,
+                update,
             } => {
-                // The only error is a missing project. During a scan, the
-                // setter gate blocks the writes that remove projects.
+                // The scan holds the setter gate from discovery through this commit,
+                // so no concurrent settings change can invalidate its selection.
                 let _ = db.replace_git_ignores_with_mode(
                     project_key,
-                    &expected_vcs_root,
-                    root_git_ignore.as_ref(),
-                    &scope,
-                    &nested_git_ignores,
+                    &update,
+                    None,
                     ProjectUpdateMode::Setters,
                 );
             }
@@ -883,74 +875,63 @@ impl DbState {
                     update,
                     ProjectUpdate::GitIgnores {
                         project_key: queued_project_key,
-                        nested_git_ignores,
-                        ..
+                        update,
                     } if *queued_project_key == project_key
-                        && nested_git_ignores.iter().any(|matcher| matcher.is_in(scope))
+                        && update.nested.iter().any(|matcher| matcher.is_in(scope))
                 )
             })
         })
     }
 
-    /// Replaces the supplied root matcher and the nested matchers below `scope`.
-    ///
-    /// `expected_vcs_root` identifies the VCS root the matchers were derived
-    /// from. The update is dropped if the project's live VCS root differs.
+    /// Stores the matchers, returning the scope for rediscovery if its selection changed.
     pub(crate) fn store_git_ignores(
         &self,
         project_key: ProjectKey,
-        expected_vcs_root: BiomePath,
-        root_git_ignore: Option<GitIgnoreMatcher>,
-        scope: Utf8PathBuf,
-        nested_git_ignores: Vec<GitIgnoreMatcher>,
-    ) -> Result<(), WorkspaceError> {
-        match &self.storage {
+        update: GitIgnoreUpdate,
+        selection: Option<&IgnoreSettings>,
+    ) -> Result<GitIgnoreCommit, WorkspaceError> {
+        let stored = match &self.storage {
             DbStorage::Shared(shared_db) => {
                 let mut db = shared_db.fork();
-                let scope = db.biome_path(&scope);
-                let Some(changes) = &self.scanner_changes else {
-                    return db.replace_git_ignores_with_mode(
-                        project_key,
-                        &expected_vcs_root,
-                        root_git_ignore.as_ref(),
-                        &scope,
-                        &nested_git_ignores,
-                        ProjectUpdateMode::Replace,
-                    );
-                };
-                if root_git_ignore.is_none()
-                    && nested_git_ignores.is_empty()
-                    && !db.has_nested_git_ignores_in(project_key, &scope)?
-                    && !self.has_queued_git_ignores_in(project_key, &scope)
-                {
-                    return Ok(());
+                if let Some(changes) = &self.scanner_changes {
+                    if update.root.is_none()
+                        && update.nested.is_empty()
+                        && !db.has_nested_git_ignores_in(project_key, &update.scope)?
+                        && !self.has_queued_git_ignores_in(project_key, &update.scope)
+                    {
+                        return Ok(GitIgnoreCommit::Deferred);
+                    }
+                    db.get_project(&project_key)
+                        .ok_or_else(WorkspaceError::no_project)?;
+                    changes
+                        .project_updates
+                        .lock()
+                        .push(ProjectUpdate::GitIgnores {
+                            project_key,
+                            update,
+                        });
+                    return Ok(GitIgnoreCommit::Deferred);
                 }
-                db.get_project(&project_key)
-                    .ok_or_else(WorkspaceError::no_project)?;
-                changes
-                    .project_updates
-                    .lock()
-                    .push(ProjectUpdate::GitIgnores {
-                        project_key,
-                        expected_vcs_root,
-                        root_git_ignore,
-                        scope,
-                        nested_git_ignores,
-                    });
-                Ok(())
-            }
-            DbStorage::Owned(db) => db.with_setter(|db| {
-                let scope = db.biome_path(&scope);
                 db.replace_git_ignores_with_mode(
                     project_key,
-                    &expected_vcs_root,
-                    root_git_ignore.as_ref(),
-                    &scope,
-                    &nested_git_ignores,
+                    &update,
+                    selection,
+                    ProjectUpdateMode::Replace,
+                )?
+            }
+            DbStorage::Owned(db) => db.with_setter(|db| {
+                db.replace_git_ignores_with_mode(
+                    project_key,
+                    &update,
+                    selection,
                     ProjectUpdateMode::Setters,
                 )
-            }),
-        }
+            })?,
+        };
+        Ok(match stored {
+            Some(settings) => GitIgnoreCommit::Stored(settings),
+            None => GitIgnoreCommit::Retry(update.scope),
+        })
     }
 
     // #endregion
@@ -1747,31 +1728,23 @@ mod tests {
             (root_settings, generation)
         };
         let before = read();
+        let empty = || GitIgnoreUpdate {
+            expected_vcs_root: BiomePath::new("/project"),
+            root: None,
+            scope: BiomePath::new("/project"),
+            nested: Vec::new(),
+        };
 
         {
             let session = state.scan_session();
             session
                 .view()
-                .store_git_ignores(
-                    project_key,
-                    BiomePath::new("/project"),
-                    None,
-                    Utf8PathBuf::from("/project"),
-                    Vec::new(),
-                )
+                .store_git_ignores(project_key, empty(), None)
                 .unwrap();
         }
         assert_eq!(read(), before);
 
-        state
-            .store_git_ignores(
-                project_key,
-                BiomePath::new("/project"),
-                None,
-                Utf8PathBuf::from("/project"),
-                Vec::new(),
-            )
-            .unwrap();
+        state.store_git_ignores(project_key, empty(), None).unwrap();
         assert_eq!(read(), before);
     }
 
@@ -1779,12 +1752,8 @@ mod tests {
     fn clearing_a_scope_replaces_git_ignores_queued_in_the_same_scan() {
         let state = DbState::lsp(test_fs());
         let project_key = state.insert_project(Utf8PathBuf::from("/project"));
-        let mut settings = git_settings();
-        settings.vcs_settings.ignore_matches = Some(VcsIgnoredPatterns::Git {
-            root: VcsIgnoredPatterns::git_ignore(&BiomePath::new("/project"), &[]).unwrap(),
-            nested: vec![],
-        });
-        state.insert_root_settings(project_key, settings);
+        let root = BiomePath::new("/project");
+        state.insert_root_settings(project_key, crate::db::tests::git_settings(&root));
 
         {
             let session = state.scan_session();
@@ -1792,22 +1761,18 @@ mod tests {
             let nested_git_ignore =
                 VcsIgnoredPatterns::git_ignore(&BiomePath::new("/project/app/src"), &["*.js"])
                     .unwrap();
-            view.store_git_ignores(
-                project_key,
-                BiomePath::new("/project"),
-                None,
-                Utf8PathBuf::from("/project/app"),
-                vec![nested_git_ignore],
-            )
-            .unwrap();
-            view.store_git_ignores(
-                project_key,
-                BiomePath::new("/project"),
-                None,
-                Utf8PathBuf::from("/project"),
-                Vec::new(),
-            )
-            .unwrap();
+            for (scope, nested) in [
+                (BiomePath::new("/project/app"), vec![nested_git_ignore]),
+                (root.clone(), vec![]),
+            ] {
+                let update = GitIgnoreUpdate {
+                    expected_vcs_root: root.clone(),
+                    root: None,
+                    scope,
+                    nested,
+                };
+                view.store_git_ignores(project_key, update, None).unwrap();
+            }
         }
 
         let db = state.fork();
@@ -1823,54 +1788,35 @@ mod tests {
     fn queued_git_ignores_are_dropped_when_the_committed_root_supersedes_them() {
         let state = DbState::lsp(test_fs());
         let project_key = state.insert_project(Utf8PathBuf::from("/project"));
-        let previous_root = BiomePath::new("/project/old");
-        let new_root = BiomePath::new("/project/new");
-        let mut settings = git_settings();
-        settings.vcs_settings.ignore_matches = Some(VcsIgnoredPatterns::Git {
-            root: VcsIgnoredPatterns::git_ignore(&previous_root, &[]).unwrap(),
-            nested: vec![],
-        });
-        state.insert_root_settings(project_key, settings);
+        let old = BiomePath::new("/project/old");
+        let new = BiomePath::new("/project/new");
+        let nested = BiomePath::new("/project/old/pkg");
+        state.insert_root_settings(project_key, crate::db::tests::git_settings(&old));
 
         {
             let session = state.scan_session();
             let view = session.view();
-            let mut updated_settings = git_settings();
-            updated_settings.vcs_settings.ignore_matches = Some(VcsIgnoredPatterns::Git {
-                root: VcsIgnoredPatterns::git_ignore(&new_root, &[]).unwrap(),
-                nested: vec![],
-            });
-            view.insert_root_settings(project_key, updated_settings);
-            view.store_git_ignores(
-                project_key,
-                previous_root,
-                None,
-                Utf8PathBuf::from("/project/old"),
-                vec![
-                    VcsIgnoredPatterns::git_ignore(&BiomePath::new("/project/old/pkg"), &["*.js"])
-                        .unwrap(),
-                ],
-            )
-            .unwrap();
+            view.insert_root_settings(project_key, crate::db::tests::git_settings(&new));
+            let matcher = VcsIgnoredPatterns::git_ignore(&nested, &["*.js"]).unwrap();
+            let update = GitIgnoreUpdate {
+                expected_vcs_root: old.clone(),
+                root: None,
+                scope: old.clone(),
+                nested: vec![matcher],
+            };
+            view.store_git_ignores(project_key, update, None).unwrap();
         }
 
         let db = state.fork();
-        let project = db.get_project(&project_key).unwrap();
-        let root_settings = project.root_settings(&*db);
-        assert_eq!(
-            root_settings
-                .as_ref()
-                .vcs_settings
-                .ignore_matches
-                .as_ref()
-                .unwrap()
-                .root_path(),
-            &new_root
-        );
-        assert!(
-            !db.has_nested_git_ignores_in(project_key, &BiomePath::new("/project/old"))
-                .unwrap()
-        );
+        let settings = db.get_project(&project_key).unwrap().root_settings(&*db);
+        let matches = settings
+            .as_ref()
+            .vcs_settings
+            .ignore_matches
+            .as_ref()
+            .unwrap();
+        assert_eq!(matches.root_path(), &new);
+        assert!(!matches.has_git_matches_in(&old));
     }
 
     #[test]

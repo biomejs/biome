@@ -463,22 +463,31 @@ impl<T: FileSystem + ?Sized> FileSystemExt for T {}
 
 type BoxedTraversal<'fs, 'scope> = Box<dyn FnOnce(&dyn TraversalScope<'scope>) + Send + 'fs>;
 
+/// Selects which files [TraversalScope::evaluate] collects in each directory.
+#[derive(Clone, Copy, Default)]
+pub enum EvaluationMode<'a> {
+    /// Collect each accepted physical file once, preferring its canonical path.
+    /// Noncanonical paths wait until all inputs have been evaluated.
+    #[default]
+    Physical,
+    /// Collect matching regular files in the given order. Each name must be a
+    /// single file name, not a path: `rules` matches in any directory, `src/rules` never does.
+    /// [TraversalContext::store_path] finishes for those files before the context
+    /// checks any child directory, so their contents can control descent.
+    /// Each input keeps its logical path. Child symlinks are skipped.
+    FilesBeforeDirectories(&'a [&'a Utf8Path]),
+}
+
 pub trait TraversalScope<'scope> {
-    /// Walks `path` and collects every file the context accepts with
-    /// [TraversalContext::store_path].
+    /// Recursively collects accepted paths using [TraversalContext::evaluation_mode].
     ///
-    /// Directories are walked recursively, and only entries accepted by
-    /// [TraversalContext::can_handle_with_kind] are stored or descended into. When several logical
-    /// paths lead to the same physical file, for example through symbolic links, only one of them
-    /// is stored. A path spelled exactly like the physical file is stored as soon as it is found.
-    /// Any other path is stored when the traversal ends, once all the paths to the file are known.
-    ///
-    /// [TraversalContext::files_before_directories] opts into a logical walk instead, where
-    /// selected files can affect which child directories are visited.
+    /// The context receives files through [TraversalContext::store_path] and
+    /// controls descent through [TraversalContext::can_handle_with_kind].
     fn evaluate(&self, context: &'scope dyn TraversalContext, path: Utf8PathBuf);
 
-    /// Walks `path` like [TraversalScope::evaluate], but hands every selected file to
-    /// [TraversalContext::handle_path] instead of storing it.
+    /// Walks `path` using [EvaluationMode::Physical] regardless of
+    /// [TraversalContext::evaluation_mode]. Sends selected files to
+    /// [TraversalContext::handle_path] instead of storing them.
     ///
     /// The order and the threads that files are handled on depend on the file system. The OS
     /// file system handles each file in parallel with the rest of the walk, so processing starts
@@ -538,14 +547,9 @@ pub trait TraversalContext: Sync {
     /// Returns the paths that should be handled
     fn evaluated_paths(&self) -> HashSetRef<'_, BiomePath, RandomState, LocalGuard<'_>>;
 
-    /// Restricts directory walks by [TraversalScope::evaluate] to these regular file names.
-    ///
-    /// A nonempty list stores files synchronously in the given order before checking any
-    /// child directory. Each logical directory has its own files, even below an aliased
-    /// input. Symbolic links below the input are skipped. The default empty list keeps
-    /// ordinary traversal and physical file deduplication.
-    fn files_before_directories(&self) -> &[&str] {
-        &[]
+    /// Selects the file collection policy for [TraversalScope::evaluate].
+    fn evaluation_mode(&self) -> EvaluationMode<'_> {
+        EvaluationMode::Physical
     }
 
     /// Returns whether directories are stored and returned by
@@ -555,23 +559,27 @@ pub trait TraversalContext: Sync {
     }
 }
 
-/// Buffers matching file-name positions while listing a directory.
+/// Buffers matched names and their priority until the directory has been listed.
 #[derive(Default)]
-struct DirectoryFiles(SmallVec<[usize; 2]>);
+struct DirectoryFiles<'a>(SmallVec<[(usize, &'a Utf8Path); 2]>);
 
-impl DirectoryFiles {
-    fn record(&mut self, names: &[&str], path: &Utf8Path) {
+impl<'a> DirectoryFiles<'a> {
+    fn record(&mut self, names: &[&'a Utf8Path], path: &Utf8Path) {
         if let Some(name) = path.file_name()
-            && let Some(index) = names.iter().position(|candidate| *candidate == name)
+            && let Some(entry) = names
+                .iter()
+                .copied()
+                .enumerate()
+                .find(|(_, candidate)| candidate.as_str() == name)
         {
-            self.0.push(index);
+            self.0.push(entry);
         }
     }
 
-    fn store(mut self, ctx: &dyn TraversalContext, directory: &Utf8Path, names: &[&str]) {
-        self.0.sort_unstable();
-        for index in self.0 {
-            let path = BiomePath::new(directory.join(names[index]));
+    fn store(mut self, ctx: &dyn TraversalContext, directory: &Utf8Path) {
+        self.0.sort_unstable_by_key(|(priority, _)| *priority);
+        for (_, name) in self.0 {
+            let path = BiomePath::new(directory.join(name));
             if ctx.can_handle_with_kind(&path, PathKind::File { is_symlink: false }, true)
                 && ctx.interner().intern_path(path.to_path_buf())
             {
@@ -793,6 +801,7 @@ mod tests {
 
     struct DirectoryContext {
         interner: PathInterner,
+        names: [&'static Utf8Path; 2],
         visited: HashSet<BiomePath>,
         stored: Mutex<Vec<BiomePath>>,
     }
@@ -801,6 +810,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 interner: PathInterner::new().0,
+                names: ["rules", "overrides"].map(Utf8Path::new),
                 visited: HashSet::new(),
                 stored: Mutex::default(),
             }
@@ -812,8 +822,8 @@ mod tests {
             &self.interner
         }
 
-        fn files_before_directories(&self) -> &[&str] {
-            &["rules", "overrides"]
+        fn evaluation_mode(&self) -> EvaluationMode<'_> {
+            EvaluationMode::FilesBeforeDirectories(&self.names)
         }
 
         fn push_diagnostic(&self, error: Error) {
@@ -853,6 +863,21 @@ mod tests {
         fn evaluated_paths(&self) -> HashSetRef<'_, BiomePath, RandomState, LocalGuard<'_>> {
             self.visited.pin()
         }
+    }
+
+    #[test]
+    fn ordered_files_keep_their_own_names_and_priority() {
+        let context = DirectoryContext::new();
+        let mut files = DirectoryFiles::default();
+        let names = ["last", "first", "middle", "pkg/unselected"].map(Utf8Path::new);
+        for path in ["first", "middle", "last", "unselected"] {
+            files.record(&names, Utf8Path::new(path));
+        }
+        files.store(&context, Utf8Path::new("pkg"));
+        assert_eq!(
+            context.stored.into_inner(),
+            ["pkg/last", "pkg/first", "pkg/middle"].map(BiomePath::new)
+        );
     }
 
     #[test]

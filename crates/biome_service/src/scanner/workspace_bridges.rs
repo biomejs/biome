@@ -1,14 +1,14 @@
 use std::panic::RefUnwindSafe;
 
+use crate::db::{GitIgnoreCommit, GitIgnoreUpdate};
 use crate::module_graph::ModuleDependencies;
-use crate::settings::GitIgnoreMatcher;
+use crate::projects::IgnoreSettings;
 use biome_diagnostics::Error;
 use biome_fs::FileSystem;
 use camino::{Utf8Path, Utf8PathBuf};
 
 use crate::{WorkspaceError, projects::ProjectKey, workspace::ServiceNotification};
 
-use super::ignore::IgnoreSettings;
 use super::*;
 
 /// Trait used to give access to workspace functionality required by the
@@ -101,15 +101,13 @@ pub(crate) trait WorkspaceScannerBridge: Send + Sync + RefUnwindSafe {
         project_key: ProjectKey,
     ) -> Result<IgnoreSettings, WorkspaceError>;
 
-    /// Publishes a complete scope only if the project still uses the expected VCS root.
+    /// Publishes a scope only if its file selection still applies.
     fn store_git_ignores(
         &self,
         project_key: ProjectKey,
-        expected_vcs_root: BiomePath,
-        root_git_ignore: Option<GitIgnoreMatcher>,
-        scope: Utf8PathBuf,
-        nested_git_ignores: Vec<GitIgnoreMatcher>,
-    ) -> Result<(), WorkspaceError>;
+        update: GitIgnoreUpdate,
+        selection: &IgnoreSettings,
+    ) -> Result<GitIgnoreCommit, WorkspaceError>;
 
     /// Sends the given `notification` to any service notification listeners.
     fn notify(&self, notification: ServiceNotification);
@@ -291,6 +289,8 @@ impl<'a, W: WorkspaceScannerBridge> ScannerWatcherBridge<'a, W> {
             .collect()
     }
 
+    /// Refreshes a watched folder after an ignore file changes. If discovery
+    /// fails, return its error before unloading the folder's existing index.
     fn refresh_project_ignore_files(
         &self,
         project_key: ProjectKey,

@@ -5,22 +5,16 @@
 //! control the threads that the operations run on, so that the order in which
 //! parallel work runs is deterministic.
 
-use std::io;
-use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
 use biome_deserialize::json::deserialize_from_json_str;
-use biome_fs::{
-    BiomePath, File, FileSystem, FileSystemDiagnostic, MemoryFileSystem, OpenOptions, PathKind,
-    TraversalScope,
-};
+use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_json_parser::JsonParserOptions;
-use camino::{Utf8Path, Utf8PathBuf};
-use parking_lot::Mutex;
-use rustc_hash::FxHashMap;
+use camino::Utf8Path;
 
 use crate::projects::ProjectKey;
 use crate::scanner::WorkspaceScannerBridge;
+use crate::scanner::test_utils::CountingFs;
 use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
 use crate::workspace::{
@@ -36,29 +30,30 @@ fn scan_opens_dependencies_that_import_each_other_once() {
         "/project/node_modules/dependency/router.d.ts",
     ];
 
-    let fs = Arc::new(OpenCountingFileSystem::default());
-    fs.insert("/project/package.json", r#"{ "name": "project" }"#);
+    let fs = MemoryFileSystem::default();
+    fs.insert("/project/package.json".into(), r#"{ "name": "project" }"#);
     fs.insert(
-        "/project/src/index.ts",
+        "/project/src/index.ts".into(),
         "import type { Router } from 'dependency';",
     );
     fs.insert(
-        "/project/node_modules/dependency/package.json",
+        "/project/node_modules/dependency/package.json".into(),
         r#"{ "name": "dependency", "types": "index.d.ts" }"#,
     );
     fs.insert(
-        DECLARATIONS[0],
+        DECLARATIONS[0].into(),
         "export type { Route } from './route';\nexport type { Router } from './router';",
     );
     fs.insert(
-        DECLARATIONS[1],
+        DECLARATIONS[1].into(),
         "import type { Router } from './router';\nexport type Route = { router: Router };",
     );
     fs.insert(
-        DECLARATIONS[2],
+        DECLARATIONS[2].into(),
         "import type { Route } from './route';\nexport type Router = { routes: Route[] };",
     );
 
+    let fs = Arc::new(CountingFs::new(fs));
     let (workspace, project_key) = setup_workspace_and_open_project(fs.clone(), "/project");
     scan_project_on_one_thread(&workspace, project_key);
 
@@ -70,7 +65,7 @@ fn scan_opens_dependencies_that_import_each_other_once() {
 
 #[test]
 fn scan_reads_nested_ignore_files_once_and_skips_root_dependency_and_force_ignored_files() {
-    let fs = Arc::new(OpenCountingFileSystem::default());
+    let fs = MemoryFileSystem::default();
     for (path, content) in [
         ("/project/.git/info/exclude", "info-excluded.js\n"),
         ("/project/.gitignore", "target/\n"),
@@ -84,8 +79,9 @@ fn scan_reads_nested_ignore_files_once_and_skips_root_dependency_and_force_ignor
         ("/project/target/deep/b.js", "export {};"),
         ("/project/node_modules/pkg/.ignore", "*.js\n"),
     ] {
-        fs.insert(path, content);
+        fs.insert(path.into(), content);
     }
+    let fs = Arc::new(CountingFs::new(fs));
     let (workspace, project_key) = setup_workspace_and_open_project(fs.clone(), "/project");
     let configuration = deserialize_from_json_str(
         r#"{
@@ -161,75 +157,4 @@ fn scan_project_on_one_thread(workspace: &LocalWorkspace, project_key: ProjectKe
             })
         })
         .unwrap();
-}
-
-/// In-memory file system that counts how many times each file is opened.
-#[derive(Default)]
-struct OpenCountingFileSystem {
-    inner: MemoryFileSystem,
-    open_counts: AssertUnwindSafe<Mutex<FxHashMap<Utf8PathBuf, usize>>>,
-}
-
-impl OpenCountingFileSystem {
-    fn insert(&self, path: &str, content: &str) {
-        self.inner.insert(path.into(), content);
-    }
-
-    fn open_count(&self, path: &str) -> usize {
-        self.open_counts
-            .lock()
-            .get(Utf8Path::new(path))
-            .copied()
-            .unwrap_or_default()
-    }
-}
-
-impl FileSystem for OpenCountingFileSystem {
-    fn open_with_options(
-        &self,
-        path: &Utf8Path,
-        options: OpenOptions,
-    ) -> io::Result<Box<dyn File>> {
-        *self
-            .open_counts
-            .lock()
-            .entry(path.to_path_buf())
-            .or_default() += 1;
-        self.inner.open_with_options(path, options)
-    }
-
-    fn traversal<'scope>(
-        &'scope self,
-        func: Box<dyn FnOnce(&dyn TraversalScope<'scope>) + Send + '_>,
-    ) {
-        self.inner.traversal(func)
-    }
-
-    fn working_directory(&self) -> Option<Utf8PathBuf> {
-        self.inner.working_directory()
-    }
-
-    fn path_exists(&self, path: &Utf8Path) -> bool {
-        self.inner.path_exists(path)
-    }
-
-    fn path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic> {
-        self.inner.path_kind(path)
-    }
-
-    fn symlink_path_kind(&self, path: &Utf8Path) -> Result<PathKind, FileSystemDiagnostic> {
-        self.inner.symlink_path_kind(path)
-    }
-
-    fn read_link(&self, path: &Utf8Path) -> io::Result<Utf8PathBuf> {
-        self.inner.read_link(path)
-    }
-
-    fn get_changed_files(&self, base: &str) -> io::Result<Vec<String>> {
-        self.inner.get_changed_files(base)
-    }
-
-    fn get_staged_files(&self) -> io::Result<Vec<String>> {
-        self.inner.get_staged_files()
-    }
 }

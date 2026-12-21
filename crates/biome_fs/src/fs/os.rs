@@ -25,7 +25,10 @@ use crate::{
     fs::{TraversalContext, TraversalScope},
 };
 
-use super::{BoxedTraversal, DirectoryFiles, File, FileSystemDiagnostic, FsErrorKind, PathKind};
+use super::{
+    BoxedTraversal, DirectoryFiles, EvaluationMode, File, FileSystemDiagnostic, FsErrorKind,
+    PathKind,
+};
 
 /// Implementation of [FileSystem] that directly calls through to the underlying OS
 pub struct OsFileSystem {
@@ -345,13 +348,6 @@ enum Delivery {
 }
 
 impl Delivery {
-    fn files_before_directories(self, ctx: &dyn TraversalContext) -> &[&str] {
-        match self {
-            Self::Store => ctx.files_before_directories(),
-            Self::Handle => &[],
-        }
-    }
-
     fn deliver<'scope>(
         self,
         scope: &Scope<'scope>,
@@ -367,7 +363,8 @@ impl Delivery {
 
 /// The route traversal followed to reach the entries of a directory.
 #[derive(Clone, Default)]
-struct Route {
+struct Route<'scope> {
+    mode: EvaluationMode<'scope>,
     /// The logical directory, when its entries are read through a different physical path.
     logical_parent: Option<Utf8PathBuf>,
     /// The physical directories enclosing the entries, used to detect cycles.
@@ -392,11 +389,25 @@ struct Route {
 
 impl<'scope> TraversalScope<'scope> for OsTraversalScope<'scope, '_> {
     fn evaluate(&self, ctx: &'scope dyn TraversalContext, path: Utf8PathBuf) {
-        self.walk(ctx, path, Delivery::Store);
+        self.walk(
+            ctx,
+            path,
+            Route {
+                mode: ctx.evaluation_mode(),
+                ..Route::default()
+            },
+        );
     }
 
     fn evaluate_and_handle(&self, ctx: &'scope dyn TraversalContext, path: Utf8PathBuf) {
-        self.walk(ctx, path, Delivery::Handle);
+        self.walk(
+            ctx,
+            path,
+            Route {
+                delivery: Delivery::Handle,
+                ..Route::default()
+            },
+        );
     }
 
     fn handle(&self, context: &'scope dyn TraversalContext, path: BiomePath) {
@@ -407,8 +418,7 @@ impl<'scope> TraversalScope<'scope> for OsTraversalScope<'scope, '_> {
 }
 
 impl<'scope> OsTraversalScope<'scope, '_> {
-    /// Walks `path`, delivering the selected files with `delivery`.
-    fn walk(&self, ctx: &'scope dyn TraversalContext, path: Utf8PathBuf, delivery: Delivery) {
+    fn walk(&self, ctx: &'scope dyn TraversalContext, path: Utf8PathBuf, route: Route<'scope>) {
         let path = if path.is_absolute() {
             crate::normalize_path(&path)
         } else {
@@ -416,10 +426,9 @@ impl<'scope> OsTraversalScope<'scope, '_> {
         };
         // A logical walk follows the input through the OS, but never expands
         // links below it. Keep the input spelling for its directory-local files.
-        let metadata = if delivery.files_before_directories(ctx).is_empty() {
-            path.symlink_metadata()
-        } else {
-            path.metadata()
+        let metadata = match route.mode {
+            EvaluationMode::Physical => path.symlink_metadata(),
+            EvaluationMode::FilesBeforeDirectories(_) => path.metadata(),
         };
         let file_type = match metadata {
             Ok(meta) => meta.file_type(),
@@ -436,17 +445,7 @@ impl<'scope> OsTraversalScope<'scope, '_> {
                 return;
             }
         };
-        handle_any_file(
-            self.scope,
-            ctx,
-            &self.state,
-            path,
-            file_type,
-            &Route {
-                delivery,
-                ..Route::default()
-            },
-        );
+        handle_any_file(self.scope, ctx, &self.state, path, file_type, &route);
     }
 }
 
@@ -456,7 +455,7 @@ fn handle_dir<'scope>(
     ctx: &'scope dyn TraversalContext,
     state: &Arc<WalkState<'scope>>,
     path: &Utf8Path,
-    route: Route,
+    route: Route<'scope>,
 ) {
     let diagnostic_path = route.logical_parent.as_deref().unwrap_or(path);
     let iter = match path.read_dir_utf8() {
@@ -471,7 +470,6 @@ fn handle_dir<'scope>(
         }
     };
 
-    let names = route.delivery.files_before_directories(ctx);
     let mut files = DirectoryFiles::default();
     let mut directories = Vec::new();
     for entry in iter {
@@ -498,25 +496,30 @@ fn handle_dir<'scope>(
                 continue;
             }
         };
-        if names.is_empty() {
-            handle_any_file(
-                scope,
-                ctx,
-                state,
-                entry.path().to_path_buf(),
-                file_type,
-                &route,
-            );
-        } else if file_type.is_file() {
-            files.record(names, entry.path());
-        } else if file_type.is_dir() {
-            directories.push((entry.path().to_path_buf(), file_type));
+        match route.mode {
+            EvaluationMode::Physical => {
+                handle_any_file(
+                    scope,
+                    ctx,
+                    state,
+                    entry.path().to_path_buf(),
+                    file_type,
+                    &route,
+                );
+            }
+            EvaluationMode::FilesBeforeDirectories(names) => {
+                if file_type.is_file() {
+                    files.record(names, entry.path());
+                } else if file_type.is_dir() {
+                    directories.push((entry.path().to_path_buf(), file_type));
+                }
+            }
         }
     }
 
     // FileOwners can defer an aliased file until the walk ends. Directory-local
     // files must instead be delivered at their logical path before descent.
-    files.store(ctx, diagnostic_path, names);
+    files.store(ctx, diagnostic_path);
     for (path, file_type) in directories {
         handle_any_file(scope, ctx, state, path, file_type, &route);
     }
@@ -601,7 +604,7 @@ fn handle_any_file<'scope>(
     state: &Arc<WalkState<'scope>>,
     mut path: Utf8PathBuf,
     mut file_type: FileType,
-    route: &Route,
+    route: &Route<'scope>,
 ) {
     let is_root = route.physical_ancestors.is_empty();
     let mut physical_path = route
@@ -683,6 +686,7 @@ fn handle_any_file<'scope>(
                 is_alias,
                 is_canonical,
                 delivery: route.delivery,
+                mode: route.mode,
             };
             let state = Arc::clone(state);
             scope.spawn(move |scope| {
@@ -725,7 +729,7 @@ fn handle_any_file<'scope>(
         // through a branching graph of child symlinks.
         if route.physical_ancestors.contains(&physical_path)
             || (is_alias
-                && route.delivery.files_before_directories(ctx).is_empty()
+                && matches!(route.mode, EvaluationMode::Physical)
                 && !state.directory_aliases.try_enumerate(&physical_path))
         {
             return;
@@ -739,6 +743,7 @@ fn handle_any_file<'scope>(
             is_alias,
             is_canonical,
             delivery: route.delivery,
+            mode: route.mode,
         };
         let state = Arc::clone(state);
         scope.spawn(move |scope| {

@@ -14,7 +14,10 @@ use crate::fs::{OpenOptions, context_id};
 use crate::utils::normalize_path_buf;
 use crate::{BiomePath, FileSystem, PathRelation, TraversalContext, TraversalScope};
 
-use super::{BoxedTraversal, DirectoryFiles, File, FileSystemDiagnostic, FsErrorKind, PathKind};
+use super::{
+    BoxedTraversal, DirectoryFiles, EvaluationMode, File, FileSystemDiagnostic, FsErrorKind,
+    PathKind,
+};
 
 type OnGetChangedFiles = Option<
     Arc<
@@ -258,11 +261,6 @@ impl FileSystem for MemoryFileSystem {
         self.path_kind(path)
     }
 
-    fn path_is_symlink(&self, _path: &Utf8Path) -> bool {
-        // The memory filesystem cannot represent symbolic links.
-        false
-    }
-
     fn get_changed_files(&self, _base: &str) -> io::Result<Vec<String>> {
         let cb_arc = self.on_get_changed_files.as_ref().unwrap().clone();
 
@@ -345,11 +343,20 @@ pub struct MemoryTraversalScope<'scope> {
 
 impl<'scope> TraversalScope<'scope> for MemoryTraversalScope<'scope> {
     fn evaluate(&self, ctx: &'scope dyn TraversalContext, base: Utf8PathBuf) {
-        self.walk(ctx, base, false);
+        // Both walks compare the base with keys normalized on insertion.
+        let base = normalize_path_buf(base);
+        match ctx.evaluation_mode() {
+            EvaluationMode::FilesBeforeDirectories(names) if !self.fs.path_exists(&base) => {
+                if !ctx.interner().as_intern_set().pin().contains(&base) {
+                    self.walk_directories(ctx, &base, names);
+                }
+            }
+            _ => self.walk(ctx, base, false),
+        }
     }
 
     fn evaluate_and_handle(&self, ctx: &'scope dyn TraversalContext, base: Utf8PathBuf) {
-        self.walk(ctx, base, true);
+        self.walk(ctx, normalize_path_buf(base), true);
     }
 
     fn handle(&self, context: &'scope dyn TraversalContext, path: BiomePath) {
@@ -361,19 +368,6 @@ impl<'scope> MemoryTraversalScope<'scope> {
     /// Walks the files under `base`, storing the selected files or, when `handle_files` is
     /// `true`, recording them to be handled when the traversal ends.
     fn walk(&self, ctx: &'scope dyn TraversalContext, base: Utf8PathBuf, handle_files: bool) {
-        // Traversal is implemented by iterating on all keys, and matching on
-        // those that are prefixed with the provided `base` path. Keys are normalized on insertion,
-        // so the base must be normalized too.
-        let base = normalize_path_buf(base);
-        if !handle_files {
-            let names = ctx.files_before_directories();
-            if !names.is_empty() && !self.fs.path_exists(&base) {
-                if !ctx.interner().as_intern_set().pin().contains(&base) {
-                    self.walk_directories(ctx, &base, names);
-                }
-                return;
-            }
-        }
         {
             let files = &self.fs.files.0.read();
             let is_under_base = |path: &Utf8Path| path.strip_prefix(&base).is_ok();
@@ -443,7 +437,7 @@ impl<'scope> MemoryTraversalScope<'scope> {
         }
     }
 
-    fn walk_directories(&self, ctx: &dyn TraversalContext, base: &Utf8Path, names: &[&str]) {
+    fn walk_directories(&self, ctx: &dyn TraversalContext, base: &Utf8Path, names: &[&Utf8Path]) {
         // Snapshot the flat map once. A callback can open files, so the map must
         // be unlocked before delivering any of them.
         let mut directories = BTreeMap::new();
@@ -494,7 +488,7 @@ impl<'scope> MemoryTraversalScope<'scope> {
             if ctx.should_store_dirs() {
                 ctx.store_path(path.clone());
             }
-            files.store(ctx, path.as_path(), names);
+            files.store(ctx, path.as_path());
         }
     }
 }

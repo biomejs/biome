@@ -51,7 +51,7 @@ mod watcher;
 mod workspace_bridges;
 
 #[cfg(test)]
-mod test_utils;
+pub(crate) mod test_utils;
 
 use crate::diagnostics::Panic;
 use crate::module_graph::ModuleDependencies;
@@ -293,8 +293,8 @@ impl Scanner {
         }
     }
 
-    /// Runs the setup phase of the scan of the project `project_key`: reads
-    /// its configuration files, manifests and ignore files.
+    /// Reads the configuration files and manifests of `project_key` using
+    /// the ignore rules loaded before setup.
     ///
     /// Returns `None` when the project is watched and `scan_options` doesn't
     /// force the scan, because the watcher keeps the index up to date.
@@ -521,7 +521,7 @@ impl Scanner {
             &project_path,
             &scan_options.scan_kind,
         );
-        let scopes: Vec<Utf8PathBuf> = std::iter::once(project_path)
+        let scopes: Vec<_> = std::iter::once(project_path)
             .chain(additional_ignore_roots)
             .collect();
         let raw_diagnostics = Self::load_project_ignore_files(

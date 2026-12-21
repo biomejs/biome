@@ -2,5 +2,5 @@
 "@biomejs/biome": patch
 ---
 
-Improved project scans when Git ignore files are enabled. Biome skips ignored directories when looking for nested ignore files and reuses the loaded rules when indexing files.
+Improved project scan times when using Git ignore files, especially in projects with large ignored folders or many nested `.gitignore` files.
 
