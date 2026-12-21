@@ -497,16 +497,12 @@ fn test_normalize_mapped_types() {
         ("constant", vec!["A: boolean", "B?: boolean | undefined"]),
         ("constantRequired", vec!["A: boolean", "B: boolean"]),
         ("parenthesized", vec!["A: number", "B?: string | undefined"]),
+        ("interfaceSource", vec!["A: number"]),
     ] {
         let ty = projected_binding(&db, module, name);
         assert_eq!(object_member_summaries(&db, ty), expected, "{name}");
     }
-    for name in [
-        "numericKeys",
-        "stringKeys",
-        "incompleteSource",
-        "interfaceSource",
-    ] {
+    for name in ["numericKeys", "stringKeys", "incompleteSource"] {
         let ty = projected_binding(&db, module, name);
         assert!(
             matches!(ty, InferredTypeData::MappedType(_)),
@@ -606,10 +602,13 @@ fn test_mapped_type_alias_members_are_found_after_instantiation() {
         format_inferred_type(&db, member)
     );
 
-    // Interface members may be merged elsewhere, so the mapped type stays
-    // unevaluated and reports no members instead of an incomplete list.
     let generic = projected_binding(&db, module, "generic");
-    assert_eq!(find_value_member_type(&db, generic, "A"), None);
+    let member = find_value_member_type(&db, generic, "A").expect("A must be found");
+    assert!(
+        is_inferred_number(&db, member),
+        "{}",
+        format_inferred_type(&db, member)
+    );
 
     assert_function_query_was_not_run(&db, infer_module_types, module, &db.take_salsa_events());
 }

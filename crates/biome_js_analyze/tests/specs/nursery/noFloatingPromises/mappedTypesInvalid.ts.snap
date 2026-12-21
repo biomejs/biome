@@ -26,6 +26,10 @@ function readMapped(value: Mapped<Source>) {
 declare function wrap<T>(value: T): { [K in keyof T]: () => Promise<T[K]> };
 wrap({ count: 1 }).count();
 
+interface FromInterface { run: () => Promise<void> }
+declare const fromInterface: Mapped<FromInterface>;
+fromInterface.run();
+
 ```
 
 # Diagnostics
@@ -110,6 +114,25 @@ mappedTypesInvalid.ts:21:1 lint/nursery/noFloatingPromises ━━━━━━━
   > 21 │ wrap({ count: 1 }).count();
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     22 │ 
+    23 │ interface FromInterface { run: () => Promise<void> }
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+mappedTypesInvalid.ts:25:1 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    23 │ interface FromInterface { run: () => Promise<void> }
+    24 │ declare const fromInterface: Mapped<FromInterface>;
+  > 25 │ fromInterface.run();
+       │ ^^^^^^^^^^^^^^^^^^^^
+    26 │ 
   
   i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
   
