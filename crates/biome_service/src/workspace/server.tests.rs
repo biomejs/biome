@@ -83,6 +83,7 @@ fn tsconfig_change_reresolves_existing_importers() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -101,6 +102,7 @@ fn tsconfig_change_reresolves_existing_importers() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
     workspace
@@ -204,6 +206,7 @@ fn scanned_lsp_workspace(
         .open_project(OpenProjectParams {
             path: BiomePath::new(project_path),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -222,6 +225,7 @@ fn scanned_lsp_workspace(
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
     (workspace, project_key)
@@ -272,6 +276,7 @@ fn assert_index_keeps_the_open_content(db_state: impl FnOnce(&LocalWorkspace) ->
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -360,6 +365,7 @@ fn lsp_workspace(files: &[(&str, &str)]) -> (LocalWorkspace, ProjectKey, Arc<Mem
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     (workspace, project_key, fs)
@@ -1173,6 +1179,7 @@ fn added_dependency_directory_reresolves_existing_importers() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -1191,6 +1198,7 @@ fn added_dependency_directory_reresolves_existing_importers() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -1288,6 +1296,7 @@ fn package_types_change_discovers_unrecorded_target() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -1307,6 +1316,7 @@ fn package_types_change_discovers_unrecorded_target() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -1384,6 +1394,7 @@ fn shared_manifest_refresh_preserves_project_settings_and_dependency_ownership()
         .open_project(OpenProjectParams {
             path: BiomePath::new("/first"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -1391,6 +1402,7 @@ fn shared_manifest_refresh_preserves_project_settings_and_dependency_ownership()
         .open_project(OpenProjectParams {
             path: BiomePath::new("/second"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -1418,6 +1430,7 @@ fn shared_manifest_refresh_preserves_project_settings_and_dependency_ownership()
                 force: false,
                 scan_kind: ScanKind::TypeAware,
                 verbose: false,
+                skip_nested_configs: false,
             })
             .unwrap();
     }
@@ -1548,6 +1561,7 @@ fn assert_settings_query_routes(db_state: fn(Arc<dyn FsWithResolverProxy>) -> Db
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -2031,6 +2045,7 @@ fn parser_options_change_parses_open_documents_again() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     let allow_comments = |allow_comments: bool| {
@@ -2346,6 +2361,7 @@ fn close_file_and_close_project_evict_cached_parsed_sources() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/other"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -2765,6 +2781,7 @@ fn change_file_resumes_module_update_after_cancellation() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -2784,6 +2801,7 @@ fn change_file_resumes_module_update_after_cancellation() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
     workspace
@@ -2896,6 +2914,7 @@ fn lsp_workspace_with_project(
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -2920,6 +2939,7 @@ fn scan_without_watching(workspace: &LocalWorkspace, project_key: ProjectKey) {
             force: true,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 }
@@ -3205,6 +3225,7 @@ fn owned_manifest_rescan_updates_inputs_of_changed_manifest() {
                 force: true,
                 scan_kind: ScanKind::NoScanner,
                 verbose: false,
+                skip_nested_configs: false,
             })
             .unwrap();
     };
@@ -3359,6 +3380,7 @@ fn vcs_ignore_refresh_keeps_concurrent_settings_updates() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     let update_settings = |formatter_enabled: bool| {
@@ -3446,6 +3468,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -3476,6 +3499,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
                         force: true,
                         scan_kind: ScanKind::Project,
                         verbose: false,
+                        skip_nested_configs: false,
                     })
             });
             let scan_paused = wait_until(TIMEOUT, || {
@@ -3570,6 +3594,7 @@ fn incremental_index_retries_pending_write() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -3679,6 +3704,7 @@ fn retrying_workspace_does_not_retry_project_scan() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -3695,6 +3721,7 @@ fn retrying_workspace_does_not_retry_project_scan() {
                 force: true,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                skip_nested_configs: false,
             },
         )
     }));
@@ -3729,6 +3756,7 @@ fn commonjs_file_rejects_import_statement() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -3821,6 +3849,7 @@ fn pnpm_workspace_update_reapplies_catalogs() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -4149,6 +4178,7 @@ function Foo({cond}) {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -4269,6 +4299,7 @@ function Foo({cond}) {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -4350,6 +4381,7 @@ fn pull_diagnostics_and_actions_for_js_file() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -4432,6 +4464,7 @@ fn no_diagnostics_for_unsupported_script_types() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -4496,6 +4529,7 @@ const items = ['a', 'b'];
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -4551,6 +4585,7 @@ const total = 1;
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -5904,6 +5939,7 @@ fn no_undeclared_classes_reports_unknown_class() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -5968,6 +6004,7 @@ fn no_undeclared_classes_passes_when_class_is_defined() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -6026,6 +6063,7 @@ fn no_undeclared_classes_silent_without_style_info() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -6084,6 +6122,7 @@ fn no_undeclared_classes_reports_only_undeclared_in_multi_class() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -6143,6 +6182,7 @@ fn no_unused_classes_reports_unreferenced_class() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -6208,6 +6248,7 @@ fn no_unused_classes_passes_when_class_is_referenced_in_jsx() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -6267,6 +6308,7 @@ fn no_unused_classes_reports_only_unreferenced_classes() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -6337,6 +6379,7 @@ fn no_unused_classes_passes_with_transitive_css_import() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -6979,6 +7022,7 @@ fn virtual_documents_keep_client_project_contexts() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/second"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -7076,6 +7120,7 @@ fn assert_virtual_document_rebinds_after_its_project_closes(
         .open_project(OpenProjectParams {
             path: BiomePath::new("/second"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -7230,6 +7275,7 @@ fn go_to_definition_named_import() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7278,6 +7324,7 @@ fn go_to_definition_default_import() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7315,6 +7362,7 @@ fn go_to_definition_same_file_local_binding() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7362,6 +7410,7 @@ fn go_to_definition_returns_none_for_node_modules() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7405,6 +7454,7 @@ fn go_to_definition_returns_none_for_cursor_on_non_identifier() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7453,6 +7503,7 @@ fn go_to_definition_jsx_classname_to_css() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7501,6 +7552,7 @@ fn go_to_definition_jsx_classname_multiple_classes() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7552,6 +7604,7 @@ fn go_to_definition_html_class_to_css() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7601,6 +7654,7 @@ fn go_to_definition_html_class_inline_style() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7674,6 +7728,7 @@ fn go_to_definition_inline_style_no_substring_match() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7746,6 +7801,7 @@ fn go_to_definition_vue_class_to_inline_style() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7843,6 +7899,7 @@ foo();
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7933,6 +7990,7 @@ fn go_to_definition_vue_class_to_external_css() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -7988,6 +8046,7 @@ import './styles.css';
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -8039,6 +8098,7 @@ fn go_to_definition_css_class_multiple_matches() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -8106,6 +8166,7 @@ fn go_to_definition_css_class_via_transitive_import() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -8314,6 +8375,7 @@ const x = 1;
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 

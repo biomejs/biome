@@ -177,6 +177,7 @@ fn setup_workspace(path: &str, source: &str) -> (Box<dyn Workspace>, ProjectKey)
         .open_project(OpenProjectParams {
             path: BiomePath::new(PROJECT_ROOT),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .expect("project should be opened")
         .project_key;

@@ -461,6 +461,7 @@ mod tests {
             .open_project(OpenProjectParams {
                 path: BiomePath::new("/project"),
                 open_uninitialized: true,
+                skip_root_search: false,
             })
             .unwrap();
         let path = BiomePath::new(&file_path);
@@ -512,6 +513,7 @@ mod tests {
             .open_project(OpenProjectParams {
                 path: BiomePath::new("/project"),
                 open_uninitialized: true,
+                skip_root_search: false,
             })
             .unwrap();
         let path = BiomePath::new(&file_path);
@@ -566,6 +568,7 @@ mod tests {
             .open_project(OpenProjectParams {
                 path: BiomePath::new("/project"),
                 open_uninitialized: true,
+                skip_root_search: false,
             })
             .unwrap();
         let path = BiomePath::new(&file_path);
