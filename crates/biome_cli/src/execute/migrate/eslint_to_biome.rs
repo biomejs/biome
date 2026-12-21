@@ -565,8 +565,14 @@ impl eslint_eslint::FlatConfigData {
                     };
                     override_pat.javascript = Some(js_config)
                 }
-                let includes =
-                    to_biome_includes(&flat_config_object.files, &flat_config_object.ignores);
+                let includes = to_biome_includes(
+                    &flat_config_object
+                        .files
+                        .iter()
+                        .flatten()
+                        .collect::<Vec<_>>(),
+                    &flat_config_object.ignores,
+                );
                 override_pat.includes = (!includes.is_empty())
                     .then_some(biome_configuration::OverrideGlobs::Globs(includes.into()));
                 if let Some(rules) = flat_config_object.rules
@@ -606,8 +612,14 @@ impl eslint_eslint::FlatConfigData {
         }
         rules.preset = Some(PresetConfig::None);
         linter.rules = Some(rules);
-        let includes =
-            to_biome_includes(&global_config_object.files, &global_config_object.ignores);
+        let includes = to_biome_includes(
+            &global_config_object
+                .files
+                .iter()
+                .flatten()
+                .collect::<Vec<_>>(),
+            &global_config_object.ignores,
+        );
         linter.includes = (!includes.is_empty()).then_some(includes);
         biome_config.linter = Some(linter);
         (biome_config, results)

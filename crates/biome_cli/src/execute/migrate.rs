@@ -329,9 +329,13 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                 path: eslint_path,
                 data: eslint_config,
                 package_ignore_range,
-            } = eslint::read_eslint_config(fs, console)?;
+                source_scope_supported,
+            } = eslint::read_eslint_config(fs, console, *include_suppressions)?;
             let ignore_file = ignorefile::read_ignore_file(fs, eslint::IGNORE_FILE);
-            if *include_suppressions && let Some(source_includes) = source_includes {
+            if *include_suppressions
+                && source_scope_supported
+                && let Some(source_includes) = source_includes
+            {
                 *source_includes = eslint_suppressions::source_includes(
                     fs,
                     &eslint_config,

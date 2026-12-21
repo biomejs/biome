@@ -268,9 +268,9 @@ impl<T: Deserializable> Deserializable for ShorthandVec<T> {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct NestableVec<T>(Vec<T>);
+pub(crate) struct NestableVec<T>(Vec<Vec<T>>);
 impl<T> Deref for NestableVec<T> {
-    type Target = Vec<T>;
+    type Target = Vec<Vec<T>>;
     fn deref(&self) -> &Self::Target {
         &self.0
     }
@@ -281,15 +281,15 @@ impl<T> DerefMut for NestableVec<T> {
     }
 }
 impl<T> IntoIterator for NestableVec<T> {
-    type Item = T;
-    type IntoIter = vec::IntoIter<T>;
+    type Item = Vec<T>;
+    type IntoIter = vec::IntoIter<Vec<T>>;
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
     }
 }
 impl<T> From<Vec<T>> for NestableVec<T> {
     fn from(value: Vec<T>) -> Self {
-        Self(value)
+        Self(value.into_iter().map(|pattern| vec![pattern]).collect())
     }
 }
 impl<T: Deserializable> Deserializable for NestableVec<T> {
@@ -313,7 +313,7 @@ impl<T> NestableVecVisitor<T> {
     }
 }
 impl<S, T: Deserializable> DeserializationVisitor<S> for NestableVecVisitor<T> {
-    type Output = Vec<T>;
+    type Output = Vec<Vec<T>>;
     const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::ARRAY;
     fn visit_array(
         self,
@@ -325,9 +325,9 @@ impl<S, T: Deserializable> DeserializationVisitor<S> for NestableVecVisitor<T> {
         let mut output = Vec::new();
         for item in items.flatten() {
             if item.visitable_type(ctx)? == DeserializableType::Array {
-                output.extend(Vec::<T>::deserialize(ctx, &item, name)?);
+                output.push(Vec::<T>::deserialize(ctx, &item, name)?);
             } else {
-                output.push(T::deserialize(ctx, &item, name)?);
+                output.push(vec![T::deserialize(ctx, &item, name)?]);
             }
         }
         Some(output)

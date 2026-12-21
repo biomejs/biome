@@ -23,7 +23,7 @@ use biome_service::projects::ProjectKey;
 use biome_service::workspace::{FeaturesBuilder, IgnoreKind, PathIsIgnoredParams};
 use biome_string_case::StrLikeExtension;
 use biome_suppression::parse_suppression_comment;
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 use papaya::{HashSet, HashSetRef, LocalGuard};
 use rustc_hash::FxHashMap;
 use std::borrow::Cow;
@@ -54,6 +54,7 @@ pub(super) fn migrate(
         interner,
         paths: HashSet::default(),
         diagnostics: Mutex::new(Vec::new()),
+        nested_configs: Mutex::new(FxHashMap::default()),
     };
     fs.traversal(Box::new(|scope| scope.evaluate(&context, root.clone())));
     for diagnostic in context.diagnostics.lock().unwrap().drain(..) {
@@ -68,21 +69,7 @@ pub(super) fn migrate(
     paths.sort_unstable();
     let mut mappings = RuleMappings::default();
     biome_js_analyze::visit_registry(&mut mappings);
-    let mut nested_configs = FxHashMap::default();
     for path in paths {
-        if path
-            .as_path()
-            .ancestors()
-            .skip(1)
-            .take_while(|ancestor| *ancestor != root.as_path())
-            .any(|directory| {
-                *nested_configs
-                    .entry(directory.to_path_buf())
-                    .or_insert_with(|| eslint::has_nested_config(fs, directory))
-            })
-        {
-            continue;
-        }
         let Some(source_type) = source_type(path.as_path()) else {
             continue;
         };
@@ -128,6 +115,7 @@ struct SourceFiles<'a> {
     interner: PathInterner,
     paths: HashSet<BiomePath>,
     diagnostics: Mutex<Vec<Error>>,
+    nested_configs: Mutex<FxHashMap<Utf8PathBuf, bool>>,
 }
 
 impl TraversalContext for SourceFiles<'_> {
@@ -162,6 +150,24 @@ impl TraversalContext for SourceFiles<'_> {
         ) {
             return false;
         }
+        let directory = if kind.is_dir() {
+            Some(path.as_path())
+        } else if !ancestors_checked {
+            path.parent()
+        } else {
+            None
+        };
+        if let Some(directory) = directory
+            && is_nested_eslint_path(
+                self.workspace.fs(),
+                self.root,
+                directory,
+                ancestors_checked,
+                &mut self.nested_configs.lock().unwrap(),
+            )
+        {
+            return false;
+        }
         match self.workspace.is_path_ignored(PathIsIgnoredParams {
             project_key: self.project_key,
             path: path.clone(),
@@ -194,6 +200,24 @@ impl TraversalContext for SourceFiles<'_> {
     }
 }
 
+fn is_nested_eslint_path(
+    fs: &dyn FileSystem,
+    root: &Utf8Path,
+    directory: &Utf8Path,
+    ancestors_checked: bool,
+    nested_configs: &mut FxHashMap<Utf8PathBuf, bool>,
+) -> bool {
+    directory
+        .ancestors()
+        .take_while(|ancestor| *ancestor != root)
+        .take(if ancestors_checked { 1 } else { usize::MAX })
+        .any(|directory| {
+            *nested_configs
+                .entry(directory.to_path_buf())
+                .or_insert_with(|| eslint::has_nested_config(fs, directory))
+        })
+}
+
 fn included_by_eslint_config(
     root: &Utf8Path,
     path: &Utf8Path,
@@ -214,9 +238,15 @@ fn included_by_eslint_config(
     let relative = Utf8Path::new(relative.as_ref());
     let candidate = CandidatePath::new(relative);
     let included = if is_dir {
-        candidate.matches_directory_with_exceptions(&includes.globs)
+        candidate.matches_directory_with_exceptions(includes.globs.iter().map(|entry| &entry.glob))
     } else {
-        candidate.matches_with_exceptions(&includes.globs)
+        matches_file_ignores(&candidate, &includes.globs)
+            && (includes.case_insensitive
+                || matches!(relative.extension(), Some("js" | "mjs" | "cjs"))
+                || includes
+                    .flat_selectors
+                    .iter()
+                    .any(|selector| selector.matches(&candidate)))
     };
     included
         && relative
@@ -224,12 +254,43 @@ fn included_by_eslint_config(
             .skip(1)
             .take_while(|ancestor| !ancestor.as_str().is_empty())
             .all(|ancestor| {
-                CandidatePath::new(ancestor).matches_directory_with_exceptions(&includes.globs)
+                CandidatePath::new(ancestor).matches_directory_with_exceptions(
+                    includes.globs.iter().map(|entry| &entry.glob),
+                )
             })
 }
 
+struct SourceGlob {
+    glob: NormalizedGlob,
+    directory_only: bool,
+}
+
+fn matches_file_ignores(candidate: &CandidatePath<'_>, globs: &[SourceGlob]) -> bool {
+    candidate.matches_with_exceptions(
+        globs
+            .iter()
+            .filter(|entry| !entry.directory_only)
+            .map(|entry| &entry.glob),
+    )
+}
+
+struct FlatSelector {
+    files: Vec<Vec<NormalizedGlob>>,
+    ignores: Vec<SourceGlob>,
+}
+
+impl FlatSelector {
+    fn matches(&self, candidate: &CandidatePath<'_>) -> bool {
+        self.files
+            .iter()
+            .any(|group| group.iter().all(|glob| candidate.matches(glob)))
+            && matches_file_ignores(candidate, &self.ignores)
+    }
+}
+
 pub(super) struct SourceIncludes {
-    globs: Vec<NormalizedGlob>,
+    globs: Vec<SourceGlob>,
+    flat_selectors: Vec<FlatSelector>,
     case_insensitive: bool,
 }
 
@@ -275,19 +336,26 @@ fn config_includes(
     config: &AnyConfigData,
     package_ignore_range: Range<usize>,
 ) -> Option<SourceIncludes> {
-    let globs = match config {
-        AnyConfigData::Legacy(config) => ["**", "!**/.*", "**/.eslintrc.*"]
-            .into_iter()
-            .chain(
-                config
-                    .ignore_patterns
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, _)| !package_ignore_range.contains(index))
-                    .map(|(_, pattern)| pattern.as_ref()),
-            )
-            .map(parse_legacy_source_glob)
-            .collect::<Option<Vec<_>>>(),
+    match config {
+        AnyConfigData::Legacy(config) => {
+            let globs = ["**", "!**/.*", "**/.eslintrc.*"]
+                .into_iter()
+                .chain(
+                    config
+                        .ignore_patterns
+                        .iter()
+                        .enumerate()
+                        .filter(|(index, _)| !package_ignore_range.contains(index))
+                        .map(|(_, pattern)| pattern.as_ref()),
+                )
+                .map(parse_legacy_source_glob)
+                .collect::<Option<Vec<_>>>()?;
+            Some(SourceIncludes {
+                globs,
+                flat_selectors: Vec::new(),
+                case_insensitive: true,
+            })
+        }
         AnyConfigData::Flat(config) => {
             let ignores: Vec<_> = config
                 .0
@@ -295,29 +363,62 @@ fn config_includes(
                 .filter(|config| config.is_global_ignores())
                 .flat_map(|config| config.ignores.iter().map(AsRef::as_ref))
                 .collect();
-            if ignores.is_empty() {
-                return Some(SourceIncludes {
-                    globs: vec!["**".parse().ok()?],
-                    case_insensitive: false,
-                });
+            let globs = flat_ignores(&ignores)?;
+            let mut flat_selectors = Vec::new();
+            for config in &config.0 {
+                let files = config
+                    .files
+                    .iter()
+                    .filter(|group| {
+                        group
+                            .iter()
+                            .any(|pattern| is_specific_flat_pattern(pattern))
+                    })
+                    .map(|group| {
+                        group
+                            .iter()
+                            .map(|pattern| pattern.parse().ok())
+                            .collect::<Option<Vec<_>>>()
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                if !files.is_empty() {
+                    flat_selectors.push(FlatSelector {
+                        files,
+                        ignores: flat_ignores(&config.ignores)?,
+                    });
+                }
             }
-            let includes = to_biome_includes(&[] as &[&str], &ignores);
-            if includes.len() != ignores.len() + 1 {
-                return None;
-            }
-            includes
-                .iter()
-                .map(|pattern| parse_source_glob(&pattern.to_string()))
-                .collect()
+            Some(SourceIncludes {
+                globs,
+                flat_selectors,
+                case_insensitive: false,
+            })
         }
-    }?;
-    Some(SourceIncludes {
-        globs,
-        case_insensitive: matches!(config, AnyConfigData::Legacy(_)),
-    })
+    }
 }
 
-fn ignore_file_includes(ignore_patterns: &IgnorePatterns) -> Option<Vec<NormalizedGlob>> {
+fn is_specific_flat_pattern(pattern: &str) -> bool {
+    pattern != "*"
+        && !pattern.starts_with('!')
+        && !pattern.ends_with("/*")
+        && !pattern.ends_with("/**")
+}
+
+fn flat_ignores(ignores: &[impl AsRef<str>]) -> Option<Vec<SourceGlob>> {
+    if ignores.is_empty() {
+        return Some(vec![parse_source_glob("**")?]);
+    }
+    let includes = to_biome_includes(&[] as &[&str], ignores);
+    if includes.len() != ignores.len() + 1 {
+        return None;
+    }
+    includes
+        .iter()
+        .map(|pattern| parse_source_glob(&pattern.to_string()))
+        .collect()
+}
+
+fn ignore_file_includes(ignore_patterns: &IgnorePatterns) -> Option<Vec<SourceGlob>> {
     if ignore_patterns.has_unsupported_patterns {
         return None;
     }
@@ -329,22 +430,25 @@ fn ignore_file_includes(ignore_patterns: &IgnorePatterns) -> Option<Vec<Normaliz
         .collect()
 }
 
-fn parse_legacy_source_glob(pattern: &str) -> Option<NormalizedGlob> {
+fn parse_legacy_source_glob(pattern: &str) -> Option<SourceGlob> {
     if !pattern.is_ascii() || pattern.contains(['{', '}']) || pattern.trim_end() != pattern {
         return None;
     }
     parse_source_glob(&pattern.to_ascii_lowercase_cow())
 }
 
-fn parse_source_glob(pattern: &str) -> Option<NormalizedGlob> {
-    if pattern.ends_with('/') && !pattern.starts_with('!') {
-        return None;
-    }
+fn parse_source_glob(pattern: &str) -> Option<SourceGlob> {
+    let directory_only = pattern.ends_with('/');
     let pattern = pattern.trim_end_matches('/');
-    if let Some(rest) = pattern.strip_prefix("!./") {
-        return format!("!{}", rest.trim_start_matches("./")).parse().ok();
-    }
-    pattern.parse().ok()
+    let glob = if let Some(rest) = pattern.strip_prefix("!./") {
+        format!("!{}", rest.trim_start_matches("./")).parse().ok()?
+    } else {
+        pattern.parse().ok()?
+    };
+    Some(SourceGlob {
+        glob,
+        directory_only,
+    })
 }
 
 fn source_type(path: &Utf8Path) -> Option<JsFileSource> {
@@ -655,6 +759,106 @@ mod tests {
     }
 
     #[test]
+    fn eslint_directory_only_patterns_leave_regular_files_included() {
+        let root = Utf8Path::new("/project");
+        let includes = config_includes(
+            &AnyConfigData::Legacy(LegacyConfigData {
+                ignore_patterns: IgnorePattern("!**/input.js/".into()).into(),
+                ..Default::default()
+            }),
+            0..0,
+        )
+        .unwrap();
+        assert!(included_by_eslint_config(
+            root,
+            &root.join("input.js"),
+            false,
+            &includes
+        ));
+        assert!(!included_by_eslint_config(
+            root,
+            &root.join("input.js"),
+            true,
+            &includes
+        ));
+        assert!(!included_by_eslint_config(
+            root,
+            &root.join("input.js/child.js"),
+            false,
+            &includes
+        ));
+    }
+
+    #[test]
+    fn nested_eslint_configs_are_pruned_before_traversal() {
+        let fs = biome_fs::MemoryFileSystem::default();
+        let root = Utf8Path::new("/project");
+        fs.insert(root.join("nested/.eslintrc.json"), b"{}");
+        let mut cache = FxHashMap::default();
+        assert!(!is_nested_eslint_path(&fs, root, root, false, &mut cache));
+        assert!(is_nested_eslint_path(
+            &fs,
+            root,
+            &root.join("nested"),
+            true,
+            &mut cache
+        ));
+        assert!(is_nested_eslint_path(
+            &fs,
+            root,
+            &root.join("nested/private"),
+            false,
+            &mut cache
+        ));
+        assert!(!is_nested_eslint_path(
+            &fs,
+            root,
+            &root.join("src"),
+            true,
+            &mut cache
+        ));
+    }
+
+    #[test]
+    fn flat_config_file_selectors() {
+        use crate::execute::migrate::eslint_eslint::FlatConfigData;
+        use biome_deserialize::json::deserialize_from_json_str;
+        use biome_json_parser::JsonParserOptions;
+        let config = deserialize_from_json_str::<FlatConfigData>(
+            r#"[
+                {"files":["**/*.js"]},
+                {"files":[["src/**","**/*.ts"],"**/*.tsx"],"ignores":["**/*.test.ts"]},
+                {"files":["**/*"]},
+                {"ignores":["dist/"]}
+            ]"#,
+            JsonParserOptions::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap();
+        let includes = config_includes(&config.into(), 0..0).unwrap();
+        let root = Utf8Path::new("/project");
+        for path in ["a.js", "a.mjs", "a.cjs", "src/a.ts", "a.tsx"] {
+            assert!(
+                included_by_eslint_config(root, &root.join(path), false, &includes),
+                "{path} should be included"
+            );
+        }
+        for path in [
+            "a.ts",
+            "src/a.jsx",
+            "src/a.test.ts",
+            "dist/a.js",
+            "dist/a.tsx",
+        ] {
+            assert!(
+                !included_by_eslint_config(root, &root.join(path), false, &includes),
+                "{path} should be ignored"
+            );
+        }
+    }
+
+    #[test]
     fn unsupported_eslint_ignore_patterns_prevent_migration() {
         let config = AnyConfigData::Legacy(LegacyConfigData {
             ignore_patterns: IgnorePattern("!dist/file[0-9].js".into()).into(),
@@ -662,7 +866,6 @@ mod tests {
         });
         assert!(config_includes(&config, 0..0).is_none());
         assert!(ignore_file_includes(&IgnorePatterns::from("dist/file[0-9].js")).is_none());
-        assert!(ignore_file_includes(&IgnorePatterns::from("**\n!dist/\n")).is_none());
         assert!(ignore_file_includes(&IgnorePatterns::from("!ignored-{a,b}.js")).is_none());
         assert!(parse_legacy_source_glob("!**/dist/file.js ").is_none());
     }

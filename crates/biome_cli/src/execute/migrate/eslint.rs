@@ -76,15 +76,19 @@ pub(crate) const IGNORE_FILE: &str = ".eslintignore";
 pub(crate) fn read_eslint_config(
     fs: &dyn FileSystem,
     console: &mut dyn Console,
+    include_suppressions: bool,
 ) -> Result<Config, CliDiagnostic> {
     for config_path_str in FLAT_CONFIG_FILES {
         let path = Utf8Path::new(config_path_str);
         if fs.path_exists(path) {
-            return load_flat_config_data(path, console).map(|data| Config {
-                path: config_path_str,
-                data: data.into(),
-                package_ignore_range: 0..0,
-            });
+            return load_flat_config_data(path, console, include_suppressions).map(
+                |(data, source_scope_supported)| Config {
+                    path: config_path_str,
+                    data: data.into(),
+                    package_ignore_range: 0..0,
+                    source_scope_supported,
+                },
+            );
         }
     }
     for config_path_str in LEGACY_CONFIG_FILES {
@@ -95,6 +99,7 @@ pub(crate) fn read_eslint_config(
                     path: config_path_str,
                     data: data.into(),
                     package_ignore_range,
+                    source_scope_supported: true,
                 },
             );
         }
@@ -107,6 +112,7 @@ pub(crate) fn read_eslint_config(
             path: PACKAGE_JSON,
             data: data.into(),
             package_ignore_range,
+            source_scope_supported: true,
         });
     }
     Err(CliDiagnostic::MigrateError(MigrationDiagnostic { reason: "The default ESLint configuration file `.eslintrc[.*]` was not found in the working directory.".to_string()}))
@@ -146,6 +152,7 @@ pub(crate) struct Config {
     /// Resolved ESlint config
     pub(crate) data: eslint_eslint::AnyConfigData,
     pub(crate) package_ignore_range: Range<usize>,
+    pub(crate) source_scope_supported: bool,
 }
 
 /// Load an ESlint Flat config
@@ -153,8 +160,10 @@ pub(crate) struct Config {
 fn load_flat_config_data(
     path: &Utf8Path,
     console: &mut dyn Console,
-) -> Result<eslint_eslint::FlatConfigData, CliDiagnostic> {
+    include_suppressions: bool,
+) -> Result<(eslint_eslint::FlatConfigData, bool), CliDiagnostic> {
     let node::Resolution { content, .. } = node::load_config(path.as_ref())?;
+    let source_scope_supported = !include_suppressions || flat_source_scope_is_supported(&content);
     let (deserialized, diagnostics) = deserialize_from_json_str::<eslint_eslint::FlatConfigData>(
         &content,
         JsonParserOptions::default(),
@@ -174,12 +183,50 @@ fn load_flat_config_data(
         console.error(markup! {{PrintDiagnostic::simple(&diagnostic)}});
     }
     if let Some(result) = deserialized {
-        Ok(result)
+        Ok((result, source_scope_supported))
     } else {
         Err(CliDiagnostic::MigrateError(MigrationDiagnostic {
             reason: "Could not deserialize the Eslint configuration file".to_string(),
         }))
     }
+}
+
+fn flat_source_scope_is_supported(content: &str) -> bool {
+    use serde_json::Value;
+    fn supported_pattern(value: &Value) -> bool {
+        value.as_str().is_some_and(|pattern| {
+            !pattern.starts_with("!!")
+                && !pattern.starts_with('#')
+                && !pattern.contains(['(', ')'])
+                && !(pattern.contains('{') && pattern.contains(".."))
+        })
+    }
+    serde_json::from_str::<Value>(content).is_ok_and(|config| {
+        config.as_array().is_some_and(|configs| {
+            configs.iter().all(|config| {
+                let Some(config) = config.as_object() else {
+                    return false;
+                };
+                !config.contains_key("basePath")
+                    && !config.contains_key("extends")
+                    && config.get("files").is_none_or(|files| {
+                        files.as_array().is_some_and(|files| {
+                            files.iter().all(|file| {
+                                supported_pattern(file)
+                                    || file
+                                        .as_array()
+                                        .is_some_and(|group| group.iter().all(supported_pattern))
+                            })
+                        })
+                    })
+                    && config.get("ignores").is_none_or(|ignores| {
+                        ignores
+                            .as_array()
+                            .is_some_and(|ignores| ignores.iter().all(supported_pattern))
+                    })
+            })
+        })
+    })
 }
 
 /// Load an ESlint legacy config
@@ -448,6 +495,26 @@ impl EslintPackage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flat_source_scope_requires_static_supported_patterns() {
+        assert!(flat_source_scope_is_supported(
+            r#"[{"files":[["src/**","**/*.ts"],"**/*.js"],"ignores":["dist/"]}]"#
+        ));
+        for unsupported in [
+            r#"[{"files":[["**/*.ts",null]]}]"#,
+            r#"[{"files":["**/*.ts",null]}]"#,
+            r#"[{"ignores":[null]}]"#,
+            r#"[{"files":[["**/*.ts","!!foo.ts"]]}]"#,
+            r##"[{"files":["#foo.ts"]}]"##,
+            r#"[{"files":[["**/*.ts","!src/@(generated|vendor)/*.ts"]]}]"#,
+            r#"[{"files":[["**/*.ts","!file{1..3}.ts"]]}]"#,
+            r#"[{"basePath":"src","files":["**/*.ts"]}]"#,
+            r#"[{"extends":[{}]}]"#,
+        ] {
+            assert!(!flat_source_scope_is_supported(unsupported));
+        }
+    }
 
     #[test]
     fn nested_typescript_configs() {
