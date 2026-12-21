@@ -115,6 +115,7 @@ impl SvelteWorkspace {
             .open_project(OpenProjectParams {
                 path: BiomePath::new(PROJECT_ROOT),
                 open_uninitialized: true,
+                skip_root_search: false,
             })
             .expect("the project should open")
             .project_key;
