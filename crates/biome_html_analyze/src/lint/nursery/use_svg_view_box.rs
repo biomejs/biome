@@ -61,10 +61,9 @@ impl Rule for UseSvgViewBox {
         }
 
         let Some(attribute) = element.find_attribute_or_vue_binding("viewBox") else {
-            return Some(Problem::Missing);
+            return (!element.has_dynamic_spread()).then_some(Problem::Missing);
         };
-        let attribute = attribute.as_html_attribute()?;
-        if let Some(initializer) = attribute.initializer() {
+        if let Some(initializer) = attribute.as_html_attribute()?.initializer() {
             let value = initializer.value().ok()?;
             let text = value.as_html_string()?.inner_string_text().ok()?;
             if !text.trim().is_empty() {
@@ -72,7 +71,8 @@ impl Rule for UseSvgViewBox {
             }
         }
 
-        Some(Problem::Empty(attribute.range()))
+        (!element.has_trailing_dynamic_spread(&attribute))
+            .then(|| Problem::Empty(attribute.range()))
     }
 
     fn diagnostic(ctx: &RuleContext<Self>, problem: &Self::State) -> Option<RuleDiagnostic> {
