@@ -333,7 +333,7 @@ pub fn generate_group_struct(
                 #( #options_names )*
             }
 
-            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[derive(Clone, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
             /// Configures all rules in one lint group.
@@ -355,6 +355,17 @@ pub fn generate_group_struct(
                 #( #schema_lines_rules ),*
             }
 
+            impl std::fmt::Debug for #group_pascal_ident {
+                #[inline(never)]
+                fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    let mut group = fmt.debug_struct(stringify!(#group_pascal_ident));
+                    group.field("recommended", &self.recommended);
+                    group.field("preset", &self.preset);
+                    #(group.field(stringify!(#rule_identifiers), &self.#rule_identifiers);)*
+
+                    group.finish()
+                }
+            }
 
             impl #group_pascal_ident {
 

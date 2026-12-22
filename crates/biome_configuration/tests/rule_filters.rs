@@ -42,3 +42,19 @@ fn rule_filters_match_configuration_names() {
     check_rule_filters::<Style>();
     check_rule_filters::<Suspicious>();
 }
+
+#[cfg(feature = "lang_js")]
+#[test]
+fn debug_includes_lint_group_settings_and_rule_levels() {
+    let source = r#"{"recommended":false,"noDebugger":"error"}"#;
+    let result = deserialize_from_json_str::<Suspicious>(source, JsonParserOptions::default(), "");
+    let group = result.into_deserialized().unwrap();
+
+    let debug = format!("{group:?}");
+
+    assert!(
+        debug.starts_with("Suspicious { recommended: Some(false), preset: None, "),
+        "{debug}"
+    );
+    assert!(debug.contains("no_debugger: Some(Plain(Error))"), "{debug}");
+}
