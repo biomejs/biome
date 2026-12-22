@@ -57,6 +57,22 @@ inheritedUnsafe();
 class Callable extends Function {}
 declare const callable: Callable;
 callable();
+interface GenericCallback<T> extends Function { (): T; }
+declare const genericVoid: GenericCallback<void>;
+new genericVoid();
+interface InheritedGeneric<T> extends GenericCallback<T> {}
+declare const inheritedGenericVoid: InheritedGeneric<void>;
+new inheritedGenericVoid();
+declare const functionIntersection: Function & { callback: any };
+functionIntersection.callback();
+functionIntersection();
+declare const voidIntersection: Function & (() => void);
+new voidIntersection();
+declare const anyIntersection: Function & any;
+anyIntersection();
+class Intermediate extends Callable {}
+declare const inheritedClass: Intermediate;
+inheritedClass();
 
 ```
 
@@ -616,7 +632,154 @@ invalid.ts:53:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
     52 │ declare const callable: Callable;
   > 53 │ callable();
        │ ^^^^^^^^
-    54 │ 
+    54 │ interface GenericCallback<T> extends Function { (): T; }
+    55 │ declare const genericVoid: GenericCallback<void>;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:56:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This constructor invocation uses a value of type Function.
+  
+    54 │ interface GenericCallback<T> extends Function { (): T; }
+    55 │ declare const genericVoid: GenericCallback<void>;
+  > 56 │ new genericVoid();
+       │     ^^^^^^^^^^^
+    57 │ interface InheritedGeneric<T> extends GenericCallback<T> {}
+    58 │ declare const inheritedGenericVoid: InheritedGeneric<void>;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:59:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This constructor invocation uses a value of type Function.
+  
+    57 │ interface InheritedGeneric<T> extends GenericCallback<T> {}
+    58 │ declare const inheritedGenericVoid: InheritedGeneric<void>;
+  > 59 │ new inheritedGenericVoid();
+       │     ^^^^^^^^^^^^^^^^^^^^
+    60 │ declare const functionIntersection: Function & { callback: any };
+    61 │ functionIntersection.callback();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:61:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This call uses a value of type any.
+  
+    59 │ new inheritedGenericVoid();
+    60 │ declare const functionIntersection: Function & { callback: any };
+  > 61 │ functionIntersection.callback();
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    62 │ functionIntersection();
+    63 │ declare const voidIntersection: Function & (() => void);
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:62:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This call uses a value of type Function.
+  
+    60 │ declare const functionIntersection: Function & { callback: any };
+    61 │ functionIntersection.callback();
+  > 62 │ functionIntersection();
+       │ ^^^^^^^^^^^^^^^^^^^^
+    63 │ declare const voidIntersection: Function & (() => void);
+    64 │ new voidIntersection();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:64:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This constructor invocation uses a value of type Function.
+  
+    62 │ functionIntersection();
+    63 │ declare const voidIntersection: Function & (() => void);
+  > 64 │ new voidIntersection();
+       │     ^^^^^^^^^^^^^^^^
+    65 │ declare const anyIntersection: Function & any;
+    66 │ anyIntersection();
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:66:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This call uses a value of type any.
+  
+    64 │ new voidIntersection();
+    65 │ declare const anyIntersection: Function & any;
+  > 66 │ anyIntersection();
+       │ ^^^^^^^^^^^^^^^
+    67 │ class Intermediate extends Callable {}
+    68 │ declare const inheritedClass: Intermediate;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:69:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This call uses a value of type Function.
+  
+    67 │ class Intermediate extends Callable {}
+    68 │ declare const inheritedClass: Intermediate;
+  > 69 │ inheritedClass();
+       │ ^^^^^^^^^^^^^^
+    70 │ 
   
   i TypeScript cannot check that the value accepts these arguments or returns the expected type.
   

@@ -360,6 +360,28 @@ pub(crate) fn type_parameter_substitutions<'db>(
     Some((generic, substitutions))
 }
 
+/// Returns the substitutions that replace declared type parameters with an
+/// instance's type arguments. Missing arguments use their defaults, or remain generic.
+pub(crate) fn instance_substitutions<'db>(
+    db: &'db dyn TypeDb,
+    type_parameters: &[TypeData<'db>],
+    type_arguments: &[TypeData<'db>],
+) -> Option<Vec<TypeSubstitution<'db>>> {
+    let mut substitutions = Vec::with_capacity(type_parameters.len() * 2);
+    for (index, type_parameter) in type_parameters.iter().enumerate() {
+        let generic = referenced_generic(db, *type_parameter)?;
+        let Some(argument) = type_arguments
+            .get(index)
+            .copied()
+            .or_else(|| generic.default(db))
+        else {
+            continue;
+        };
+        substitutions.extend(type_parameter_substitutions(db, *type_parameter, argument)?.1);
+    }
+    Some(substitutions)
+}
+
 /// Applies `substitutions` simultaneously, or returns `None` if substitution
 /// fails.
 pub(crate) fn substitute_all<'db>(
@@ -1989,8 +2011,11 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
                     ),
                     _ => return None,
                 };
-                let substitutions = self
-                    .instance_substitutions(type_parameters, instance.type_parameters(self.db))?;
+                let substitutions = instance_substitutions(
+                    self.db,
+                    type_parameters,
+                    instance.type_parameters(self.db),
+                )?;
                 (members.to_vec(), substitutions, is_complete)
             }
             _ => return None,
@@ -2092,7 +2117,7 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             _ => return MemberLookup::Unknown,
         };
 
-        let Some(substitutions) = self.instance_substitutions(type_parameters, type_arguments)
+        let Some(substitutions) = instance_substitutions(self.db, type_parameters, type_arguments)
         else {
             return MemberLookup::Unknown;
         };
@@ -2149,31 +2174,6 @@ impl<'db, 'a> AssignabilityCheck<'db, 'a> {
             }
         }
         result
-    }
-
-    /// Returns the substitutions that replace declared type parameters with an
-    /// instance's type arguments.
-    ///
-    /// Parameters without an argument use their defaults, or remain generic.
-    fn instance_substitutions(
-        &self,
-        type_parameters: &[TypeData<'db>],
-        type_arguments: &[TypeData<'db>],
-    ) -> Option<Vec<TypeSubstitution<'db>>> {
-        let mut substitutions = Vec::with_capacity(type_parameters.len() * 2);
-        for (index, type_parameter) in type_parameters.iter().enumerate() {
-            let generic = referenced_generic(self.db, *type_parameter)?;
-            let Some(argument) = type_arguments
-                .get(index)
-                .copied()
-                .or_else(|| generic.default(self.db))
-            else {
-                continue;
-            };
-            substitutions
-                .extend(type_parameter_substitutions(self.db, *type_parameter, argument)?.1);
-        }
-        Some(substitutions)
     }
 }
 

@@ -396,10 +396,21 @@ impl<'db> MergedType<'db> {
             return None;
         }
 
-        let mut types = types.iter().copied();
-        let mut merged = Self::from_type(db, types.next()?)?;
-        for ty in types {
+        let mut operands = types.iter().copied();
+        let mut merged = Self::from_type(db, operands.next()?)?;
+        for ty in operands {
             merged = merged.intersection_with(db, Self::from_type(db, ty)?);
+        }
+
+        // An anonymous class loses the built-in Function identity and typed
+        // invocation signatures contributed by other operands.
+        if matches!(&merged, Self::ClassInstance(_))
+            && types.iter().any(|ty| {
+                matches!(ty,
+                TypeData::InstanceOf(instance) if instance.ty(db).is_builtin_function_type(db))
+            })
+        {
+            return None;
         }
 
         Some(merged)

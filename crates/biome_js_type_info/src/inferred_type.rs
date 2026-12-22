@@ -6,7 +6,6 @@ pub use boolean_coercion::BooleanCoercion;
 pub use spread_misuse::ObjectSpreadMisuse;
 
 use crate::TypeDb;
-use crate::generated::global_types::ids::FUNCTION_ID_GLOBAL_TYPE_ID;
 use crate::interned_types::{
     ConditionalType, Literal, ReturnType, TypeData, TypeMember, TypeMemberKind,
 };
@@ -17,6 +16,7 @@ use crate::return_type_relation::{
 use crate::stringification::{
     StringificationAnalyzer, StringificationMode, StringificationUsefulness,
 };
+use crate::type_relation::instance_substitutions;
 use crate::type_traversal::{DepthFirstVisitor, TraversalOutcome, VisitContext};
 use biome_js_syntax::numbers::{
     canonicalize_js_bigint_literal, parse_js_number_with_single_rounding,
@@ -726,12 +726,12 @@ impl<'db> InferredType<'db> {
                     let target = instance.ty(self.db).expand_global_local(self.db);
                     match target {
                         TypeData::Generic(generic) => Some(generic),
-                        target if self.is_builtin_function_type(target) => {
+                        target if target.is_builtin_function_type(self.db) => {
                             has_function = true;
                             None
                         }
-                        target @ (TypeData::Interface(_) | TypeData::Class(_))
-                            if self.is_unsafe_function_subtype(target, construct) =>
+                        TypeData::Interface(_) | TypeData::Class(_) | TypeData::Intersection(_)
+                            if self.is_unsafe_function_subtype(current, construct) =>
                         {
                             has_function = true;
                             None
@@ -739,7 +739,7 @@ impl<'db> InferredType<'db> {
                         _ => return false,
                     }
                 }
-                target @ TypeData::Interface(_)
+                target @ (TypeData::Interface(_) | TypeData::Intersection(_))
                     if self.is_unsafe_function_subtype(target, construct) =>
                 {
                     has_function = true;
@@ -771,47 +771,64 @@ impl<'db> InferredType<'db> {
         false
     }
 
-    fn is_builtin_function_type(self, data: TypeData<'db>) -> bool {
-        data == TypeData::GlobalType(FUNCTION_ID_GLOBAL_TYPE_ID)
-            || matches!(data, TypeData::Class(class) if class.is_builtin(self.db)
-                && class.name(self.db).as_ref().is_some_and(|name| name.text() == "Function"))
-    }
-
     fn is_unsafe_function_subtype(self, target: TypeData<'db>, construct: bool) -> bool {
-        let mut pending = vec![target];
+        let mut pending = vec![(target, true)];
         let mut seen = FxHashSet::default();
         let mut has_function = false;
-        let has_safe_signature = |member: &TypeMember<'db>| {
-            member.kind.is_constructor()
-                || member.kind.is_call_signature()
-                    && (!construct || !Self::new(self.db, member.ty).function_returns_void())
-        };
         for _ in 0..MAX_TYPE_VARIANT_STEPS {
-            let Some(data) = pending.pop() else {
+            let Some((data, is_value)) = pending.pop() else {
                 return has_function;
             };
             let data = data.expand_global_local(self.db);
-            if !seen.insert(data) {
+            if !seen.insert((data, is_value)) {
                 continue;
             }
-            match data {
-                data if self.is_builtin_function_type(data) => has_function = true,
-                TypeData::Class(class) => pending.extend(class.extends(self.db)),
+            let (data, arguments, is_value): (TypeData<'db>, &[TypeData<'db>], bool) = match data {
+                TypeData::InstanceOf(instance) => (
+                    instance.ty(self.db).expand_global_local(self.db),
+                    instance.type_parameters(self.db),
+                    false,
+                ),
+                _ => (data, [].as_slice(), is_value),
+            };
+            let parameters: &[TypeData<'db>] = match data {
+                TypeData::Class(class) => class.type_parameters(self.db),
+                TypeData::Interface(interface) => interface.type_parameters(self.db),
+                _ => [].as_slice(),
+            };
+            let Some(substitutions) = instance_substitutions(self.db, parameters, arguments) else {
+                return false;
+            };
+            let substitute = |ty: TypeData<'db>| {
+                ty.substitute_types(self.db, &substitutions)
+                    .into_result()
+                    .ok()
+            };
+            let has_safe_signature = |member: &TypeMember<'db>| {
+                member.kind.is_constructor()
+                    || member.kind.is_call_signature()
+                        && (!construct
+                            || substitute(member.ty)
+                                .is_none_or(|ty| !Self::new(self.db, ty).function_returns_void()))
+            };
+            let parents: Cow<'_, [TypeData<'db>]> = match data {
+                TypeData::Class(_) if is_value => return false,
+                data if data.is_builtin_function_type(self.db) => {
+                    has_function = true;
+                    continue;
+                }
+                TypeData::Class(class) => Cow::Owned(class.extends(self.db).into_iter().collect()),
                 TypeData::Interface(interface) => {
                     if interface.members(self.db).iter().any(has_safe_signature) {
                         return false;
                     }
-                    let extends = interface.extends(self.db);
-                    if pending.len().saturating_add(extends.len()) > MAX_TYPE_VARIANT_STEPS {
-                        return false;
-                    }
-                    pending.extend(extends.iter().copied());
+                    Cow::Borrowed(interface.extends(self.db))
                 }
                 TypeData::Object(object) => {
                     if object.members(self.db).iter().any(has_safe_signature) {
                         return false;
                     }
-                    pending.extend(object.prototype(self.db));
+                    Cow::Owned(object.prototype(self.db).into_iter().collect())
                 }
                 TypeData::Function(_)
                     if !construct || !Self::new(self.db, data).function_returns_void() =>
@@ -819,22 +836,27 @@ impl<'db> InferredType<'db> {
                     return false;
                 }
                 TypeData::Constructor(_) => return false,
-                TypeData::Intersection(intersection) => {
-                    let types = intersection.types(self.db);
-                    if pending.len().saturating_add(types.len()) > MAX_TYPE_VARIANT_STEPS {
-                        return false;
-                    }
-                    pending.extend(types.iter().copied());
-                }
-                TypeData::InstanceOf(instance) => pending.push(instance.ty(self.db)),
+                TypeData::Intersection(intersection) => Cow::Borrowed(intersection.types(self.db)),
+                TypeData::InstanceOf(_) => Cow::Owned(vec![data]),
                 TypeData::Generic(generic) => {
                     let Some(constraint) = generic.constraint(self.db) else {
                         return false;
                     };
-                    pending.push(constraint);
+                    Cow::Owned(vec![constraint])
                 }
                 _ if data.is_indeterminate() => return false,
-                _ => {}
+                _ => continue,
+            };
+            if pending.len().saturating_add(parents.len()) > MAX_TYPE_VARIANT_STEPS {
+                return false;
+            }
+            let parents_are_values =
+                is_value && matches!(data, TypeData::Intersection(_) | TypeData::Generic(_));
+            for parent in parents.iter().copied() {
+                let Some(parent) = substitute(parent) else {
+                    return false;
+                };
+                pending.push((parent, parents_are_values));
             }
         }
         false

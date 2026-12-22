@@ -62,5 +62,27 @@ declare const overloaded: Overloaded;
 new overloaded();
 class Callable extends Function {}
 new Callable();
+interface GenericCallback<T> extends Function { (): T; }
+declare const genericObject: GenericCallback<object>;
+new genericObject();
+declare const genericVoid: GenericCallback<void>;
+genericVoid();
+interface InheritedGeneric<T> extends GenericCallback<T> {}
+declare const inheritedGenericObject: InheritedGeneric<object>;
+new inheritedGenericObject();
+declare const subtypeIntersection: Callback & { tag: string };
+subtypeIntersection();
+declare const typedIntersection: Function & (() => void);
+typedIntersection();
+declare const returningIntersection: Function & (() => object);
+new returningIntersection();
+declare const objectIntersection: Function & { (): void };
+objectIntersection();
+class Constructable {}
+declare const constructorIntersection: Function & typeof Constructable;
+new constructorIntersection();
+constructorIntersection();
+declare const builtinConstructorIntersection: Function & typeof Function;
+new builtinConstructorIntersection();
 
 ```

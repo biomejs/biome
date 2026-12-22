@@ -19,9 +19,10 @@ use crate::{
     builders::{IntersectionBuilder, UnionBuilder},
     generated::global_types::ids::{
         ARRAY_ID_GLOBAL_TYPE_ID, ASYNC_DISPOSABLE_ID_GLOBAL_TYPE_ID, DATE_ID_GLOBAL_TYPE_ID,
-        DISPOSABLE_ID_GLOBAL_TYPE_ID, ERROR_ID_GLOBAL_TYPE_ID, MAP_ID_GLOBAL_TYPE_ID,
-        PROMISE_ID_GLOBAL_TYPE_ID, PROMISE_LIKE_ID_GLOBAL_TYPE_ID, REG_EXP_ID_GLOBAL_TYPE_ID,
-        SET_ID_GLOBAL_TYPE_ID, SYMBOL_ID_GLOBAL_TYPE_ID, WEAK_MAP_ID_GLOBAL_TYPE_ID,
+        DISPOSABLE_ID_GLOBAL_TYPE_ID, ERROR_ID_GLOBAL_TYPE_ID, FUNCTION_ID_GLOBAL_TYPE_ID,
+        MAP_ID_GLOBAL_TYPE_ID, PROMISE_ID_GLOBAL_TYPE_ID, PROMISE_LIKE_ID_GLOBAL_TYPE_ID,
+        REG_EXP_ID_GLOBAL_TYPE_ID, SET_ID_GLOBAL_TYPE_ID, SYMBOL_ID_GLOBAL_TYPE_ID,
+        WEAK_MAP_ID_GLOBAL_TYPE_ID,
     },
     globals_ids::GlobalTypeId,
     literal::{BooleanLiteral, NumberLiteral, RegexpLiteral, StringLiteral},
@@ -267,6 +268,12 @@ pub enum ConditionalSubset {
 
 impl<'db> TypeData<'db> {
     // #region Type inspection
+
+    pub(crate) fn is_builtin_function_type(self, db: &'db dyn TypeDb) -> bool {
+        self == Self::GlobalType(FUNCTION_ID_GLOBAL_TYPE_ID)
+            || matches!(self, Self::Class(class) if class.is_builtin(db)
+                && class.name(db).as_ref().is_some_and(|name| name.text() == "Function"))
+    }
 
     /// Returns whether this type prevents a consumer from reaching a
     /// conclusive negative result without further resolution.

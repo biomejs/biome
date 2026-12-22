@@ -51,3 +51,19 @@ inheritedUnsafe();
 class Callable extends Function {}
 declare const callable: Callable;
 callable();
+interface GenericCallback<T> extends Function { (): T; }
+declare const genericVoid: GenericCallback<void>;
+new genericVoid();
+interface InheritedGeneric<T> extends GenericCallback<T> {}
+declare const inheritedGenericVoid: InheritedGeneric<void>;
+new inheritedGenericVoid();
+declare const functionIntersection: Function & { callback: any };
+functionIntersection.callback();
+functionIntersection();
+declare const voidIntersection: Function & (() => void);
+new voidIntersection();
+declare const anyIntersection: Function & any;
+anyIntersection();
+class Intermediate extends Callable {}
+declare const inheritedClass: Intermediate;
+inheritedClass();
