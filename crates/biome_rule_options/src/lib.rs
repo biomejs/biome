@@ -114,6 +114,7 @@ pub mod no_duplicate_graphql_operation_name;
 pub mod no_duplicate_if_branches;
 pub mod no_duplicate_input_field_names;
 pub mod no_duplicate_jsx_props;
+pub mod no_duplicate_logical_operands;
 pub mod no_duplicate_map_keys;
 pub mod no_duplicate_object_keys;
 pub mod no_duplicate_parameters;
