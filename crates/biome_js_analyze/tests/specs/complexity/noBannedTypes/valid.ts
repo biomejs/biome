@@ -31,3 +31,7 @@ type PhoneNumber = number | null | undefined;
 type NonNullablePhoneNumber = PhoneNumber & {};
 
 function consumeNonNullableValue<T extends {}>(value: T) {}
+
+// Empty object types are valid in generic constraints, including nullable unions.
+function consumeNullableValue<T extends {} | null>(value: T) {}
+function consumeUndefinedValue<T extends {} | undefined>(value: T) {}

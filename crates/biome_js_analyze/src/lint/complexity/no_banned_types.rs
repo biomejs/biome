@@ -7,9 +7,9 @@ use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::{
     JsReferenceIdentifier, JsSyntaxKind, TextRange, TsIntersectionTypeElementList, TsObjectType,
-    TsReferenceType, TsTypeConstraintClause,
+    TsReferenceType, TsTypeConstraintClause, TsUnionType, TsUnionTypeVariantList,
 };
-use biome_rowan::{AstNode, AstNodeList, BatchMutationExt, declare_node_union};
+use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, BatchMutationExt, declare_node_union};
 use biome_rule_options::no_banned_types::NoBannedTypesOptions;
 
 use crate::JsRuleAction;
@@ -191,11 +191,24 @@ impl Rule for NoBannedTypes {
                 // type AssertNonNullGeneric<T extends {}> = T
                 // type NonNull<T> = T & {}
                 // ```
+                let is_type_constraint = ts_object_type.parent::<TsTypeConstraintClause>().is_some();
+                let is_nullable_union_type_constraint = ts_object_type
+                    .parent::<TsUnionTypeVariantList>()
+                    .and_then(|variants| variants.parent::<TsUnionType>())
+                    .filter(|union| {
+                        union.types().iter().any(|ty| {
+                            ty.ok().is_some_and(|ty| {
+                                ty.as_ts_null_literal_type().is_some() || ty.as_ts_undefined_type().is_some()
+                            })
+                        })
+                    })
+                    .and_then(|union| union.parent::<TsTypeConstraintClause>())
+                    .is_some();
+
                 if ts_object_type.members().is_empty()
-                    && (ts_object_type.parent::<TsTypeConstraintClause>().is_none()
-                        && ts_object_type
-                            .parent::<TsIntersectionTypeElementList>()
-                            .is_none())
+                    && !is_type_constraint
+                    && !is_nullable_union_type_constraint
+                    && ts_object_type.parent::<TsIntersectionTypeElementList>().is_none()
                 {
                     return Some(State {
                         banned_type: BannedType::EmptyObject,
