@@ -164,6 +164,7 @@ pub mod no_focused_tests;
 pub mod no_for_each;
 pub mod no_for_in;
 pub mod no_function_assign;
+pub mod no_github_actions_workflow_wildcard_permissions;
 pub mod no_global_assign;
 pub mod no_global_dirname_filename;
 pub mod no_global_eval;
