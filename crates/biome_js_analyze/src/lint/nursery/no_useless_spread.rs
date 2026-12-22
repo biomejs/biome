@@ -8,21 +8,23 @@ use biome_js_syntax::{
     AnyJsArrayElement, AnyJsCallArgument, AnyJsExpression, AnyJsObjectMember,
     AnyJsObjectMemberName, JsArrayElementList, JsArrayExpression, JsArrowFunctionExpression,
     JsAssignmentExpression, JsCallArgumentList, JsCallArguments, JsCallExpression,
-    JsClassExpression, JsComputedMemberExpression, JsExpressionStatement, JsForOfStatement,
-    JsFunctionExpression, JsInitializerClause, JsLanguage, JsNewExpression, JsObjectExpression,
-    JsObjectMemberList, JsParenthesizedExpression, JsPropertyObjectMember, JsReturnStatement,
-    JsSpread, JsStaticMemberExpression, JsSuperExpression, JsSyntaxKind, JsSyntaxNode,
-    JsSyntaxToken, JsSyntaxTrivia, JsTemplateElement, JsThrowStatement, JsYieldArgument,
-    expression_left_side::AnyJsExpressionLeftSide, global_identifier, static_value::StaticValue,
+    JsClassExpression, JsComputedMemberExpression, JsExpressionStatement, JsFunctionExpression,
+    JsInitializerClause, JsLanguage, JsNewExpression, JsObjectExpression, JsObjectMemberList,
+    JsParenthesizedExpression, JsPropertyObjectMember, JsReturnStatement, JsSpread,
+    JsStaticMemberExpression, JsSuperExpression, JsSyntaxKind, JsSyntaxToken, JsSyntaxTrivia,
+    JsTemplateElement, JsThrowStatement, JsYieldArgument,
+    expression_left_side::AnyJsExpressionLeftSide,
 };
-use biome_rowan::{
-    AstNode, AstSeparatedList, BatchMutation, BatchMutationExt, Direction, SyntaxKindSet,
-};
+use biome_rowan::{AstNode, AstSeparatedList, BatchMutation, BatchMutationExt, SyntaxKindSet};
 use biome_rule_options::no_useless_spread::NoUselessSpreadOptions;
 
 use crate::{
-    JsRuleAction, services::semantic::Semantic,
-    utils::indexed_collection::TYPED_ARRAY_CONSTRUCTORS,
+    JsRuleAction,
+    services::semantic::Semantic,
+    utils::iterable::{
+        IterableConsumer, TrimmedText, collection_constructor, global_name, outer_parentheses,
+        static_method_call,
+    },
 };
 
 declare_lint_rule! {
@@ -138,7 +140,9 @@ impl Rule for NoUselessSpread {
                 return None;
             }
             let array = elements.parent::<JsArrayExpression>()?;
-            if let Some(consumer) = IterableConsumer::from_array(&array, model) {
+            if let Some(consumer) =
+                IterableConsumer::from_conversion(&outer_parentheses(array.into())?, model)
+            {
                 return Some(UselessSpread::IterableToArray(consumer));
             }
             return array_copy(&argument, model)
@@ -330,66 +334,6 @@ pub enum UselessSpread {
     ArrayCopy { has_fix: bool },
 }
 
-/// The place that receives an array created with `[...iterable]`, and accepts
-/// any iterable.
-pub enum IterableConsumer {
-    ForOf,
-    YieldStar,
-    /// `new Map()`, `new Set()`, and similar. Holds the callee.
-    Constructor(AnyJsExpression),
-    /// `Promise.all()`, `Array.from()`, and similar. Holds the callee.
-    Function(AnyJsExpression),
-}
-
-impl IterableConsumer {
-    /// Returns the place that receives `array`, if it accepts any iterable.
-    fn from_array(array: &JsArrayExpression, model: &SemanticModel) -> Option<Self> {
-        let (parent, child) = parent_skipping_parentheses(array)?;
-        if let Some(for_of) = JsForOfStatement::cast_ref(&parent) {
-            return (for_of.expression().ok()?.syntax() == &child).then_some(Self::ForOf);
-        }
-        if let Some(argument) = JsYieldArgument::cast(parent.clone()) {
-            return argument.star_token().is_some().then_some(Self::YieldStar);
-        }
-        let arguments = JsCallArgumentList::cast(parent)?;
-        if arguments.len() != 1 {
-            return None;
-        }
-        let call_like = arguments.parent::<JsCallArguments>()?.syntax().parent()?;
-        if let Some(new) = JsNewExpression::cast_ref(&call_like) {
-            return collection_constructor(&new, model).map(Self::Constructor);
-        }
-        let call = JsCallExpression::cast(call_like)?;
-        let (object, method) = static_method_call(&call)?;
-        let object_name = global_name(&object, model)?;
-        let accepts_iterable = match object_name.text() {
-            "Promise" => matches!(method.text_trimmed(), "all" | "allSettled" | "any" | "race"),
-            "Object" => method.text_trimmed() == "fromEntries",
-            "Array" => method.text_trimmed() == "from",
-            name => method.text_trimmed() == "from" && TYPED_ARRAY_CONSTRUCTORS.binary_search(&name).is_ok(),
-        };
-        accepts_iterable.then_some(Self::Function(call.callee().ok()?))
-    }
-}
-
-impl biome_console::fmt::Display for IterableConsumer {
-    fn fmt(&self, fmt: &mut biome_console::fmt::Formatter<'_>) -> std::io::Result<()> {
-        match self {
-            Self::ForOf => fmt.write_str("for...of"),
-            Self::YieldStar => fmt.write_str("yield*"),
-            Self::Constructor(callee) => {
-                fmt.write_str("new ")?;
-                TrimmedText(callee).fmt(fmt)?;
-                fmt.write_str("()")
-            }
-            Self::Function(callee) => {
-                TrimmedText(callee).fmt(fmt)?;
-                fmt.write_str("()")
-            }
-        }
-    }
-}
-
 /// The label of the fix that the rule offers.
 #[derive(Clone, Copy)]
 enum FixMessage {
@@ -409,18 +353,6 @@ impl biome_console::fmt::Display for FixMessage {
             Self::PassIterable => "Pass the iterable directly.",
             Self::RemoveCopy => "Remove the copy.",
         })
-    }
-}
-
-/// Writes the source text of an expression without trivia, such as `Promise.all` for `Promise . all`.
-struct TrimmedText<'a>(&'a AnyJsExpression);
-
-impl biome_console::fmt::Display for TrimmedText<'_> {
-    fn fmt(&self, fmt: &mut biome_console::fmt::Formatter<'_>) -> std::io::Result<()> {
-        for token in self.0.syntax().descendants_tokens(Direction::Next) {
-            fmt.write_str(token.text_trimmed())?;
-        }
-        Ok(())
     }
 }
 
@@ -454,19 +386,6 @@ const STATEMENT_START_KINDS: SyntaxKindSet<JsLanguage> = JsFunctionExpression::K
     .union(JsClassExpression::KIND_SET)
     .union(JsObjectExpression::KIND_SET);
 
-/// Returns the first ancestor of `array` that isn't a parenthesized expression,
-/// along with its child that contains `array`.
-fn parent_skipping_parentheses(array: &JsArrayExpression) -> Option<(JsSyntaxNode, JsSyntaxNode)> {
-    let mut child = array.syntax().clone();
-    loop {
-        let parent = child.parent()?;
-        if !JsParenthesizedExpression::can_cast(parent.kind()) {
-            return Some((parent, child));
-        }
-        child = parent;
-    }
-}
-
 /// Returns `true` if `array` only contains one element, which is a spread, such as `[...items]`.
 fn is_single_spread(array: &JsArrayExpression) -> bool {
     let elements = array.elements();
@@ -474,36 +393,6 @@ fn is_single_spread(array: &JsArrayExpression) -> bool {
         && elements
             .first()
             .is_some_and(|element| matches!(element, Ok(AnyJsArrayElement::JsSpread(_))))
-}
-
-/// Returns the name of the global variable that `expression` refers to.
-/// Returns `None` if a local declaration shadows it.
-fn global_name(expression: &AnyJsExpression, model: &SemanticModel) -> Option<StaticValue> {
-    let (reference, name) = global_identifier(&expression.as_any_global_identifier_expression()?)?;
-    model.binding(&reference).is_none().then_some(name)
-}
-
-/// Returns the callee of `new` if it is one of the global `Map`, `WeakMap`, `Set`,
-/// or `WeakSet` constructors, which read a single iterable.
-fn collection_constructor(new: &JsNewExpression, model: &SemanticModel) -> Option<AnyJsExpression> {
-    let callee = new.callee().ok()?;
-    let name = global_name(&callee, model)?;
-    matches!(name.text(), "Map" | "WeakMap" | "Set" | "WeakSet").then_some(callee)
-}
-
-/// Returns the object and method name of a call that uses dot notation without optional
-/// chaining, such as `object` and `method` for `object.method()`.
-fn static_method_call(call: &JsCallExpression) -> Option<(AnyJsExpression, JsSyntaxToken)> {
-    if call.is_optional() {
-        return None;
-    }
-    let callee = call.callee().ok()?.omit_parentheses();
-    let member = callee.as_js_static_member_expression()?;
-    if member.is_optional() {
-        return None;
-    }
-    let name = member.member().ok()?.as_js_name()?.value_token().ok()?;
-    Some((member.object().ok()?, name))
 }
 
 /// Returns `true` if `object` sets its prototype with a `__proto__: value` property.

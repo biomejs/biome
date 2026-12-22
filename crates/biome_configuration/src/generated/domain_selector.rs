@@ -258,6 +258,7 @@ static TYPES_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "noUnsafeReturn"),
         RuleFilter::Rule("nursery", "noUnsafeUnaryMinus"),
         RuleFilter::Rule("nursery", "noUselessDefaultAssignment"),
+        RuleFilter::Rule("nursery", "noUselessIteratorToArray"),
         RuleFilter::Rule("nursery", "noUselessTypeAssertion"),
         RuleFilter::Rule("nursery", "noUselessTypeConversion"),
         RuleFilter::Rule("nursery", "useAsyncPromiseFunction"),

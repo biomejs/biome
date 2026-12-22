@@ -1,0 +1,113 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+// should generate diagnostics
+new Set((it as /* keep */ IteratorObject<string>).toArray());
+Object.fromEntries(entries!.toArray());
+iterator.toArray().find(((value, index) => value === index) as Predicate);
+iterator.toArray().reduce(((acc, x) => acc + x) satisfies Reducer);
+
+```
+
+# Diagnostics
+```
+invalid.ts:2:51 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    1 │ // should generate diagnostics
+  > 2 │ new Set((it as /* keep */ IteratorObject<string>).toArray());
+      │                                                   ^^^^^^^
+    3 │ Object.fromEntries(entries!.toArray());
+    4 │ iterator.toArray().find(((value, index) => value === index) as Predicate);
+  
+  i new Set() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    2 │ new·Set((it·as·/*·keep·*/·IteratorObject<string>).toArray());
+      │                                                  ----------  
+
+```
+
+```
+invalid.ts:3:29 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    1 │ // should generate diagnostics
+    2 │ new Set((it as /* keep */ IteratorObject<string>).toArray());
+  > 3 │ Object.fromEntries(entries!.toArray());
+      │                             ^^^^^^^
+    4 │ iterator.toArray().find(((value, index) => value === index) as Predicate);
+    5 │ iterator.toArray().reduce(((acc, x) => acc + x) satisfies Reducer);
+  
+  i Object.fromEntries() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    3 │ Object.fromEntries(entries!.toArray());
+      │                            ----------  
+
+```
+
+```
+invalid.ts:4:10 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    2 │ new Set((it as /* keep */ IteratorObject<string>).toArray());
+    3 │ Object.fromEntries(entries!.toArray());
+  > 4 │ iterator.toArray().find(((value, index) => value === index) as Predicate);
+      │          ^^^^^^^
+    5 │ iterator.toArray().reduce(((acc, x) => acc + x) satisfies Reducer);
+    6 │ 
+  
+  i Call .find() directly on the iterator to avoid creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    2 2 │   new Set((it as /* keep */ IteratorObject<string>).toArray());
+    3 3 │   Object.fromEntries(entries!.toArray());
+    4   │ - iterator.toArray().find(((value,·index)·=>·value·===·index)·as·Predicate);
+      4 │ + iterator.find(((value,·index)·=>·value·===·index)·as·Predicate);
+    5 5 │   iterator.toArray().reduce(((acc, x) => acc + x) satisfies Reducer);
+    6 6 │   
+  
+
+```
+
+```
+invalid.ts:5:10 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    3 │ Object.fromEntries(entries!.toArray());
+    4 │ iterator.toArray().find(((value, index) => value === index) as Predicate);
+  > 5 │ iterator.toArray().reduce(((acc, x) => acc + x) satisfies Reducer);
+      │          ^^^^^^^
+    6 │ 
+  
+  i Call .reduce() directly on the iterator to avoid creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    3 3 │   Object.fromEntries(entries!.toArray());
+    4 4 │   iterator.toArray().find(((value, index) => value === index) as Predicate);
+    5   │ - iterator.toArray().reduce(((acc,·x)·=>·acc·+·x)·satisfies·Reducer);
+      5 │ + iterator.reduce(((acc,·x)·=>·acc·+·x)·satisfies·Reducer);
+    6 6 │   
+  
+
+```

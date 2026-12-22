@@ -1,0 +1,867 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+// should generate diagnostics
+new Set(items.values().toArray());
+new Map((entries.toArray()));
+new WeakSet(iterator.toArray());
+new WeakMap(iterator.toArray());
+new Uint8Array(iterator.toArray(), offset);
+new Float64Array(iterator.toArray());
+Array.from(iterator.toArray(), convert);
+Uint8Array.from(iterator.toArray());
+Object.fromEntries(entries.toArray(), extra);
+Promise.all(iterator.toArray());
+Promise.allSettled(iterator.toArray());
+Promise.race(iterator.toArray());
+Promise.any(iterator.toArray());
+
+for (const value of (iterator.toArray())) { break; }
+async function* stream() {
+    for await (const value of source.iter().toArray()) {}
+    yield* iterator.toArray();
+}
+
+const copy = [first, ...iterator.toArray(), last];
+call(...(iterator.toArray()));
+new Example(...iterator.toArray());
+iterator.take(10).toArray().every(x => x > 0);
+iterator.toArray().find((value, index) => value === index);
+iterator.toArray().forEach(function (value) { log(value); });
+iterator.toArray().some(() => true);
+iterator.toArray().reduce((sum, value, index) => sum + value + index, 0);
+iterator.toArray().forEach();
+
+const values = [1, 2].values();
+Array.from(values.toArray());
+new Set((source?.items ?? fallback).toArray());
+Array.from(values.map(/* keep */ x => x).toArray());
+new Set(iterator /* keep */ .toArray());
+Promise.all(iterator.toArray(/* keep */));
+for (const x of(iterator.toArray)()) {}
+
+```
+
+# Diagnostics
+```
+invalid.js:2:24 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    1 │ // should generate diagnostics
+  > 2 │ new Set(items.values().toArray());
+      │                        ^^^^^^^
+    3 │ new Map((entries.toArray()));
+    4 │ new WeakSet(iterator.toArray());
+  
+  i new Set() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    2 │ new·Set(items.values().toArray());
+      │                       ----------  
+
+```
+
+```
+invalid.js:3:18 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    1 │ // should generate diagnostics
+    2 │ new Set(items.values().toArray());
+  > 3 │ new Map((entries.toArray()));
+      │                  ^^^^^^^
+    4 │ new WeakSet(iterator.toArray());
+    5 │ new WeakMap(iterator.toArray());
+  
+  i new Map() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     1  1 │   // should generate diagnostics
+     2  2 │   new Set(items.values().toArray());
+     3    │ - new·Map((entries.toArray()));
+        3 │ + new·Map((entries));
+     4  4 │   new WeakSet(iterator.toArray());
+     5  5 │   new WeakMap(iterator.toArray());
+  
+
+```
+
+```
+invalid.js:4:22 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    2 │ new Set(items.values().toArray());
+    3 │ new Map((entries.toArray()));
+  > 4 │ new WeakSet(iterator.toArray());
+      │                      ^^^^^^^
+    5 │ new WeakMap(iterator.toArray());
+    6 │ new Uint8Array(iterator.toArray(), offset);
+  
+  i new WeakSet() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     2  2 │   new Set(items.values().toArray());
+     3  3 │   new Map((entries.toArray()));
+     4    │ - new·WeakSet(iterator.toArray());
+        4 │ + new·WeakSet(iterator);
+     5  5 │   new WeakMap(iterator.toArray());
+     6  6 │   new Uint8Array(iterator.toArray(), offset);
+  
+
+```
+
+```
+invalid.js:5:22 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    3 │ new Map((entries.toArray()));
+    4 │ new WeakSet(iterator.toArray());
+  > 5 │ new WeakMap(iterator.toArray());
+      │                      ^^^^^^^
+    6 │ new Uint8Array(iterator.toArray(), offset);
+    7 │ new Float64Array(iterator.toArray());
+  
+  i new WeakMap() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     3  3 │   new Map((entries.toArray()));
+     4  4 │   new WeakSet(iterator.toArray());
+     5    │ - new·WeakMap(iterator.toArray());
+        5 │ + new·WeakMap(iterator);
+     6  6 │   new Uint8Array(iterator.toArray(), offset);
+     7  7 │   new Float64Array(iterator.toArray());
+  
+
+```
+
+```
+invalid.js:6:25 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    4 │ new WeakSet(iterator.toArray());
+    5 │ new WeakMap(iterator.toArray());
+  > 6 │ new Uint8Array(iterator.toArray(), offset);
+      │                         ^^^^^^^
+    7 │ new Float64Array(iterator.toArray());
+    8 │ Array.from(iterator.toArray(), convert);
+  
+  i new Uint8Array() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     4  4 │   new WeakSet(iterator.toArray());
+     5  5 │   new WeakMap(iterator.toArray());
+     6    │ - new·Uint8Array(iterator.toArray(),·offset);
+        6 │ + new·Uint8Array(iterator,·offset);
+     7  7 │   new Float64Array(iterator.toArray());
+     8  8 │   Array.from(iterator.toArray(), convert);
+  
+
+```
+
+```
+invalid.js:7:27 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    5 │ new WeakMap(iterator.toArray());
+    6 │ new Uint8Array(iterator.toArray(), offset);
+  > 7 │ new Float64Array(iterator.toArray());
+      │                           ^^^^^^^
+    8 │ Array.from(iterator.toArray(), convert);
+    9 │ Uint8Array.from(iterator.toArray());
+  
+  i new Float64Array() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     5  5 │   new WeakMap(iterator.toArray());
+     6  6 │   new Uint8Array(iterator.toArray(), offset);
+     7    │ - new·Float64Array(iterator.toArray());
+        7 │ + new·Float64Array(iterator);
+     8  8 │   Array.from(iterator.toArray(), convert);
+     9  9 │   Uint8Array.from(iterator.toArray());
+  
+
+```
+
+```
+invalid.js:8:21 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+     6 │ new Uint8Array(iterator.toArray(), offset);
+     7 │ new Float64Array(iterator.toArray());
+   > 8 │ Array.from(iterator.toArray(), convert);
+       │                     ^^^^^^^
+     9 │ Uint8Array.from(iterator.toArray());
+    10 │ Object.fromEntries(entries.toArray(), extra);
+  
+  i Array.from() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     6  6 │   new Uint8Array(iterator.toArray(), offset);
+     7  7 │   new Float64Array(iterator.toArray());
+     8    │ - Array.from(iterator.toArray(),·convert);
+        8 │ + Array.from(iterator,·convert);
+     9  9 │   Uint8Array.from(iterator.toArray());
+    10 10 │   Object.fromEntries(entries.toArray(), extra);
+  
+
+```
+
+```
+invalid.js:9:26 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+     7 │ new Float64Array(iterator.toArray());
+     8 │ Array.from(iterator.toArray(), convert);
+   > 9 │ Uint8Array.from(iterator.toArray());
+       │                          ^^^^^^^
+    10 │ Object.fromEntries(entries.toArray(), extra);
+    11 │ Promise.all(iterator.toArray());
+  
+  i Uint8Array.from() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     7  7 │   new Float64Array(iterator.toArray());
+     8  8 │   Array.from(iterator.toArray(), convert);
+     9    │ - Uint8Array.from(iterator.toArray());
+        9 │ + Uint8Array.from(iterator);
+    10 10 │   Object.fromEntries(entries.toArray(), extra);
+    11 11 │   Promise.all(iterator.toArray());
+  
+
+```
+
+```
+invalid.js:10:28 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+     8 │ Array.from(iterator.toArray(), convert);
+     9 │ Uint8Array.from(iterator.toArray());
+  > 10 │ Object.fromEntries(entries.toArray(), extra);
+       │                            ^^^^^^^
+    11 │ Promise.all(iterator.toArray());
+    12 │ Promise.allSettled(iterator.toArray());
+  
+  i Object.fromEntries() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     8  8 │   Array.from(iterator.toArray(), convert);
+     9  9 │   Uint8Array.from(iterator.toArray());
+    10    │ - Object.fromEntries(entries.toArray(),·extra);
+       10 │ + Object.fromEntries(entries,·extra);
+    11 11 │   Promise.all(iterator.toArray());
+    12 12 │   Promise.allSettled(iterator.toArray());
+  
+
+```
+
+```
+invalid.js:11:22 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+     9 │ Uint8Array.from(iterator.toArray());
+    10 │ Object.fromEntries(entries.toArray(), extra);
+  > 11 │ Promise.all(iterator.toArray());
+       │                      ^^^^^^^
+    12 │ Promise.allSettled(iterator.toArray());
+    13 │ Promise.race(iterator.toArray());
+  
+  i Promise.all() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+     9  9 │   Uint8Array.from(iterator.toArray());
+    10 10 │   Object.fromEntries(entries.toArray(), extra);
+    11    │ - Promise.all(iterator.toArray());
+       11 │ + Promise.all(iterator);
+    12 12 │   Promise.allSettled(iterator.toArray());
+    13 13 │   Promise.race(iterator.toArray());
+  
+
+```
+
+```
+invalid.js:12:29 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    10 │ Object.fromEntries(entries.toArray(), extra);
+    11 │ Promise.all(iterator.toArray());
+  > 12 │ Promise.allSettled(iterator.toArray());
+       │                             ^^^^^^^
+    13 │ Promise.race(iterator.toArray());
+    14 │ Promise.any(iterator.toArray());
+  
+  i Promise.allSettled() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    10 10 │   Object.fromEntries(entries.toArray(), extra);
+    11 11 │   Promise.all(iterator.toArray());
+    12    │ - Promise.allSettled(iterator.toArray());
+       12 │ + Promise.allSettled(iterator);
+    13 13 │   Promise.race(iterator.toArray());
+    14 14 │   Promise.any(iterator.toArray());
+  
+
+```
+
+```
+invalid.js:13:23 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    11 │ Promise.all(iterator.toArray());
+    12 │ Promise.allSettled(iterator.toArray());
+  > 13 │ Promise.race(iterator.toArray());
+       │                       ^^^^^^^
+    14 │ Promise.any(iterator.toArray());
+    15 │ 
+  
+  i Promise.race() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    11 11 │   Promise.all(iterator.toArray());
+    12 12 │   Promise.allSettled(iterator.toArray());
+    13    │ - Promise.race(iterator.toArray());
+       13 │ + Promise.race(iterator);
+    14 14 │   Promise.any(iterator.toArray());
+    15 15 │   
+  
+
+```
+
+```
+invalid.js:14:22 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    12 │ Promise.allSettled(iterator.toArray());
+    13 │ Promise.race(iterator.toArray());
+  > 14 │ Promise.any(iterator.toArray());
+       │                      ^^^^^^^
+    15 │ 
+    16 │ for (const value of (iterator.toArray())) { break; }
+  
+  i Promise.any() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    12 12 │   Promise.allSettled(iterator.toArray());
+    13 13 │   Promise.race(iterator.toArray());
+    14    │ - Promise.any(iterator.toArray());
+       14 │ + Promise.any(iterator);
+    15 15 │   
+    16 16 │   for (const value of (iterator.toArray())) { break; }
+  
+
+```
+
+```
+invalid.js:16:31 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    14 │ Promise.any(iterator.toArray());
+    15 │ 
+  > 16 │ for (const value of (iterator.toArray())) { break; }
+       │                               ^^^^^^^
+    17 │ async function* stream() {
+    18 │     for await (const value of source.iter().toArray()) {}
+  
+  i for...of accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    14 14 │   Promise.any(iterator.toArray());
+    15 15 │   
+    16    │ - for·(const·value·of·(iterator.toArray()))·{·break;·}
+       16 │ + for·(const·value·of·(iterator))·{·break;·}
+    17 17 │   async function* stream() {
+    18 18 │       for await (const value of source.iter().toArray()) {}
+  
+
+```
+
+```
+invalid.js:18:45 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    16 │ for (const value of (iterator.toArray())) { break; }
+    17 │ async function* stream() {
+  > 18 │     for await (const value of source.iter().toArray()) {}
+       │                                             ^^^^^^^
+    19 │     yield* iterator.toArray();
+    20 │ }
+  
+  i for...of accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    18 │ ····for·await·(const·value·of·source.iter().toArray())·{}
+       │                                            ----------    
+
+```
+
+```
+invalid.js:19:21 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    17 │ async function* stream() {
+    18 │     for await (const value of source.iter().toArray()) {}
+  > 19 │     yield* iterator.toArray();
+       │                     ^^^^^^^
+    20 │ }
+    21 │ 
+  
+  i yield* accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    17 17 │   async function* stream() {
+    18 18 │       for await (const value of source.iter().toArray()) {}
+    19    │ - ····yield*·iterator.toArray();
+       19 │ + ····yield*·iterator;
+    20 20 │   }
+    21 21 │   
+  
+
+```
+
+```
+invalid.js:22:34 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    20 │ }
+    21 │ 
+  > 22 │ const copy = [first, ...iterator.toArray(), last];
+       │                                  ^^^^^^^
+    23 │ call(...(iterator.toArray()));
+    24 │ new Example(...iterator.toArray());
+  
+  i Spread the iterator directly to avoid creating an extra array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    20 20 │   }
+    21 21 │   
+    22    │ - const·copy·=·[first,·...iterator.toArray(),·last];
+       22 │ + const·copy·=·[first,·...iterator,·last];
+    23 23 │   call(...(iterator.toArray()));
+    24 24 │   new Example(...iterator.toArray());
+  
+
+```
+
+```
+invalid.js:23:19 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    22 │ const copy = [first, ...iterator.toArray(), last];
+  > 23 │ call(...(iterator.toArray()));
+       │                   ^^^^^^^
+    24 │ new Example(...iterator.toArray());
+    25 │ iterator.take(10).toArray().every(x => x > 0);
+  
+  i Spread the iterator directly to avoid creating an extra array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    21 21 │   
+    22 22 │   const copy = [first, ...iterator.toArray(), last];
+    23    │ - call(...(iterator.toArray()));
+       23 │ + call(...(iterator));
+    24 24 │   new Example(...iterator.toArray());
+    25 25 │   iterator.take(10).toArray().every(x => x > 0);
+  
+
+```
+
+```
+invalid.js:24:25 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    22 │ const copy = [first, ...iterator.toArray(), last];
+    23 │ call(...(iterator.toArray()));
+  > 24 │ new Example(...iterator.toArray());
+       │                         ^^^^^^^
+    25 │ iterator.take(10).toArray().every(x => x > 0);
+    26 │ iterator.toArray().find((value, index) => value === index);
+  
+  i Spread the iterator directly to avoid creating an extra array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    22 22 │   const copy = [first, ...iterator.toArray(), last];
+    23 23 │   call(...(iterator.toArray()));
+    24    │ - new·Example(...iterator.toArray());
+       24 │ + new·Example(...iterator);
+    25 25 │   iterator.take(10).toArray().every(x => x > 0);
+    26 26 │   iterator.toArray().find((value, index) => value === index);
+  
+
+```
+
+```
+invalid.js:25:19 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    23 │ call(...(iterator.toArray()));
+    24 │ new Example(...iterator.toArray());
+  > 25 │ iterator.take(10).toArray().every(x => x > 0);
+       │                   ^^^^^^^
+    26 │ iterator.toArray().find((value, index) => value === index);
+    27 │ iterator.toArray().forEach(function (value) { log(value); });
+  
+  i Call .every() directly on the iterator to avoid creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    25 │ iterator.take(10).toArray().every(x·=>·x·>·0);
+       │                  ----------                   
+
+```
+
+```
+invalid.js:26:10 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    24 │ new Example(...iterator.toArray());
+    25 │ iterator.take(10).toArray().every(x => x > 0);
+  > 26 │ iterator.toArray().find((value, index) => value === index);
+       │          ^^^^^^^
+    27 │ iterator.toArray().forEach(function (value) { log(value); });
+    28 │ iterator.toArray().some(() => true);
+  
+  i Call .find() directly on the iterator to avoid creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    24 24 │   new Example(...iterator.toArray());
+    25 25 │   iterator.take(10).toArray().every(x => x > 0);
+    26    │ - iterator.toArray().find((value,·index)·=>·value·===·index);
+       26 │ + iterator.find((value,·index)·=>·value·===·index);
+    27 27 │   iterator.toArray().forEach(function (value) { log(value); });
+    28 28 │   iterator.toArray().some(() => true);
+  
+
+```
+
+```
+invalid.js:27:10 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    25 │ iterator.take(10).toArray().every(x => x > 0);
+    26 │ iterator.toArray().find((value, index) => value === index);
+  > 27 │ iterator.toArray().forEach(function (value) { log(value); });
+       │          ^^^^^^^
+    28 │ iterator.toArray().some(() => true);
+    29 │ iterator.toArray().reduce((sum, value, index) => sum + value + index, 0);
+  
+  i Call .forEach() directly on the iterator to avoid creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    25 25 │   iterator.take(10).toArray().every(x => x > 0);
+    26 26 │   iterator.toArray().find((value, index) => value === index);
+    27    │ - iterator.toArray().forEach(function·(value)·{·log(value);·});
+       27 │ + iterator.forEach(function·(value)·{·log(value);·});
+    28 28 │   iterator.toArray().some(() => true);
+    29 29 │   iterator.toArray().reduce((sum, value, index) => sum + value + index, 0);
+  
+
+```
+
+```
+invalid.js:28:10 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    26 │ iterator.toArray().find((value, index) => value === index);
+    27 │ iterator.toArray().forEach(function (value) { log(value); });
+  > 28 │ iterator.toArray().some(() => true);
+       │          ^^^^^^^
+    29 │ iterator.toArray().reduce((sum, value, index) => sum + value + index, 0);
+    30 │ iterator.toArray().forEach();
+  
+  i Call .some() directly on the iterator to avoid creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    26 26 │   iterator.toArray().find((value, index) => value === index);
+    27 27 │   iterator.toArray().forEach(function (value) { log(value); });
+    28    │ - iterator.toArray().some(()·=>·true);
+       28 │ + iterator.some(()·=>·true);
+    29 29 │   iterator.toArray().reduce((sum, value, index) => sum + value + index, 0);
+    30 30 │   iterator.toArray().forEach();
+  
+
+```
+
+```
+invalid.js:29:10 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    27 │ iterator.toArray().forEach(function (value) { log(value); });
+    28 │ iterator.toArray().some(() => true);
+  > 29 │ iterator.toArray().reduce((sum, value, index) => sum + value + index, 0);
+       │          ^^^^^^^
+    30 │ iterator.toArray().forEach();
+    31 │ 
+  
+  i Call .reduce() directly on the iterator to avoid creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    27 27 │   iterator.toArray().forEach(function (value) { log(value); });
+    28 28 │   iterator.toArray().some(() => true);
+    29    │ - iterator.toArray().reduce((sum,·value,·index)·=>·sum·+·value·+·index,·0);
+       29 │ + iterator.reduce((sum,·value,·index)·=>·sum·+·value·+·index,·0);
+    30 30 │   iterator.toArray().forEach();
+    31 31 │   
+  
+
+```
+
+```
+invalid.js:30:10 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    28 │ iterator.toArray().some(() => true);
+    29 │ iterator.toArray().reduce((sum, value, index) => sum + value + index, 0);
+  > 30 │ iterator.toArray().forEach();
+       │          ^^^^^^^
+    31 │ 
+    32 │ const values = [1, 2].values();
+  
+  i Call .forEach() directly on the iterator to avoid creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    28 28 │   iterator.toArray().some(() => true);
+    29 29 │   iterator.toArray().reduce((sum, value, index) => sum + value + index, 0);
+    30    │ - iterator.toArray().forEach();
+       30 │ + iterator.forEach();
+    31 31 │   
+    32 32 │   const values = [1, 2].values();
+  
+
+```
+
+```
+invalid.js:33:19 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    32 │ const values = [1, 2].values();
+  > 33 │ Array.from(values.toArray());
+       │                   ^^^^^^^
+    34 │ new Set((source?.items ?? fallback).toArray());
+    35 │ Array.from(values.map(/* keep */ x => x).toArray());
+  
+  i Array.from() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    31 31 │   
+    32 32 │   const values = [1, 2].values();
+    33    │ - Array.from(values.toArray());
+       33 │ + Array.from(values);
+    34 34 │   new Set((source?.items ?? fallback).toArray());
+    35 35 │   Array.from(values.map(/* keep */ x => x).toArray());
+  
+
+```
+
+```
+invalid.js:34:37 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    32 │ const values = [1, 2].values();
+    33 │ Array.from(values.toArray());
+  > 34 │ new Set((source?.items ?? fallback).toArray());
+       │                                     ^^^^^^^
+    35 │ Array.from(values.map(/* keep */ x => x).toArray());
+    36 │ new Set(iterator /* keep */ .toArray());
+  
+  i new Set() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    34 │ new·Set((source?.items·??·fallback).toArray());
+       │                                    ----------  
+
+```
+
+```
+invalid.js:35:42 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    33 │ Array.from(values.toArray());
+    34 │ new Set((source?.items ?? fallback).toArray());
+  > 35 │ Array.from(values.map(/* keep */ x => x).toArray());
+       │                                          ^^^^^^^
+    36 │ new Set(iterator /* keep */ .toArray());
+    37 │ Promise.all(iterator.toArray(/* keep */));
+  
+  i Array.from() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    35 │ Array.from(values.map(/*·keep·*/·x·=>·x).toArray());
+       │                                         ----------  
+
+```
+
+```
+invalid.js:36:30 lint/nursery/noUselessIteratorToArray ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    34 │ new Set((source?.items ?? fallback).toArray());
+    35 │ Array.from(values.map(/* keep */ x => x).toArray());
+  > 36 │ new Set(iterator /* keep */ .toArray());
+       │                              ^^^^^^^
+    37 │ Promise.all(iterator.toArray(/* keep */));
+    38 │ for (const x of(iterator.toArray)()) {}
+  
+  i new Set() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:37:22 lint/nursery/noUselessIteratorToArray ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    35 │ Array.from(values.map(/* keep */ x => x).toArray());
+    36 │ new Set(iterator /* keep */ .toArray());
+  > 37 │ Promise.all(iterator.toArray(/* keep */));
+       │                      ^^^^^^^
+    38 │ for (const x of(iterator.toArray)()) {}
+    39 │ 
+  
+  i Promise.all() accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:38:26 lint/nursery/noUselessIteratorToArray  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call to .toArray() is unnecessary.
+  
+    36 │ new Set(iterator /* keep */ .toArray());
+    37 │ Promise.all(iterator.toArray(/* keep */));
+  > 38 │ for (const x of(iterator.toArray)()) {}
+       │                          ^^^^^^^
+    39 │ 
+  
+  i for...of accepts an iterable directly, so you can skip creating an array.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove .toArray().
+  
+    36 36 │   new Set(iterator /* keep */ .toArray());
+    37 37 │   Promise.all(iterator.toArray(/* keep */));
+    38    │ - for·(const·x·of(iterator.toArray)())·{}
+       38 │ + for·(const·x·of(iterator))·{}
+    39 39 │   
+  
+
+```

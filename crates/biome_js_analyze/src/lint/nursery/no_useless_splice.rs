@@ -6,17 +6,19 @@ use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsAssignmentPattern, AnyJsCallArgument, AnyJsExpression,
-    AnyJsLiteralExpression, AnyJsOptionalChainExpression, JsAssignmentExpression,
-    JsAwaitExpression, JsBinaryOperator, JsCallArgumentList, JsCallExpression,
-    JsExpressionStatement, JsImportCallExpression, JsLanguage, JsModuleItemList, JsNewExpression,
-    JsPostUpdateExpression, JsPreUpdateExpression, JsSequenceExpression, JsStatementList,
-    JsStaticMemberExpression, JsSyntaxKind, JsTemplateExpression, JsUnaryExpression,
-    JsUnaryOperator, JsYieldExpression, T,
+    AnyJsLiteralExpression, JsAssignmentExpression, JsAwaitExpression, JsBinaryOperator,
+    JsCallArgumentList, JsCallExpression, JsExpressionStatement, JsImportCallExpression,
+    JsLanguage, JsModuleItemList, JsNewExpression, JsPostUpdateExpression, JsPreUpdateExpression,
+    JsSequenceExpression, JsStatementList, JsStaticMemberExpression, JsSyntaxKind,
+    JsTemplateExpression, JsUnaryExpression, JsUnaryOperator, JsYieldExpression, T,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, SyntaxKindSet};
 use biome_rule_options::no_useless_splice::NoUselessSpliceOptions;
 
-use crate::{JsRuleAction, utils::same_reference::is_same_reference};
+use crate::{
+    JsRuleAction,
+    utils::{has_optional_chain, same_reference::is_same_reference},
+};
 
 declare_lint_rule! {
     /// Disallow `splice()` calls that have a simpler alternative.
@@ -389,26 +391,6 @@ fn static_callee(call: &JsCallExpression) -> Option<JsStaticMemberExpression> {
         .omit_parentheses()
         .as_js_static_member_expression()
         .cloned()
-}
-
-/// Returns `true` if `expression`, or an object it reads a property from or calls, uses `?.`.
-///
-/// Parentheses and TypeScript type assertions around each part are ignored,
-/// so `(a?.b as string[])` counts.
-fn has_optional_chain(expression: AnyJsExpression) -> bool {
-    let mut current = expression.omit_type_wrappers();
-    while let Some(chain) =
-        current.and_then(|expression| AnyJsOptionalChainExpression::cast(expression.into_syntax()))
-    {
-        if chain.is_optional() {
-            return true;
-        }
-        current = chain
-            .object()
-            .ok()
-            .and_then(AnyJsExpression::omit_type_wrappers);
-    }
-    false
 }
 
 /// Returns `true` if the value of `call` is discarded.

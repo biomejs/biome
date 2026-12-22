@@ -3777,6 +3777,11 @@ export interface Nursery {
 	 */
 	noUselessFallbackInSpread?: NoUselessFallbackInSpreadConfiguration;
 	/**
+	 * Disallow unnecessary calls to .toArray() on iterators.
+	 * See https://biomejs.dev/linter/rules/no-useless-iterator-to-array
+	 */
+	noUselessIteratorToArray?: NoUselessIteratorToArrayConfiguration;
+	/**
 	 * Disallow checking the length of an array when the result doesn't depend on it.
 	 * See https://biomejs.dev/linter/rules/no-useless-length-check
 	 */
@@ -7257,6 +7262,8 @@ export type NoUselessDefaultAssignmentConfiguration =
 	RulePlainConfiguration | RuleWithNoUselessDefaultAssignmentOptions;
 export type NoUselessFallbackInSpreadConfiguration =
 	RulePlainConfiguration | RuleWithNoUselessFallbackInSpreadOptions;
+export type NoUselessIteratorToArrayConfiguration =
+	RulePlainConfiguration | RuleWithNoUselessIteratorToArrayOptions;
 export type NoUselessLengthCheckConfiguration =
 	RulePlainConfiguration | RuleWithNoUselessLengthCheckOptions;
 export type NoUselessNestedTernaryConfiguration =
@@ -10412,6 +10419,14 @@ export interface RuleWithNoUselessFallbackInSpreadOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoUselessFallbackInSpreadOptions;
+}
+export interface RuleWithNoUselessIteratorToArrayOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoUselessIteratorToArrayOptions;
 }
 export interface RuleWithNoUselessLengthCheckOptions {
 	/**
@@ -14142,6 +14157,7 @@ export type NoUselessCallOptions = {};
 export type NoUselessDateGetTimeOptions = {};
 export type NoUselessDefaultAssignmentOptions = {};
 export type NoUselessFallbackInSpreadOptions = {};
+export type NoUselessIteratorToArrayOptions = {};
 export type NoUselessLengthCheckOptions = {};
 export type NoUselessNestedTernaryOptions = {};
 export type NoUselessParameterPropertyAssignmentOptions = {};
@@ -16605,6 +16621,7 @@ export type Category =
 	| "lint/nursery/noUselessDateGetTime"
 	| "lint/nursery/noUselessDefaultAssignment"
 	| "lint/nursery/noUselessFallbackInSpread"
+	| "lint/nursery/noUselessIteratorToArray"
 	| "lint/nursery/noUselessLengthCheck"
 	| "lint/nursery/noUselessNestedTernary"
 	| "lint/nursery/noUselessParameterPropertyAssignment"

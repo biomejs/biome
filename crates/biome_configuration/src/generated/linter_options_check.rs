@@ -2140,6 +2140,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::no_useless_fragments::NoUselessFragmentsOptions>(),
     ));
     result.push((
+        "nursery",
+        "noUselessIteratorToArray",
+        TypeId::of::<
+            biome_rule_options::no_useless_iterator_to_array::NoUselessIteratorToArrayOptions,
+        >(),
+    ));
+    result.push((
         "complexity",
         "noUselessLabel",
         TypeId::of::<biome_rule_options::no_useless_label::NoUselessLabelOptions>(),

@@ -1,6 +1,6 @@
 use biome_js_syntax::{
-    AnyJsExpression, JsBinaryExpression, JsSyntaxKind, JsSyntaxNode, JsUnaryOperator,
-    inner_string_text,
+    AnyJsExpression, AnyJsOptionalChainExpression, JsBinaryExpression, JsSyntaxKind, JsSyntaxNode,
+    JsUnaryOperator, inner_string_text,
 };
 use biome_rowan::{AstNode, Direction, WalkEvent};
 use biome_unicode_table::is_js_ident;
@@ -15,6 +15,7 @@ pub mod early_exit;
 pub mod function_return;
 pub mod import;
 pub mod indexed_collection;
+pub mod iterable;
 pub mod module_exports;
 pub mod property_key;
 pub mod regexp;
@@ -167,6 +168,26 @@ pub(crate) fn parse_package_name(path: &str) -> Option<&str> {
     } else {
         Some(path)
     }
+}
+
+/// Returns `true` if `expression`, or an object it reads a property from or calls, uses `?.`.
+///
+/// Parentheses and TypeScript type assertions around each part are ignored,
+/// so `(a?.b as string[])` counts.
+pub(crate) fn has_optional_chain(expression: AnyJsExpression) -> bool {
+    let mut current = expression.omit_type_wrappers();
+    while let Some(chain) =
+        current.and_then(|expression| AnyJsOptionalChainExpression::cast(expression.into_syntax()))
+    {
+        if chain.is_optional() {
+            return true;
+        }
+        current = chain
+            .object()
+            .ok()
+            .and_then(AnyJsExpression::omit_type_wrappers);
+    }
+    false
 }
 
 /// Returns the value of a number literal, looking through parentheses, TypeScript type

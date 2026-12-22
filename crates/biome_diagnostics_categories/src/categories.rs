@@ -415,6 +415,7 @@ define_categories! {
     "lint/nursery/noUselessDateGetTime": "https://biomejs.dev/linter/rules/no-useless-date-get-time",
     "lint/nursery/noUselessDefaultAssignment": "https://biomejs.dev/linter/rules/no-useless-default-assignment",
     "lint/nursery/noUselessFallbackInSpread": "https://biomejs.dev/linter/rules/no-useless-fallback-in-spread",
+    "lint/nursery/noUselessIteratorToArray": "https://biomejs.dev/linter/rules/no-useless-iterator-to-array",
     "lint/nursery/noUselessLengthCheck": "https://biomejs.dev/linter/rules/no-useless-length-check",
     "lint/nursery/noUselessNestedTernary": "https://biomejs.dev/linter/rules/no-useless-nested-ternary",
     "lint/nursery/noUselessParameterPropertyAssignment": "https://biomejs.dev/linter/rules/no-useless-parameter-property-assignment",
