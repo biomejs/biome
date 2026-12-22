@@ -172,8 +172,69 @@ jobs:
       #   if: matrix.code-target == 'linux-x64-musl'
       #   run: cargo deny check bans advisories
 
-      # Build the CLI binary
+      - &training-host
+        name: Check whether the runner can train the CLI
+        id: training
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          host=$(rustc -vV | sed -n 's/^host: //p' | tr -d '\r')
+          if [[ "$TARGET" == "$host" || "$TARGET" == "${host/%-linux-gnu/-linux-musl}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - &training-node
+        name: Install Node.js for training
+        if: steps.training.outputs.enabled == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          package-manager-cache: false
+
+      - &training-rolldown
+        name: Check out Rolldown training inputs
+        if: steps.training.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rolldown/rolldown
+          ref: 7354b4bba167939c29b9c33dbe926d86f9875b78
+          path: target/pgo/rolldown
+          persist-credentials: false
+          sparse-checkout: |
+            packages/rolldown/src
+            packages/debug/src
+            docs
+
+      - &training-oxc
+        name: Check out Oxc training inputs
+        if: steps.training.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: oxc-project/oxc
+          ref: ae301d0750b534ab96cf4c270f6fc4a163a372ff
+          path: target/pgo/oxc
+          persist-credentials: false
+          sparse-checkout: |
+            npm
+            napi
+            apps
+
+      - &training-build
+        name: Build profile-guided CLI
+        if: steps.training.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          rustup component add llvm-tools-preview
+          mkdir -p target/${{ matrix.target }}
+          node scripts/build-profiled.mjs target/${{ matrix.target }}/release
+          test "$(target/${{ matrix.target }}/release/biome --version)" = "Version: $BIOME_VERSION"
+        env:
+          BIOME_PGO_TARGET: ${{ matrix.target }}
+          BIOME_VERSION: ${{ needs.version.outputs.cli-version }}
+
       - name: Build binaries
+        if: steps.training.outputs.enabled != 'true'
         run: cargo build -p biome_cli --release --target ${{ matrix.target }}
         env:
           # Strip all debug symbols from the resulting binaries
@@ -246,8 +307,22 @@ jobs:
         run: |
           echo "JEMALLOC_SYS_WITH_LG_PAGE=16" >> $GITHUB_ENV
 
+      - name: Install Python for training
+        run: |
+          if ! command -v python3 >/dev/null; then
+            apt-get update
+            apt-get install -y --no-install-recommends python3
+          fi
+
+      - *training-host
+      - *training-node
+      - *training-rolldown
+      - *training-oxc
+      - *training-build
+
       # Build the CLI binary
       - name: Build binaries
+        if: steps.training.outputs.enabled != 'true'
         run: cargo build -p biome_cli --release --target ${{ matrix.target }}
         env:
           # Strip all debug symbols from the resulting binaries
