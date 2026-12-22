@@ -4437,6 +4437,11 @@ export interface Nursery {
 	 */
 	useFlatMathMinMax?: UseFlatMathMinMaxConfiguration;
 	/**
+	 * Require GitHub Actions references to use a full commit SHA.
+	 * See https://biomejs.dev/linter/rules/use-github-actions-pinned-ref
+	 */
+	useGithubActionsPinnedRef?: UseGithubActionsPinnedRefConfiguration;
+	/**
 	 * Require a name for the jobs of GitHub Actions workflows.
 	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name
 	 */
@@ -7543,6 +7548,8 @@ export type UseFencedCodeLanguageConfiguration =
 	RulePlainConfiguration | RuleWithUseFencedCodeLanguageOptions;
 export type UseFlatMathMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithUseFlatMathMinMaxOptions;
+export type UseGithubActionsPinnedRefConfiguration =
+	RulePlainConfiguration | RuleWithUseGithubActionsPinnedRefOptions;
 export type UseGithubActionsWorkflowJobNameConfiguration =
 	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowJobNameOptions;
 export type UseGithubActionsWorkflowNameConfiguration =
@@ -11167,6 +11174,10 @@ export interface RuleWithUseFlatMathMinMaxOptions {
 	level: RulePlainConfiguration;
 	options?: UseFlatMathMinMaxOptions;
 }
+export interface RuleWithUseGithubActionsPinnedRefOptions {
+	level: RulePlainConfiguration;
+	options?: UseGithubActionsPinnedRefOptions;
+}
 export interface RuleWithUseGithubActionsWorkflowJobNameOptions {
 	level: RulePlainConfiguration;
 	options?: UseGithubActionsWorkflowJobNameOptions;
@@ -14594,6 +14605,7 @@ export interface UseFencedCodeLanguageOptions {
 	languageOnly?: boolean;
 }
 export type UseFlatMathMinMaxOptions = {};
+export type UseGithubActionsPinnedRefOptions = {};
 export type UseGithubActionsWorkflowJobNameOptions = {};
 export type UseGithubActionsWorkflowNameOptions = {};
 export type UseGithubActionsWorkflowStepNameOptions = {};
@@ -16794,6 +16806,7 @@ export type Category =
 	| "lint/nursery/useFencedCodeLanguage"
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
+	| "lint/nursery/useGithubActionsPinnedRef"
 	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowJobName"
 	| "lint/nursery/useGithubActionsWorkflowStepName"
