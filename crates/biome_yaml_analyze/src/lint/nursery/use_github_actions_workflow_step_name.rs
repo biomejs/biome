@@ -46,7 +46,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub UseGithubActionsWorkflowStepName {
-        version: "next",
+        version: "2.6.12",
         name: "useGithubActionsWorkflowStepName",
         language: "yaml",
         recommended: false,

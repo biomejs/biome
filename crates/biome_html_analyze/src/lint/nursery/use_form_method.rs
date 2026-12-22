@@ -36,7 +36,7 @@ declare_lint_rule! {
     /// <dialog><form method="dialog"></form></dialog>
     /// ```
     pub UseFormMethod {
-        version: "next",
+        version: "2.6.12",
         name: "useFormMethod",
         language: "html",
         recommended: false,

@@ -38,7 +38,7 @@ declare_lint_rule! {
     /// </>
     /// ```
     pub UseFormMethod {
-        version: "next",
+        version: "2.6.12",
         name: "useFormMethod",
         language: "jsx",
         recommended: false,

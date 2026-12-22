@@ -108,7 +108,7 @@ declare_lint_rule! {
     ///
     /// - If you want to report `async` functions that don't use `await`, see [`useAwait`](https://biomejs.dev/linter/rules/use-await/).
     pub UseAsyncPromiseFunction {
-        version: "next",
+        version: "2.6.12",
         name: "useAsyncPromiseFunction",
         language: "ts",
         sources: &[RuleSource::EslintTypeScript("promise-function-async").inspired()],

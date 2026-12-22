@@ -40,7 +40,7 @@ declare_lint_rule! {
     /// const letters = [...(enabled ? "" : "abc")];
     /// ```
     pub NoMismatchedArraySpreadFallback {
-        version: "next",
+        version: "2.6.12",
         name: "noMismatchedArraySpreadFallback",
         language: "js",
         recommended: false,

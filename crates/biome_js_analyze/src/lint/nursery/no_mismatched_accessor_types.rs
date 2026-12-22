@@ -70,7 +70,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoMismatchedAccessorTypes {
-        version: "next",
+        version: "2.6.12",
         name: "noMismatchedAccessorTypes",
         language: "ts",
         recommended: false,
