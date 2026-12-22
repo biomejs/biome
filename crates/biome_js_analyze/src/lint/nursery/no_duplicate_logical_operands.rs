@@ -51,7 +51,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoDuplicateLogicalOperands {
-        version: "next",
+        version: "2.6.12",
         name: "noDuplicateLogicalOperands",
         language: "js",
         sources: &[RuleSource::EslintUnicorn("no-duplicate-logical-operands").same()],

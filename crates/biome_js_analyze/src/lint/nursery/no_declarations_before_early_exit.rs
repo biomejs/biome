@@ -77,7 +77,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoDeclarationsBeforeEarlyExit {
-        version: "next",
+        version: "2.6.12",
         name: "noDeclarationsBeforeEarlyExit",
         language: "js",
         sources: &[RuleSource::EslintUnicorn("no-declarations-before-early-exit").same()],

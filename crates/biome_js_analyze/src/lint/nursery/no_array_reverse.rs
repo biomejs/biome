@@ -78,7 +78,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoArrayReverse {
-        version: "next",
+        version: "2.6.12",
         name: "noArrayReverse",
         language: "js",
         sources: &[RuleSource::EslintUnicorn("no-array-reverse").same()],

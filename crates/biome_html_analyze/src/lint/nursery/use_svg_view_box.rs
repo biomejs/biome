@@ -34,7 +34,7 @@ declare_lint_rule! {
     /// </svg>
     /// ```
     pub UseSvgViewBox {
-        version: "next",
+        version: "2.6.12",
         name: "useSvgViewBox",
         language: "html",
         recommended: false,

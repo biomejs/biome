@@ -73,7 +73,7 @@ declare_lint_rule! {
     ///
     /// - [`noVueExposeAfterAwait`](https://biomejs.dev/linter/rules/no-vue-expose-after-await/) checks that `expose()` runs before the first `await`.
     pub UseVueExpose {
-        version: "next",
+        version: "2.6.12",
         name: "useVueExpose",
         language: "js",
         recommended: false,
