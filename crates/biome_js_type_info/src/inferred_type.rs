@@ -808,8 +808,9 @@ impl<'db> InferredType<'db> {
                 member.kind.is_constructor()
                     || member.kind.is_call_signature()
                         && (!construct
-                            || substitute(member.ty)
-                                .is_none_or(|ty| !Self::new(self.db, ty).function_returns_void()))
+                            || substitute(member.ty).is_none_or(|ty| {
+                                !Self::new(self.db, ty).function_returns_normalized_void()
+                            }))
             };
             let parents: Cow<'_, [TypeData<'db>]> = match data {
                 TypeData::Class(_) if is_value => return false,
@@ -831,7 +832,8 @@ impl<'db> InferredType<'db> {
                     Cow::Owned(object.prototype(self.db).into_iter().collect())
                 }
                 TypeData::Function(_)
-                    if !construct || !Self::new(self.db, data).function_returns_void() =>
+                    if !construct
+                        || !Self::new(self.db, data).function_returns_normalized_void() =>
                 {
                     return false;
                 }
@@ -1356,6 +1358,16 @@ impl<'db> InferredType<'db> {
     pub fn function_returns_void(self) -> bool {
         self.function_return_matches(|ty| {
             matches!(ty.expand_canonical_global(self.db), TypeData::VoidKeyword)
+        })
+    }
+
+    fn function_returns_normalized_void(self) -> bool {
+        self.function_return_matches(|ty| {
+            ty.normalize_nested_types(self.db, |nested| nested.expand_global_local(self.db))
+                .into_result()
+                .is_ok_and(|ty| {
+                    matches!(ty.expand_canonical_global(self.db), TypeData::VoidKeyword)
+                })
         })
     }
 

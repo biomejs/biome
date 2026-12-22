@@ -78,3 +78,11 @@ new constructorIntersection();
 constructorIntersection();
 declare const builtinConstructorIntersection: Function & typeof Function;
 new builtinConstructorIntersection();
+declare const subclassIntersection: Callable & (() => void);
+subclassIntersection();
+interface ConditionalCallback<T> extends Function { (): T extends string ? void : object; }
+declare const conditionalObject: ConditionalCallback<number>;
+new conditionalObject();
+interface DefaultCallback<T = void, U = T> extends Function { (): U; }
+declare const defaultObject: DefaultCallback<object>;
+new defaultObject();

@@ -275,6 +275,24 @@ impl<'db> TypeData<'db> {
                 && class.name(db).as_ref().is_some_and(|name| name.text() == "Function"))
     }
 
+    pub(crate) fn has_builtin_function_base(mut self, db: &'db dyn TypeDb) -> bool {
+        for _ in 0..MAX_OBJECT_RELATION_DEPTH {
+            self = self.expand_global_local(db);
+            if self.is_builtin_function_type(db) {
+                return true;
+            }
+            self = match self {
+                Self::Class(class) => match class.extends(db) {
+                    Some(parent) => parent,
+                    None => return false,
+                },
+                Self::InstanceOf(instance) => instance.ty(db),
+                _ => return false,
+            };
+        }
+        false
+    }
+
     /// Returns whether this type prevents a consumer from reaching a
     /// conclusive negative result without further resolution.
     pub const fn is_indeterminate(self) -> bool {

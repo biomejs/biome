@@ -67,3 +67,12 @@ anyIntersection();
 class Intermediate extends Callable {}
 declare const inheritedClass: Intermediate;
 inheritedClass();
+declare const subclassIntersection: Callable & { callback: any };
+subclassIntersection.callback();
+subclassIntersection();
+interface ConditionalCallback<T> extends Function { (): T extends string ? void : object; }
+declare const conditionalVoid: ConditionalCallback<string>;
+new conditionalVoid();
+interface DefaultCallback<T = void, U = T> extends Function { (): U; }
+declare const defaultVoid: DefaultCallback;
+new defaultVoid();

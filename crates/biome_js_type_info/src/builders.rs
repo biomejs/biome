@@ -407,7 +407,7 @@ impl<'db> MergedType<'db> {
         if matches!(&merged, Self::ClassInstance(_))
             && types.iter().any(|ty| {
                 matches!(ty,
-                TypeData::InstanceOf(instance) if instance.ty(db).is_builtin_function_type(db))
+                TypeData::InstanceOf(instance) if instance.ty(db).has_builtin_function_base(db))
             })
         {
             return None;

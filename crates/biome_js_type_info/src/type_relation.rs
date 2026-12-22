@@ -370,11 +370,14 @@ pub(crate) fn instance_substitutions<'db>(
     let mut substitutions = Vec::with_capacity(type_parameters.len() * 2);
     for (index, type_parameter) in type_parameters.iter().enumerate() {
         let generic = referenced_generic(db, *type_parameter)?;
-        let Some(argument) = type_arguments
-            .get(index)
-            .copied()
-            .or_else(|| generic.default(db))
-        else {
+        let argument = if let Some(argument) = type_arguments.get(index).copied() {
+            argument
+        } else if let Some(default) = generic.default(db) {
+            default
+                .substitute_types(db, &substitutions)
+                .into_result()
+                .ok()?
+        } else {
             continue;
         };
         substitutions.extend(type_parameter_substitutions(db, *type_parameter, argument)?.1);
