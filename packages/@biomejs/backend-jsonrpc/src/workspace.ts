@@ -3297,6 +3297,11 @@ export interface Nursery {
 	 */
 	noMismatchedAccessorTypes?: NoMismatchedAccessorTypesConfiguration;
 	/**
+	 * Use an empty value of the same type as the other branch when spreading a conditional expression into an array.
+	 * See https://biomejs.dev/linter/rules/no-mismatched-array-spread-fallback
+	 */
+	noMismatchedArraySpreadFallback?: NoMismatchedArraySpreadFallbackConfiguration;
+	/**
 	 * Disallow checking a map for one key and then using a different key.
 	 * See https://biomejs.dev/linter/rules/no-mismatched-map-key
 	 */
@@ -7104,6 +7109,8 @@ export type NoMisleadingReturnTypeConfiguration =
 	RulePlainConfiguration | RuleWithNoMisleadingReturnTypeOptions;
 export type NoMismatchedAccessorTypesConfiguration =
 	RulePlainConfiguration | RuleWithNoMismatchedAccessorTypesOptions;
+export type NoMismatchedArraySpreadFallbackConfiguration =
+	RulePlainConfiguration | RuleWithNoMismatchedArraySpreadFallbackOptions;
 export type NoMismatchedMapKeyConfiguration =
 	RulePlainConfiguration | RuleWithNoMismatchedMapKeyOptions;
 export type NoMisplacedListElementsConfiguration =
@@ -9968,6 +9975,14 @@ export interface RuleWithNoMisleadingReturnTypeOptions {
 export interface RuleWithNoMismatchedAccessorTypesOptions {
 	level: RulePlainConfiguration;
 	options?: NoMismatchedAccessorTypesOptions;
+}
+export interface RuleWithNoMismatchedArraySpreadFallbackOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoMismatchedArraySpreadFallbackOptions;
 }
 export interface RuleWithNoMismatchedMapKeyOptions {
 	level: RulePlainConfiguration;
@@ -14047,6 +14062,7 @@ export type NoMeaninglessVoidOperatorOptions = {};
 export type NoMisleadingLineBreaksOptions = {};
 export type NoMisleadingReturnTypeOptions = {};
 export type NoMismatchedAccessorTypesOptions = {};
+export type NoMismatchedArraySpreadFallbackOptions = {};
 export type NoMismatchedMapKeyOptions = {};
 export type NoMisplacedListElementsOptions = {};
 export type NoMissingScssInterpolationOptions = {};
@@ -16603,6 +16619,7 @@ export type Category =
 	| "lint/nursery/noMisleadingLineBreaks"
 	| "lint/nursery/noMisleadingReturnType"
 	| "lint/nursery/noMismatchedAccessorTypes"
+	| "lint/nursery/noMismatchedArraySpreadFallback"
 	| "lint/nursery/noMismatchedMapKey"
 	| "lint/nursery/noMisplacedListElements"
 	| "lint/nursery/noMissingGenericFamilyKeyword"
