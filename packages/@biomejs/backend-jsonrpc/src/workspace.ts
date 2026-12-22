@@ -3722,7 +3722,7 @@ export interface Nursery {
 	 */
 	noUnresolvedDefaultImport?: NoUnresolvedDefaultImportConfiguration;
 	/**
-	 * Disallow calling values typed as any or the built-in Function type.
+	 * Disallow invoking values typed as any or as Function without a specific signature.
 	 * See https://biomejs.dev/linter/rules/no-unsafe-call
 	 */
 	noUnsafeCall?: NoUnsafeCallConfiguration;

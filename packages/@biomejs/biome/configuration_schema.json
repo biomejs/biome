@@ -10981,7 +10981,7 @@
 					]
 				},
 				"noUnsafeCall": {
-					"description": "Disallow calling values typed as any or the built-in Function type.\nSee https://biomejs.dev/linter/rules/no-unsafe-call",
+					"description": "Disallow invoking values typed as any or as Function without a specific signature.\nSee https://biomejs.dev/linter/rules/no-unsafe-call",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoUnsafeCallConfiguration" },
 						{ "type": "null" }
