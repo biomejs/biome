@@ -585,10 +585,11 @@ fn is_direct_const_assertion_in_arrow_functions(func: &AnyJsFunction) -> bool {
         return false;
     };
 
-    let Ok(AnyJsFunctionBody::AnyJsExpression(mut expr)) = arrow_func.body() else {
+    let Ok(AnyJsFunctionBody::AnyJsExpression(expr)) = arrow_func.body() else {
         return false;
     };
 
+    let mut expr = expr.omit_parentheses();
     while let AnyJsExpression::TsSatisfiesExpression(satisfies_expr) = expr {
         let Ok(inner) = satisfies_expr.expression() else {
             return false;

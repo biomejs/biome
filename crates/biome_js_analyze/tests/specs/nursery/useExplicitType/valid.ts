@@ -304,4 +304,5 @@ export const satisfiesPlain = { m: 19_456, t: 2 } as const;
 export const satisfiesAsConst = { m: 19_456, t: 2 } as const satisfies SatisfiesOptions;
 export const satisfiesTrivialObject = { m: 19_456, t: 2 } satisfies SatisfiesOptions;
 export const satisfiesArrowAsConst = () => ({ m: 19_456, t: 2 }) as const satisfies SatisfiesOptions;
+export const satisfiesParenthesizedArrowAsConst = () => ({ m: 19_456, t: 2 } as const satisfies SatisfiesOptions);
 
