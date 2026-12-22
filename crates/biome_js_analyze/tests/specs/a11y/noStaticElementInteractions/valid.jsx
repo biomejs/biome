@@ -176,4 +176,9 @@
 	<div role="separator" onClick={() => {}} />
 	<div role="scrollbar" onClick={() => {}} />
 	<td onClick={() => { }} />
+	<div popover="auto" onClick={(event) => event.currentTarget.hidePopover()}>I am a popover</div>
+	<div popover onClick={() => {}} />
+	<div popover="" onClick={() => {}} />
+	<div popover="false" onClick={() => {}} />
+	<div popover={popoverMode} onClick={() => {}} />
 </>;

@@ -176,5 +176,8 @@ expression: valid.html
 <div role="separator" onclick="() => {}"></div>
 <div role="scrollbar" onclick="() => {}"></div>
 <td onclick="() => {}"></td>
+<div popover="auto" onclick="this.hidePopover()">I am a popover</div>
+<div popover onclick="this.hidePopover()"></div>
+<div POPOVER="AUTO" onclick="this.hidePopover()"></div>
 
 ```

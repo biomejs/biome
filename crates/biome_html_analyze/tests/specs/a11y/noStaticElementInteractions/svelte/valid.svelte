@@ -171,3 +171,4 @@
 <div role="separator" onclick={() => {}}></div>
 <div role="scrollbar" onclick={() => {}}></div>
 <td onclick={() => {}}></td>
+<div {popover} onclick={() => {}}></div>

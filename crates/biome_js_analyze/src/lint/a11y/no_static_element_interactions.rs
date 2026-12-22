@@ -5,6 +5,7 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::jsx_ext::AnyJsxElement;
+use biome_js_syntax::static_value::StaticValue;
 use biome_rowan::AstNode;
 use biome_rule_options::no_static_element_interactions::NoStaticElementInteractionsOptions;
 
@@ -50,6 +51,13 @@ declare_lint_rule! {
     /// <TestComponent onClick={doFoo} />
     /// ```
     ///
+    /// Elements with a `popover` attribute are allowed.
+    /// ```jsx
+    /// <div popover="auto" onClick={(event) => event.currentTarget.hidePopover()}>
+    ///     Popover content
+    /// </div>
+    /// ```
+    ///
     pub NoStaticElementInteractions {
         version: "1.9.0",
         name: "noStaticElementInteractions",
@@ -85,6 +93,10 @@ impl Rule for NoStaticElementInteractions {
             return None;
         }
 
+        if has_popover_attribute(node) {
+            return None;
+        }
+
         if has_event_handler(EVENT_HANDLER_TYPES, node) {
             return Some(());
         }
@@ -105,6 +117,24 @@ impl Rule for NoStaticElementInteractions {
                 "Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value."
             }
         ))
+    }
+}
+
+fn has_popover_attribute(element: &AnyJsxElement) -> bool {
+    if element.has_shorthand_attribute("popover") {
+        return true;
+    }
+
+    let Some(attribute) = element.find_attribute_by_name("popover") else {
+        return false;
+    };
+
+    // In JSX, `false`, `null`, and `undefined` omit the HTML attribute.
+    // Other values, including bare `popover` and `popover=""`, activate popover behavior.
+    match attribute.as_static_value() {
+        Some(StaticValue::Boolean(token)) => token.text_trimmed() != "false",
+        Some(StaticValue::Null(_) | StaticValue::Undefined(_)) => false,
+        _ => true,
     }
 }
 

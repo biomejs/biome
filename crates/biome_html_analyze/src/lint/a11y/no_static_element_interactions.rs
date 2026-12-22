@@ -51,6 +51,11 @@ declare_lint_rule! {
     /// <TestComponent onclick={doFoo} />
     /// ```
     ///
+    /// Elements with a `popover` attribute are allowed.
+    /// ```html
+    /// <div popover="auto" onclick="this.hidePopover()">Popover content</div>
+    /// ```
+    ///
     pub NoStaticElementInteractions {
         version: "2.5.0",
         name: "noStaticElementInteractions",
@@ -90,6 +95,10 @@ impl Rule for NoStaticElementInteractions {
         }
 
         if ctx.aria_roles().is_not_static_element(node) {
+            return None;
+        }
+
+        if node.find_attribute_or_vue_binding("popover").is_some() {
             return None;
         }
 
