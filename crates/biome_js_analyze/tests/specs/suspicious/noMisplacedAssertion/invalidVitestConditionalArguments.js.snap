@@ -10,6 +10,19 @@ it.skipIf((expect(1).toBe(1), false))("assertion in the condition", () => {});
 
 test.runIf(true).each([expect(1).toBe(1)])("assertion in the table %s", () => {});
 
+test.skipIf(true).each`
+	value
+	${expect(1).toBe(1)}
+`("assertion in the tagged table $value", () => {});
+
+it.skipIf(false)((expect(1).toBe(1), "assertion in the name"), () => {});
+
+test.runIf(true).for([1])((expect(1).toBe(1), "assertion in the name %i"), () => {});
+
+it.runIf(true)("assertion in the options", { timeout: expect(1).toBe(1) }, () => {});
+
+it.skipIf(false)("assertion in the timeout", () => {}, expect(1).toBe(1));
+
 ```
 
 # Diagnostics
@@ -42,6 +55,101 @@ invalidVitestConditionalArguments.js:5:24 lint/suspicious/noMisplacedAssertion �
   > 5 │ test.runIf(true).each([expect(1).toBe(1)])("assertion in the table %s", () => {});
       │                        ^^^^^^
     6 │ 
+    7 │ test.skipIf(true).each`
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:9:4 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+     7 │ test.skipIf(true).each`
+     8 │ 	value
+   > 9 │ 	${expect(1).toBe(1)}
+       │ 	  ^^^^^^
+    10 │ `("assertion in the tagged table $value", () => {});
+    11 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:12:19 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    10 │ `("assertion in the tagged table $value", () => {});
+    11 │ 
+  > 12 │ it.skipIf(false)((expect(1).toBe(1), "assertion in the name"), () => {});
+       │                   ^^^^^^
+    13 │ 
+    14 │ test.runIf(true).for([1])((expect(1).toBe(1), "assertion in the name %i"), () => {});
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:14:28 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    12 │ it.skipIf(false)((expect(1).toBe(1), "assertion in the name"), () => {});
+    13 │ 
+  > 14 │ test.runIf(true).for([1])((expect(1).toBe(1), "assertion in the name %i"), () => {});
+       │                            ^^^^^^
+    15 │ 
+    16 │ it.runIf(true)("assertion in the options", { timeout: expect(1).toBe(1) }, () => {});
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:16:55 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    14 │ test.runIf(true).for([1])((expect(1).toBe(1), "assertion in the name %i"), () => {});
+    15 │ 
+  > 16 │ it.runIf(true)("assertion in the options", { timeout: expect(1).toBe(1) }, () => {});
+       │                                                       ^^^^^^
+    17 │ 
+    18 │ it.skipIf(false)("assertion in the timeout", () => {}, expect(1).toBe(1));
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:18:56 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    16 │ it.runIf(true)("assertion in the options", { timeout: expect(1).toBe(1) }, () => {});
+    17 │ 
+  > 18 │ it.skipIf(false)("assertion in the timeout", () => {}, expect(1).toBe(1));
+       │                                                        ^^^^^^
+    19 │ 
   
   i This will result in unexpected behaviours from your test suite.
   

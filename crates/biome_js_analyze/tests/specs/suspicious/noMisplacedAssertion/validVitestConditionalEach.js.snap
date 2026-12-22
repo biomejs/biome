@@ -21,4 +21,18 @@ test.skipIf(isCI).for([1, 2])("for %i", (n) => {
 	expect(n).toBe(n);
 });
 
+it.skipIf(isCI).each`
+	a    | b
+	${1} | ${1}
+`("each $a", ({ a, b }) => {
+	expect(a).toBe(b);
+});
+
+test.runIf(isCI).for`
+	a
+	${1}
+`("for $a", ({ a }) => {
+	expect(a).toBe(1);
+});
+
 ```

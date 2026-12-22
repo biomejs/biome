@@ -4,7 +4,7 @@ use biome_console::markup;
 use biome_deserialize::TextRange;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{AnyJsExpression, JsCallExpression, JsIdentifierBinding, JsImport};
-use biome_rowan::AstNode;
+use biome_rowan::{AstNode, AstSeparatedList};
 use biome_rule_options::no_misplaced_assertion::NoMisplacedAssertionOptions;
 
 declare_lint_rule! {
@@ -225,20 +225,25 @@ fn may_extract_nested_expr(callee: AnyJsExpression) -> Option<AnyJsExpression> {
 
 /// Returns whether `call` is a Vitest conditional test, such as
 /// `it.skipIf(condition)(name, fn)` or `test.runIf(condition).each(table)(name, fn)`,
-/// and `assertion` is in its arguments.
+/// and `assertion` is in its callback.
 ///
-/// An assertion in the condition or in the table is not inside the test.
+/// An assertion in the condition, in the table or in the name is not inside the test.
 fn is_conditional_test_call_around(call: &JsCallExpression, assertion: &JsCallExpression) -> bool {
-    let Ok(AnyJsExpression::JsCallExpression(inner_call)) =
-        call.callee().map(|callee| callee.omit_parentheses())
+    let Some(mut condition_callee) = call
+        .callee()
+        .ok()
+        .and_then(|callee| match callee.omit_parentheses() {
+            // `it.skipIf(condition)` or `it.skipIf(condition).each(table)`
+            AnyJsExpression::JsCallExpression(inner_call) => inner_call.callee().ok(),
+            // it.skipIf(condition).each`table`
+            AnyJsExpression::JsTemplateExpression(template) => template.tag(),
+            _ => None,
+        })
+        .map(|callee| callee.omit_parentheses())
     else {
         return false;
     };
-    let Ok(mut condition_callee) = inner_call.callee().map(|callee| callee.omit_parentheses())
-    else {
-        return false;
-    };
-    // `it.skipIf(condition).each(table)`
+    // `it.skipIf(condition).each`
     if let AnyJsExpression::JsStaticMemberExpression(member) = &condition_callee
         && member
             .member()
@@ -253,12 +258,45 @@ fn is_conditional_test_call_around(call: &JsCallExpression, assertion: &JsCallEx
     }
 
     condition_callee.contains_a_test_condition_pattern()
-        && call.arguments().is_ok_and(|arguments| {
-            arguments
+        && conditional_test_callback(call).is_some_and(|callback| {
+            callback
                 .syntax()
                 .text_trimmed_range()
                 .contains_range(assertion.syntax().text_trimmed_range())
         })
+}
+
+/// Returns the callback of a test called with `(name, callback, timeout?)` or
+/// `(name, options, callback)`.
+///
+/// If no argument is a function, the callback may be wrapped in a call, such as
+/// `it.skipIf(condition)(name, withServer(() => {}))`. In that case, this returns the first argument
+/// after the name that isn't an object of options.
+fn conditional_test_callback(call: &JsCallExpression) -> Option<AnyJsExpression> {
+    let arguments: Vec<_> = call
+        .arguments()
+        .ok()?
+        .args()
+        .iter()
+        .skip(1)
+        .filter_map(|argument| argument.ok()?.as_any_js_expression().cloned())
+        .map(|argument| argument.omit_parentheses())
+        .collect();
+    arguments
+        .iter()
+        .find(|argument| {
+            matches!(
+                argument,
+                AnyJsExpression::JsArrowFunctionExpression(_)
+                    | AnyJsExpression::JsFunctionExpression(_)
+            )
+        })
+        .or_else(|| {
+            arguments
+                .iter()
+                .find(|argument| !matches!(argument, AnyJsExpression::JsObjectExpression(_)))
+        })
+        .cloned()
 }
 
 /// Returns whether the assertion call is an exception for the `expect` assertion function.
