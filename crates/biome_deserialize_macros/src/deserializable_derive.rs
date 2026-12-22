@@ -22,6 +22,18 @@ impl DeriveInput {
     pub fn parse(input: syn::DeriveInput) -> Self {
         let attrs =
             ContainerAttrs::try_from(&input.attrs).expect("Could not parse field attributes");
+
+        if attrs.json_root
+            && (attrs.from.is_some()
+                || attrs.try_from.is_some()
+                || !matches!(&input.data, Data::Struct(data) if matches!(data.fields, syn::Fields::Named(_))))
+        {
+            abort!(
+                input.ident,
+                "`json_root` requires named fields and cannot be combined with `from` or `try_from`"
+            );
+        }
+
         let data = if let ContainerAttrs {
             with_validator,
             from: Some(from),
@@ -124,6 +136,7 @@ impl DeriveInput {
                         DeserializableData::Struct(DeserializableStructData {
                             fields,
                             rest_field,
+                            json_root: attrs.json_root,
                             with_validator: attrs.with_validator,
                             unknown_fields: attrs.unknown_fields.unwrap_or_default(),
                         })
@@ -177,6 +190,7 @@ pub struct DeserializableNewtypeData {
 pub struct DeserializableStructData {
     fields: Vec<DeserializableFieldData>,
     rest_field: Option<Ident>,
+    json_root: bool,
     with_validator: bool,
     unknown_fields: UnknownFields,
 }
@@ -488,6 +502,17 @@ fn generate_deserializable_struct(
         }
     };
 
+    let json_root = data.json_root.then(|| {
+        quote! {
+            fn deserialize_json_root(
+                ctx: &mut dyn biome_deserialize::DeserializationContext<State = ()>,
+                value: &biome_deserialize::json::AnyJsonValue,
+            ) -> Option<Self> {
+                <Self as biome_deserialize::Deserializable>::deserialize(ctx, value, "")
+            }
+        }
+    });
+
     let tuple_type = generate_generics_tuple(&generics);
     let trait_bounds = generate_trait_bounds(&generics);
     let visitor_generics = generate_visitor_generics(&generics);
@@ -495,6 +520,8 @@ fn generate_deserializable_struct(
 
     quote! {
         impl #generics biome_deserialize::Deserializable for #ident #generics #trait_bounds {
+            #json_root
+
             fn deserialize<__V: biome_deserialize::DeserializableValue>(
                 ctx: &mut dyn biome_deserialize::DeserializationContext<State = __V::State>,
                 value: &__V,

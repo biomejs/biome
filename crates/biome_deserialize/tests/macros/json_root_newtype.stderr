@@ -1,0 +1,5 @@
+error: `json_root` requires named fields and cannot be combined with `from` or `try_from`
+ --> tests/macros/json_root_newtype.rs:5:8
+  |
+5 | struct TestStruct(bool);
+  |        ^^^^^^^^^^

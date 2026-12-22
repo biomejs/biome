@@ -10,6 +10,7 @@ use crate::util::parse_meta_list;
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ContainerAttrs {
     pub with_validator: bool,
+    pub json_root: bool,
     /// Deserialize the given `from` type, then convert to the annotated type
     ///
     /// See also: <https://serde.rs/container-attrs.html#from>
@@ -54,6 +55,7 @@ impl TryFrom<&Vec<Attribute>> for ContainerAttrs {
                         Meta::Path(path) if path.is_ident("with_validator") => {
                             opts.with_validator = true
                         }
+                        Meta::Path(path) if path.is_ident("json_root") => opts.json_root = true,
                         Meta::NameValue(MetaNameValue {
                             path,
                             value:
