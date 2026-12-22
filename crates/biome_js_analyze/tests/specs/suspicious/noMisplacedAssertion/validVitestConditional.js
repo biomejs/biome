@@ -42,3 +42,11 @@ it.runIf(isCI)("with options in a variable", options, async () => {
 it.skipIf(isCI)("with a wrapped callback", withServer(() => {
 	expect(1).toBe(1);
 }), 1000);
+
+it.skipIf(isCI)("with options in a variable and a wrapped callback", options, withServer(() => {
+	expect(1).toBe(1);
+}));
+
+test.runIf(isCI)("with options in a variable and a wrapped callback", options, withServer(function () {
+	expect(1).toBe(1);
+}));

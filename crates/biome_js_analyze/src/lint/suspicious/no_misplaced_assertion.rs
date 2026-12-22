@@ -3,7 +3,9 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, decl
 use biome_console::markup;
 use biome_deserialize::TextRange;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsExpression, JsCallExpression, JsIdentifierBinding, JsImport};
+use biome_js_syntax::{
+    AnyFunctionLike, AnyJsExpression, JsCallExpression, JsIdentifierBinding, JsImport,
+};
 use biome_rowan::{AstNode, AstSeparatedList};
 use biome_rule_options::no_misplaced_assertion::NoMisplacedAssertionOptions;
 
@@ -258,45 +260,54 @@ fn is_conditional_test_call_around(call: &JsCallExpression, assertion: &JsCallEx
     }
 
     condition_callee.contains_a_test_condition_pattern()
-        && conditional_test_callback(call).is_some_and(|callback| {
-            callback
-                .syntax()
-                .text_trimmed_range()
-                .contains_range(assertion.syntax().text_trimmed_range())
-        })
+        && is_in_test_callback(call, assertion)
 }
 
-/// Returns the callback of a test called with `(name, callback, timeout?)` or
-/// `(name, options, callback)`.
+/// Returns whether `assertion` is in the callback of a test called with
+/// `(name, callback, timeout?)` or `(name, options, callback)`.
 ///
 /// If no argument is a function, the callback may be wrapped in a call, such as
-/// `it.skipIf(condition)(name, withServer(() => {}))`. In that case, this returns the first argument
-/// after the name that isn't an object of options.
-fn conditional_test_callback(call: &JsCallExpression) -> Option<AnyJsExpression> {
-    let arguments: Vec<_> = call
-        .arguments()
-        .ok()?
+/// `it.skipIf(condition)(name, withServer(() => {}))`. In that case, the assertion must be in a
+/// function inside an argument that isn't an object of options. Otherwise it's evaluated before the
+/// test runs, as in `it.skipIf(condition)(name, expect(1).toBe(1))`.
+fn is_in_test_callback(call: &JsCallExpression, assertion: &JsCallExpression) -> bool {
+    let Ok(arguments) = call.arguments() else {
+        return false;
+    };
+    let arguments: Vec<_> = arguments
         .args()
         .iter()
         .skip(1)
         .filter_map(|argument| argument.ok()?.as_any_js_expression().cloned())
         .map(|argument| argument.omit_parentheses())
         .collect();
+    let assertion_range = assertion.syntax().text_trimmed_range();
+    let contains_assertion = |argument: &&AnyJsExpression| {
+        argument
+            .syntax()
+            .text_trimmed_range()
+            .contains_range(assertion_range)
+    };
+
+    if let Some(callback) = arguments
+        .iter()
+        .find(|argument| AnyFunctionLike::can_cast(argument.syntax().kind()))
+    {
+        return contains_assertion(&callback);
+    }
+
     arguments
         .iter()
-        .find(|argument| {
-            matches!(
-                argument,
-                AnyJsExpression::JsArrowFunctionExpression(_)
-                    | AnyJsExpression::JsFunctionExpression(_)
-            )
+        .filter(|argument| !matches!(argument, AnyJsExpression::JsObjectExpression(_)))
+        .find(contains_assertion)
+        .is_some_and(|argument| {
+            let argument_range = argument.syntax().text_trimmed_range();
+            assertion
+                .syntax()
+                .ancestors()
+                .take_while(|node| argument_range.contains_range(node.text_trimmed_range()))
+                .any(|node| AnyFunctionLike::can_cast(node.kind()))
         })
-        .or_else(|| {
-            arguments
-                .iter()
-                .find(|argument| !matches!(argument, AnyJsExpression::JsObjectExpression(_)))
-        })
-        .cloned()
 }
 
 /// Returns whether the assertion call is an exception for the `expect` assertion function.

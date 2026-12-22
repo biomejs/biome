@@ -23,6 +23,14 @@ it.runIf(true)("assertion in the options", { timeout: expect(1).toBe(1) }, () =>
 
 it.skipIf(false)("assertion in the timeout", () => {}, expect(1).toBe(1));
 
+it.skipIf(false)("assertion instead of the callback", expect(1).toBe(1));
+
+test.runIf(true)("assertion before the callback", (expect(1).toBe(1), () => {}));
+
+it.skipIf(false).each([1])("assertion passed to the wrapper %i", withServer(expect(1).toBe(1), () => {}));
+
+test.runIf(true).for([1])("assertion before the callback %i", options, (expect(1).toBe(1), () => {}));
+
 ```
 
 # Diagnostics
@@ -150,6 +158,82 @@ invalidVitestConditionalArguments.js:18:56 lint/suspicious/noMisplacedAssertion 
   > 18 │ it.skipIf(false)("assertion in the timeout", () => {}, expect(1).toBe(1));
        │                                                        ^^^^^^
     19 │ 
+    20 │ it.skipIf(false)("assertion instead of the callback", expect(1).toBe(1));
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:20:55 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    18 │ it.skipIf(false)("assertion in the timeout", () => {}, expect(1).toBe(1));
+    19 │ 
+  > 20 │ it.skipIf(false)("assertion instead of the callback", expect(1).toBe(1));
+       │                                                       ^^^^^^
+    21 │ 
+    22 │ test.runIf(true)("assertion before the callback", (expect(1).toBe(1), () => {}));
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:22:52 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    20 │ it.skipIf(false)("assertion instead of the callback", expect(1).toBe(1));
+    21 │ 
+  > 22 │ test.runIf(true)("assertion before the callback", (expect(1).toBe(1), () => {}));
+       │                                                    ^^^^^^
+    23 │ 
+    24 │ it.skipIf(false).each([1])("assertion passed to the wrapper %i", withServer(expect(1).toBe(1), () => {}));
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:24:77 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    22 │ test.runIf(true)("assertion before the callback", (expect(1).toBe(1), () => {}));
+    23 │ 
+  > 24 │ it.skipIf(false).each([1])("assertion passed to the wrapper %i", withServer(expect(1).toBe(1), () => {}));
+       │                                                                             ^^^^^^
+    25 │ 
+    26 │ test.runIf(true).for([1])("assertion before the callback %i", options, (expect(1).toBe(1), () => {}));
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidVitestConditionalArguments.js:26:73 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    24 │ it.skipIf(false).each([1])("assertion passed to the wrapper %i", withServer(expect(1).toBe(1), () => {}));
+    25 │ 
+  > 26 │ test.runIf(true).for([1])("assertion before the callback %i", options, (expect(1).toBe(1), () => {}));
+       │                                                                         ^^^^^^
+    27 │ 
   
   i This will result in unexpected behaviours from your test suite.
   

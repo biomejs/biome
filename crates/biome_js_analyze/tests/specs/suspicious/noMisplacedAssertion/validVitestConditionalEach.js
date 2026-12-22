@@ -28,3 +28,13 @@ test.runIf(isCI).for`
 `("for $a", ({ a }) => {
 	expect(a).toBe(1);
 });
+
+const options = { retry: 2 };
+
+it.skipIf(isCI).each([1, 2])("each %i with options", options, withServer((n) => {
+	expect(n).toBe(n);
+}));
+
+test.runIf(isCI).for([1, 2])("for %i with options", options, withServer((n) => {
+	expect(n).toBe(n);
+}));
