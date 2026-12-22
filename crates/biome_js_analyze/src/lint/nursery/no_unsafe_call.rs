@@ -9,7 +9,7 @@ use biome_rowan::{AstNode, TextRange, declare_node_union};
 use biome_rule_options::no_unsafe_call::NoUnsafeCallOptions;
 
 declare_lint_rule! {
-    /// Disallow calling values typed as `any` or the built-in `Function` type.
+    /// Disallow invoking values typed as `any` or as `Function` without a specific signature.
     ///
     /// TypeScript cannot check arguments or return values when the called value
     /// has one of these types. This also applies to constructors and tagged templates.
@@ -71,7 +71,7 @@ impl Rule for NoUnsafeCall {
         let ty = ctx.type_of_expression(&callee)?;
         let kind = if ty.is_any_keyword() {
             UnsafeCallType::Any
-        } else if ty.is_builtin_function_instance() {
+        } else if ty.is_unsafe_function_instance(matches!(ctx.query(), AnyUnsafeCall::JsNewExpression(_))) {
             UnsafeCallType::Function
         } else {
             return None;
@@ -86,15 +86,15 @@ impl Rule for NoUnsafeCall {
             UnsafeCallType::Function => "Function",
         };
         let action = match ctx.query() {
-            AnyUnsafeCall::JsCallExpression(_) => "called",
-            AnyUnsafeCall::JsNewExpression(_) => "used as a constructor",
-            AnyUnsafeCall::JsTemplateExpression(_) => "used as a template tag",
+            AnyUnsafeCall::JsCallExpression(_) => "call",
+            AnyUnsafeCall::JsNewExpression(_) => "constructor invocation",
+            AnyUnsafeCall::JsTemplateExpression(_) => "tagged template",
         };
         Some(
             RuleDiagnostic::new(
                 rule_category!(),
                 range,
-                markup! { "A value of type "<Emphasis>{type_name}</Emphasis>" is "{action}"." },
+                markup! { "This "{action}" uses a value of type "<Emphasis>{type_name}</Emphasis>"." },
             )
             .note(markup! { "TypeScript cannot check that the value accepts these arguments or returns the expected type." })
             .note(markup! { "Give the value a specific function type. For untrusted data, check its type before calling it." }),

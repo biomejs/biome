@@ -37,3 +37,17 @@ type ConstraintAlias = Function;
 function aliasedConstraint<T extends ConstraintAlias>(callback: T) {
     callback();
 }
+interface Unsafe extends Function {}
+declare const unsafeSubtype: Unsafe;
+unsafeSubtype();
+new unsafeSubtype();
+unsafeSubtype`text`;
+interface Callback extends Function { (): void; }
+declare const callbackSubtype: Callback;
+new callbackSubtype();
+interface InheritedUnsafe extends Unsafe {}
+declare const inheritedUnsafe: InheritedUnsafe;
+inheritedUnsafe();
+class Callable extends Function {}
+declare const callable: Callable;
+callable();

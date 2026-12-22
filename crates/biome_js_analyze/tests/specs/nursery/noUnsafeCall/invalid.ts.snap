@@ -43,6 +43,20 @@ type ConstraintAlias = Function;
 function aliasedConstraint<T extends ConstraintAlias>(callback: T) {
     callback();
 }
+interface Unsafe extends Function {}
+declare const unsafeSubtype: Unsafe;
+unsafeSubtype();
+new unsafeSubtype();
+unsafeSubtype`text`;
+interface Callback extends Function { (): void; }
+declare const callbackSubtype: Callback;
+new callbackSubtype();
+interface InheritedUnsafe extends Unsafe {}
+declare const inheritedUnsafe: InheritedUnsafe;
+inheritedUnsafe();
+class Callable extends Function {}
+declare const callable: Callable;
+callable();
 
 ```
 
@@ -50,7 +64,7 @@ function aliasedConstraint<T extends ConstraintAlias>(callback: T) {
 ```
 invalid.ts:3:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is called.
+  × This call uses a value of type any.
   
     1 │ /* should generate diagnostics */
     2 │ declare const unsafe: any;
@@ -71,7 +85,7 @@ invalid.ts:3:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━
 ```
 invalid.ts:4:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is called.
+  × This call uses a value of type any.
   
     2 │ declare const unsafe: any;
     3 │ unsafe();
@@ -92,7 +106,7 @@ invalid.ts:4:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━
 ```
 invalid.ts:5:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is used as a constructor.
+  × This constructor invocation uses a value of type any.
   
     3 │ unsafe();
     4 │ unsafe?.();
@@ -113,7 +127,7 @@ invalid.ts:5:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━
 ```
 invalid.ts:6:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is used as a template tag.
+  × This tagged template uses a value of type any.
   
     4 │ unsafe?.();
     5 │ new unsafe();
@@ -134,7 +148,7 @@ invalid.ts:6:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━
 ```
 invalid.ts:7:2 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is called.
+  × This call uses a value of type any.
   
     5 │ new unsafe();
     6 │ unsafe`text`;
@@ -155,7 +169,7 @@ invalid.ts:7:2 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━
 ```
 invalid.ts:9:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is called.
+  × This call uses a value of type any.
   
      7 │ (unsafe)();
      8 │ declare const cfg: { callback: any };
@@ -176,7 +190,7 @@ invalid.ts:9:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━
 ```
 invalid.ts:10:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is used as a constructor.
+  × This constructor invocation uses a value of type any.
   
      8 │ declare const cfg: { callback: any };
      9 │ cfg.callback();
@@ -197,7 +211,7 @@ invalid.ts:10:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:11:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is used as a template tag.
+  × This tagged template uses a value of type any.
   
      9 │ cfg.callback();
     10 │ new cfg.callback();
@@ -218,7 +232,7 @@ invalid.ts:11:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:13:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is called.
+  × This call uses a value of type any.
   
     11 │ cfg.callback`text`;
     12 │ const callback = JSON.parse("{}");
@@ -239,7 +253,7 @@ invalid.ts:13:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:14:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is called.
+  × This call uses a value of type any.
   
     12 │ const callback = JSON.parse("{}");
     13 │ callback();
@@ -260,7 +274,7 @@ invalid.ts:14:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:16:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is called.
+  × This call uses a value of type any.
   
     14 │ JSON.parse("{}")();
     15 │ declare const callbacks: any[];
@@ -281,7 +295,7 @@ invalid.ts:16:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:18:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is called.
+  × This call uses a value of type Function.
   
     16 │ callbacks[0]();
     17 │ declare const unsafeFunction: Function;
@@ -302,7 +316,7 @@ invalid.ts:18:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:19:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is used as a constructor.
+  × This constructor invocation uses a value of type Function.
   
     17 │ declare const unsafeFunction: Function;
     18 │ unsafeFunction();
@@ -323,7 +337,7 @@ invalid.ts:19:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:20:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is used as a template tag.
+  × This tagged template uses a value of type Function.
   
     18 │ unsafeFunction();
     19 │ new unsafeFunction();
@@ -344,7 +358,7 @@ invalid.ts:20:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:23:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is called.
+  × This call uses a value of type Function.
   
     21 │ type Alias = Function;
     22 │ declare const alias: Alias;
@@ -365,7 +379,7 @@ invalid.ts:23:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:25:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type any is called.
+  × This call uses a value of type any.
   
     23 │ alias();
     24 │ declare const mixed: any | (() => void);
@@ -386,7 +400,7 @@ invalid.ts:25:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:27:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is called.
+  × This call uses a value of type Function.
   
     25 │ mixed();
     26 │ declare const optionalFunction: Function | undefined;
@@ -407,7 +421,7 @@ invalid.ts:27:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:29:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is called.
+  × This call uses a value of type Function.
   
     27 │ optionalFunction?.();
     28 │ declare const nullableFunction: Function | null;
@@ -428,7 +442,7 @@ invalid.ts:29:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:31:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is called.
+  × This call uses a value of type Function.
   
     29 │ nullableFunction?.();
     30 │ function constrained<T extends Function>(callback: T) {
@@ -449,7 +463,7 @@ invalid.ts:31:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:34:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is called.
+  × This call uses a value of type Function.
   
     32 │ }
     33 │ function chained<T extends Function, U extends T>(callback: U) {
@@ -470,14 +484,139 @@ invalid.ts:34:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━�
 ```
 invalid.ts:38:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  × A value of type Function is called.
+  × This call uses a value of type Function.
   
     36 │ type ConstraintAlias = Function;
     37 │ function aliasedConstraint<T extends ConstraintAlias>(callback: T) {
   > 38 │     callback();
        │     ^^^^^^^^
     39 │ }
-    40 │ 
+    40 │ interface Unsafe extends Function {}
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:42:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This call uses a value of type Function.
+  
+    40 │ interface Unsafe extends Function {}
+    41 │ declare const unsafeSubtype: Unsafe;
+  > 42 │ unsafeSubtype();
+       │ ^^^^^^^^^^^^^
+    43 │ new unsafeSubtype();
+    44 │ unsafeSubtype`text`;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:43:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This constructor invocation uses a value of type Function.
+  
+    41 │ declare const unsafeSubtype: Unsafe;
+    42 │ unsafeSubtype();
+  > 43 │ new unsafeSubtype();
+       │     ^^^^^^^^^^^^^
+    44 │ unsafeSubtype`text`;
+    45 │ interface Callback extends Function { (): void; }
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:44:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This tagged template uses a value of type Function.
+  
+    42 │ unsafeSubtype();
+    43 │ new unsafeSubtype();
+  > 44 │ unsafeSubtype`text`;
+       │ ^^^^^^^^^^^^^
+    45 │ interface Callback extends Function { (): void; }
+    46 │ declare const callbackSubtype: Callback;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:47:5 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This constructor invocation uses a value of type Function.
+  
+    45 │ interface Callback extends Function { (): void; }
+    46 │ declare const callbackSubtype: Callback;
+  > 47 │ new callbackSubtype();
+       │     ^^^^^^^^^^^^^^^
+    48 │ interface InheritedUnsafe extends Unsafe {}
+    49 │ declare const inheritedUnsafe: InheritedUnsafe;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:50:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This call uses a value of type Function.
+  
+    48 │ interface InheritedUnsafe extends Unsafe {}
+    49 │ declare const inheritedUnsafe: InheritedUnsafe;
+  > 50 │ inheritedUnsafe();
+       │ ^^^^^^^^^^^^^^^
+    51 │ class Callable extends Function {}
+    52 │ declare const callable: Callable;
+  
+  i TypeScript cannot check that the value accepts these arguments or returns the expected type.
+  
+  i Give the value a specific function type. For untrusted data, check its type before calling it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:53:1 lint/nursery/noUnsafeCall ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This call uses a value of type Function.
+  
+    51 │ class Callable extends Function {}
+    52 │ declare const callable: Callable;
+  > 53 │ callable();
+       │ ^^^^^^^^
+    54 │ 
   
   i TypeScript cannot check that the value accepts these arguments or returns the expected type.
   

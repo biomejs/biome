@@ -713,8 +713,9 @@ impl<'db> InferredType<'db> {
         self.data.callable_function(self.db).is_some()
     }
 
-    /// Returns whether the non-nullish variants of this type resolve to the built-in `Function` instance.
-    pub fn is_builtin_function_instance(self) -> bool {
+    /// Returns whether the non-nullish variants inherit the built-in `Function`
+    /// type without a signature for the requested invocation kind.
+    pub fn is_unsafe_function_instance(self, construct: bool) -> bool {
         let mut pending = Vec::new();
         let mut current = self.data;
         let mut has_function = false;
@@ -722,20 +723,27 @@ impl<'db> InferredType<'db> {
             let generic = match current.expand_global_local(self.db) {
                 TypeData::Generic(generic) => Some(generic),
                 TypeData::InstanceOf(instance) => {
-                    let target = instance.ty(self.db);
+                    let target = instance.ty(self.db).expand_global_local(self.db);
                     match target {
                         TypeData::Generic(generic) => Some(generic),
-                        target
-                            if target == TypeData::GlobalType(FUNCTION_ID_GLOBAL_TYPE_ID)
-                                || matches!(target, TypeData::Class(class)
-                                if class.is_builtin(self.db)
-                                    && class.name(self.db).as_ref().is_some_and(|name| name.text() == "Function")) =>
+                        target if self.is_builtin_function_type(target) => {
+                            has_function = true;
+                            None
+                        }
+                        target @ (TypeData::Interface(_) | TypeData::Class(_))
+                            if self.is_unsafe_function_subtype(target, construct) =>
                         {
                             has_function = true;
                             None
                         }
                         _ => return false,
                     }
+                }
+                target @ TypeData::Interface(_)
+                    if self.is_unsafe_function_subtype(target, construct) =>
+                {
+                    has_function = true;
+                    None
                 }
                 TypeData::Union(union) => {
                     let variants = union.types(self.db);
@@ -759,6 +767,75 @@ impl<'db> InferredType<'db> {
                 return has_function;
             };
             current = next;
+        }
+        false
+    }
+
+    fn is_builtin_function_type(self, data: TypeData<'db>) -> bool {
+        data == TypeData::GlobalType(FUNCTION_ID_GLOBAL_TYPE_ID)
+            || matches!(data, TypeData::Class(class) if class.is_builtin(self.db)
+                && class.name(self.db).as_ref().is_some_and(|name| name.text() == "Function"))
+    }
+
+    fn is_unsafe_function_subtype(self, target: TypeData<'db>, construct: bool) -> bool {
+        let mut pending = vec![target];
+        let mut seen = FxHashSet::default();
+        let mut has_function = false;
+        let has_safe_signature = |member: &TypeMember<'db>| {
+            member.kind.is_constructor()
+                || member.kind.is_call_signature()
+                    && (!construct || !Self::new(self.db, member.ty).function_returns_void())
+        };
+        for _ in 0..MAX_TYPE_VARIANT_STEPS {
+            let Some(data) = pending.pop() else {
+                return has_function;
+            };
+            let data = data.expand_global_local(self.db);
+            if !seen.insert(data) {
+                continue;
+            }
+            match data {
+                data if self.is_builtin_function_type(data) => has_function = true,
+                TypeData::Class(class) => pending.extend(class.extends(self.db)),
+                TypeData::Interface(interface) => {
+                    if interface.members(self.db).iter().any(has_safe_signature) {
+                        return false;
+                    }
+                    let extends = interface.extends(self.db);
+                    if pending.len().saturating_add(extends.len()) > MAX_TYPE_VARIANT_STEPS {
+                        return false;
+                    }
+                    pending.extend(extends.iter().copied());
+                }
+                TypeData::Object(object) => {
+                    if object.members(self.db).iter().any(has_safe_signature) {
+                        return false;
+                    }
+                    pending.extend(object.prototype(self.db));
+                }
+                TypeData::Function(_)
+                    if !construct || !Self::new(self.db, data).function_returns_void() =>
+                {
+                    return false;
+                }
+                TypeData::Constructor(_) => return false,
+                TypeData::Intersection(intersection) => {
+                    let types = intersection.types(self.db);
+                    if pending.len().saturating_add(types.len()) > MAX_TYPE_VARIANT_STEPS {
+                        return false;
+                    }
+                    pending.extend(types.iter().copied());
+                }
+                TypeData::InstanceOf(instance) => pending.push(instance.ty(self.db)),
+                TypeData::Generic(generic) => {
+                    let Some(constraint) = generic.constraint(self.db) else {
+                        return false;
+                    };
+                    pending.push(constraint);
+                }
+                _ if data.is_indeterminate() => return false,
+                _ => {}
+            }
         }
         false
     }

@@ -35,5 +35,32 @@ type TypedAlias = () => number;
 function aliasedTypedConstraint<T extends TypedAlias>(callback: T) {
     callback();
 }
+interface Callback extends Function { (): void; }
+declare const callbackSubtype: Callback;
+callbackSubtype();
+callbackSubtype`text`;
+interface Constructor extends Function { new (): object; }
+declare const constructorSubtype: Constructor;
+new constructorSubtype();
+constructorSubtype();
+interface Returning extends Function { (): object; }
+declare const returningSubtype: Returning;
+new returningSubtype();
+interface InheritedCallback extends Callback {}
+declare const inheritedCallback: InheritedCallback;
+inheritedCallback();
+interface Signature { (): void; }
+interface MultipleParents extends Function, Signature {}
+declare const multipleParents: MultipleParents;
+multipleParents();
+type ObjectSignature = { (): void };
+interface ObjectParent extends Function, ObjectSignature {}
+declare const objectParent: ObjectParent;
+objectParent();
+interface Overloaded extends Function { (): void; (value: string): string; }
+declare const overloaded: Overloaded;
+new overloaded();
+class Callable extends Function {}
+new Callable();
 
 ```
