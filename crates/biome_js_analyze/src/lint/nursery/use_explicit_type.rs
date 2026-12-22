@@ -585,9 +585,16 @@ fn is_direct_const_assertion_in_arrow_functions(func: &AnyJsFunction) -> bool {
         return false;
     };
 
-    let Ok(AnyJsFunctionBody::AnyJsExpression(expr)) = arrow_func.body() else {
+    let Ok(AnyJsFunctionBody::AnyJsExpression(mut expr)) = arrow_func.body() else {
         return false;
     };
+
+    while let AnyJsExpression::TsSatisfiesExpression(satisfies_expr) = expr {
+        let Ok(inner) = satisfies_expr.expression() else {
+            return false;
+        };
+        expr = inner.omit_parentheses();
+    }
 
     let AnyJsExpression::TsAsExpression(ts_expr) = expr else {
         return false;
@@ -1101,6 +1108,14 @@ fn is_allowed_in_untyped_expression(expr: &AnyJsExpression, allow_placeholders: 
     // Allow parenthesized expressions - check the inner expression recursively
     if let AnyJsExpression::JsParenthesizedExpression(paren_expr) = expr
         && let Ok(inner_expr) = paren_expr.expression()
+    {
+        return is_allowed_in_untyped_expression(&inner_expr, allow_placeholders);
+    }
+
+    // Unwrap `satisfies` expressions - `satisfies` only validates the inner expression's type
+    // without changing it (e.g., `const x = { a: 1 } as const satisfies Options;`)
+    if let AnyJsExpression::TsSatisfiesExpression(satisfies_expr) = expr
+        && let Ok(inner_expr) = satisfies_expr.expression()
     {
         return is_allowed_in_untyped_expression(&inner_expr, allow_placeholders);
     }

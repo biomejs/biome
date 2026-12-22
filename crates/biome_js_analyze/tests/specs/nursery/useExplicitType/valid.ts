@@ -298,3 +298,10 @@ const setup = (config = DEFAULT_CONFIG): void => {};
 function fetchData(attempts = MAX_ATTEMPTS): void {}
 const process = (value = someVariable): void => {};
 
+// Satisfies expressions wrapping allowed initializers and `as const` assertions
+type SatisfiesOptions = { m?: number; t?: number };
+export const satisfiesPlain = { m: 19_456, t: 2 } as const;
+export const satisfiesAsConst = { m: 19_456, t: 2 } as const satisfies SatisfiesOptions;
+export const satisfiesTrivialObject = { m: 19_456, t: 2 } satisfies SatisfiesOptions;
+export const satisfiesArrowAsConst = () => ({ m: 19_456, t: 2 }) as const satisfies SatisfiesOptions;
+
