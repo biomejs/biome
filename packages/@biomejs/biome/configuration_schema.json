@@ -3656,6 +3656,22 @@
 			]
 		},
 		"NoArrayReduceOptions": { "type": "object", "additionalProperties": false },
+		"NoArrayReverseConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoArrayReverseOptions" }
+			]
+		},
+		"NoArrayReverseOptions": {
+			"type": "object",
+			"properties": {
+				"allowExpressionStatement": {
+					"description": "Allow `reverse()` calls whose return value isn't used, such as `array.reverse();`.\nEnabled by default.",
+					"type": ["boolean", "null"]
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoArraySortForMinMaxConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -4656,6 +4672,16 @@
 			]
 		},
 		"NoDuplicateJsxPropsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoDuplicateLogicalOperandsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoDuplicateLogicalOperandsOptions" }
+			]
+		},
+		"NoDuplicateLogicalOperandsOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -5995,6 +6021,26 @@
 			]
 		},
 		"NoMisleadingReturnTypeOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoMismatchedAccessorTypesConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoMismatchedAccessorTypesOptions" }
+			]
+		},
+		"NoMismatchedAccessorTypesOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoMismatchedArraySpreadFallbackConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoMismatchedArraySpreadFallbackOptions" }
+			]
+		},
+		"NoMismatchedArraySpreadFallbackOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -9876,6 +9922,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noArrayReverse": {
+					"description": "Prefer toReversed() over reverse().\nSee https://biomejs.dev/linter/rules/no-array-reverse",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoArrayReverseConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noArraySortForMinMax": {
 					"description": "Disallow sorting an array only to read its smallest or largest value.\nSee https://biomejs.dev/linter/rules/no-array-sort-for-min-max",
 					"anyOf": [
@@ -10104,6 +10157,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noDuplicateLogicalOperands": {
+					"description": "Disallow using the same operand on both sides of && or ||.\nSee https://biomejs.dev/linter/rules/no-duplicate-logical-operands",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoDuplicateLogicalOperandsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noDuplicateMapKeys": {
 					"description": "Disallow two keys with the same name inside YAML maps.\nSee https://biomejs.dev/linter/rules/no-duplicate-map-keys",
 					"anyOf": [
@@ -10311,6 +10371,20 @@
 					"description": "Detect return type annotations that are misleadingly wider than what the implementation actually returns.\nSee https://biomejs.dev/linter/rules/no-misleading-return-type",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoMisleadingReturnTypeConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noMismatchedAccessorTypes": {
+					"description": "Require a getter's return type to be accepted by the setter of the same property.\nSee https://biomejs.dev/linter/rules/no-mismatched-accessor-types",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoMismatchedAccessorTypesConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noMismatchedArraySpreadFallback": {
+					"description": "Use an empty value of the same type as the other branch when spreading a conditional expression into an array.\nSee https://biomejs.dev/linter/rules/no-mismatched-array-spread-fallback",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoMismatchedArraySpreadFallbackConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -11934,6 +12008,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useFormMethod": {
+					"description": "Require an explicit, valid method attribute on every \\<form> element.\nSee https://biomejs.dev/linter/rules/use-form-method",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseFormMethodConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useGithubActionsWorkflowJobName": {
 					"description": "Require a name for the jobs of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name",
 					"anyOf": [
@@ -12288,6 +12369,13 @@
 						{ "type": "null" }
 					]
 				},
+				"useSvgViewBox": {
+					"description": "Require a non-empty viewBox attribute on \\<svg> elements.\nSee https://biomejs.dev/linter/rules/use-svg-view-box",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseSvgViewBoxConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useTailwindShorthandClasses": {
 					"description": "Enforce using fewer Tailwind utilities instead of multiple utilities that are functionally the same.\nSee https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes",
 					"anyOf": [
@@ -12533,6 +12621,13 @@
 					"description": "Require the validator function of a Vue event to return a true value when the event is valid.\nSee https://biomejs.dev/linter/rules/use-vue-emits-validator-return",
 					"anyOf": [
 						{ "$ref": "#/$defs/UseVueEmitsValidatorReturnConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useVueExpose": {
+					"description": "Require Vue components to declare which properties parent components can access.\nSee https://biomejs.dev/linter/rules/use-vue-expose",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseVueExposeConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -13784,6 +13879,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoArrayReverseOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoArrayReverseOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoArraySortForMinMaxOptions": {
 			"type": "object",
 			"properties": {
@@ -14742,6 +14850,19 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoDuplicateJsxPropsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoDuplicateLogicalOperandsOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoDuplicateLogicalOperandsOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -15846,6 +15967,28 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoMisleadingReturnTypeOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoMismatchedAccessorTypesOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoMismatchedAccessorTypesOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoMismatchedArraySpreadFallbackOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoMismatchedArraySpreadFallbackOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -20566,6 +20709,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseFormMethodOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseFormMethodOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseFragmentSyntaxOptions": {
 			"type": "object",
 			"properties": {
@@ -21912,6 +22064,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseSvgViewBoxOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseSvgViewBoxOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseSymbolDescriptionOptions": {
 			"type": "object",
 			"properties": {
@@ -22567,6 +22728,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseVueEmitsValidatorReturnOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseVueExposeOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseVueExposeOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -26861,6 +27031,13 @@
 			]
 		},
 		"UseForOfOptions": { "type": "object", "additionalProperties": false },
+		"UseFormMethodConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseFormMethodOptions" }
+			]
+		},
+		"UseFormMethodOptions": { "type": "object", "additionalProperties": false },
 		"UseFragmentSyntaxConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -28445,6 +28622,13 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseSvgViewBoxConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseSvgViewBoxOptions" }
+			]
+		},
+		"UseSvgViewBoxOptions": { "type": "object", "additionalProperties": false },
 		"UseSymbolDescriptionConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -29226,6 +29410,13 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseVueExposeConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseVueExposeOptions" }
+			]
+		},
+		"UseVueExposeOptions": { "type": "object", "additionalProperties": false },
 		"UseVueHyphenatedAttributesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },

@@ -247,6 +247,7 @@ static TYPES_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
     vec![
         RuleFilter::Rule("complexity", "useArrayFind"),
         RuleFilter::Rule("nursery", "noArrayDelete"),
+        RuleFilter::Rule("nursery", "noArrayReverse"),
         RuleFilter::Rule("nursery", "noBaseToString"),
         RuleFilter::Rule("nursery", "noFloatingPromises"),
         RuleFilter::Rule("nursery", "noMeaninglessVoidOperator"),
@@ -382,6 +383,7 @@ static VUE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "useVueDefinePropsDestructuring"),
         RuleFilter::Rule("nursery", "useVueEmitValidator"),
         RuleFilter::Rule("nursery", "useVueEmitsValidatorReturn"),
+        RuleFilter::Rule("nursery", "useVueExpose"),
         RuleFilter::Rule("nursery", "useVueMacroVariableName"),
         RuleFilter::Rule("nursery", "useVueMatchingComponentFileName"),
         RuleFilter::Rule("nursery", "useVueOneComponentPerFile"),

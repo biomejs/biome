@@ -1,0 +1,702 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+interface InterfaceUndefined {
+	get value(): string | undefined;
+	set value(newValue: string);
+}
+
+interface InterfaceNumber {
+	get value(): number;
+	set value(newValue: string);
+}
+
+type TypeLiteral = {
+	get value(): number;
+	set value(newValue: string);
+};
+
+class ClassBoolean {
+	get value(): boolean {
+		return true;
+	}
+	set value(newValue: string) {}
+}
+
+declare class DeclaredClass {
+	get value(): null;
+	set value(newValue: undefined);
+}
+
+abstract class AbstractClass {
+	abstract get value(): "a" | "b";
+	abstract set value(newValue: "a");
+}
+
+class StaticPair {
+	static get value(): number {
+		return 1;
+	}
+	static set value(newValue: string) {}
+}
+
+class SetterBeforeGetter {
+	set value(newValue: 1 | 2) {}
+	get value(): 3 {
+		return 3;
+	}
+}
+
+class ComputedName {
+	get ["value"](): number {
+		return 1;
+	}
+	set value(newValue: string) {}
+}
+
+class PrivateName {
+	get #value(): number {
+		return 1;
+	}
+	set #value(newValue: string) {}
+}
+
+interface QuotedName {
+	get "value"(): number;
+	set value(newValue: string);
+}
+
+interface Parenthesized {
+	get value(): (string | number);
+	set value(newValue: (string));
+}
+
+interface BooleanToLiteral {
+	get value(): boolean;
+	set value(newValue: true);
+}
+
+interface Literals {
+	get value(): -1 | 1n | "x";
+	set value(newValue: 1 | -1n | "x");
+}
+
+interface VoidToUndefined {
+	get value(): void;
+	set value(newValue: undefined);
+}
+
+interface UnknownToString {
+	get value(): unknown;
+	set value(newValue: string);
+}
+
+interface PrimitiveToObject {
+	get value(): string;
+	set value(newValue: object);
+}
+
+interface AnyToNever {
+	get value(): any;
+	set value(newValue: never);
+}
+
+class NumericNames {
+	get 1(): number {
+		return 1;
+	}
+	set 1(newValue: string) {}
+}
+
+interface ComputedNumericNames {
+	get [1](): number;
+	set [1](newValue: string);
+}
+
+```
+
+# Diagnostics
+```
+invalid.ts:3:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    1 │ /* should generate diagnostics */
+    2 │ interface InterfaceUndefined {
+  > 3 │ 	get value(): string | undefined;
+      │ 	             ^^^^^^^^^^^^^^^^^^
+    4 │ 	set value(newValue: string);
+    5 │ }
+  
+  i The setter accepts this type.
+  
+    2 │ interface InterfaceUndefined {
+    3 │ 	get value(): string | undefined;
+  > 4 │ 	set value(newValue: string);
+      │ 	                    ^^^^^^
+    5 │ }
+    6 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:8:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+     7 │ interface InterfaceNumber {
+   > 8 │ 	get value(): number;
+       │ 	             ^^^^^^
+     9 │ 	set value(newValue: string);
+    10 │ }
+  
+  i The setter accepts this type.
+  
+     7 │ interface InterfaceNumber {
+     8 │ 	get value(): number;
+   > 9 │ 	set value(newValue: string);
+       │ 	                    ^^^^^^
+    10 │ }
+    11 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:13:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    12 │ type TypeLiteral = {
+  > 13 │ 	get value(): number;
+       │ 	             ^^^^^^
+    14 │ 	set value(newValue: string);
+    15 │ };
+  
+  i The setter accepts this type.
+  
+    12 │ type TypeLiteral = {
+    13 │ 	get value(): number;
+  > 14 │ 	set value(newValue: string);
+       │ 	                    ^^^^^^
+    15 │ };
+    16 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:18:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    17 │ class ClassBoolean {
+  > 18 │ 	get value(): boolean {
+       │ 	             ^^^^^^^
+    19 │ 		return true;
+    20 │ 	}
+  
+  i The setter accepts this type.
+  
+    19 │ 		return true;
+    20 │ 	}
+  > 21 │ 	set value(newValue: string) {}
+       │ 	                    ^^^^^^
+    22 │ }
+    23 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:25:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    24 │ declare class DeclaredClass {
+  > 25 │ 	get value(): null;
+       │ 	             ^^^^
+    26 │ 	set value(newValue: undefined);
+    27 │ }
+  
+  i The setter accepts this type.
+  
+    24 │ declare class DeclaredClass {
+    25 │ 	get value(): null;
+  > 26 │ 	set value(newValue: undefined);
+       │ 	                    ^^^^^^^^^
+    27 │ }
+    28 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:30:24 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    29 │ abstract class AbstractClass {
+  > 30 │ 	abstract get value(): "a" | "b";
+       │ 	                      ^^^^^^^^^
+    31 │ 	abstract set value(newValue: "a");
+    32 │ }
+  
+  i The setter accepts this type.
+  
+    29 │ abstract class AbstractClass {
+    30 │ 	abstract get value(): "a" | "b";
+  > 31 │ 	abstract set value(newValue: "a");
+       │ 	                             ^^^
+    32 │ }
+    33 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:35:22 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    34 │ class StaticPair {
+  > 35 │ 	static get value(): number {
+       │ 	                    ^^^^^^
+    36 │ 		return 1;
+    37 │ 	}
+  
+  i The setter accepts this type.
+  
+    36 │ 		return 1;
+    37 │ 	}
+  > 38 │ 	static set value(newValue: string) {}
+       │ 	                           ^^^^^^
+    39 │ }
+    40 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:43:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    41 │ class SetterBeforeGetter {
+    42 │ 	set value(newValue: 1 | 2) {}
+  > 43 │ 	get value(): 3 {
+       │ 	             ^
+    44 │ 		return 3;
+    45 │ 	}
+  
+  i The setter accepts this type.
+  
+    41 │ class SetterBeforeGetter {
+  > 42 │ 	set value(newValue: 1 | 2) {}
+       │ 	                    ^^^^^
+    43 │ 	get value(): 3 {
+    44 │ 		return 3;
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:49:19 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    48 │ class ComputedName {
+  > 49 │ 	get ["value"](): number {
+       │ 	                 ^^^^^^
+    50 │ 		return 1;
+    51 │ 	}
+  
+  i The setter accepts this type.
+  
+    50 │ 		return 1;
+    51 │ 	}
+  > 52 │ 	set value(newValue: string) {}
+       │ 	                    ^^^^^^
+    53 │ }
+    54 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:56:16 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    55 │ class PrivateName {
+  > 56 │ 	get #value(): number {
+       │ 	              ^^^^^^
+    57 │ 		return 1;
+    58 │ 	}
+  
+  i The setter accepts this type.
+  
+    57 │ 		return 1;
+    58 │ 	}
+  > 59 │ 	set #value(newValue: string) {}
+       │ 	                     ^^^^^^
+    60 │ }
+    61 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:63:17 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    62 │ interface QuotedName {
+  > 63 │ 	get "value"(): number;
+       │ 	               ^^^^^^
+    64 │ 	set value(newValue: string);
+    65 │ }
+  
+  i The setter accepts this type.
+  
+    62 │ interface QuotedName {
+    63 │ 	get "value"(): number;
+  > 64 │ 	set value(newValue: string);
+       │ 	                    ^^^^^^
+    65 │ }
+    66 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:68:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    67 │ interface Parenthesized {
+  > 68 │ 	get value(): (string | number);
+       │ 	             ^^^^^^^^^^^^^^^^^
+    69 │ 	set value(newValue: (string));
+    70 │ }
+  
+  i The setter accepts this type.
+  
+    67 │ interface Parenthesized {
+    68 │ 	get value(): (string | number);
+  > 69 │ 	set value(newValue: (string));
+       │ 	                    ^^^^^^^^
+    70 │ }
+    71 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:73:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    72 │ interface BooleanToLiteral {
+  > 73 │ 	get value(): boolean;
+       │ 	             ^^^^^^^
+    74 │ 	set value(newValue: true);
+    75 │ }
+  
+  i The setter accepts this type.
+  
+    72 │ interface BooleanToLiteral {
+    73 │ 	get value(): boolean;
+  > 74 │ 	set value(newValue: true);
+       │ 	                    ^^^^
+    75 │ }
+    76 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:78:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    77 │ interface Literals {
+  > 78 │ 	get value(): -1 | 1n | "x";
+       │ 	             ^^^^^^^^^^^^^
+    79 │ 	set value(newValue: 1 | -1n | "x");
+    80 │ }
+  
+  i The setter accepts this type.
+  
+    77 │ interface Literals {
+    78 │ 	get value(): -1 | 1n | "x";
+  > 79 │ 	set value(newValue: 1 | -1n | "x");
+       │ 	                    ^^^^^^^^^^^^^
+    80 │ }
+    81 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:83:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    82 │ interface VoidToUndefined {
+  > 83 │ 	get value(): void;
+       │ 	             ^^^^
+    84 │ 	set value(newValue: undefined);
+    85 │ }
+  
+  i The setter accepts this type.
+  
+    82 │ interface VoidToUndefined {
+    83 │ 	get value(): void;
+  > 84 │ 	set value(newValue: undefined);
+       │ 	                    ^^^^^^^^^
+    85 │ }
+    86 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:88:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    87 │ interface UnknownToString {
+  > 88 │ 	get value(): unknown;
+       │ 	             ^^^^^^^
+    89 │ 	set value(newValue: string);
+    90 │ }
+  
+  i The setter accepts this type.
+  
+    87 │ interface UnknownToString {
+    88 │ 	get value(): unknown;
+  > 89 │ 	set value(newValue: string);
+       │ 	                    ^^^^^^
+    90 │ }
+    91 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:93:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    92 │ interface PrimitiveToObject {
+  > 93 │ 	get value(): string;
+       │ 	             ^^^^^^
+    94 │ 	set value(newValue: object);
+    95 │ }
+  
+  i The setter accepts this type.
+  
+    92 │ interface PrimitiveToObject {
+    93 │ 	get value(): string;
+  > 94 │ 	set value(newValue: object);
+       │ 	                    ^^^^^^
+    95 │ }
+    96 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:98:15 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+     97 │ interface AnyToNever {
+   > 98 │ 	get value(): any;
+        │ 	             ^^^
+     99 │ 	set value(newValue: never);
+    100 │ }
+  
+  i The setter accepts this type.
+  
+     97 │ interface AnyToNever {
+     98 │ 	get value(): any;
+   > 99 │ 	set value(newValue: never);
+        │ 	                    ^^^^^
+    100 │ }
+    101 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:103:11 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    102 │ class NumericNames {
+  > 103 │ 	get 1(): number {
+        │ 	         ^^^^^^
+    104 │ 		return 1;
+    105 │ 	}
+  
+  i The setter accepts this type.
+  
+    104 │ 		return 1;
+    105 │ 	}
+  > 106 │ 	set 1(newValue: string) {}
+        │ 	                ^^^^^^
+    107 │ }
+    108 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:110:13 lint/nursery/noMismatchedAccessorTypes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This getter can return a value that the setter of the same property doesn't accept.
+  
+    109 │ interface ComputedNumericNames {
+  > 110 │ 	get [1](): number;
+        │ 	           ^^^^^^
+    111 │ 	set [1](newValue: string);
+    112 │ }
+  
+  i The setter accepts this type.
+  
+    109 │ interface ComputedNumericNames {
+    110 │ 	get [1](): number;
+  > 111 │ 	set [1](newValue: string);
+        │ 	                  ^^^^^^
+    112 │ }
+    113 │ 
+  
+  i Reading the property and writing the same value back, as in box.value = box.value, is a type error.
+  
+  i Make the setter accept every type that the getter returns, or narrow the getter's return type.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
