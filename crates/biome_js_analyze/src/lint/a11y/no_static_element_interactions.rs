@@ -129,9 +129,18 @@ fn has_popover_attribute(element: &AnyJsxElement) -> bool {
         return false;
     };
 
+    let Some(expression) = attribute
+        .initializer()
+        .and_then(|initializer| initializer.value().ok())
+        .and_then(|value| value.as_jsx_expression_attribute_value().cloned())
+        .and_then(|value| value.expression().ok())
+    else {
+        return true;
+    };
+
     // In JSX, `false`, `null`, and `undefined` omit the HTML attribute.
     // Other values, including bare `popover` and `popover=""`, activate popover behavior.
-    match attribute.as_static_value() {
+    match expression.omit_parentheses().as_static_value() {
         Some(StaticValue::Boolean(token)) => token.text_trimmed() != "false",
         Some(StaticValue::Null(_) | StaticValue::Undefined(_)) => false,
         _ => true,

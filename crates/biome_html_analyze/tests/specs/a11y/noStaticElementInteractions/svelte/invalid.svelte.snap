@@ -75,6 +75,10 @@ expression: invalid.svelte
 <div role="structure" onclick={() => {}}></div>
 <div role="widget" onclick={() => {}}></div>
 <div role="window" onclick={() => {}}></div>
+<div popover={null} onclick={() => {}}></div>
+<div popover={undefined} onclick={() => {}}></div>
+<div popover="{null}" onclick={() => {}}></div>
+<div popover="{undefined}" onclick={() => {}}></div>
 
 ```
 
@@ -1086,7 +1090,7 @@ invalid.svelte:70:1 lint/a11y/noStaticElementInteractions ━━━━━━━�
   > 70 │ <div role="widget" onclick={() => {}}></div>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     71 │ <div role="window" onclick={() => {}}></div>
-    72 │ 
+    72 │ <div popover={null} onclick={() => {}}></div>
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   
@@ -1102,7 +1106,75 @@ invalid.svelte:71:1 lint/a11y/noStaticElementInteractions ━━━━━━━�
     70 │ <div role="widget" onclick={() => {}}></div>
   > 71 │ <div role="window" onclick={() => {}}></div>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    72 │ 
+    72 │ <div popover={null} onclick={() => {}}></div>
+    73 │ <div popover={undefined} onclick={() => {}}></div>
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.svelte:72:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    70 │ <div role="widget" onclick={() => {}}></div>
+    71 │ <div role="window" onclick={() => {}}></div>
+  > 72 │ <div popover={null} onclick={() => {}}></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    73 │ <div popover={undefined} onclick={() => {}}></div>
+    74 │ <div popover="{null}" onclick={() => {}}></div>
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.svelte:73:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    71 │ <div role="window" onclick={() => {}}></div>
+    72 │ <div popover={null} onclick={() => {}}></div>
+  > 73 │ <div popover={undefined} onclick={() => {}}></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    74 │ <div popover="{null}" onclick={() => {}}></div>
+    75 │ <div popover="{undefined}" onclick={() => {}}></div>
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.svelte:74:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    72 │ <div popover={null} onclick={() => {}}></div>
+    73 │ <div popover={undefined} onclick={() => {}}></div>
+  > 74 │ <div popover="{null}" onclick={() => {}}></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    75 │ <div popover="{undefined}" onclick={() => {}}></div>
+    76 │ 
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.svelte:75:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    73 │ <div popover={undefined} onclick={() => {}}></div>
+    74 │ <div popover="{null}" onclick={() => {}}></div>
+  > 75 │ <div popover="{undefined}" onclick={() => {}}></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    76 │ 
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   

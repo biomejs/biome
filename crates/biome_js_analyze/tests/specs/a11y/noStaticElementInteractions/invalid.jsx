@@ -72,4 +72,7 @@
 	<div role="window" onClick={() => { }} />
 	<div popover={false} onClick={() => {}} />
 	<div popover={null} onClick={() => {}} />
+	<div popover={(false)} onClick={() => {}} />
+	<div popover={(null)} onClick={() => {}} />
+	<div popover={(undefined)} onClick={() => {}} />
 </>;

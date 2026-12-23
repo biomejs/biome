@@ -71,4 +71,6 @@
 <div role="structure" @click="() => {}"></div>
 <div role="widget" @click="() => {}"></div>
 <div role="window" @click="() => {}"></div>
+<div :popover="null" @click="() => {}"></div>
+<div :popover="undefined" @click="() => {}"></div>
 </template>

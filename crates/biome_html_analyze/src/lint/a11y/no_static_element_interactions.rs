@@ -1,9 +1,12 @@
 use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_html_syntax::element_ext::AnyHtmlTagElement;
+use biome_html_syntax::{
+    AnyHtmlAttribute, AnyHtmlAttributeInitializer, AnySvelteTemplateElement, AnyVueDirective,
+    element_ext::AnyHtmlTagElement, static_value::StaticValue,
+};
 use biome_languages::HtmlFileSource;
-use biome_rowan::AstNode;
+use biome_rowan::{AstNode, AstNodeList};
 use biome_rule_options::no_static_element_interactions::NoStaticElementInteractionsOptions;
 
 use crate::{
@@ -98,7 +101,7 @@ impl Rule for NoStaticElementInteractions {
             return None;
         }
 
-        if node.find_attribute_or_vue_binding("popover").is_some() {
+        if has_popover_attribute(node) {
             return None;
         }
 
@@ -122,6 +125,66 @@ impl Rule for NoStaticElementInteractions {
                 "Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value."
             }
         ))
+    }
+}
+
+fn has_popover_attribute(element: &AnyHtmlTagElement) -> bool {
+    let Some(attribute) = element.find_attribute_or_vue_binding("popover") else {
+        return false;
+    };
+
+    // Vue and Svelte omit the attribute for `null`/`undefined`, but render `popover="false"` for `false`.
+    match attribute {
+        AnyHtmlAttribute::HtmlAttribute(attribute) => {
+            let Some(value) = attribute
+                .initializer()
+                .and_then(|initializer| initializer.value().ok())
+            else {
+                return true;
+            };
+
+            let expression = match value {
+                AnyHtmlAttributeInitializer::HtmlAttributeSingleTextExpression(expression) => {
+                    expression
+                }
+                // A single-expression Svelte template like `popover="{null}"` passes the
+                // expression value directly instead of stringifying it.
+                AnyHtmlAttributeInitializer::SvelteTemplateAttributeValue(template) => {
+                    let mut elements = template.elements().iter();
+                    match (elements.next(), elements.next()) {
+                        (
+                            Some(AnySvelteTemplateElement::HtmlAttributeSingleTextExpression(
+                                expression,
+                            )),
+                            None,
+                        ) => expression,
+                        _ => return true,
+                    }
+                }
+                _ => return true,
+            };
+
+            !matches!(
+                expression
+                    .expression()
+                    .ok()
+                    .and_then(|expr| expr.as_static_value()),
+                Some(StaticValue::Null(_) | StaticValue::Undefined(_))
+            )
+        }
+        AnyHtmlAttribute::AnyVueDirective(directive) => {
+            let initializer = match directive {
+                AnyVueDirective::VueDirective(directive) => directive.initializer(),
+                AnyVueDirective::VueVBindShorthandDirective(directive) => directive.initializer(),
+                _ => None,
+            };
+
+            !initializer
+                .and_then(|initializer| initializer.value().ok())
+                .and_then(|value| value.as_html_string()?.inner_string_text().ok())
+                .is_some_and(|value| matches!(value.trim(), "null" | "undefined"))
+        }
+        _ => true,
     }
 }
 

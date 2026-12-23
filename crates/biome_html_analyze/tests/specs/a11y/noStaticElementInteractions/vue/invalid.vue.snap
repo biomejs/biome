@@ -77,6 +77,8 @@ expression: invalid.vue
 <div role="structure" @click="() => {}"></div>
 <div role="widget" @click="() => {}"></div>
 <div role="window" @click="() => {}"></div>
+<div :popover="null" @click="() => {}"></div>
+<div :popover="undefined" @click="() => {}"></div>
 </template>
 
 ```
@@ -1107,7 +1109,7 @@ invalid.vue:72:1 lint/a11y/noStaticElementInteractions ━━━━━━━━�
   > 72 │ <div role="widget" @click="() => {}"></div>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     73 │ <div role="window" @click="() => {}"></div>
-    74 │ </template>
+    74 │ <div :popover="null" @click="() => {}"></div>
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   
@@ -1123,8 +1125,42 @@ invalid.vue:73:1 lint/a11y/noStaticElementInteractions ━━━━━━━━�
     72 │ <div role="widget" @click="() => {}"></div>
   > 73 │ <div role="window" @click="() => {}"></div>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    74 │ </template>
-    75 │ 
+    74 │ <div :popover="null" @click="() => {}"></div>
+    75 │ <div :popover="undefined" @click="() => {}"></div>
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.vue:74:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    72 │ <div role="widget" @click="() => {}"></div>
+    73 │ <div role="window" @click="() => {}"></div>
+  > 74 │ <div :popover="null" @click="() => {}"></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    75 │ <div :popover="undefined" @click="() => {}"></div>
+    76 │ </template>
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.vue:75:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    73 │ <div role="window" @click="() => {}"></div>
+    74 │ <div :popover="null" @click="() => {}"></div>
+  > 75 │ <div :popover="undefined" @click="() => {}"></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    76 │ </template>
+    77 │ 
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   
