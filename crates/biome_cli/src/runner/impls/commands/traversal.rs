@@ -140,16 +140,8 @@ impl<C: TraversalCommand> CommandRunner for TraversalCommandImpl<C> {
         self.deref().minimal_scan_kind()
     }
 
-    fn collector(
-        &self,
-        fs: &dyn FileSystem,
-        execution: &dyn Execution,
-        cli_options: &CliOptions,
-    ) -> Self::Collector {
+    fn collector(&self, fs: &dyn FileSystem) -> Self::Collector {
         DefaultCollector::new(fs.working_directory().as_deref())
-            .with_verbose(cli_options.verbose)
-            .with_diagnostic_level(cli_options.diagnostic_level)
-            .with_max_diagnostics(execution.get_max_diagnostics(cli_options))
     }
 
     fn merge_configuration(

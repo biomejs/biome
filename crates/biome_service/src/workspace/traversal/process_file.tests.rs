@@ -1,7 +1,7 @@
 use super::{FileStatus, Traversal, TraversalMode, TraversalOptions, WorkspaceFile};
 use crate::workspace::{
     FeaturesSupported, FileContent, GetFileContentParams, OpenFileParams, OpenProjectParams,
-    OpenProjectResult, server,
+    OpenProjectResult, TraversalDiagnosticOptions, server,
 };
 use biome_diagnostics::Severity;
 use biome_fs::{BiomePath, FileSystemExt, MemoryFileSystem};
@@ -119,12 +119,15 @@ fn process_file_uses_cached_file_features() {
         fix_file_mode: None,
         suppression_reason: None,
         write: false,
-        max_diagnostics: u32::MAX,
-        diagnostic_level: Severity::Hint,
         enforce_assist: false,
         skip_parse_errors: false,
     };
-    let ctx = Traversal::new(workspace.as_ref(), project_key, options, false);
+    let diagnostics = TraversalDiagnosticOptions {
+        max_diagnostics: u32::MAX,
+        diagnostic_level: Severity::Hint,
+        verbose: false,
+    };
+    let ctx = Traversal::new(workspace.as_ref(), project_key, options, diagnostics, false);
     let mut file_features = FeaturesSupported::default();
     file_features.set_ignored_for_all_features();
     ctx.file_features.pin().insert(path.clone(), file_features);

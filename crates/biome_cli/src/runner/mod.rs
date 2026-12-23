@@ -22,7 +22,7 @@
 //!   └─→ [if requires_crawling() = true]
 //!        │
 //!        ├─→ Workspace::traverse() ──→ Process the selected files
-//!        ├─→ Collector::collect() ──→ Filter diagnostics and build the summary
+//!        ├─→ Collector::collect() ──→ Prepare diagnostics and the summary for reporters
 //!        └─→ Finalizer::finalize() ──→ Print results, exit codes
 //! ```
 //!
@@ -121,7 +121,8 @@ use biome_service::diagnostics::ConfigurationOutsideProject;
 use biome_service::projects::ProjectKey;
 use biome_service::settings::ModuleGraphResolutionKind;
 use biome_service::workspace::{
-    OpenProjectParams, ScanKind, ScanProjectParams, TraverseParams, UpdateSettingsParams,
+    OpenProjectParams, ScanKind, ScanProjectParams, TraversalDiagnosticOptions, TraverseParams,
+    UpdateSettingsParams,
 };
 use biome_service::{Workspace, WorkspaceError};
 use camino::{Utf8Path, Utf8PathBuf};
@@ -166,12 +167,7 @@ pub(crate) trait CommandRunner {
     fn minimal_scan_kind(&self) -> Option<ScanKind>;
 
     /// Generates the collector to use for this command.
-    fn collector(
-        &self,
-        fs: &dyn FileSystem,
-        execution: &dyn Execution,
-        cli_options: &CliOptions,
-    ) -> Self::Collector;
+    fn collector(&self, fs: &dyn FileSystem) -> Self::Collector;
 
     fn validated_paths_for_execution(
         &self,
@@ -270,11 +266,16 @@ pub(crate) trait CommandRunner {
         }
 
         let traverse = |paths| -> Result<_, CliDiagnostic> {
-            let collector = self.collector(fs, execution.as_ref(), cli_options);
+            let collector = self.collector(fs);
             let result = workspace.traverse(TraverseParams {
                 project_key,
                 paths,
-                plan: execution.traversal_plan(cli_options),
+                plan: execution.traversal_plan(),
+                diagnostics: TraversalDiagnosticOptions {
+                    max_diagnostics: execution.get_max_diagnostics(cli_options),
+                    diagnostic_level: cli_options.diagnostic_level,
+                    verbose: cli_options.verbose,
+                },
                 synchronize_workspace: cli_options.use_server,
             });
             let cleanup = execution.on_post_crawl(workspace);

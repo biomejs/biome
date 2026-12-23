@@ -101,8 +101,8 @@ pub use search::grit::GritSearchQuery;
 pub use search::{NoopQueryProvider, SearchLanguage, SearchQuery};
 pub use server::OpenFileReason;
 pub use traversal::{
-    EvaluatedPath, TraversalMessage, TraversalMode, TraversalOptions, TraversalPlan, TraversalStat,
-    TraverseParams, TraverseResult,
+    EvaluatedPath, TraversalDiagnosticOptions, TraversalMessage, TraversalMode, TraversalOptions,
+    TraversalPlan, TraversalStats, TraverseParams, TraverseResult,
 };
 pub use views::ClientId;
 

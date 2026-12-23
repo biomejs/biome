@@ -3,12 +3,14 @@
 
 mod diagnostics;
 mod process_file;
+mod report;
 #[cfg(test)]
 #[path = "traversal.tests.rs"]
 mod tests;
 
 use self::diagnostics::PanicDiagnostic;
 use self::process_file::{FileStatus, ProcessFile, Search};
+use self::report::TraversalReport;
 use super::{
     ChangeFileParams, FeatureName, FeaturesSupported, FileFeaturesResult, FixFileMode, IgnoreKind,
     PathIsIgnoredParams, PatternId, ProjectKey, SearchLanguage, SupportsFeatureParams, Workspace,
@@ -27,11 +29,12 @@ use papaya::{HashMap, HashSet, HashSetRef, LocalGuard};
 use serde::{Deserialize, Serialize};
 use std::hash::RandomState;
 use std::panic::catch_unwind;
+use std::sync::{Mutex, PoisonError};
 use web_time::{Duration, Instant};
 
-/// Processes the selected paths in an open, configured project. Per-file
-/// failures are returned as messages. Writes take effect immediately and
-/// are not rolled back on failure. Do not retry the entire request.
+/// Processes the selected paths in an open, configured project. Diagnostic
+/// filters and limits apply to per-file failures. Writes take effect immediately
+/// and are not rolled back on failure. Do not retry the entire request.
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +43,7 @@ pub struct TraverseParams {
     /// Files and directories resolved against the caller's working directory.
     pub paths: Vec<BiomePath>,
     pub plan: TraversalPlan,
+    pub diagnostics: TraversalDiagnosticOptions,
     /// Refresh the documents of a persistent workspace after all workers finish.
     pub synchronize_workspace: bool,
 }
@@ -66,10 +70,21 @@ pub struct TraversalOptions {
     pub fix_file_mode: Option<FixFileMode>,
     pub suppression_reason: Option<String>,
     pub write: bool,
-    pub max_diagnostics: u32,
-    pub diagnostic_level: Severity,
     pub enforce_assist: bool,
     pub skip_parse_errors: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct TraversalDiagnosticOptions {
+    /// Limits diagnostic details across files without reducing the totals.
+    /// CI passes the limit to each file but keeps all diagnostics returned
+    /// for that file. They still count toward the limit for diffs and errors
+    /// reported separately.
+    pub max_diagnostics: u32,
+    pub diagnostic_level: Severity,
+    pub verbose: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -88,7 +103,9 @@ pub enum TraversalMode {
 pub struct TraverseResult {
     pub duration: Duration,
     pub evaluated_paths: Vec<EvaluatedPath>,
-    /// Messages in arrival order, before the caller applies its diagnostic limit.
+    /// Totals for all processed files, including diagnostics omitted by the limit.
+    pub stats: TraversalStats,
+    /// Diagnostic details in arrival order after filtering and limiting.
     pub messages: Vec<TraversalMessage>,
 }
 
@@ -119,43 +136,43 @@ impl EvaluatedPath {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
-pub enum TraversalStat {
-    Changed,
-    Unchanged,
-    Skipped,
+pub struct TraversalStats {
+    pub changed: usize,
+    pub unchanged: usize,
+    pub skipped: usize,
+    pub matches: usize,
+    pub errors: u32,
+    pub warnings: u32,
+    pub infos: u32,
+    /// Errors encountered while traversing paths, also included in `errors`.
+    pub traversal_errors: u32,
+    pub suggested_fixes_skipped: u32,
+    /// Counts diagnostics skipped during file processing plus those over the
+    /// shared limit, including file diagnostics that CI keeps.
+    pub diagnostics_not_printed: u32,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum TraversalMessage {
-    Stats(TraversalStat),
-    SkippedFixes {
-        skipped_suggested_fixes: u32,
-    },
-    Failure,
     Error {
         diagnostic: Box<Diagnostic>,
-        is_traversal_error: bool,
         use_relative_path: bool,
     },
     Diagnostics {
         file_path: String,
         source_code: String,
         diagnostics: Vec<Diagnostic>,
-        skipped_diagnostics: u32,
-        /// Severity totals include diagnostics omitted by the per-file limit.
-        errors: usize,
-        warnings: usize,
-        infos: usize,
     },
     Diff {
         file_name: String,
         old: String,
         new: String,
+        severity: Severity,
     },
     SearchMatches {
         file_path: String,
@@ -164,30 +181,31 @@ pub enum TraversalMessage {
     },
 }
 
-impl From<Error> for TraversalMessage {
-    fn from(error: Error) -> Self {
-        Self::Error {
-            diagnostic: Box::new(Diagnostic::new(error)),
-            is_traversal_error: false,
-            use_relative_path: true,
-        }
-    }
-}
-
 pub(super) fn traverse(workspace: &dyn Workspace, params: TraverseParams) -> TraverseResult {
     let TraverseParams {
         project_key,
         paths,
         plan,
+        diagnostics,
         synchronize_workspace,
     } = params;
     match plan {
-        TraversalPlan::Process(options) => {
-            Traversal::new(workspace, project_key, options, synchronize_workspace).run(paths)
-        }
-        TraversalPlan::Search { pattern, language } => {
-            Traversal::new(workspace, project_key, Search { pattern, language }, false).run(paths)
-        }
+        TraversalPlan::Process(options) => Traversal::new(
+            workspace,
+            project_key,
+            options,
+            diagnostics,
+            synchronize_workspace,
+        )
+        .run(paths),
+        TraversalPlan::Search { pattern, language } => Traversal::new(
+            workspace,
+            project_key,
+            Search { pattern, language },
+            diagnostics,
+            false,
+        )
+        .run(paths),
     }
 }
 
@@ -198,7 +216,8 @@ struct Traversal<'a, P> {
     features: FeatureName,
     not_requested_features: FeatureName,
     interner: PathInterner,
-    messages: SegQueue<TraversalMessage>,
+    diagnostics: TraversalDiagnosticOptions,
+    report: Mutex<TraversalReport>,
     evaluated_paths: HashSet<BiomePath>,
     written_paths: HashSet<BiomePath>,
     file_features: HashMap<BiomePath, FeaturesSupported>,
@@ -210,6 +229,7 @@ impl<'a, P: ProcessFile> Traversal<'a, P> {
         workspace: &'a dyn Workspace,
         project_key: ProjectKey,
         processor: P,
+        diagnostics: TraversalDiagnosticOptions,
         synchronize_workspace: bool,
     ) -> Self {
         let (features, not_requested_features) = processor.features();
@@ -221,7 +241,8 @@ impl<'a, P: ProcessFile> Traversal<'a, P> {
             features,
             not_requested_features,
             interner,
-            messages: SegQueue::new(),
+            report: Mutex::new(TraversalReport::new(diagnostics.max_diagnostics)),
+            diagnostics,
             evaluated_paths: HashSet::default(),
             written_paths: HashSet::default(),
             file_features: HashMap::default(),
@@ -254,11 +275,7 @@ impl<'a, P: ProcessFile> Traversal<'a, P> {
                 match self.workspace.change_file(change) {
                     Ok(result) => {
                         for diagnostic in result.diagnostics {
-                            self.push_message(TraversalMessage::Error {
-                                diagnostic: Box::new(diagnostic),
-                                is_traversal_error: false,
-                                use_relative_path: true,
-                            });
+                            self.record_error(diagnostic, false, true);
                         }
                     }
                     Err(err) => self.push_diagnostic(err.with_file_path(path.to_string())),
@@ -266,15 +283,16 @@ impl<'a, P: ProcessFile> Traversal<'a, P> {
             }
         }
 
+        let report = self
+            .report
+            .into_inner()
+            .unwrap_or_else(PoisonError::into_inner);
         TraverseResult {
             duration,
             evaluated_paths,
-            messages: self.messages.into_iter().collect(),
+            stats: report.stats,
+            messages: report.messages,
         }
-    }
-
-    fn push_message(&self, msg: TraversalMessage) {
-        self.messages.push(msg);
     }
 
     fn file_features(
@@ -329,11 +347,11 @@ impl<P: ProcessFile> TraversalContext for Traversal<'_, P> {
         let use_relative_path = diagnostic.category() == Some(category!("fs/missingHandler"))
             || matches!(diagnostic.location().resource, Some(Resource::File(path))
                 if self.interner.as_intern_set().pin().contains(Utf8Path::new(path)));
-        self.push_message(TraversalMessage::Error {
-            diagnostic: Box::new(Diagnostic::new(diagnostic)),
+        self.record_error(
+            Diagnostic::new(diagnostic),
             is_traversal_error,
             use_relative_path,
-        });
+        );
     }
 
     fn can_handle_with_kind(
@@ -412,16 +430,17 @@ impl<P: ProcessFile> TraversalContext for Traversal<'_, P> {
                 if let (Some(changed_files), Some(file)) = (&self.changed_files, file) {
                     changed_files.push(file);
                 }
-                self.push_message(TraversalMessage::Stats(TraversalStat::Changed));
+                self.report().stats.changed += 1;
             }
-            Ok(Ok(FileStatus::Unchanged)) => {
-                self.push_message(TraversalMessage::Stats(TraversalStat::Unchanged));
-            }
+            Ok(Ok(FileStatus::Unchanged)) => self.report().stats.unchanged += 1,
             Ok(Ok(FileStatus::Ignored)) => {}
             Ok(Err(err)) => {
-                self.push_message(TraversalMessage::Stats(TraversalStat::Unchanged));
-                self.push_message(TraversalMessage::Stats(TraversalStat::Skipped));
-                self.push_message(err.into());
+                {
+                    let mut report = self.report();
+                    report.stats.unchanged += 1;
+                    report.stats.skipped += 1;
+                }
+                self.push_error(err);
             }
             Err(err) => {
                 let message = match err.downcast::<String>() {
@@ -432,11 +451,7 @@ impl<P: ProcessFile> TraversalContext for Traversal<'_, P> {
                     },
                 };
 
-                self.push_message(
-                    PanicDiagnostic { message }
-                        .with_file_path(path.to_string())
-                        .into(),
-                );
+                self.push_error(PanicDiagnostic { message }.with_file_path(path.to_string()));
             }
         }
     }

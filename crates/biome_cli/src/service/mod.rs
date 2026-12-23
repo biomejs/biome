@@ -505,8 +505,8 @@ mod tests {
     use biome_fs::{BiomePath, MemoryFileSystem};
     use biome_service::projects::ProjectKey;
     use biome_service::workspace::{
-        FileExistsParams, ScanKind, ScanProjectParams, TraversalPlan, TraverseParams,
-        WorkspaceClient,
+        FileExistsParams, ScanKind, ScanProjectParams, TraversalDiagnosticOptions, TraversalPlan,
+        TraverseParams, WorkspaceClient,
     };
     use biome_service::{Workspace, WorkspaceError};
     use serde_json::json;
@@ -627,6 +627,11 @@ mod tests {
             plan: TraversalPlan::Search {
                 pattern: "pattern".into(),
                 language: Default::default(),
+            },
+            diagnostics: TraversalDiagnosticOptions {
+                max_diagnostics: 20,
+                diagnostic_level: biome_diagnostics::Severity::Hint,
+                verbose: false,
             },
             synchronize_workspace: false,
         });

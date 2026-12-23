@@ -73,7 +73,7 @@ impl Execution for SearchExecution {
         AnalyzerSelectors::default()
     }
 
-    fn traversal_plan(&self, _options: &CliOptions) -> TraversalPlan {
+    fn traversal_plan(&self) -> TraversalPlan {
         TraversalPlan::Search {
             pattern: self.pattern.clone(),
             language: self.language.clone().unwrap_or_default(),

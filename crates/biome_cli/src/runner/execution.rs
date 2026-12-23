@@ -26,7 +26,7 @@ pub(crate) trait Execution: Send + Sync + std::panic::RefUnwindSafe {
         }
     }
 
-    fn traversal_plan(&self, options: &CliOptions) -> TraversalPlan {
+    fn traversal_plan(&self) -> TraversalPlan {
         let AnalyzerSelectors { only, skip } = self.analyzer_selectors();
         TraversalPlan::Process(TraversalOptions {
             mode: self.traversal_mode(),
@@ -39,8 +39,6 @@ pub(crate) trait Execution: Send + Sync + std::panic::RefUnwindSafe {
                 None
             },
             write: self.requires_write_access(),
-            max_diagnostics: self.get_max_diagnostics(options),
-            diagnostic_level: options.diagnostic_level,
             enforce_assist: self.should_enforce_assist(),
             skip_parse_errors: self.should_skip_parse_errors(),
         })

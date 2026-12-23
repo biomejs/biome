@@ -17533,11 +17533,12 @@ export interface Duration {
 	secs: number;
 }
 /**
- * Processes the selected paths in an open, configured project. Per-file
- * failures are returned as messages. Writes take effect immediately and
- * are not rolled back on failure. Do not retry the entire request.
+ * Processes the selected paths in an open, configured project. Diagnostic
+ * filters and limits apply to per-file failures. Writes take effect immediately
+ * and are not rolled back on failure. Do not retry the entire request.
  */
 export interface TraverseParams {
+	diagnostics: TraversalDiagnosticOptions;
 	/**
 	 * Files and directories resolved against the caller's working directory.
 	 */
@@ -17549,14 +17550,23 @@ export interface TraverseParams {
 	 */
 	synchronizeWorkspace: boolean;
 }
+export interface TraversalDiagnosticOptions {
+	diagnosticLevel: Severity;
+	/**
+	 * Limits diagnostic details across files without reducing the totals.
+	 * CI passes the limit to each file but keeps all diagnostics returned
+	 * for that file. They still count toward the limit for diffs and errors
+	 * reported separately.
+	 */
+	maxDiagnostics: number;
+	verbose: boolean;
+}
 export type TraversalPlan =
 	| { process: TraversalOptions }
 	| { search: { language: SearchLanguage; pattern: PatternId } };
 export interface TraversalOptions {
-	diagnosticLevel: Severity;
 	enforceAssist: boolean;
 	fixFileMode?: FixFileMode;
-	maxDiagnostics: number;
 	mode: TraversalMode;
 	only: AnalyzerSelector[];
 	skip: AnalyzerSelector[];
@@ -17577,9 +17587,13 @@ export interface TraverseResult {
 	duration: Duration;
 	evaluatedPaths: EvaluatedPath[];
 	/**
-	 * Messages in arrival order, before the caller applies its diagnostic limit.
+	 * Diagnostic details in arrival order after filtering and limiting.
 	 */
 	messages: TraversalMessage[];
+	/**
+	 * Totals for all processed files, including diagnostics omitted by the limit.
+	 */
+	stats: TraversalStats;
 }
 /**
  * Records a processed path and whether the command wrote new content to it.
@@ -17595,31 +17609,15 @@ export interface EvaluatedPath {
 	wasWritten: boolean;
 }
 export type TraversalMessage =
-	| "failure"
-	| { stats: TraversalStat }
-	| { skippedFixes: { skippedSuggestedFixes: number } }
-	| {
-			error: {
-				diagnostic: Diagnostic;
-				isTraversalError: boolean;
-				useRelativePath: boolean;
-			};
-	  }
+	| { error: { diagnostic: Diagnostic; useRelativePath: boolean } }
 	| {
 			diagnostics: {
 				diagnostics: Diagnostic[];
-				/**
-				 * Severity totals include diagnostics omitted by the per-file limit.
-				 */
-				errors: number;
 				filePath: string;
-				infos: number;
-				skippedDiagnostics: number;
 				sourceCode: string;
-				warnings: number;
 			};
 	  }
-	| { diff: { fileName: string; new: string; old: string } }
+	| { diff: { fileName: string; new: string; old: string; severity: Severity } }
 	| {
 			searchMatches: {
 				filePath: string;
@@ -17627,7 +17625,25 @@ export type TraversalMessage =
 				sourceCode: string;
 			};
 	  };
-export type TraversalStat = "changed" | "unchanged" | "skipped";
+export interface TraversalStats {
+	changed: number;
+	/**
+	 * Counts diagnostics skipped during file processing plus those over the
+	 * shared limit, including file diagnostics that CI keeps.
+	 */
+	diagnosticsNotPrinted: number;
+	errors: number;
+	infos: number;
+	matches: number;
+	skipped: number;
+	suggestedFixesSkipped: number;
+	/**
+	 * Errors encountered while traversing paths, also included in `errors`.
+	 */
+	traversalErrors: number;
+	unchanged: number;
+	warnings: number;
+}
 export interface OpenFileParams {
 	content: FileContent;
 	documentFileSource?: DocumentFileSource;

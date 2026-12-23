@@ -1,5 +1,5 @@
 use super::diagnostics::{ResultExt, ResultIoExt, SkippedDiagnostic, UnhandledDiagnostic};
-use super::{Traversal, TraversalMessage as Message, TraversalMode, TraversalOptions};
+use super::{Traversal, TraversalMode, TraversalOptions};
 use crate::diagnostics::FileTooLarge;
 use crate::workspace::{
     ChangeFileParams, FeatureName, FeaturesBuilder, FeaturesSupported, FileContent,
@@ -160,7 +160,7 @@ impl ProcessFile for TraversalOptions {
             categories = categories.with_assist();
         }
 
-        let result = ctx
+        let mut result = ctx
             .workspace
             .process_file(ProcessFileParams {
                 project_key: ctx.project_key,
@@ -175,25 +175,19 @@ impl ProcessFile for TraversalOptions {
                 format: format_only || (check && features.supports_format()),
                 write: self.write,
                 include_code_fix: !format_only,
-                max_diagnostics: Some(self.max_diagnostics),
-                diagnostic_level: self.diagnostic_level,
+                max_diagnostics: Some(ctx.diagnostics.max_diagnostics),
+                diagnostic_level: ctx.diagnostics.diagnostic_level,
                 enforce_assist: self.enforce_assist,
                 skip_parse_errors: self.skip_parse_errors,
             })
             .with_file_path_and_code(file.path.to_string(), self.category())?;
 
         if self.fix_file_mode.is_some() {
-            ctx.push_message(Message::SkippedFixes {
-                skipped_suggested_fixes: result.skipped_suggested_fixes,
-            });
+            ctx.report().stats.suggested_fixes_skipped += result.skipped_suggested_fixes;
         }
 
         if result.parse_errors > 0 && self.skip_parse_errors {
-            ctx.push_message(
-                SkippedDiagnostic
-                    .with_file_path(file.path.to_string())
-                    .into(),
-            );
+            ctx.push_error(SkippedDiagnostic.with_file_path(file.path.to_string()));
             return Ok(if check {
                 FileStatus::Unchanged
             } else {
@@ -201,15 +195,17 @@ impl ProcessFile for TraversalOptions {
             });
         }
 
-        let output = result.output;
-        let mut diagnostics = result.diagnostics;
+        let output = result.output.take();
+        let format_failed = result.format_with_errors_disabled && (format_only || check);
         if format_only {
-            diagnostics.retain(|diagnostic| diagnostic.severity() >= Severity::Error);
+            result
+                .diagnostics
+                .retain(|diagnostic| diagnostic.severity() >= Severity::Error);
         }
-        if format_only || !diagnostics.is_empty() || result.skipped_diagnostics > 0 {
+        if format_only || !result.diagnostics.is_empty() || result.skipped_diagnostics > 0 {
             // Fixes report diagnostics against the updated source. A formatting
             // diff, on the other hand, still refers to the original input.
-            let source_code = if diagnostics.is_empty() {
+            let source_code = if result.diagnostics.is_empty() {
                 String::new()
             } else if (self.mode == TraversalMode::Lint || self.fix_file_mode.is_some())
                 && let Some(output) = &output
@@ -218,25 +214,21 @@ impl ProcessFile for TraversalOptions {
             } else {
                 file.input()?
             };
-            ctx.push_message(Message::Diagnostics {
-                file_path: file.path.to_string(),
+            ctx.record_diagnostics(
+                &file.path,
                 source_code,
-                diagnostics,
-                skipped_diagnostics: result.skipped_diagnostics as u32,
-                errors: result.errors,
-                warnings: result.warnings,
-                infos: result.infos,
-            });
+                result,
+                self.mode == TraversalMode::Ci,
+            );
         }
 
-        let format_failed = result.format_with_errors_disabled && (format_only || check);
         if format_failed {
             let error =
                 WorkspaceError::format_with_errors_disabled().with_file_path(file.path.to_string());
             if format_only {
                 return Err(error);
             }
-            ctx.push_message(error.into());
+            ctx.push_error(error);
         }
 
         if let Some(output) = output {
@@ -246,15 +238,16 @@ impl ProcessFile for TraversalOptions {
                     return Ok(FileStatus::Changed(changed));
                 }
             } else {
-                ctx.push_message(Message::Diff {
-                    file_name: file.path.to_string(),
-                    old: file.input()?,
-                    new: output,
-                });
+                let severity = if format_only || check {
+                    Severity::Error
+                } else {
+                    Severity::Hint
+                };
+                ctx.record_diff(&file.path, file.input()?, output, severity);
             }
         }
         if format_failed {
-            ctx.push_message(Message::Failure);
+            ctx.report().stats.errors += 1;
         }
         Ok(FileStatus::Unchanged)
     }
@@ -306,11 +299,7 @@ impl ProcessFile for Search {
             .search_pattern(&self.pattern)
             .with_file_path_and_code(file.path.to_string(), self.category())?;
         if !result.matches.is_empty() {
-            ctx.push_message(Message::SearchMatches {
-                file_path: file.path.to_string(),
-                source_code: file.input()?,
-                matches: result.matches,
-            });
+            ctx.record_matches(&file.path, file.input()?, result.matches);
         }
         Ok(FileStatus::Unchanged)
     }
