@@ -6,6 +6,7 @@ use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint
 use biome_aria_metadata::AriaAttribute;
 use biome_console::markup;
 use biome_diagnostics::Severity;
+use biome_js_factory::make;
 use biome_js_syntax::JsxAttribute;
 use biome_js_syntax::jsx_ext::AnyJsxElement;
 use biome_rowan::{AstNode, AstNodeList, BatchMutationExt};
@@ -35,6 +36,16 @@ declare_lint_rule! {
     /// ```jsx
     /// <input aria-label="Search" />
     /// ```
+    ///
+    /// ## Fix
+    ///
+    /// The unsafe fix renames the attribute when its name is one typo away from a single valid
+    /// attribute, for example `aria-labeledby` becomes `aria-labelledby`. The fix removes the
+    /// attribute in these cases:
+    ///
+    /// - no valid name is close enough
+    /// - several valid names are equally close
+    /// - the element already has the attribute with the valid name
     ///
     /// ## Accessibility guidelines
     /// - [WCAG 4.1.2](https://www.w3.org/WAI/WCAG21/Understanding/name-role-value)
@@ -107,6 +118,24 @@ impl Rule for UseValidAriaProps {
 
     fn action(ctx: &RuleContext<Self>, attribute: &Self::State) -> Option<JsRuleAction> {
         let mut mutation = ctx.root().begin();
+
+        let name_token = attribute.name().ok()?.as_jsx_name()?.value_token().ok()?;
+        if let Some(suggestion) = AriaAttribute::from_misspelled_name(name_token.text_trimmed())
+            && ctx
+                .query()
+                .find_attribute_by_name(suggestion.as_str())
+                .is_none()
+        {
+            mutation
+                .replace_token_transfer_trivia(name_token, make::jsx_ident(suggestion.as_str()));
+            return Some(JsRuleAction::new(
+                ctx.metadata().action_category(ctx.category(), ctx.group()),
+                ctx.metadata().applicability(),
+                markup! { "Rename the attribute to "<Emphasis>{suggestion.as_str()}</Emphasis>"." }
+                    .to_owned(),
+                mutation,
+            ));
+        }
 
         mutation.remove_node(attribute.clone());
 

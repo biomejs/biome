@@ -11,6 +11,10 @@ expression: invalid.astro
 <span aria-foo="bar"></span>
 <div ARIA-LOREM="test"></div>
 <div ArIa-BlOoP="test"></div>
+<div aria-labeledby="name"></div>
+<div ARIA-LABELEDBY="name"></div>
+<div aria-lavel="ambiguous"></div>
+<div aria-label="foo" aria-labell="bar"></div>
 
 ```
 
@@ -34,11 +38,14 @@ invalid.astro:2:20 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━�
     3 │ <div aria-lorem="foobar"></div>
     4 │ <div aria-bloop="blop"></div>
   
-  i Unsafe fix: Remove the invalid aria-* attribute.
-                    Check the list of all valid aria-* attributes.
+  i Unsafe fix: Rename the attribute to aria-label.
   
-    2 │ <input·type="text"·aria-labell=""·/>
-      │                    ---------------  
+     1  1 │   <!-- should generate diagnostics -->
+     2    │ - <input·type="text"·aria-labell=""·/>
+        2 │ + <input·type="text"·aria-label=""·/>
+     3  3 │   <div aria-lorem="foobar"></div>
+     4  4 │   <div aria-bloop="blop"></div>
+  
 
 ```
 
@@ -139,7 +146,7 @@ invalid.astro:6:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━
   > 6 │ <div ARIA-LOREM="test"></div>
       │      ^^^^^^^^^^^^^^^^^
     7 │ <div ArIa-BlOoP="test"></div>
-    8 │ 
+    8 │ <div aria-labeledby="name"></div>
   
   i ARIA-LOREM is not a valid ARIA attribute.
   
@@ -148,7 +155,7 @@ invalid.astro:6:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━
   > 6 │ <div ARIA-LOREM="test"></div>
       │      ^^^^^^^^^^^^^^^^^
     7 │ <div ArIa-BlOoP="test"></div>
-    8 │ 
+    8 │ <div aria-labeledby="name"></div>
   
   i Unsafe fix: Remove the invalid aria-* attribute.
                     Check the list of all valid aria-* attributes.
@@ -167,7 +174,8 @@ invalid.astro:7:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━
     6 │ <div ARIA-LOREM="test"></div>
   > 7 │ <div ArIa-BlOoP="test"></div>
       │      ^^^^^^^^^^^^^^^^^
-    8 │ 
+    8 │ <div aria-labeledby="name"></div>
+    9 │ <div ARIA-LABELEDBY="name"></div>
   
   i ArIa-BlOoP is not a valid ARIA attribute.
   
@@ -175,12 +183,135 @@ invalid.astro:7:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━
     6 │ <div ARIA-LOREM="test"></div>
   > 7 │ <div ArIa-BlOoP="test"></div>
       │      ^^^^^^^^^^^^^^^^^
-    8 │ 
+    8 │ <div aria-labeledby="name"></div>
+    9 │ <div ARIA-LABELEDBY="name"></div>
   
   i Unsafe fix: Remove the invalid aria-* attribute.
                     Check the list of all valid aria-* attributes.
   
     7 │ <div·ArIa-BlOoP="test"></div>
       │      -----------------       
+
+```
+
+```
+invalid.astro:8:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains an invalid ARIA attribute.
+  
+     6 │ <div ARIA-LOREM="test"></div>
+     7 │ <div ArIa-BlOoP="test"></div>
+   > 8 │ <div aria-labeledby="name"></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^
+     9 │ <div ARIA-LABELEDBY="name"></div>
+    10 │ <div aria-lavel="ambiguous"></div>
+  
+  i aria-labeledby is not a valid ARIA attribute.
+  
+     6 │ <div ARIA-LOREM="test"></div>
+     7 │ <div ArIa-BlOoP="test"></div>
+   > 8 │ <div aria-labeledby="name"></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^
+     9 │ <div ARIA-LABELEDBY="name"></div>
+    10 │ <div aria-lavel="ambiguous"></div>
+  
+  i Unsafe fix: Rename the attribute to aria-labelledby.
+  
+     6  6 │   <div ARIA-LOREM="test"></div>
+     7  7 │   <div ArIa-BlOoP="test"></div>
+     8    │ - <div·aria-labeledby="name"></div>
+        8 │ + <div·aria-labelledby="name"></div>
+     9  9 │   <div ARIA-LABELEDBY="name"></div>
+    10 10 │   <div aria-lavel="ambiguous"></div>
+  
+
+```
+
+```
+invalid.astro:9:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains an invalid ARIA attribute.
+  
+     7 │ <div ArIa-BlOoP="test"></div>
+     8 │ <div aria-labeledby="name"></div>
+   > 9 │ <div ARIA-LABELEDBY="name"></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^
+    10 │ <div aria-lavel="ambiguous"></div>
+    11 │ <div aria-label="foo" aria-labell="bar"></div>
+  
+  i ARIA-LABELEDBY is not a valid ARIA attribute.
+  
+     7 │ <div ArIa-BlOoP="test"></div>
+     8 │ <div aria-labeledby="name"></div>
+   > 9 │ <div ARIA-LABELEDBY="name"></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^
+    10 │ <div aria-lavel="ambiguous"></div>
+    11 │ <div aria-label="foo" aria-labell="bar"></div>
+  
+  i Unsafe fix: Rename the attribute to aria-labelledby.
+  
+     7  7 │   <div ArIa-BlOoP="test"></div>
+     8  8 │   <div aria-labeledby="name"></div>
+     9    │ - <div·ARIA-LABELEDBY="name"></div>
+        9 │ + <div·aria-labelledby="name"></div>
+    10 10 │   <div aria-lavel="ambiguous"></div>
+    11 11 │   <div aria-label="foo" aria-labell="bar"></div>
+  
+
+```
+
+```
+invalid.astro:10:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains an invalid ARIA attribute.
+  
+     8 │ <div aria-labeledby="name"></div>
+     9 │ <div ARIA-LABELEDBY="name"></div>
+  > 10 │ <div aria-lavel="ambiguous"></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^^
+    11 │ <div aria-label="foo" aria-labell="bar"></div>
+    12 │ 
+  
+  i aria-lavel is not a valid ARIA attribute.
+  
+     8 │ <div aria-labeledby="name"></div>
+     9 │ <div ARIA-LABELEDBY="name"></div>
+  > 10 │ <div aria-lavel="ambiguous"></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^^
+    11 │ <div aria-label="foo" aria-labell="bar"></div>
+    12 │ 
+  
+  i Unsafe fix: Remove the invalid aria-* attribute.
+                    Check the list of all valid aria-* attributes.
+  
+    10 │ <div·aria-lavel="ambiguous"></div>
+       │      ----------------------       
+
+```
+
+```
+invalid.astro:11:23 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains an invalid ARIA attribute.
+  
+     9 │ <div ARIA-LABELEDBY="name"></div>
+    10 │ <div aria-lavel="ambiguous"></div>
+  > 11 │ <div aria-label="foo" aria-labell="bar"></div>
+       │                       ^^^^^^^^^^^^^^^^^
+    12 │ 
+  
+  i aria-labell is not a valid ARIA attribute.
+  
+     9 │ <div ARIA-LABELEDBY="name"></div>
+    10 │ <div aria-lavel="ambiguous"></div>
+  > 11 │ <div aria-label="foo" aria-labell="bar"></div>
+       │                       ^^^^^^^^^^^^^^^^^
+    12 │ 
+  
+  i Unsafe fix: Remove the invalid aria-* attribute.
+                    Check the list of all valid aria-* attributes.
+  
+    11 │ <div·aria-label="foo"·aria-labell="bar"></div>
+       │                       -----------------       
 
 ```

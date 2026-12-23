@@ -354,6 +354,7 @@ fn generate_enums(
 
 fn generate_aria_attributes(attributes: &BTreeMap<String, AriaAttribute>) -> TokenStream {
     let aria_attribute_enum = generate_enums(attributes.keys(), "AriaAttribute");
+    let mut variants = Vec::with_capacity(attributes.len());
     let mut deprecated_variants = Vec::new();
     let mut kind_match_lines = Vec::with_capacity(attributes.len());
     let mut value_type_match_lines = Vec::with_capacity(attributes.len());
@@ -362,6 +363,7 @@ fn generate_aria_attributes(attributes: &BTreeMap<String, AriaAttribute>) -> Tok
         if data.deprecated_in_version.is_some() {
             deprecated_variants.push(name.clone());
         }
+        variants.push(name.clone());
         let kind_variant_name = match data.r#type {
             AriaAttributeType::Property => quote! { Property },
             AriaAttributeType::State => quote! { State },
@@ -412,6 +414,12 @@ fn generate_aria_attributes(attributes: &BTreeMap<String, AriaAttribute>) -> Tok
     quote! {
         #aria_attribute_enum
         impl AriaAttribute {
+            /// Returns every known ARIA attribute.
+            pub const fn all() -> AriaAttributes {
+                AriaAttributes(&[
+                    #( Self::#variants ),*
+                ])
+            }
             pub fn is_deprecated(&self) -> bool {
                 matches!(
                     self,

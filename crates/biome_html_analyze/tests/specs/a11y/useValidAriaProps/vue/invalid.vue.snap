@@ -8,6 +8,10 @@ expression: invalid.vue
 <template>
 <div :aria-labell="value"></div>
 <div v-bind:aria-lorem="value"></div>
+<div v-bind:aria-labeledby="value"></div>
+<div :aria-label="foo" aria-labell="bar"></div>
+<div :aria-labell></div>
+<div v-bind:aria-labeledby></div>
 </template>
 
 ```
@@ -23,7 +27,7 @@ invalid.vue:3:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
   > 3 │ <div :aria-labell="value"></div>
       │      ^^^^^^^^^^^^^^^^^^^^
     4 │ <div v-bind:aria-lorem="value"></div>
-    5 │ </template>
+    5 │ <div v-bind:aria-labeledby="value"></div>
   
   i aria-labell is not a valid ARIA attribute.
   
@@ -32,13 +36,17 @@ invalid.vue:3:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
   > 3 │ <div :aria-labell="value"></div>
       │      ^^^^^^^^^^^^^^^^^^^^
     4 │ <div v-bind:aria-lorem="value"></div>
-    5 │ </template>
+    5 │ <div v-bind:aria-labeledby="value"></div>
   
-  i Unsafe fix: Remove the invalid aria-* attribute.
-                    Check the list of all valid aria-* attributes.
+  i Unsafe fix: Rename the attribute to aria-label.
   
-    3 │ <div·:aria-labell="value"></div>
-      │      --------------------       
+     1  1 │   <!-- should generate diagnostics -->
+     2  2 │   <template>
+     3    │ - <div·:aria-labell="value"></div>
+        3 │ + <div·:aria-label="value"></div>
+     4  4 │   <div v-bind:aria-lorem="value"></div>
+     5  5 │   <div v-bind:aria-labeledby="value"></div>
+  
 
 ```
 
@@ -51,8 +59,8 @@ invalid.vue:4:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
     3 │ <div :aria-labell="value"></div>
   > 4 │ <div v-bind:aria-lorem="value"></div>
       │      ^^^^^^^^^^^^^^^^^^^^^^^^^
-    5 │ </template>
-    6 │ 
+    5 │ <div v-bind:aria-labeledby="value"></div>
+    6 │ <div :aria-label="foo" aria-labell="bar"></div>
   
   i aria-lorem is not a valid ARIA attribute.
   
@@ -60,13 +68,133 @@ invalid.vue:4:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
     3 │ <div :aria-labell="value"></div>
   > 4 │ <div v-bind:aria-lorem="value"></div>
       │      ^^^^^^^^^^^^^^^^^^^^^^^^^
-    5 │ </template>
-    6 │ 
+    5 │ <div v-bind:aria-labeledby="value"></div>
+    6 │ <div :aria-label="foo" aria-labell="bar"></div>
   
   i Unsafe fix: Remove the invalid aria-* attribute.
                     Check the list of all valid aria-* attributes.
   
     4 │ <div·v-bind:aria-lorem="value"></div>
       │      -------------------------       
+
+```
+
+```
+invalid.vue:5:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains an invalid ARIA attribute.
+  
+    3 │ <div :aria-labell="value"></div>
+    4 │ <div v-bind:aria-lorem="value"></div>
+  > 5 │ <div v-bind:aria-labeledby="value"></div>
+      │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ <div :aria-label="foo" aria-labell="bar"></div>
+    7 │ <div :aria-labell></div>
+  
+  i aria-labeledby is not a valid ARIA attribute.
+  
+    3 │ <div :aria-labell="value"></div>
+    4 │ <div v-bind:aria-lorem="value"></div>
+  > 5 │ <div v-bind:aria-labeledby="value"></div>
+      │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ <div :aria-label="foo" aria-labell="bar"></div>
+    7 │ <div :aria-labell></div>
+  
+  i Unsafe fix: Rename the attribute to aria-labelledby.
+  
+     3  3 │   <div :aria-labell="value"></div>
+     4  4 │   <div v-bind:aria-lorem="value"></div>
+     5    │ - <div·v-bind:aria-labeledby="value"></div>
+        5 │ + <div·v-bind:aria-labelledby="value"></div>
+     6  6 │   <div :aria-label="foo" aria-labell="bar"></div>
+     7  7 │   <div :aria-labell></div>
+  
+
+```
+
+```
+invalid.vue:6:24 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains an invalid ARIA attribute.
+  
+    4 │ <div v-bind:aria-lorem="value"></div>
+    5 │ <div v-bind:aria-labeledby="value"></div>
+  > 6 │ <div :aria-label="foo" aria-labell="bar"></div>
+      │                        ^^^^^^^^^^^^^^^^^
+    7 │ <div :aria-labell></div>
+    8 │ <div v-bind:aria-labeledby></div>
+  
+  i aria-labell is not a valid ARIA attribute.
+  
+    4 │ <div v-bind:aria-lorem="value"></div>
+    5 │ <div v-bind:aria-labeledby="value"></div>
+  > 6 │ <div :aria-label="foo" aria-labell="bar"></div>
+      │                        ^^^^^^^^^^^^^^^^^
+    7 │ <div :aria-labell></div>
+    8 │ <div v-bind:aria-labeledby></div>
+  
+  i Unsafe fix: Remove the invalid aria-* attribute.
+                    Check the list of all valid aria-* attributes.
+  
+    6 │ <div·:aria-label="foo"·aria-labell="bar"></div>
+      │                        -----------------       
+
+```
+
+```
+invalid.vue:7:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains an invalid ARIA attribute.
+  
+    5 │ <div v-bind:aria-labeledby="value"></div>
+    6 │ <div :aria-label="foo" aria-labell="bar"></div>
+  > 7 │ <div :aria-labell></div>
+      │      ^^^^^^^^^^^^
+    8 │ <div v-bind:aria-labeledby></div>
+    9 │ </template>
+  
+  i aria-labell is not a valid ARIA attribute.
+  
+    5 │ <div v-bind:aria-labeledby="value"></div>
+    6 │ <div :aria-label="foo" aria-labell="bar"></div>
+  > 7 │ <div :aria-labell></div>
+      │      ^^^^^^^^^^^^
+    8 │ <div v-bind:aria-labeledby></div>
+    9 │ </template>
+  
+  i Unsafe fix: Remove the invalid aria-* attribute.
+                    Check the list of all valid aria-* attributes.
+  
+    7 │ <div·:aria-labell></div>
+      │      ------------       
+
+```
+
+```
+invalid.vue:8:6 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains an invalid ARIA attribute.
+  
+     6 │ <div :aria-label="foo" aria-labell="bar"></div>
+     7 │ <div :aria-labell></div>
+   > 8 │ <div v-bind:aria-labeledby></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^
+     9 │ </template>
+    10 │ 
+  
+  i aria-labeledby is not a valid ARIA attribute.
+  
+     6 │ <div :aria-label="foo" aria-labell="bar"></div>
+     7 │ <div :aria-labell></div>
+   > 8 │ <div v-bind:aria-labeledby></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^
+     9 │ </template>
+    10 │ 
+  
+  i Unsafe fix: Remove the invalid aria-* attribute.
+                    Check the list of all valid aria-* attributes.
+  
+    8 │ <div·v-bind:aria-labeledby></div>
+      │      ---------------------       
 
 ```

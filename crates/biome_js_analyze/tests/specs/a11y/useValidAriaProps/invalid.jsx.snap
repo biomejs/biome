@@ -10,6 +10,9 @@ var a = <div aria-="foobar" />;
 var a = <div aria-labeledby="foobar" />;
 var a = <div aria-skldjfaria-foo1="foobar" />;
 var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
+var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+var a = <div aria-lavel="foobar" />;
+var a = <div aria-label="foo" aria-labell="bar" />;
 
 ```
 
@@ -35,11 +38,14 @@ invalid.jsx:2:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
   
   i Assistive technologies ignore ARIA attributes that do not exist, so the attribute has no effect. It is often a typo.
   
-  i Unsafe fix: Remove the invalid aria-* attribute.
-                    Check the list of all valid aria-* attributes.
+  i Unsafe fix: Rename the attribute to aria-label.
   
-    2 │ var·a·=·<input·className=""·aria-labell=""·/>;
-      │                             ---------------   
+     1  1 │   /* should generate diagnostics */
+     2    │ - var·a·=·<input·className=""·aria-labell=""·/>;
+        2 │ + var·a·=·<input·className=""·aria-label=""·/>;
+     3  3 │   var a = <div aria-="foobar" />;
+     4  4 │   var a = <div aria-labeledby="foobar" />;
+  
 
 ```
 
@@ -97,11 +103,15 @@ invalid.jsx:4:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
   
   i Assistive technologies ignore ARIA attributes that do not exist, so the attribute has no effect. It is often a typo.
   
-  i Unsafe fix: Remove the invalid aria-* attribute.
-                    Check the list of all valid aria-* attributes.
+  i Unsafe fix: Rename the attribute to aria-labelledby.
   
-    4 │ var·a·=·<div·aria-labeledby="foobar"·/>;
-      │              ------------------------   
+     2  2 │   var a = <input className="" aria-labell="" />;
+     3  3 │   var a = <div aria-="foobar" />;
+     4    │ - var·a·=·<div·aria-labeledby="foobar"·/>;
+        4 │ + var·a·=·<div·aria-labelledby="foobar"·/>;
+     5  5 │   var a = <div aria-skldjfaria-foo1="foobar" />;
+     6  6 │   var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
+  
 
 ```
 
@@ -115,7 +125,7 @@ invalid.jsx:5:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
   > 5 │ var a = <div aria-skldjfaria-foo1="foobar" />;
       │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
-    7 │ 
+    7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
   
   i aria-skldjfaria-foo1 is not a valid ARIA attribute.
   
@@ -124,7 +134,7 @@ invalid.jsx:5:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
   > 5 │ var a = <div aria-skldjfaria-foo1="foobar" />;
       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
-    7 │ 
+    7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
   
   i Assistive technologies ignore ARIA attributes that do not exist, so the attribute has no effect. It is often a typo.
   
@@ -145,7 +155,8 @@ invalid.jsx:6:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
     5 │ var a = <div aria-skldjfaria-foo1="foobar" />;
   > 6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
       │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    7 │ 
+    7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+    8 │ var a = <div aria-lavel="foobar" />;
   
   i aria-skldjfaria-foo222 is not a valid ARIA attribute.
   
@@ -153,7 +164,8 @@ invalid.jsx:6:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
     5 │ var a = <div aria-skldjfaria-foo1="foobar" />;
   > 6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
       │                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    7 │ 
+    7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+    8 │ var a = <div aria-lavel="foobar" />;
   
   i Assistive technologies ignore ARIA attributes that do not exist, so the attribute has no effect. It is often a typo.
   
@@ -174,7 +186,8 @@ invalid.jsx:6:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
     5 │ var a = <div aria-skldjfaria-foo1="foobar" />;
   > 6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
       │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    7 │ 
+    7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+    8 │ var a = <div aria-lavel="foobar" />;
   
   i aria-skldjfaria-foo1 is not a valid ARIA attribute.
   
@@ -182,7 +195,8 @@ invalid.jsx:6:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
     5 │ var a = <div aria-skldjfaria-foo1="foobar" />;
   > 6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    7 │ 
+    7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+    8 │ var a = <div aria-lavel="foobar" />;
   
   i Assistive technologies ignore ARIA attributes that do not exist, so the attribute has no effect. It is often a typo.
   
@@ -191,5 +205,100 @@ invalid.jsx:6:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━�
   
     6 │ var·a·=·<div·aria-skldjfaria-foo1="foobar"·aria-skldjfaria-foo222="foobar"·/>;
       │              ------------------------------                                   
+
+```
+
+```
+invalid.jsx:7:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains invalid ARIA attribute(s)
+  
+    5 │ var a = <div aria-skldjfaria-foo1="foobar" />;
+    6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
+  > 7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+      │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ var a = <div aria-lavel="foobar" />;
+    9 │ var a = <div aria-label="foo" aria-labell="bar" />;
+  
+  i aria-lable is not a valid ARIA attribute.
+  
+    5 │ var a = <div aria-skldjfaria-foo1="foobar" />;
+    6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
+  > 7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+      │                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ var a = <div aria-lavel="foobar" />;
+    9 │ var a = <div aria-label="foo" aria-labell="bar" />;
+  
+  i Assistive technologies ignore ARIA attributes that do not exist, so the attribute has no effect. It is often a typo.
+  
+  i Unsafe fix: Rename the attribute to aria-label.
+  
+     5  5 │   var a = <div aria-skldjfaria-foo1="foobar" />;
+     6  6 │   var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
+     7    │ - var·a·=·<div·/*·before·*/·aria-lable·/*·after·*/·=·"foobar"·/>;
+        7 │ + var·a·=·<div·/*·before·*/·aria-label·/*·after·*/·=·"foobar"·/>;
+     8  8 │   var a = <div aria-lavel="foobar" />;
+     9  9 │   var a = <div aria-label="foo" aria-labell="bar" />;
+  
+
+```
+
+```
+invalid.jsx:8:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains invalid ARIA attribute(s)
+  
+     6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
+     7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+   > 8 │ var a = <div aria-lavel="foobar" />;
+       │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     9 │ var a = <div aria-label="foo" aria-labell="bar" />;
+    10 │ 
+  
+  i aria-lavel is not a valid ARIA attribute.
+  
+     6 │ var a = <div aria-skldjfaria-foo1="foobar" aria-skldjfaria-foo222="foobar" />;
+     7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+   > 8 │ var a = <div aria-lavel="foobar" />;
+       │              ^^^^^^^^^^^^^^^^^^^
+     9 │ var a = <div aria-label="foo" aria-labell="bar" />;
+    10 │ 
+  
+  i Assistive technologies ignore ARIA attributes that do not exist, so the attribute has no effect. It is often a typo.
+  
+  i Unsafe fix: Remove the invalid aria-* attribute.
+                    Check the list of all valid aria-* attributes.
+  
+    8 │ var·a·=·<div·aria-lavel="foobar"·/>;
+      │              --------------------   
+
+```
+
+```
+invalid.jsx:9:9 lint/a11y/useValidAriaProps  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The element contains invalid ARIA attribute(s)
+  
+     7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+     8 │ var a = <div aria-lavel="foobar" />;
+   > 9 │ var a = <div aria-label="foo" aria-labell="bar" />;
+       │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ 
+  
+  i aria-labell is not a valid ARIA attribute.
+  
+     7 │ var a = <div /* before */ aria-lable /* after */ = "foobar" />;
+     8 │ var a = <div aria-lavel="foobar" />;
+   > 9 │ var a = <div aria-label="foo" aria-labell="bar" />;
+       │                               ^^^^^^^^^^^^^^^^^
+    10 │ 
+  
+  i Assistive technologies ignore ARIA attributes that do not exist, so the attribute has no effect. It is often a typo.
+  
+  i Unsafe fix: Remove the invalid aria-* attribute.
+                    Check the list of all valid aria-* attributes.
+  
+    9 │ var·a·=·<div·aria-label="foo"·aria-labell="bar"·/>;
+      │                               ------------------   
 
 ```

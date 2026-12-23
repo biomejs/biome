@@ -200,6 +200,56 @@ impl AriaRole {
     }
 }
 
+impl AriaAttribute {
+    /// Returns the only attribute whose name is a single typo away from `name`.
+    ///
+    /// A typo is a missing, extra, or wrong ASCII character, or two swapped
+    /// adjacent characters. The comparison is case-sensitive.
+    ///
+    /// Returns `None` when several attributes are equally close, because the
+    /// intended one is unknown.
+    ///
+    /// ```
+    /// use biome_aria_metadata::AriaAttribute;
+    ///
+    /// assert_eq!(
+    ///     AriaAttribute::from_misspelled_name("aria-labeledby"),
+    ///     Some(AriaAttribute::AriaLabelledby)
+    /// );
+    /// // Could be `aria-label` or `aria-level`.
+    /// assert_eq!(AriaAttribute::from_misspelled_name("aria-lavel"), None);
+    /// ```
+    pub fn from_misspelled_name(name: &str) -> Option<Self> {
+        let mut candidates = Self::all()
+            .iter()
+            .filter(|attribute| is_single_typo(name, attribute.as_str()));
+        let candidate = candidates.next()?;
+        candidates.next().is_none().then_some(candidate)
+    }
+}
+
+/// Returns whether `left` and `right` differ by exactly one missing, extra, or
+/// wrong byte, or by two swapped adjacent bytes.
+fn is_single_typo(left: &str, right: &str) -> bool {
+    let (left, right) = (left.as_bytes(), right.as_bytes());
+    let prefix_len = left.iter().zip(right).take_while(|(l, r)| l == r).count();
+    let (left, right) = (&left[prefix_len..], &right[prefix_len..]);
+    let suffix_len = left
+        .iter()
+        .rev()
+        .zip(right.iter().rev())
+        .take_while(|(l, r)| l == r)
+        .count();
+    match (
+        &left[..left.len() - suffix_len],
+        &right[..right.len() - suffix_len],
+    ) {
+        ([_], [] | [_]) | ([], [_]) => true,
+        ([l1, l2], [r1, r2]) => l1 == r2 && l2 == r1,
+        _ => false,
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct AriaAttributes(&'static [AriaAttribute]);
 impl AriaAttributes {
@@ -274,5 +324,59 @@ pub struct HtmlAttributeInstance {
 impl std::fmt::Display for HtmlAttributeInstance {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}=\"{}\"", self.attribute, self.value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_attribute_from_single_typo() {
+        for (name, expected) in [
+            // Missing character
+            ("aria-labeledby", AriaAttribute::AriaLabelledby),
+            // Extra character
+            ("aria-labell", AriaAttribute::AriaLabel),
+            // Wrong character
+            ("aria-expended", AriaAttribute::AriaExpanded),
+            // Swapped characters
+            ("aria-lable", AriaAttribute::AriaLabel),
+        ] {
+            assert_eq!(
+                AriaAttribute::from_misspelled_name(name),
+                Some(expected),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn ignores_ambiguous_and_distant_names() {
+        for name in [
+            "aria-",
+            "aria-lorem",
+            // Two typos away from `aria-label`
+            "aria-labeled",
+            // `aria-label` or `aria-level`
+            "aria-lavel",
+            // `aria-colspan` or `aria-rowspan`
+            "aria-cowspan",
+            // `aria-valuemax` or `aria-valuemin`
+            "aria-valuemix",
+        ] {
+            assert_eq!(AriaAttribute::from_misspelled_name(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn valid_names_are_never_a_typo_of_each_other() {
+        for attribute in AriaAttribute::all().iter() {
+            assert_eq!(
+                AriaAttribute::from_misspelled_name(attribute.as_str()),
+                None,
+                "{attribute}"
+            );
+        }
     }
 }

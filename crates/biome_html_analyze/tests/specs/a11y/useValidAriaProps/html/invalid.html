@@ -5,3 +5,7 @@
 <span aria-foo="bar"></span>
 <div ARIA-LOREM="test"></div>
 <div ArIa-BlOoP="test"></div>
+<div aria-labeledby="name"></div>
+<div ARIA-LABELEDBY="name"></div>
+<div aria-lavel="ambiguous"></div>
+<div aria-label="foo" aria-labell="bar"></div>
