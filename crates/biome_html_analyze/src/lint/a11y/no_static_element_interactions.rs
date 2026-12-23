@@ -203,6 +203,8 @@ fn is_omitted_expression(value: &str, include_false: bool) -> bool {
             open_parens += 1;
         } else if let Some(comment_end) = rest.strip_prefix("/*").and_then(|s| s.find("*/")) {
             start += 2 + comment_end + 2;
+        } else if let Some(comment_end) = rest.strip_prefix("//").and_then(|s| s.find('\n')) {
+            start += 2 + comment_end + 1;
         } else {
             break;
         }
@@ -218,10 +220,18 @@ fn is_omitted_expression(value: &str, include_false: bool) -> bool {
             close_parens += 1;
         } else if let Some(before_close) = rest.strip_suffix("*/") {
             let after_prev_close = before_close.rfind("*/").map_or(0, |index| index + 2);
-            let Some(comment_start) = before_close[after_prev_close..].find("/*") else {
-                break;
-            };
-            end = start + after_prev_close + comment_start;
+            match before_close[after_prev_close..].find("/*") {
+                Some(comment_start) => end = start + after_prev_close + comment_start,
+                None => match rest.rfind("//") {
+                    Some(comment_start) => end = start + comment_start,
+                    None => break,
+                },
+            }
+        } else if let Some(comment_start) = rest.rfind("//") {
+            // A trailing line comment runs to the end of the expression. Cutting at the
+            // last `//` can only shorten the text, so a string containing `//` still
+            // cannot reduce to exactly `null`, `undefined`, or `false`.
+            end = start + comment_start;
         } else {
             break;
         }
