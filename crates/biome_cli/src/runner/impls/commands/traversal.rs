@@ -1,12 +1,8 @@
 use crate::cli_options::CliOptions;
 use crate::runner::CommandRunner;
-use crate::runner::crawler::EvaluatedPath;
 use crate::runner::execution::Execution;
 use crate::runner::impls::collectors::default::DefaultCollector;
-use crate::runner::impls::crawlers::default::DefaultCrawler;
 use crate::runner::impls::finalizers::default::DefaultFinalizer;
-use crate::runner::impls::handlers::default::DefaultHandler;
-use crate::runner::process_file::ProcessFile;
 use crate::{CliDiagnostic, TraversalSummary};
 use biome_configuration::Configuration;
 use biome_console::Console;
@@ -14,7 +10,7 @@ use biome_deserialize::Merge;
 use biome_diagnostics::Error;
 use biome_fs::FileSystem;
 use biome_service::configuration::load_editorconfig;
-use biome_service::workspace::ScanKind;
+use biome_service::workspace::{EvaluatedPath, ScanKind};
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
 use std::ffi::OsString;
@@ -62,17 +58,10 @@ pub trait LoadEditorConfig: TraversalCommand {
         )
     }
 }
-/// A trait that returns a [TraverseResult] from a traversal command.
-pub(crate) struct TraversalCommandImpl<C, P>(pub C)
-where
-    P: ProcessFile,
-    C: TraversalCommand<ProcessFile = P>;
 
-impl<C, P> Deref for TraversalCommandImpl<C, P>
-where
-    P: ProcessFile,
-    C: TraversalCommand<ProcessFile = P>,
-{
+pub(crate) struct TraversalCommandImpl<C>(pub C);
+
+impl<C> Deref for TraversalCommandImpl<C> {
     type Target = C;
 
     fn deref(&self) -> &Self::Target {
@@ -80,19 +69,13 @@ where
     }
 }
 
-impl<C, P> DerefMut for TraversalCommandImpl<C, P>
-where
-    P: ProcessFile,
-    C: TraversalCommand<ProcessFile = P>,
-{
+impl<C> DerefMut for TraversalCommandImpl<C> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
     }
 }
 
 pub(crate) trait TraversalCommand {
-    type ProcessFile: ProcessFile;
-
     /// Alias of [CommandRunner::command_name]
     fn command_name(&self) -> &'static str;
 
@@ -135,17 +118,9 @@ pub(crate) trait TraversalCommand {
     }
 }
 
-impl<C, P> CommandRunner for TraversalCommandImpl<C, P>
-where
-    P: ProcessFile,
-    C: TraversalCommand<ProcessFile = P>,
-{
-    type CrawlerOutput = TraverseResult;
+impl<C: TraversalCommand> CommandRunner for TraversalCommandImpl<C> {
     type Collector = DefaultCollector;
-    type Crawler = DefaultCrawler<Self::ProcessFile>;
     type Finalizer = DefaultFinalizer;
-    type Handler = DefaultHandler;
-    type ProcessFile = P;
 
     /// The name of the command that will appear in the diagnostics
     fn command_name(&self) -> &'static str {
@@ -216,7 +191,7 @@ where
     }
 }
 
-pub(crate) struct TraverseResult {
+pub(crate) struct TraversalOutput {
     pub(crate) summary: TraversalSummary,
     pub(crate) evaluated_paths: Vec<EvaluatedPath>,
     pub(crate) diagnostics: Vec<Error>,

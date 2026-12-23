@@ -81,12 +81,8 @@ impl<SC> CommandRunner for CustomExecutionCmdImpl<SC>
 where
     SC: CustomExecutionCmd,
 {
-    type CrawlerOutput = ();
     type Collector = ();
-    type Crawler = ();
     type Finalizer = ();
-    type Handler = ();
-    type ProcessFile = ();
 
     fn command_name(&self) -> &'static str {
         self.deref().command_name()

@@ -3309,6 +3309,7 @@ impl Workspace for LocalWorkspace {
     delegate_workspace_methods! {
         fn open_project(params: OpenProjectParams) -> Result<OpenProjectResult, WorkspaceError>;
         fn scan_project(params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError>;
+        fn traverse(params: TraverseParams) -> Result<TraverseResult, WorkspaceError>;
         fn update_settings(params: UpdateSettingsParams) -> Result<UpdateSettingsResult, WorkspaceError>;
         fn close_project(params: CloseProjectParams) -> Result<(), WorkspaceError>;
         fn open_file(params: OpenFileParams) -> Result<OpenFileResult, WorkspaceError>;
@@ -3576,6 +3577,35 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             .insert(self.client);
 
         Ok(OpenProjectResult { project_key })
+    }
+
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
+        let workspace = RetryingWorkspace {
+            inner: self.with_db_state(self.db_state),
+            retry_propagated_panic: self.client != ClientId::default(),
+        };
+        workspace
+            .retry(|| self.project_get_path(params.project_key))
+            .ok_or_else(WorkspaceError::no_project)?;
+
+        let run = || traversal::traverse(&workspace, params);
+        if !self.db_state.is_owned() {
+            return Ok(run());
+        }
+
+        // A scan holds the setter gate while it runs tasks on the global pool.
+        // Opening or closing a temporary document waits on that gate, so daemon
+        // traversals must not occupy the workers needed to finish the scan.
+        static POOL: std::sync::LazyLock<Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>> =
+            std::sync::LazyLock::new(|| {
+                rayon::ThreadPoolBuilder::new()
+                    .thread_name(|index| format!("biome::traversal_worker_{index}"))
+                    .build()
+            });
+        let pool = POOL
+            .as_ref()
+            .map_err(|err| crate::TransportError::RPCError(err.to_string()))?;
+        Ok(pool.install(run))
     }
 
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {

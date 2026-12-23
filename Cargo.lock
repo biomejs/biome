@@ -284,7 +284,6 @@ dependencies = [
  "biome_yaml_syntax",
  "bpaf",
  "camino",
- "crossbeam",
  "directories",
  "indexmap",
  "insta",

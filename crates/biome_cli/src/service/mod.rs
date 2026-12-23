@@ -182,6 +182,9 @@ impl WorkspaceTransport for SocketTransport {
             .insert(id, Mutex::new(Some(send)));
 
         let is_shutdown = request.method == "biome/shutdown";
+        // Traversal covers an arbitrary number of files and can keep writing
+        // after the client stops waiting for its response.
+        let is_traversal = request.method == "biome/traverse";
 
         let request = JsonRpcRequest {
             jsonrpc: Cow::Borrowed("2.0"),
@@ -222,7 +225,7 @@ impl WorkspaceTransport for SocketTransport {
                 _ = connection_closed.wait_for(|closed| *closed) => {
                     Err(TransportError::ChannelClosed)
                 }
-                _ = sleep(Duration::from_secs(15)) => {
+                _ = sleep(Duration::from_secs(15)), if !is_traversal => {
                     Err(TransportError::Timeout)
                 }
             }
@@ -386,17 +389,7 @@ async fn write_task<W>(
     W: AsyncWrite + Unpin,
 {
     while let Some((message, is_shutdown)) = write_recv.recv().await {
-        let result = write_message(&mut socket_write, message).await;
-
-        // The shutdown request returns once the read task stops, after which
-        // the client may drop the runtime and cancel this task. Stopping the
-        // read task only after the write ensures the server receives the
-        // request.
-        if is_shutdown {
-            broadcast_shutdown.notify_waiters();
-        }
-
-        if let Err(err) = result {
+        if let Err(err) = write_message(&mut socket_write, message).await {
             eprintln!(
                 "{:?}",
                 err.context("remote connection write task exited with an error")
@@ -404,10 +397,15 @@ async fn write_task<W>(
             break;
         }
 
+        // The client may drop its runtime as soon as the read task stops, so
+        // finish writing the shutdown request before signalling it.
         if is_shutdown {
             break;
         }
     }
+    // A write failure can leave the read half open indefinitely. Keep a permit
+    // even if the read task hasn't started waiting yet.
+    broadcast_shutdown.notify_one();
 }
 
 async fn write_message<W>(mut socket_write: W, message: Vec<u8>) -> Result<(), Error>
@@ -507,7 +505,8 @@ mod tests {
     use biome_fs::{BiomePath, MemoryFileSystem};
     use biome_service::projects::ProjectKey;
     use biome_service::workspace::{
-        FileExistsParams, ScanKind, ScanProjectParams, WorkspaceClient,
+        FileExistsParams, ScanKind, ScanProjectParams, TraversalPlan, TraverseParams,
+        WorkspaceClient,
     };
     use biome_service::{Workspace, WorkspaceError};
     use serde_json::json;
@@ -618,6 +617,31 @@ mod tests {
     }
 
     #[test]
+    fn does_not_resend_traversal_cancelled_by_content_change() {
+        let (workspace, received_methods) =
+            scripted_client(vec![content_modified(), json!({ "result": null })]);
+
+        let result = workspace.traverse(TraverseParams {
+            project_key: ProjectKey::new(),
+            paths: vec![BiomePath::new("file.js")],
+            plan: TraversalPlan::Search {
+                pattern: "pattern".into(),
+                language: Default::default(),
+            },
+            synchronize_workspace: false,
+        });
+
+        assert!(matches!(
+            result,
+            Err(WorkspaceError::TransportError(
+                TransportError::ContentModified
+            ))
+        ));
+        drop(workspace);
+        assert_eq!(received_methods(), ["initialize", "biome/traverse"]);
+    }
+
+    #[test]
     fn shutdown_returns_without_waiting_for_an_answer() {
         let (workspace, received_methods) = scripted_client(vec![]);
 
@@ -674,6 +698,23 @@ mod tests {
         assert_eq!(
             server_runtime.block_on(server).unwrap().as_deref(),
             Some("biome/shutdown")
+        );
+    }
+
+    #[test]
+    fn pending_request_fails_when_only_the_write_half_closes() {
+        let (read, _open_peer) = duplex(4096);
+        let (write, closed_peer) = duplex(4096);
+        drop(closed_peer);
+        let transport = SocketTransport::open(Runtime::new().unwrap(), read, write);
+        let result = transport.request::<_, ()>(TransportRequest {
+            id: 1,
+            method: "biome/file_exists",
+            params: (),
+        });
+        assert!(
+            matches!(result, Err(TransportError::ChannelClosed)),
+            "{result:?}"
         );
     }
 

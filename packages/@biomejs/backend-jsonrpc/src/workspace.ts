@@ -17532,6 +17532,102 @@ export interface Duration {
 	nanos: number;
 	secs: number;
 }
+/**
+ * Processes the selected paths in an open, configured project. Per-file
+ * failures are returned as messages. Writes take effect immediately and
+ * are not rolled back on failure. Do not retry the entire request.
+ */
+export interface TraverseParams {
+	/**
+	 * Files and directories resolved against the caller's working directory.
+	 */
+	paths: BiomePath[];
+	plan: TraversalPlan;
+	projectKey: ProjectKey;
+	/**
+	 * Refresh the documents of a persistent workspace after all workers finish.
+	 */
+	synchronizeWorkspace: boolean;
+}
+export type TraversalPlan =
+	| { process: TraversalOptions }
+	| { search: { language: SearchLanguage; pattern: PatternId } };
+export interface TraversalOptions {
+	diagnosticLevel: Severity;
+	enforceAssist: boolean;
+	fixFileMode?: FixFileMode;
+	maxDiagnostics: number;
+	mode: TraversalMode;
+	only: AnalyzerSelector[];
+	skip: AnalyzerSelector[];
+	skipParseErrors: boolean;
+	suppressionReason?: string;
+	write: boolean;
+}
+export type SearchLanguage = "css" | "js" | "json";
+export type PatternId = string;
+/**
+ * Which fixes should be applied during the analyzing phase
+ */
+export type FixFileMode =
+	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
+export type TraversalMode = "check" | "ci" | "lint" | "format";
+export type AnalyzerSelector = string;
+export interface TraverseResult {
+	duration: Duration;
+	evaluatedPaths: EvaluatedPath[];
+	/**
+	 * Messages in arrival order, before the caller applies its diagnostic limit.
+	 */
+	messages: TraversalMessage[];
+}
+/**
+ * Records a processed path and whether the command wrote new content to it.
+ */
+export interface EvaluatedPath {
+	/**
+	 * The logical filesystem path that was processed.
+	 */
+	path: BiomePath;
+	/**
+	 * Whether processing wrote new content to the path.
+	 */
+	wasWritten: boolean;
+}
+export type TraversalMessage =
+	| "failure"
+	| { stats: TraversalStat }
+	| { skippedFixes: { skippedSuggestedFixes: number } }
+	| {
+			error: {
+				diagnostic: Diagnostic;
+				isTraversalError: boolean;
+				useRelativePath: boolean;
+			};
+	  }
+	| {
+			diagnostics: {
+				diagnostics: Diagnostic[];
+				/**
+				 * Severity totals include diagnostics omitted by the per-file limit.
+				 */
+				errors: number;
+				filePath: string;
+				infos: number;
+				skippedDiagnostics: number;
+				sourceCode: string;
+				warnings: number;
+			};
+	  }
+	| { diff: { fileName: string; new: string; old: string } }
+	| {
+			searchMatches: {
+				filePath: string;
+				matches: TextRange[];
+				sourceCode: string;
+			};
+	  };
+export type TraversalStat = "changed" | "unchanged" | "skipped";
 export interface OpenFileParams {
 	content: FileContent;
 	documentFileSource?: DocumentFileSource;
@@ -17980,7 +18076,6 @@ export interface PullDiagnosticsParams {
 	skip?: AnalyzerSelector[];
 }
 export type RuleCategories = RuleCategory[];
-export type AnalyzerSelector = string;
 export type RuleCategory = "syntax" | "lint" | "action" | "transformation";
 export interface PullDiagnosticsResult {
 	diagnostics: Diagnostic[];
@@ -18012,11 +18107,6 @@ export interface ProcessFileParams {
 	suppressionReason?: string;
 	write: boolean;
 }
-/**
- * Which fixes should be applied during the analyzing phase
- */
-export type FixFileMode =
-	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
 export interface ProcessFileResult {
 	appliedFixes: number;
 	diagnostics: Diagnostic[];
@@ -18217,11 +18307,9 @@ export interface ParsePatternParams {
 	defaultLanguage: SearchLanguage;
 	pattern: string;
 }
-export type SearchLanguage = "css" | "js" | "json";
 export interface ParsePatternResult {
 	patternId: PatternId;
 }
-export type PatternId = string;
 export interface SearchPatternParams {
 	path: BiomePath;
 	pattern: PatternId;
@@ -18239,6 +18327,7 @@ export interface Workspace {
 	updateSettings(params: UpdateSettingsParams): Promise<UpdateSettingsResult>;
 	openProject(params: OpenProjectParams): Promise<OpenProjectResult>;
 	scanProject(params: ScanProjectParams): Promise<ScanProjectResult>;
+	traverse(params: TraverseParams): Promise<TraverseResult>;
 	openFile(params: OpenFileParams): Promise<OpenFileResult>;
 	changeFile(params: ChangeFileParams): Promise<ChangeFileResult>;
 	closeFile(params: CloseFileParams): Promise<null>;
@@ -18285,6 +18374,9 @@ export function createWorkspace(transport: Transport): Workspace {
 		},
 		scanProject(params) {
 			return transport.request("biome/scan_project", params);
+		},
+		traverse(params) {
+			return transport.request("biome/traverse", params);
 		},
 		openFile(params) {
 			return transport.request("biome/open_file", params);
