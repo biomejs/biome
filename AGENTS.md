@@ -60,6 +60,10 @@ Before opening a PR, explicitly confirm whether the change is user-facing. User-
 
 For a user-facing change, load [changeset](./.agents/skills/changeset/SKILL.md) to choose the release level and create or edit the entry. Branch targeting and changeset policy are canonical in [`CONTRIBUTING.md`](./CONTRIBUTING.md#creating-pull-requests).
 
+## Commits
+
+- Preserve human authorship. Automated agents must not add `Co-authored-by` or similar commit trailers naming themselves, their model, vendor, or bot account.
+
 ## Pull Requests
 
 - Do not write PR descriptions or contributor communication. `CONTRIBUTING.md` requires the contributor to author that prose.
