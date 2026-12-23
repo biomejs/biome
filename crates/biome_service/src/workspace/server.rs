@@ -17,7 +17,7 @@ use crate::file_handlers::{
     Capabilities, CodeActionsParams, CompleteParams, DiagnosticsAndActionsParams, Features,
     FixAllParams, FixedFileResult, LintParams, LintResults, ParseEmbeddedParams, ParseResult,
     ParsedOrigin, ParsedSnippetOrigin, ResolveBindingParams, ResolveDefinitionParams,
-    SnippetFixAllParams,SnippetsIterator, UpdateSnippetsNodes, UpdatedSnippets,
+    SnippetFixAllParams, SnippetsIterator, UpdateSnippetsNodes, UpdatedSnippets,
 };
 #[cfg(all(feature = "lang_js", feature = "lang_html"))]
 use crate::file_handlers::{SvelteFileHandler, VueFileHandler};
@@ -5187,9 +5187,19 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         CompletionsParams {
             project_key,
             path,
+            version,
             offset,
         }: CompletionsParams,
     ) -> Result<Option<CompletionsResult>, WorkspaceError> {
+        let documents = self.documents.pin();
+        let view = documents
+            .get(path.as_path())
+            .and_then(|document| document.editor(self.client))
+            .ok_or_else(|| WorkspaceError::not_found(self.public_document_path_string(&path)))?;
+        if view.version != Some(version) {
+            return Ok(None);
+        }
+
         self.associate_virtual_document_with_project(project_key, &path)?;
         self.assert_parse(&path)?;
         let workspace_db = self.get_db();
@@ -5199,6 +5209,12 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let parsed_source = workspace_db
             .get_client_parsed_source(path.as_path(), self.client)
             .ok_or_else(|| WorkspaceError::not_found(self.public_document_path_string(&path)))?;
+        // A change publishes the new source and the editor view separately.
+        // Don't apply the cursor offset to a different revision of the text.
+        if parsed_source.text(&*workspace_db) != &view.content {
+            return Ok(None);
+        }
+
         let language =
             self.get_file_source(&path, settings.experimental_full_html_support_enabled());
         // The deprecated lookup sends Vue, Svelte and Astro components to their

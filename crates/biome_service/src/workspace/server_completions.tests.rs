@@ -16,16 +16,18 @@ fn completions_at(file_name: &str, marked_source: &str) -> (Option<CompletionsRe
         .find(CURSOR)
         .expect("the source should contain a cursor marker");
     let offset = TextSize::from(cursor as u32);
-    let result = completions_at_offset(file_name, &marked_source.replacen(CURSOR, "", 1), offset);
+    let result =
+        completions_at_offset(file_name, &marked_source.replacen(CURSOR, "", 1), offset, 0);
     (result, offset)
 }
 
-/// Opens `source` as an unsaved document named `file_name` and requests
-/// completions at `offset`.
+/// Opens `source` at version zero and requests completions at `offset`
+/// for the given `version`.
 fn completions_at_offset(
     file_name: &str,
     source: &str,
     offset: TextSize,
+    version: i32,
 ) -> Option<CompletionsResult> {
     let path = BiomePath::new(format!("/project/{file_name}"));
 
@@ -35,10 +37,7 @@ fn completions_at_offset(
         .open_file(OpenFileParams {
             project_key,
             path: path.clone(),
-            content: FileContent::FromClient {
-                content: source.to_string(),
-                version: 0,
-            },
+            content: FileContent::from_client(source),
             document_file_source: None,
             persist_node_cache: false,
             inline_config: None,
@@ -50,6 +49,7 @@ fn completions_at_offset(
         .completions(CompletionsParams {
             project_key,
             path,
+            version,
             offset,
         })
         .unwrap()
@@ -100,6 +100,17 @@ fn offers_parameters_and_functions_and_a_shadowed_name_once() {
 }
 
 #[test]
+fn deduplicates_decoded_identifier_names() {
+    let (result, _) = completions_at(
+        "file.js",
+        "let theme = 1; { let th\\u0065me = 2; console.log(th<|>); }",
+    );
+
+    let result = result.expect("a value expression should have completions");
+    assert_eq!(candidate_names(&result), ["theme"]);
+}
+
+#[test]
 fn offers_visible_values_at_an_empty_expression() {
     let (result, cursor) = completions_at(
         "file.ts",
@@ -114,6 +125,26 @@ fn offers_visible_values_at_an_empty_expression() {
         candidate_names(&result)
     );
     assert_eq!(result.range, TextRange::empty(cursor));
+}
+
+#[test]
+fn offers_completion_after_a_closed_block_comment() {
+    let (result, _) = completions_at("file.js", "const colour = 1; const value = /* note */<|>");
+    let result = result.expect("a closed block comment should not own its end offset");
+    assert!(candidate_names(&result).contains(&"colour"));
+
+    for marked_source in [
+        "const colour = 1; const value = // note<|>",
+        "const colour = 1; const value = /* note<|>",
+        "const colour = 1; const value = /*/<|>",
+        "const colour = 1; const value = // */<|>",
+    ] {
+        let (result, _) = completions_at("file.js", marked_source);
+        assert!(
+            result.is_none(),
+            "expected no completions in {marked_source:?}, got {result:?}"
+        );
+    }
 }
 
 #[test]
@@ -176,7 +207,7 @@ fn offers_values_in_the_target_of_an_assignment() {
 #[test]
 fn offers_names_that_the_file_assigns_without_declaring_them() {
     let (result, _) = completions_at(
-        "file.js",
+        "file.cjs",
         "var foo = false;\n\
          lorem = foo;\n\
          function later() {\n\
@@ -191,13 +222,39 @@ fn offers_names_that_the_file_assigns_without_declaring_them() {
         "undeclared names that are only read, such as `console`, are not candidates"
     );
 
-    let (result, _) = completions_at("file.js", "lorem = 1;\nlor<|> = 2;\n");
+    let (result, _) = completions_at("file.cjs", "lorem = 1;\nlor<|> = 2;\n");
     let result = result.expect("the target of an assignment should have completions");
     assert_eq!(
         candidate_names(&result),
         ["lorem"],
         "the undeclared name being written is not a candidate"
     );
+}
+
+#[test]
+fn excludes_unresolved_writes_from_strict_code() {
+    for (file_name, marked_source) in [
+        (
+            "file.mjs",
+            "const visible = 1; ghost = 1; console.log(gh<|>);",
+        ),
+        ("file.cjs", "'use strict'; ghost = 1; console.log(gh<|>);"),
+        (
+            "file.cjs",
+            "function strict() { 'use strict'; ghost = 1; } console.log(gh<|>);",
+        ),
+        (
+            "file.cjs",
+            "class Example { method() { ghost = 1; } } console.log(gh<|>);",
+        ),
+    ] {
+        let (result, _) = completions_at(file_name, marked_source);
+        let result = result.unwrap_or_else(|| panic!("expected completions in {marked_source:?}"));
+        assert!(
+            !candidate_names(&result).contains(&"ghost"),
+            "a write in strict code does not create a global in {marked_source:?}"
+        );
+    }
 }
 
 #[test]
@@ -260,6 +317,8 @@ fn offers_values_in_a_gap_where_an_expression_can_start() {
         "const colors = 1;\nconst active = <|>",
         "const colors = 1;\nfunction pick() { return <|> }",
         "const colors = 1;\nfunction fail() { throw <|> }",
+        "const colors = 1;\nexport default <|>",
+        "const colors = 1;\nexport default\n<|>",
         "const colors = 1;\nswitch (colors) { case <|> }",
         "const colors = 1;\nconst pick = () => <|>",
         "const colors = 1;\nconst theme = { palette: <|> };",
@@ -316,6 +375,66 @@ fn offers_values_in_a_gap_where_an_expression_can_start() {
         );
         assert_eq!(result.range, TextRange::empty(cursor), "{marked_source:?}");
     }
+}
+
+#[test]
+fn uses_the_enclosing_scope_for_a_switch_discriminant() {
+    for marked_source in [
+        "const outer = 1; switch (<|>) { default: let caseOnly = 1; }",
+        "const outer = 1; switch (ou<|>) { default: let caseOnly = 1; }",
+        "switch (ou<|>) { default: var outer = 1; let caseOnly = 1; }",
+    ] {
+        let (result, _) = completions_at("file.js", marked_source);
+        let result = result.expect("a switch discriminant should have completions");
+        assert_eq!(candidate_names(&result), ["outer"], "{marked_source:?}");
+    }
+
+    let (result, _) = completions_at(
+        "file.js",
+        "const outer = 1; switch (outer) { default: let caseOnly = 1; ca<|>; }",
+    );
+    let result = result.expect("a switch clause should have completions");
+    assert!(candidate_names(&result).contains(&"caseOnly"));
+}
+
+#[test]
+fn uses_the_enclosing_scope_after_a_completed_loop() {
+    let (result, _) = completions_at("file.js", "const outer = 1; for (let item of []) {} <|>");
+    let result = result.expect("a statement position should have completions");
+    assert_eq!(candidate_names(&result), ["outer"]);
+
+    let (result, _) = completions_at(
+        "file.js",
+        "const outer = 1; for (let item of []) { it<|>; }",
+    );
+    let result = result.expect("a loop body should have completions");
+    assert_eq!(candidate_names(&result), ["item", "outer"]);
+}
+
+#[test]
+fn recognizes_line_terminators_inside_block_comments() {
+    let (result, _) = completions_at("file.js", "const colour = 1 /*\n*/ <|>");
+    let result = result.expect("a line terminator should allow a new statement");
+    assert_eq!(candidate_names(&result), ["colour"]);
+
+    let (result, _) = completions_at("file.js", "const colour = 1 /* note */ <|>");
+    assert!(
+        result.is_none(),
+        "a one-line comment does not insert a semicolon"
+    );
+}
+
+#[test]
+fn distinguishes_block_statements_from_object_literals() {
+    let (result, _) = completions_at("file.js", "const colour = {} <|>");
+    assert!(
+        result.is_none(),
+        "an object literal's closing brace does not end its statement"
+    );
+
+    let (result, _) = completions_at("file.js", "const colour = 1; if (true) {} <|>");
+    let result = result.expect("a block statement's closing brace ends its statement");
+    assert_eq!(candidate_names(&result), ["colour"]);
 }
 
 #[test]
@@ -381,14 +500,65 @@ fn completes_a_name_that_starts_like_a_keyword() {
             "the candidate should replace `{keyword}` in {marked_source:?}"
         );
     }
+
+    let (result, _) = completions_at(
+        "file.js",
+        "const returnValue = 0; function pick() { return<|> 1; }",
+    );
+    assert!(
+        result.is_none(),
+        "a `return` with an operand is not an identifier prefix"
+    );
+}
+
+#[test]
+fn requires_an_editor_view_even_when_the_file_is_indexed() {
+    let path = BiomePath::new("/project/file.js");
+    let fs = MemoryFileSystem::default();
+    let source = "const disk = 1; di";
+    fs.insert(path.as_path().to_path_buf(), source);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+    workspace
+        .open_file(OpenFileParams {
+            project_key,
+            path: path.clone(),
+            content: FileContent::FromServer,
+            document_file_source: None,
+            persist_node_cache: false,
+            inline_config: None,
+            editor_features: None,
+        })
+        .unwrap();
+
+    let result = workspace.completions(CompletionsParams {
+        project_key,
+        path,
+        version: 0,
+        offset: TextSize::of(source),
+    });
+    assert!(
+        matches!(result, Err(WorkspaceError::NotFound(_))),
+        "{result:?}"
+    );
+}
+
+#[test]
+fn does_not_complete_against_a_different_document_version() {
+    let source = "const theme = 1; th";
+    let result = completions_at_offset("file.js", source, TextSize::of(source), 1);
+    assert!(result.is_none(), "{result:?}");
 }
 
 #[test]
 fn offers_nothing_past_the_end_of_the_document() {
     let source = "const colors = 1;\n";
 
-    let result =
-        completions_at_offset("file.js", source, TextSize::of(source) + TextSize::from(10));
+    let result = completions_at_offset(
+        "file.js",
+        source,
+        TextSize::of(source) + TextSize::from(10),
+        0,
+    );
 
     assert!(result.is_none(), "{result:?}");
 }
@@ -409,8 +579,6 @@ fn offers_nothing_where_an_expression_cannot_start() {
         "const colors = 1;\n/* <|> */",
         // After a statement that misses a part its grammar requires, the
         // missing part follows rather than a new statement.
-        "const colors = 1;\nexport default <|>",
-        "const colors = 1;\nexport default\n<|>",
         "const colors = 1;\nconst\n<|>",
         "const colors = 1;\nclass Theme extends Object\n<|>",
         "const colors = 1;\nimport theme from\n<|>",

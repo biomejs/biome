@@ -71,11 +71,20 @@ struct TestClient {
 impl TestClient {
     /// Initializes a server with `capabilities`. The client answers requests
     /// for its settings with `settings`.
-    #[expect(deprecated)]
     async fn start(
         factory: ServerFactory,
         capabilities: ClientCapabilities,
         settings: WorkspaceSettings,
+    ) -> Result<Self> {
+        Self::start_with_root(factory, capabilities, settings, Some(uri!(""))).await
+    }
+
+    #[expect(deprecated)]
+    async fn start_with_root(
+        factory: ServerFactory,
+        capabilities: ClientCapabilities,
+        settings: WorkspaceSettings,
+        root_uri: Option<lsp::Uri>,
     ) -> Result<Self> {
         let (service, client) = factory.create().into_inner();
         let (stream, sink) = client.split();
@@ -90,7 +99,7 @@ impl TestClient {
                 InitializeParams {
                     process_id: None,
                     root_path: None,
-                    root_uri: Some(uri!("")),
+                    root_uri,
                     initialization_options: None,
                     capabilities,
                     trace: None,
@@ -309,6 +318,26 @@ async fn announces_completion_at_startup_and_answers_while_the_setting_enables_i
 }
 
 #[tokio::test]
+async fn announces_completion_when_the_client_omits_completion_capabilities() -> Result<()> {
+    let client = TestClient::start(
+        ServerFactory::default(),
+        ClientCapabilities::default(),
+        settings_with_completion(true),
+    )
+    .await?;
+
+    assert!(
+        client
+            .initialize_result
+            .capabilities
+            .completion_provider
+            .is_some()
+    );
+
+    client.shutdown().await
+}
+
+#[tokio::test]
 async fn completes_from_the_unsaved_content_of_the_document() -> Result<()> {
     let mut client = TestClient::start(
         ServerFactory::default(),
@@ -428,6 +457,78 @@ async fn completes_an_empty_expression_through_the_protocol() -> Result<()> {
             item.label
         );
     }
+
+    client.shutdown().await
+}
+
+#[tokio::test]
+async fn registers_completion_when_opening_a_configured_standalone_file() -> Result<()> {
+    let fs = MemoryFileSystem::default();
+    fs.insert(to_utf8_file_path_buf(uri!("standalone/biome.json")), "{}");
+    let mut client = TestClient::start_with_root(
+        ServerFactory::new_with_fs(Arc::new(fs)),
+        client_capabilities(true),
+        WorkspaceSettings {
+            completion: Some(true),
+            require_configuration: Some(true),
+            ..WorkspaceSettings::default()
+        },
+        None,
+    )
+    .await?;
+    wait_for_no_notification(
+        &mut client.notifications,
+        Duration::from_millis(250),
+        is_completion_registration,
+    )
+    .await;
+
+    let uri = uri!("standalone/document.js");
+    client
+        .server
+        .open_named_document("const theme = 1;\nth", uri.clone(), "javascript")
+        .await?;
+    wait_for_notification(&mut client.notifications, is_completion_registration)
+        .await
+        .context("opening a configured project should register completion")?;
+    let items = completion_items(client.complete(uri, position(1, 2)).await?);
+    assert_eq!(labels(&items), ["theme"]);
+
+    client.shutdown().await
+}
+
+#[tokio::test]
+async fn stops_completing_when_an_open_document_loses_its_required_configuration() -> Result<()> {
+    let fs = Arc::new(MemoryFileSystem::default());
+    let config = to_utf8_file_path_buf(uri!("biome.json"));
+    fs.insert(config.clone(), "{}");
+    let mut client = TestClient::start(
+        ServerFactory::new_with_fs(fs.clone()),
+        client_capabilities(false),
+        WorkspaceSettings {
+            completion: Some(true),
+            require_configuration: Some(true),
+            ..WorkspaceSettings::default()
+        },
+    )
+    .await?;
+    client.server.open_document("const theme = 1;\nth").await?;
+    let items = completion_items(client.complete(uri!("document.js"), position(1, 2)).await?);
+    assert_eq!(labels(&items), ["theme"]);
+
+    fs.remove(&config);
+    client
+        .server
+        .load_configuration_with_settings(json!({
+            "biome": { "completion": true, "requireConfiguration": true }
+        }))
+        .await?;
+    assert!(
+        client
+            .complete(uri!("document.js"), position(1, 2))
+            .await?
+            .is_none()
+    );
 
     client.shutdown().await
 }

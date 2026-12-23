@@ -44,6 +44,13 @@ pub(crate) fn completion(
         return Ok(None);
     };
 
+    if session.requires_configuration()
+        && !session.configuration_status(doc.project_key).is_loaded()
+    {
+        debug!("The project's required configuration isn't loaded");
+        return Ok(None);
+    }
+
     let position_encoding = session.position_encoding();
     let offset =
         from_proto::offset(&doc.line_index, position, position_encoding).with_context(|| {
@@ -57,6 +64,7 @@ pub(crate) fn completion(
         .completions(CompletionsParams {
             project_key: doc.project_key,
             path: doc.path.clone(),
+            version: doc.version,
             offset,
         })?
     else {

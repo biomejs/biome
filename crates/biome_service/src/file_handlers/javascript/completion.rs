@@ -3,11 +3,15 @@ use crate::workspace::{CompletionCandidate, CompletionsResult};
 use biome_db::Source;
 use biome_js_semantic::{Scope, SemanticModel, semantic_model_from_source};
 use biome_js_syntax::JsSyntaxKind::*;
-use biome_js_syntax::{AnyJsModuleItem, AnyJsRoot, JsIdentifierAssignment, JsSyntaxToken, T};
+use biome_js_syntax::{
+    AnyJsClass, AnyJsExpression, AnyJsModuleItem, AnyJsRoot, JsDirectiveList, JsFunctionBody,
+    JsIdentifierAssignment, JsReturnStatement, JsSwitchStatement, JsSyntaxToken, T,
+    unescape_js_identifier,
+};
 use biome_languages::LanguageDb;
 use biome_parser::db::{AnalyzedSource, SourceExt};
 use biome_parser::diagnostic::ParseDiagnostic;
-use biome_rowan::{AstNode, TextRange, TextSize};
+use biome_rowan::{AstNode, AstNodeList, TextRange, TextSize};
 use rustc_hash::FxHashSet;
 
 pub(crate) fn complete(params: CompleteParams) -> Option<CompletionsResult> {
@@ -76,6 +80,14 @@ fn completions_at(
         // The keyword is replaced like a name, where an expression can start
         // in its place.
         CursorPosition::Keyword(keyword) => {
+            if keyword.kind() == T![return]
+                && keyword
+                    .parent()
+                    .and_then(JsReturnStatement::cast)
+                    .is_some_and(|statement| statement.argument().is_some())
+            {
+                return None;
+            }
             let range = keyword.text_trimmed_range();
             let scope = scope_of_expression_after(
                 model,
@@ -87,36 +99,44 @@ fn completions_at(
         }
     };
 
-    // Scopes are visited from the innermost outward, so the innermost
-    // declaration of a name is the one kept. A declaration of a type, such as
-    // `type x` or `import type { x }`, is not a value and doesn't hide a value
-    // named `x` declared further out.
+    // A type declaration doesn't hide a value of the same name further out.
     let declared = scope
         .ancestors()
+        // The switch scope spans the entire statement, but its bindings
+        // aren't visible while evaluating the discriminant.
+        .filter(|scope| {
+            scope.is_global_scope()
+                || scope.syntax_kind() != JS_SWITCH_STATEMENT
+                || JsSwitchStatement::unwrap_cast(scope.syntax())
+                    .l_curly_token()
+                    .is_ok_and(|brace| brace.text_trimmed_range().start() < offset)
+        })
         .flat_map(|scope| scope.bindings())
         .filter(|binding| binding.declaration_kind().declares_value())
         .filter_map(|binding| binding.tree().name_token().ok());
-    // Assigning to a name that nothing declares, as in `lorem = 1`, creates a
-    // global when the code runs as a script, wherever the assignment is. Such
-    // a name is visible everywhere in the file, unless a declaration hides it.
-    // The name being written at the cursor isn't a candidate.
-    let assigned = model
-        .all_unresolved_references()
+    // An unresolved assignment can create a global only in a non-strict
+    // script. The name being written at the cursor isn't a candidate.
+    let assigned = root
+        .as_js_script()
+        .filter(|script| !has_use_strict_directive(&script.directives()))
+        .into_iter()
+        .flat_map(|_| model.all_unresolved_references())
         .filter_map(|reference| {
-            JsIdentifierAssignment::cast(reference.syntax())?
-                .name_token()
-                .ok()
+            let assignment = JsIdentifierAssignment::cast(reference.syntax())?;
+            if is_in_strict_function_or_class(&assignment) {
+                return None;
+            }
+            assignment.name_token().ok()
         })
         .filter(|name| name.text_trimmed_range() != range);
 
-    let mut seen = FxHashSet::default();
-    let candidates = declared
+    let names: FxHashSet<_> = declared
         .chain(assigned)
-        .map(|name| name.token_text_trimmed())
-        .filter(|name| seen.insert(name.clone()))
-        .map(|name| CompletionCandidate {
-            name: name.to_string(),
-        })
+        .map(|name| unescape_js_identifier(name.text_trimmed()).into_owned())
+        .collect();
+    let candidates = names
+        .into_iter()
+        .map(|name| CompletionCandidate { name })
         .collect();
 
     Some(CompletionsResult { range, candidates })
@@ -162,10 +182,7 @@ impl CursorPosition {
             if text.start() < offset && offset < text.end() {
                 return None;
             }
-            if token
-                .trivia_piece_at_offset(offset)
-                .is_some_and(|piece| piece.is_comments() || piece.is_skipped())
-            {
+            if is_in_comment(&token, offset) {
                 return None;
             }
             let kind = token.kind();
@@ -182,6 +199,44 @@ impl CursorPosition {
         }
         Some(Self::Gap(previous))
     }
+}
+
+fn is_in_comment(token: &JsSyntaxToken, offset: TextSize) -> bool {
+    token
+        .leading_trivia()
+        .pieces()
+        .chain(token.trailing_trivia().pieces())
+        .filter(|piece| piece.is_comments())
+        .any(|comment| {
+            let range = comment.text_range();
+            if offset <= range.start() || offset > range.end() {
+                return false;
+            }
+            // The lexer gives a block comment without line breaks the same
+            // trivia kind as a line comment. Only a closed block comment
+            // allows inserting code immediately after it.
+            offset < range.end()
+                || !comment
+                    .text()
+                    .strip_prefix("/*")
+                    .is_some_and(|body| body.ends_with("*/"))
+        })
+}
+
+fn is_in_strict_function_or_class(assignment: &JsIdentifierAssignment) -> bool {
+    assignment.syntax().ancestors().skip(1).any(|node| {
+        AnyJsClass::can_cast(node.kind())
+            || JsFunctionBody::cast_ref(&node)
+                .is_some_and(|body| has_use_strict_directive(&body.directives()))
+    })
+}
+
+fn has_use_strict_directive(directives: &JsDirectiveList) -> bool {
+    directives.iter().any(|directive| {
+        directive
+            .inner_string_text()
+            .is_ok_and(|text| text == "use strict")
+    })
 }
 
 /// Returns the scope of an expression written at `offset`, in a gap right
@@ -297,6 +352,14 @@ fn scope_of_expression_after(
         | (JS_ELSE_CLAUSE, T![else])
         | (JS_DO_WHILE_STATEMENT, T![do]) => Some(model.scope(&parent)),
 
+        // Without an expression the parser recovers `export default` as a
+        // bogus statement, not a default export clause.
+        (JS_BOGUS_STATEMENT | JS_EXPORT_DEFAULT_EXPRESSION_CLAUSE, T![default])
+            if previous.prev_token().is_some_and(|token| token.kind() == T![export]) =>
+        {
+            Some(model.scope(&parent))
+        }
+
         // `a;<|>`, `if (a) {}<|>`, `a\n<|>`: a statement can start after a
         // complete statement.
         //
@@ -309,29 +372,31 @@ fn scope_of_expression_after(
             let statement = parent
                 .ancestors()
                 .take_while(|node| node.text_trimmed_range().end() == end)
-                .find(|node| AnyJsModuleItem::can_cast(node.kind()))?;
-            let next = previous.next_token();
-            // A line break after `previous` belongs to the leading trivia of
-            // the next token.
-            let is_on_a_later_line = next.as_ref().is_some_and(|next| {
-                next.leading_trivia()
-                    .pieces()
-                    .any(|piece| piece.is_newline() && piece.text_range().end() <= offset)
+                .filter(|node| AnyJsModuleItem::can_cast(node.kind()))
+                .last()?;
+            let is_on_a_later_line = previous.trivia_after().any(|piece| {
+                (piece.is_newline() || piece.kind().is_multiline_comment())
+                    && piece.text_range().end() <= offset
             });
-            // Without a `;` or a `}`, only a line break ends the statement. A
-            // name written in `a\n<|>` starts a new statement, because
-            // automatic semicolon insertion ends `a` at the line break. A name
-            // written in `a <|>` would follow `a` on the same line, which is a
-            // syntax error.
-            if !matches!(previous.kind(), T![;] | T!['}']) && !is_on_a_later_line {
+            let brace_ends_statement = previous.kind() == T!['}']
+                && !parent
+                    .ancestors()
+                    .take_while(|node| node != &statement)
+                    .any(|node| AnyJsExpression::can_cast(node.kind()));
+            // Automatic semicolon insertion lets a name start a new
+            // statement in `a\n<|>` but not in `a <|>`. A closing brace can
+            // end a statement on its own, but not when it ends an expression
+            // such as the object literal in `const a = {} <|>`.
+            if previous.kind() != T![;] && !brace_ends_statement && !is_on_a_later_line {
                 return None;
             }
             // A statement that misses a part its grammar requires continues
             // after `previous`, even when it ends there. The parser reports the
             // missing part between `previous` and the next token, such as the
-            // name in `const\n<|>`, the body in `class A extends B\n<|>`, or
-            // the expression in `export default\n<|>`.
-            let next_start = next.map_or(offset, |next| next.text_trimmed_range().start());
+            // name in `const\n<|>` or the body in `class A extends B\n<|>`.
+            let next_start = previous
+                .next_token()
+                .map_or(offset, |next| next.text_trimmed_range().start());
             let is_incomplete = diagnostics.iter().any(|diagnostic| {
                 diagnostic.is_error()
                     && diagnostic

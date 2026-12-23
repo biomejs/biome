@@ -488,9 +488,19 @@ impl LanguageServer for LSPServer {
     }
 
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
+        // With no workspace root, opening a standalone file can discover
+        // the first project that satisfies `requireConfiguration`.
+        #[cfg(feature = "lsp_language_features")]
+        let was_disabled = self.session.is_linting_and_formatting_disabled();
+
         handlers::text_document::did_open(&self.session, params)
             .await
             .ok();
+
+        #[cfg(feature = "lsp_language_features")]
+        if was_disabled != self.session.is_linting_and_formatting_disabled() {
+            self.setup_capabilities().await;
+        }
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {

@@ -1385,6 +1385,8 @@ pub enum LocalEmbeddedLanguage {
 pub struct CompletionsParams {
     pub project_key: ProjectKey,
     pub path: BiomePath,
+    /// The version of the editor document used to compute `offset`.
+    pub version: i32,
     /// The cursor position, as a byte offset in the current content of the
     /// document.
     pub offset: TextSize,
@@ -1844,11 +1846,11 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// document, using its current content even when that content is
     /// incomplete.
     ///
-    /// Returns no result when the cursor isn't in a position this operation
-    /// completes, such as a comment, a string, or the name of a new
-    /// declaration, or when the language of the document doesn't support
-    /// completion. This operation doesn't depend on whether linting,
-    /// formatting, or assists are enabled.
+    /// Returns no result if the requested version doesn't match the open
+    /// document, if the language doesn't support completion, or if the cursor
+    /// is in a position this operation doesn't complete, such as a comment,
+    /// a string, or the name of a new declaration. This operation doesn't
+    /// depend on whether linting, formatting, or assists are enabled.
     ///
     /// Fails when the project isn't open, when this client hasn't opened the
     /// document, or when the document is too large to be parsed.

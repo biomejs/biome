@@ -117,17 +117,12 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
         });
 
     #[cfg(feature = "lsp_language_features")]
-    let completion_provider = capabilities
+    let dynamic_completion = capabilities
         .text_document
         .as_ref()
         .and_then(|text_document| text_document.completion.as_ref())
-        .and_then(|completion| {
-            if completion.dynamic_registration.unwrap_or(false) {
-                None
-            } else {
-                Some(CompletionOptions::default())
-            }
-        });
+        .and_then(|completion| completion.dynamic_registration)
+        == Some(true);
 
     ServerCapabilities {
         position_encoding: Some(match negotiated_encoding(capabilities) {
@@ -146,7 +141,7 @@ pub(crate) fn server_capabilities(capabilities: &ClientCapabilities) -> ServerCa
         code_action_provider,
         definition_provider,
         #[cfg(feature = "lsp_language_features")]
-        completion_provider,
+        completion_provider: (!dynamic_completion).then(CompletionOptions::default),
         rename_provider: None,
         workspace: Some(WorkspaceServerCapabilities {
             workspace_folders: Some(WorkspaceFoldersServerCapabilities {
