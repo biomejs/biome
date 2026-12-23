@@ -3,6 +3,13 @@
 use super::REGULAR;
 use biome_js_syntax::JsSyntaxKind::{self, *};
 use biome_js_syntax::T;
+use biome_unicode_table::{Dispatch::*, lookup_byte};
+
+/// Whether `byte` is an ASCII letter, an ASCII digit, `_` or `$`.
+#[inline(always)]
+pub(super) fn is_identifier_byte(byte: u8) -> bool {
+    matches!(lookup_byte(byte), IDT | DOL | DIG | ZER)
+}
 
 /// The length of the UTF-8 char whose first byte is `byte`.
 pub(super) fn utf8_len(byte: u8) -> usize {

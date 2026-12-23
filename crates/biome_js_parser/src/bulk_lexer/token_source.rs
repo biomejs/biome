@@ -12,6 +12,7 @@ use biome_languages::JsFileSource;
 use biome_parser::lexer::{Lexer, TokenFlags};
 use biome_parser::token_source::Trivia;
 use biome_rowan::{SyntaxKind, TextSize, TriviaPieceKind};
+use biome_unicode_table::{Dispatch::*, lookup_byte};
 
 /// Token source for the parser over [BulkTokens], which skips over any non-trivia token.
 ///
@@ -571,11 +572,10 @@ impl<'l> BulkTokenSource<'l> {
         let source = self.lexer.source().as_bytes();
         let mut end = usize::from(self.current_end);
         while let Some(&byte) = source.get(end) {
-            match byte {
-                b'-' => end += 1,
-                byte if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') => end += 1,
+            match lookup_byte(byte) {
+                MIN | IDT | DOL | DIG | ZER => end += 1,
                 // Escapes and Unicode identifier parts.
-                b'\\' | 0x80.. => return self.re_lex_with_lexer(JsReLexContext::JsxIdentifier),
+                BSL | UNI => return self.re_lex_with_lexer(JsReLexContext::JsxIdentifier),
                 _ => break,
             }
         }

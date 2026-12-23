@@ -8,12 +8,13 @@
 //! Whether a `/` starts a regex and a `<` starts a JSX element depends on whether an operand or
 //! an operator comes next, which [Pass::is_operand_at] decides from the tokens before it.
 
-use super::scan::{KEYWORD_KINDS, is_operand_keyword, keyword, utf8_len};
+use super::scan::{KEYWORD_KINDS, is_identifier_byte, is_operand_keyword, keyword, utf8_len};
 use super::{JSX_ATTRIBUTE_VALUE, JSX_CHILD, Pass, REGULAR, TEMPLATE, kind};
 use crate::lexer::{JsLexContext, JsReLexContext, TextRange, TextSize};
 use biome_js_syntax::JsSyntaxKind::*;
 use biome_js_syntax::T;
 use biome_parser::lexer::{Lexer, TokenFlags};
+use biome_unicode_table::{Dispatch::*, lookup_byte};
 
 /// The kind of source that `carve` reads at the current offset. Each mode has its own
 /// method, which returns the mode to continue in.
@@ -180,67 +181,63 @@ impl Pass<'_, '_> {
         let mut type_arguments = 0u32;
         while offset < len {
             let byte = self.source[offset];
-            let (next, equals, slash) = match byte {
-                b' ' | b'\t' | b'\n' | b'\r' | 0x0B | 0x0C => {
-                    (offset + 1, after_equals, after_slash)
-                }
-                b'/' if matches!(self.byte(offset + 1), b'/' | b'*') => {
+            let (next, equals, slash) = match lookup_byte(byte) {
+                WHS => (offset + 1, after_equals, after_slash),
+                SLH if matches!(self.byte(offset + 1), b'/' | b'*') => {
                     (self.carve_comment(offset), after_equals, after_slash)
                 }
-                b'/' if self.byte(offset + 1) == b'=' => {
+                SLH if self.byte(offset + 1) == b'=' => {
                     self.set_token(offset, offset + 2, T![/=] as u16 | REGULAR);
                     (offset + 2, false, false)
                 }
-                b'/' => (offset + 1, false, !closing),
-                b'>' if type_arguments > 0 => {
+                SLH => (offset + 1, false, !closing),
+                MOR if type_arguments > 0 => {
                     // `=>` in a function type doesn't close type arguments.
                     if self.source[offset - 1] != b'=' {
                         type_arguments -= 1;
                     }
                     (offset + 1, false, false)
                 }
-                b'>' => {
+                MOR => {
                     if after_slash || closing {
                         return (self.close_element(offset, frames), offset + 1);
                     }
                     return (Mode::JsxChildren { first_token: true }, offset + 1);
                 }
-                quote @ (b'"' | b'\'') => {
+                QOT => {
                     let end = if after_equals {
                         self.carve_attribute_string(offset)
                     } else {
-                        self.carve_string(offset, quote)
+                        self.carve_string(offset, byte)
                     };
                     (end, false, false)
                 }
-                b'{' => {
+                BEO => {
                     frames.push(Frame::JsxExpression {
                         braces: 0,
                         among_children: false,
                     });
                     return (Mode::JavaScript, offset + 1);
                 }
-                b'<' if after_equals => {
+                LSS if after_equals => {
                     frames.push(Frame::JsxElement {
                         returns_to: Mode::JsxTag { closing: false },
                     });
                     return (Mode::JsxTag { closing: false }, offset + 1);
                 }
-                b'<' if self.options.typescript && !closing => {
+                LSS if self.options.typescript && !closing => {
                     type_arguments += 1;
                     (offset + 1, false, false)
                 }
-                b'=' => {
+                EQL => {
                     let standalone = !matches!(self.byte(offset + 1), b'=' | b'>');
                     (offset + 1, standalone, false)
                 }
-                b'\\' | 0x80.. => (self.delegate_containing(offset), false, false),
-                0..0x20 | 0x7F => (self.delegate(offset, JsLexContext::Regular), false, false),
-                byte if byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'$' => {
+                BSL | UNI => (self.delegate_containing(offset), false, false),
+                ERR => (self.delegate(offset, JsLexContext::Regular), false, false),
+                IDT | DOL | DIG | ZER => {
                     let mut end = offset + 1;
-                    while self.byte(end).is_ascii_alphanumeric()
-                        || matches!(self.byte(end), b'_' | b'$')
-                    {
+                    while is_identifier_byte(self.byte(end)) {
                         end += 1;
                     }
                     (end, false, false)
@@ -440,7 +437,7 @@ impl Pass<'_, '_> {
     /// Returns the ASCII identifier bytes at `offset`.
     fn word_at(&self, offset: usize) -> &[u8] {
         let mut end = offset;
-        while self.byte(end).is_ascii_alphanumeric() || matches!(self.byte(end), b'_' | b'$') {
+        while is_identifier_byte(self.byte(end)) {
             end += 1;
         }
         &self.source[offset.min(end)..end]
@@ -449,13 +446,16 @@ impl Pass<'_, '_> {
     /// Returns the first offset at or after `offset` that isn't whitespace or a comment.
     fn skip_whitespace(&self, mut offset: usize) -> usize {
         loop {
-            match (self.byte(offset), self.byte(offset + 1)) {
-                (b' ' | b'\t' | b'\n' | b'\r' | 0x0B | 0x0C, _) => offset += 1,
-                (b'/', b'/') => {
+            match (
+                lookup_byte(self.byte(offset)),
+                lookup_byte(self.byte(offset + 1)),
+            ) {
+                (WHS, _) => offset += 1,
+                (SLH, SLH) => {
                     offset = memchr::memchr2(b'\n', b'\r', &self.source[offset..])
                         .map_or(self.source.len(), |index| offset + index);
                 }
-                (b'/', b'*') => {
+                (SLH, MUL) => {
                     offset = memchr::memmem::find(&self.source[offset + 2..], b"*/")
                         .map_or(self.source.len(), |index| offset + 2 + index + 2);
                 }
@@ -685,9 +685,9 @@ impl Pass<'_, '_> {
         let mut position = offset;
         while let Some(start) = self.previous_start_at(position) {
             position = start;
-            match self.source[start] {
-                b' ' | b'\t' | b'\n' | b'\r' | 0x0B | 0x0C => {}
-                b'/' if self
+            match lookup_byte(self.source[start]) {
+                WHS => {}
+                SLH if self
                     .carved_kind(start)
                     .is_some_and(|raw| matches!(kind(raw), COMMENT | MULTILINE_COMMENT)) => {}
                 _ if self
