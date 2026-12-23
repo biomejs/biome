@@ -101,7 +101,7 @@ impl Rule for NoStaticElementInteractions {
             return None;
         }
 
-        if has_popover_attribute(node) {
+        if has_popover_attribute(node, ctx.source_type::<HtmlFileSource>().is_astro()) {
             return None;
         }
 
@@ -128,12 +128,13 @@ impl Rule for NoStaticElementInteractions {
     }
 }
 
-fn has_popover_attribute(element: &AnyHtmlTagElement) -> bool {
+fn has_popover_attribute(element: &AnyHtmlTagElement, is_astro: bool) -> bool {
     let Some(attribute) = element.find_attribute_or_vue_binding("popover") else {
         return false;
     };
 
-    // Vue and Svelte omit the attribute for `null`/`undefined`, but render `popover="false"` for `false`.
+    // Astro omits the attribute for `false`, `null`, and `undefined`; Vue and Svelte omit it
+    // only for `null` and `undefined` and render `popover="false"` for `false`.
     match attribute {
         AnyHtmlAttribute::HtmlAttribute(attribute) => {
             let Some(value) = attribute
@@ -168,7 +169,7 @@ fn has_popover_attribute(element: &AnyHtmlTagElement) -> bool {
                 .expression()
                 .ok()
                 .and_then(|expr| expr.string_value())
-                .is_some_and(|value| is_nullish_expression(&value))
+                .is_some_and(|value| is_omitted_expression(&value, is_astro))
         }
         AnyHtmlAttribute::AnyVueDirective(directive) => {
             let initializer = match directive {
@@ -180,33 +181,61 @@ fn has_popover_attribute(element: &AnyHtmlTagElement) -> bool {
             !initializer
                 .and_then(|initializer| initializer.value().ok())
                 .and_then(|value| value.as_html_string()?.inner_string_text().ok())
-                .is_some_and(|value| is_nullish_expression(&value))
+                .is_some_and(|value| is_omitted_expression(&value, false))
         }
         _ => true,
     }
 }
 
-fn is_nullish_expression(value: &str) -> bool {
-    let mut trimmed = value.trim();
+fn is_omitted_expression(value: &str, include_false: bool) -> bool {
+    let mut start = 0;
+    let mut end = value.len();
+    let mut open_parens = 0;
+    let mut close_parens = 0;
 
-    while let Some(inner) = trimmed
-        .strip_prefix('(')
-        .and_then(|rest| rest.strip_suffix(')'))
-    {
-        let balanced = inner.bytes().try_fold(0usize, |depth, byte| match byte {
-            b'(' => Some(depth + 1),
-            b')' => depth.checked_sub(1),
-            _ => Some(depth),
-        });
-
-        if balanced != Some(0) {
+    loop {
+        let rest = &value[start..end];
+        let trimmed = rest.trim_start();
+        if trimmed.len() != rest.len() {
+            start = end - trimmed.len();
+        } else if rest.starts_with('(') {
+            start += 1;
+            open_parens += 1;
+        } else if let Some(comment_end) = rest.strip_prefix("/*").and_then(|s| s.find("*/")) {
+            start += 2 + comment_end + 2;
+        } else {
             break;
         }
-
-        trimmed = inner.trim();
     }
 
-    matches!(trimmed, "null" | "undefined")
+    loop {
+        let rest = &value[start..end];
+        let trimmed = rest.trim_end();
+        if trimmed.len() != rest.len() {
+            end = start + trimmed.len();
+        } else if rest.ends_with(')') {
+            end -= 1;
+            close_parens += 1;
+        } else if let Some(before_close) = rest.strip_suffix("*/") {
+            let after_prev_close = before_close.rfind("*/").map_or(0, |index| index + 2);
+            let Some(comment_start) = before_close[after_prev_close..].find("/*") else {
+                break;
+            };
+            end = start + after_prev_close + comment_start;
+        } else {
+            break;
+        }
+    }
+
+    if open_parens != close_parens {
+        return false;
+    }
+
+    match &value[start..end] {
+        "null" | "undefined" => true,
+        "false" => include_false,
+        _ => false,
+    }
 }
 
 // Only check the focus, keyboard and mouse event handler types.

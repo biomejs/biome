@@ -81,6 +81,7 @@ expression: invalid.vue
 <div :popover="undefined" @click="() => {}"></div>
 <div :popover="(null)" @click="() => {}"></div>
 <div v-bind:popover="(( undefined ))" @click="() => {}"></div>
+<div :popover="(/* comment */ null)" @click="() => {}"></div>
 </template>
 
 ```
@@ -1179,7 +1180,7 @@ invalid.vue:76:1 lint/a11y/noStaticElementInteractions ━━━━━━━━�
   > 76 │ <div :popover="(null)" @click="() => {}"></div>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     77 │ <div v-bind:popover="(( undefined ))" @click="() => {}"></div>
-    78 │ </template>
+    78 │ <div :popover="(/* comment */ null)" @click="() => {}"></div>
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   
@@ -1195,8 +1196,25 @@ invalid.vue:77:1 lint/a11y/noStaticElementInteractions ━━━━━━━━�
     76 │ <div :popover="(null)" @click="() => {}"></div>
   > 77 │ <div v-bind:popover="(( undefined ))" @click="() => {}"></div>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    78 │ </template>
-    79 │ 
+    78 │ <div :popover="(/* comment */ null)" @click="() => {}"></div>
+    79 │ </template>
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.vue:78:1 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    76 │ <div :popover="(null)" @click="() => {}"></div>
+    77 │ <div v-bind:popover="(( undefined ))" @click="() => {}"></div>
+  > 78 │ <div :popover="(/* comment */ null)" @click="() => {}"></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    79 │ </template>
+    80 │ 
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   

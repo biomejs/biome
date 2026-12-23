@@ -1,2 +1,4 @@
 <!-- should not generate diagnostics -->
 {items.map((item) => <div {popover} onClick={() => {}}>{item}</div>)}
+{items.map((item) => <div popover onClick={() => {}}>{item}</div>)}
+{items.map((item) => <div popover={true} onClick={() => {}}>{item}</div>)}

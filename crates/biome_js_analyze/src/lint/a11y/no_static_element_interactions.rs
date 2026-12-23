@@ -6,6 +6,7 @@ use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::jsx_ext::AnyJsxElement;
 use biome_js_syntax::static_value::StaticValue;
+use biome_languages::JsFileSource;
 use biome_rowan::AstNode;
 use biome_rule_options::no_static_element_interactions::NoStaticElementInteractionsOptions;
 
@@ -93,7 +94,11 @@ impl Rule for NoStaticElementInteractions {
             return None;
         }
 
-        if has_popover_attribute(node) {
+        let is_astro_template = ctx
+            .source_type::<JsFileSource>()
+            .as_embedding_kind()
+            .is_astro_template();
+        if has_popover_attribute(node, is_astro_template) {
             return None;
         }
 
@@ -120,7 +125,7 @@ impl Rule for NoStaticElementInteractions {
     }
 }
 
-fn has_popover_attribute(element: &AnyJsxElement) -> bool {
+fn has_popover_attribute(element: &AnyJsxElement, is_astro_template: bool) -> bool {
     if element.has_shorthand_attribute("popover") {
         return true;
     }
@@ -130,7 +135,7 @@ fn has_popover_attribute(element: &AnyJsxElement) -> bool {
     };
 
     let Some(initializer) = attribute.initializer() else {
-        return false;
+        return is_astro_template;
     };
 
     let Some(expression) = initializer
@@ -145,10 +150,12 @@ fn has_popover_attribute(element: &AnyJsxElement) -> bool {
     // React treats `popover` as a non-boolean string attribute and drops boolean values
     // (including bare `popover`), `null`, and `undefined` from output. Without JSX
     // runtime detection, this rule treats all boolean forms as omitted in JSX.
-    !matches!(
-        expression.omit_parentheses().as_static_value(),
-        Some(StaticValue::Boolean(_) | StaticValue::Null(_) | StaticValue::Undefined(_))
-    )
+    // Astro templates are the exception: bare `popover` and `true` render an active attribute.
+    match expression.omit_parentheses().as_static_value() {
+        Some(StaticValue::Null(_) | StaticValue::Undefined(_)) => false,
+        Some(StaticValue::Boolean(token)) => is_astro_template && token.text_trimmed() == "true",
+        _ => true,
+    }
 }
 
 // Only check the focus, keyboard and mouse event handler types.
