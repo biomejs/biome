@@ -178,4 +178,5 @@
 <td @click="() => {}"></td>
 <div :popover="'auto'" @click="() => {}"></div>
 <div v-bind:popover="'manual'" @click="() => {}"></div>
+<div :popover="'(null)'" @click="() => {}"></div>
 </template>

@@ -75,4 +75,7 @@
 	<div popover={(false)} onClick={() => {}} />
 	<div popover={(null)} onClick={() => {}} />
 	<div popover={(undefined)} onClick={() => {}} />
+	<div popover onClick={() => {}} />
+	<div popover={true} onClick={() => {}} />
+	<div popover={(true)} onClick={() => {}} />
 </>;

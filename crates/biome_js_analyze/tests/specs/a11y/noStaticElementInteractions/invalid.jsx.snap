@@ -81,6 +81,9 @@ expression: invalid.jsx
 	<div popover={(false)} onClick={() => {}} />
 	<div popover={(null)} onClick={() => {}} />
 	<div popover={(undefined)} onClick={() => {}} />
+	<div popover onClick={() => {}} />
+	<div popover={true} onClick={() => {}} />
+	<div popover={(true)} onClick={() => {}} />
 </>;
 
 ```
@@ -1215,7 +1218,7 @@ invalid.jsx:76:2 lint/a11y/noStaticElementInteractions ━━━━━━━━�
   > 76 │ 	<div popover={(null)} onClick={() => {}} />
        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     77 │ 	<div popover={(undefined)} onClick={() => {}} />
-    78 │ </>;
+    78 │ 	<div popover onClick={() => {}} />
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   
@@ -1231,8 +1234,59 @@ invalid.jsx:77:2 lint/a11y/noStaticElementInteractions ━━━━━━━━�
     76 │ 	<div popover={(null)} onClick={() => {}} />
   > 77 │ 	<div popover={(undefined)} onClick={() => {}} />
        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    78 │ </>;
-    79 │ 
+    78 │ 	<div popover onClick={() => {}} />
+    79 │ 	<div popover={true} onClick={() => {}} />
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.jsx:78:2 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    76 │ 	<div popover={(null)} onClick={() => {}} />
+    77 │ 	<div popover={(undefined)} onClick={() => {}} />
+  > 78 │ 	<div popover onClick={() => {}} />
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    79 │ 	<div popover={true} onClick={() => {}} />
+    80 │ 	<div popover={(true)} onClick={() => {}} />
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.jsx:79:2 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    77 │ 	<div popover={(undefined)} onClick={() => {}} />
+    78 │ 	<div popover onClick={() => {}} />
+  > 79 │ 	<div popover={true} onClick={() => {}} />
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    80 │ 	<div popover={(true)} onClick={() => {}} />
+    81 │ </>;
+  
+  i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
+  
+
+```
+
+```
+invalid.jsx:80:2 lint/a11y/noStaticElementInteractions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected event handler on static element.
+  
+    78 │ 	<div popover onClick={() => {}} />
+    79 │ 	<div popover={true} onClick={() => {}} />
+  > 80 │ 	<div popover={(true)} onClick={() => {}} />
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    81 │ </>;
+    82 │ 
   
   i Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value.
   

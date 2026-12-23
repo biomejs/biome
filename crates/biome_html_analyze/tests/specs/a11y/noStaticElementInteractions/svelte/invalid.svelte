@@ -73,3 +73,6 @@
 <div popover={undefined} onclick={() => {}}></div>
 <div popover="{null}" onclick={() => {}}></div>
 <div popover="{undefined}" onclick={() => {}}></div>
+<div popover={(null)} onclick={() => {}}></div>
+<div popover="{(undefined)}" onclick={() => {}}></div>
+<div popover={(( null ))} onclick={() => {}}></div>

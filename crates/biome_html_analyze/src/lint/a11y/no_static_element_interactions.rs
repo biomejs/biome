@@ -3,7 +3,7 @@ use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_html_syntax::{
     AnyHtmlAttribute, AnyHtmlAttributeInitializer, AnySvelteTemplateElement, AnyVueDirective,
-    element_ext::AnyHtmlTagElement, static_value::StaticValue,
+    element_ext::AnyHtmlTagElement,
 };
 use biome_languages::HtmlFileSource;
 use biome_rowan::{AstNode, AstNodeList};
@@ -164,13 +164,11 @@ fn has_popover_attribute(element: &AnyHtmlTagElement) -> bool {
                 _ => return true,
             };
 
-            !matches!(
-                expression
-                    .expression()
-                    .ok()
-                    .and_then(|expr| expr.as_static_value()),
-                Some(StaticValue::Null(_) | StaticValue::Undefined(_))
-            )
+            !expression
+                .expression()
+                .ok()
+                .and_then(|expr| expr.string_value())
+                .is_some_and(|value| is_nullish_expression(&value))
         }
         AnyHtmlAttribute::AnyVueDirective(directive) => {
             let initializer = match directive {
@@ -182,10 +180,33 @@ fn has_popover_attribute(element: &AnyHtmlTagElement) -> bool {
             !initializer
                 .and_then(|initializer| initializer.value().ok())
                 .and_then(|value| value.as_html_string()?.inner_string_text().ok())
-                .is_some_and(|value| matches!(value.trim(), "null" | "undefined"))
+                .is_some_and(|value| is_nullish_expression(&value))
         }
         _ => true,
     }
+}
+
+fn is_nullish_expression(value: &str) -> bool {
+    let mut trimmed = value.trim();
+
+    while let Some(inner) = trimmed
+        .strip_prefix('(')
+        .and_then(|rest| rest.strip_suffix(')'))
+    {
+        let balanced = inner.bytes().try_fold(0usize, |depth, byte| match byte {
+            b'(' => Some(depth + 1),
+            b')' => depth.checked_sub(1),
+            _ => Some(depth),
+        });
+
+        if balanced != Some(0) {
+            break;
+        }
+
+        trimmed = inner.trim();
+    }
+
+    matches!(trimmed, "null" | "undefined")
 }
 
 // Only check the focus, keyboard and mouse event handler types.

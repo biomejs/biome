@@ -129,22 +129,26 @@ fn has_popover_attribute(element: &AnyJsxElement) -> bool {
         return false;
     };
 
-    let Some(expression) = attribute
-        .initializer()
-        .and_then(|initializer| initializer.value().ok())
+    let Some(initializer) = attribute.initializer() else {
+        return false;
+    };
+
+    let Some(expression) = initializer
+        .value()
+        .ok()
         .and_then(|value| value.as_jsx_expression_attribute_value().cloned())
         .and_then(|value| value.expression().ok())
     else {
         return true;
     };
 
-    // In JSX, `false`, `null`, and `undefined` omit the HTML attribute.
-    // Other values, including bare `popover` and `popover=""`, activate popover behavior.
-    match expression.omit_parentheses().as_static_value() {
-        Some(StaticValue::Boolean(token)) => token.text_trimmed() != "false",
-        Some(StaticValue::Null(_) | StaticValue::Undefined(_)) => false,
-        _ => true,
-    }
+    // React treats `popover` as a non-boolean string attribute and drops boolean values
+    // (including bare `popover`), `null`, and `undefined` from output. Without JSX
+    // runtime detection, this rule treats all boolean forms as omitted in JSX.
+    !matches!(
+        expression.omit_parentheses().as_static_value(),
+        Some(StaticValue::Boolean(_) | StaticValue::Null(_) | StaticValue::Undefined(_))
+    )
 }
 
 // Only check the focus, keyboard and mouse event handler types.
