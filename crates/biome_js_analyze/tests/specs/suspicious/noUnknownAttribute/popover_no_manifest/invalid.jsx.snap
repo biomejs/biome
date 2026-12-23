@@ -1,0 +1,111 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.jsx
+---
+# Input
+```jsx
+/* should generate diagnostics */
+<>
+	<button popovertarget="my-popover" popovertargetaction="toggle" />
+	<div id="my-popover" popover onbeforetoggle={this.onBeforeToggle} />
+	<button PopoverTarget="my-popover" />
+	<div onTransitionStart={handleTransition} />
+</>;
+
+```
+
+# Diagnostics
+```
+invalid.jsx:3:10 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'popovertarget' is not a valid React prop name.
+  
+    1 │ /* should generate diagnostics */
+    2 │ <>
+  > 3 │ 	<button popovertarget="my-popover" popovertargetaction="toggle" />
+      │ 	        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ 	<div id="my-popover" popover onbeforetoggle={this.onBeforeToggle} />
+    5 │ 	<button PopoverTarget="my-popover" />
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'popoverTarget' instead of 'popovertarget' for React components.
+  
+
+```
+
+```
+invalid.jsx:3:37 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'popovertargetaction' is not a valid React prop name.
+  
+    1 │ /* should generate diagnostics */
+    2 │ <>
+  > 3 │ 	<button popovertarget="my-popover" popovertargetaction="toggle" />
+      │ 	                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ 	<div id="my-popover" popover onbeforetoggle={this.onBeforeToggle} />
+    5 │ 	<button PopoverTarget="my-popover" />
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'popoverTargetAction' instead of 'popovertargetaction' for React components.
+  
+
+```
+
+```
+invalid.jsx:4:31 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'onbeforetoggle' is not a valid React prop name.
+  
+    2 │ <>
+    3 │ 	<button popovertarget="my-popover" popovertargetaction="toggle" />
+  > 4 │ 	<div id="my-popover" popover onbeforetoggle={this.onBeforeToggle} />
+      │ 	                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ 	<button PopoverTarget="my-popover" />
+    6 │ 	<div onTransitionStart={handleTransition} />
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'onBeforeToggle' instead of 'onbeforetoggle' for React components.
+  
+
+```
+
+```
+invalid.jsx:5:10 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'PopoverTarget' is not a valid React prop name.
+  
+    3 │ 	<button popovertarget="my-popover" popovertargetaction="toggle" />
+    4 │ 	<div id="my-popover" popover onbeforetoggle={this.onBeforeToggle} />
+  > 5 │ 	<button PopoverTarget="my-popover" />
+      │ 	        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ 	<div onTransitionStart={handleTransition} />
+    7 │ </>;
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'popoverTarget' instead of 'PopoverTarget' for React components.
+  
+
+```
+
+```
+invalid.jsx:6:7 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The property 'onTransitionStart' is not a valid DOM attribute.
+  
+    4 │ 	<div id="my-popover" popover onbeforetoggle={this.onBeforeToggle} />
+    5 │ 	<button PopoverTarget="my-popover" />
+  > 6 │ 	<div onTransitionStart={handleTransition} />
+      │ 	     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ </>;
+    8 │ 
+  
+  i This property is not recognized as a valid HTML/DOM attribute or React prop.
+  
+  i Check the spelling or consider using a valid data-* attribute for custom properties.
+  
+
+```

@@ -1,0 +1,6 @@
+{
+  "name": "no-unknown-attribute-react-18",
+  "dependencies": {
+    "react": "^18.3.1"
+  }
+}

@@ -1,0 +1,71 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.jsx
+---
+# Input
+```jsx
+/* should generate diagnostics */
+<>
+	<button popoverTarget="my-popover" popoverTargetAction="toggle" />
+	<div id="my-popover" popover onBeforeToggle={this.onBeforeToggle} />
+</>;
+
+```
+
+# Diagnostics
+```
+invalid.jsx:3:10 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'popoverTarget' is not a valid React prop name.
+  
+    1 │ /* should generate diagnostics */
+    2 │ <>
+  > 3 │ 	<button popoverTarget="my-popover" popoverTargetAction="toggle" />
+      │ 	        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ 	<div id="my-popover" popover onBeforeToggle={this.onBeforeToggle} />
+    5 │ </>;
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'popovertarget' instead of 'popoverTarget' for React components.
+  
+
+```
+
+```
+invalid.jsx:3:37 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'popoverTargetAction' is not a valid React prop name.
+  
+    1 │ /* should generate diagnostics */
+    2 │ <>
+  > 3 │ 	<button popoverTarget="my-popover" popoverTargetAction="toggle" />
+      │ 	                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ 	<div id="my-popover" popover onBeforeToggle={this.onBeforeToggle} />
+    5 │ </>;
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'popovertargetaction' instead of 'popoverTargetAction' for React components.
+  
+
+```
+
+```
+invalid.jsx:4:31 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'onBeforeToggle' is not a valid React prop name.
+  
+    2 │ <>
+    3 │ 	<button popoverTarget="my-popover" popoverTargetAction="toggle" />
+  > 4 │ 	<div id="my-popover" popover onBeforeToggle={this.onBeforeToggle} />
+      │ 	                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ </>;
+    6 │ 
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'onbeforetoggle' instead of 'onBeforeToggle' for React components.
+  
+
+```

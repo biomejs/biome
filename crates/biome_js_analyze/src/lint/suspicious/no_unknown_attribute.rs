@@ -20,6 +20,9 @@ declare_lint_rule! {
     /// This can be a possible source of error if you are used to writing plain HTML.
     /// Only `data-*` and `aria-*` attributes are allowed to use hyphens and lowercase letters in JSX.
     ///
+    /// Popover API attributes (`popover`, `popoverTarget`, `popoverTargetAction`, and `onBeforeToggle`) use camelCase by default.
+    /// Use lowercase spellings if `package.json` restricts React to versions below 19.
+    ///
     /// Transition event handlers (`onTransitionCancel`, `onTransitionRun`, `onTransitionStart`, and their capture variants)
     /// require a React dependency range in `package.json` that allows React 19 or later.
     ///
@@ -237,15 +240,8 @@ impl Rule for NoUnknownAttribute {
     }
 }
 
-/// Properties added in React 19: the Popover API and transition events.
-const REACT_19_PROPS: &[&str] = &[
+const POPOVER_API_PROPS: &[&str] = &[
     "onBeforeToggle",
-    "onTransitionCancel",
-    "onTransitionCancelCapture",
-    "onTransitionRun",
-    "onTransitionRunCapture",
-    "onTransitionStart",
-    "onTransitionStartCapture",
     "popover",
     "popoverTarget",
     "popoverTargetAction",
@@ -256,6 +252,15 @@ const POPOVER_API_PROPS_LOWERCASE: &[&str] = &[
     "popover",
     "popovertarget",
     "popovertargetaction",
+];
+
+const REACT_19_TRANSITION_PROPS: &[&str] = &[
+    "onTransitionCancel",
+    "onTransitionCancelCapture",
+    "onTransitionRun",
+    "onTransitionRunCapture",
+    "onTransitionStart",
+    "onTransitionStartCapture",
 ];
 
 const REACT_19_3_PROPS: &[&str] = &[
@@ -1069,20 +1074,23 @@ fn get_standard_name(ctx: &RuleContext<NoUnknownAttribute>, name: &str) -> Optio
     if let Some(&standard_name) = DOM_ATTRIBUTE_LOOKUP.get(name) {
         return Some(standard_name);
     }
-    let is_react_19_or_later = ctx
-        .manifest
-        .as_ref()
-        .is_some_and(|manifest| manifest.matches_dependency("react", ">=19.0.0"));
-
-    if is_react_19_or_later {
-        if let Some(prop) = find_ignore_ascii_case(REACT_19_PROPS, name) {
-            return Some(prop);
+    if let Some(prop) = find_ignore_ascii_case(POPOVER_API_PROPS, name) {
+        if ctx
+            .manifest
+            .as_ref()
+            .is_some_and(|manifest| manifest.dependency_excludes_range("react", ">=19.0.0"))
+        {
+            return find_ignore_ascii_case(POPOVER_API_PROPS_LOWERCASE, name);
         }
-    } else if let Some(&prop) = POPOVER_API_PROPS_LOWERCASE
-        .iter()
-        .find(|&&element| element.eq_ignore_ascii_case(name))
-    {
         return Some(prop);
+    }
+
+    if let Some(prop) = find_ignore_ascii_case(REACT_19_TRANSITION_PROPS, name) {
+        return ctx
+            .manifest
+            .as_ref()
+            .is_some_and(|manifest| manifest.matches_dependency("react", ">=19.0.0"))
+            .then_some(prop);
     }
 
     find_ignore_ascii_case(DOM_PROPERTY_NAMES, name)
@@ -1115,7 +1123,9 @@ mod tests {
 
     #[test]
     fn props_are_sorted() {
-        assert_sorted_ignore_ascii_case(REACT_19_PROPS);
+        assert_sorted_ignore_ascii_case(POPOVER_API_PROPS);
+        assert_sorted_ignore_ascii_case(POPOVER_API_PROPS_LOWERCASE);
+        assert_sorted_ignore_ascii_case(REACT_19_TRANSITION_PROPS);
         assert_sorted_ignore_ascii_case(REACT_19_3_PROPS);
         assert_sorted_ignore_ascii_case(DOM_PROPERTY_NAMES);
     }

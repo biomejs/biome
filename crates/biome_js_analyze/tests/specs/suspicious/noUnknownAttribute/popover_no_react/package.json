@@ -1,0 +1,6 @@
+{
+  "name": "no-unknown-attribute-no-react",
+  "dependencies": {
+    "preact": "10.25.0"
+  }
+}
