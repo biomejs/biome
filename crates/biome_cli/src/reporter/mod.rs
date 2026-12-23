@@ -22,23 +22,11 @@ use biome_json_syntax::{AnyJsonMemberName, AnyJsonValue, JsonMember, T};
 use biome_service::workspace::EvaluatedPath;
 use camino::Utf8Path;
 use serde::Serialize;
+use std::cell::LazyCell;
 use std::io;
 use std::time::Duration;
 
-pub(crate) struct EvaluatedPaths {
-    pub(crate) paths: Vec<EvaluatedPath>,
-    pub(crate) sorted: std::cell::OnceCell<Vec<EvaluatedPath>>,
-}
-
-impl EvaluatedPaths {
-    fn sorted(&self) -> &[EvaluatedPath] {
-        self.sorted.get_or_init(|| {
-            let mut paths = self.paths.clone();
-            paths.sort_unstable_by(|left, right| left.path().cmp_processing_priority(right.path()));
-            paths
-        })
-    }
-}
+pub(crate) type SortedPaths = LazyCell<Vec<EvaluatedPath>, Box<dyn FnOnce() -> Vec<EvaluatedPath>>>;
 
 #[derive(Debug)]
 pub struct DiagnosticsPayload {
