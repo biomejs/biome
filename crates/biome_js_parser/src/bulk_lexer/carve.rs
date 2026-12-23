@@ -14,7 +14,10 @@ use crate::lexer::{JsLexContext, JsReLexContext, TextRange, TextSize};
 use biome_js_syntax::JsSyntaxKind::*;
 use biome_js_syntax::T;
 use biome_parser::lexer::{Lexer, TokenFlags};
-use biome_unicode_table::{Dispatch::*, lookup_byte};
+use biome_unicode_table::{
+    Dispatch::{self, *},
+    lookup_byte,
+};
 
 /// The kind of source that `carve` reads at the current offset. Each mode has its own
 /// method, which returns the mode to continue in.
@@ -338,8 +341,7 @@ impl Pass<'_, '_> {
         // `parse_jsx_tag_expression`: `<>` or `<name`.
         let after = self.skip_whitespace(offset + 1);
         let first = self.byte(after);
-        let starts_name =
-            first.is_ascii_alphabetic() || matches!(first, b'_' | b'$' | b'\\') || first >= 0x80;
+        let starts_name = matches!(lookup_byte(first), IDT | DOL | BSL | UNI);
         if !(first == b'>' || starts_name) || !self.is_operand_at(offset) {
             return false;
         }
@@ -362,18 +364,16 @@ impl Pass<'_, '_> {
             }
         }
         let after_name = self.skip_whitespace(name + self.word_at(name).len());
-        match self.byte(after_name) {
-            b',' | b'=' => true,
-            b'>' => self.parameters_precede_return_type(after_name + 1),
+        match lookup_byte(self.byte(after_name)) {
+            COM | EQL => true,
+            MOR => self.parameters_precede_return_type(after_name + 1),
             _ if self.word_at(after_name) == b"extends" => {
                 let after_extends = self.skip_whitespace(after_name + 7);
-                match self.byte(after_extends) {
+                match lookup_byte(self.byte(after_extends)) {
                     // `<a extends=`, `<a extends/>` and `<a extends>` are elements.
-                    b'=' | b'/' | b'>' => false,
+                    EQL | SLH | MOR => false,
                     // `<A extends B>` is either; the parser tries an arrow function first.
-                    byte if byte.is_ascii_alphabetic() || matches!(byte, b'_' | b'$') => {
-                        self.closes_type_parameters_before_parenthesis(after_extends)
-                    }
+                    IDT | DOL => self.closes_type_parameters_before_parenthesis(after_extends),
                     _ => true,
                 }
             }
@@ -659,11 +659,12 @@ impl Pass<'_, '_> {
     ///
     /// A `\` or non-ASCII char continues the identifier or whitespace before it, if any.
     fn delegate_containing(&mut self, offset: usize) -> usize {
-        let continues_token = offset > 0
-            && matches!(
-                self.source[offset - 1],
-                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$' | b'\t' | 0x0B | 0x0C | b' ' | 0x80..
-            );
+        let continues_token = offset > 0 && {
+            let previous = self.source[offset - 1];
+            matches!(lookup_byte(previous), IDT | DOL | DIG | ZER | UNI)
+                // Not `WHS`, as it includes line breaks, which are tokens of their own.
+                || matches!(previous, b'\t' | 0x0B | 0x0C | b' ')
+        };
         let mut start = if continues_token {
             self.previous_start_at(offset)
                 .unwrap_or(0)
@@ -724,9 +725,9 @@ impl Pass<'_, '_> {
                 _ => true,
             };
         }
-        match self.source[start] {
-            b'0'..=b'9' | b']' => false,
-            byte if byte.is_ascii_alphabetic() || matches!(byte, b'_' | b'$') => {
+        match lookup_byte(self.source[start]) {
+            DIG | ZER | BTC => false,
+            IDT | DOL => {
                 if start > 0
                     && self.source[start - 1] == b'.'
                     && (start < 2 || self.source[start - 2] != b'.')
@@ -739,17 +740,17 @@ impl Pass<'_, '_> {
                     keyword => is_operand_keyword(keyword),
                 }
             }
-            b')' => self.parenthesis_ends_statement_head(start),
-            b'}' => !self.brace_closes_value(start),
+            PNC => self.parenthesis_ends_statement_head(start),
+            BEC => !self.brace_closes_value(start),
             // Postfix `++` and `--` end an operand, prefix ones start one.
-            byte @ (b'+' | b'-') if start > 0 && self.source[start - 1] == byte => {
+            PLS | MIN if start > 0 && self.source[start - 1] == self.source[start] => {
                 !self.ends_operand_before(start - 1)
             }
             // TypeScript's postfix `!` ends an operand.
-            b'!' if self.options.typescript && self.byte(start + 1) != b'=' => {
+            EXL if self.options.typescript && self.byte(start + 1) != b'=' => {
                 !self.ends_operand_before(start)
             }
-            b'>' => {
+            MOR => {
                 // The last `>` of a JSX element ends an operand.
                 self.jsx_ends.binary_search(&(start as u32)).is_err()
             }
@@ -763,9 +764,9 @@ impl Pass<'_, '_> {
         let Some(start) = previous else {
             return false;
         };
-        match self.source[start] {
-            b')' | b']' | b'}' | b'_' | b'$' | b'\\' | 0x80.. => true,
-            byte if byte.is_ascii_alphabetic() => {
+        match lookup_byte(self.source[start]) {
+            PNC | BTC | BEC | DOL | BSL | UNI => true,
+            IDT => {
                 let end = start + self.word_at(start).len();
                 let keyword = kind(KEYWORD_KINDS[keyword(self.source, start, end) as usize]);
                 keyword == T![of] || !is_operand_keyword(keyword)
@@ -786,10 +787,25 @@ impl Pass<'_, '_> {
         {
             return true;
         }
-        match self.source[start] {
-            b'(' | b'[' | b',' | b'=' | b'?' | b':' | b'+' | b'-' | b'*' | b'%' | b'&' | b'|'
-            | b'^' | b'!' | b'~' | b'<' | b'>' => true,
-            byte if byte.is_ascii_alphabetic() => {
+        match lookup_byte(self.source[start]) {
+            PNO
+            | BTO
+            | COM
+            | EQL
+            | QST
+            | COL
+            | PLS
+            | MIN
+            | MUL
+            | PRC
+            | Dispatch::AMP
+            | PIP
+            | CRT
+            | EXL
+            | TLD
+            | LSS
+            | MOR => true,
+            IDT => {
                 let end = start + self.word_at(start).len();
                 let keyword = kind(KEYWORD_KINDS[keyword(self.source, start, end) as usize]);
                 // A statement follows `else` and `do`.
@@ -804,9 +820,8 @@ impl Pass<'_, '_> {
     fn ends_operand_before(&self, offset: usize) -> bool {
         offset > 0
             && matches!(
-                self.source[offset - 1],
-                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$' | b')' | b']' | b'"' | b'\''
-                    | b'`'
+                lookup_byte(self.source[offset - 1]),
+                IDT | DOL | DIG | ZER | PNC | BTC | QOT | TPL
             )
     }
 
@@ -886,13 +901,26 @@ impl Pass<'_, '_> {
         {
             return true;
         }
-        match self.source[before] {
-            b'(' | b'[' | b',' | b'=' | b'?' | b'+' | b'-' | b'*' | b'%' | b'&' | b'|' | b'^'
-            | b'!' | b'~' | b'<' => true,
+        match lookup_byte(self.source[before]) {
+            PNO
+            | BTO
+            | COM
+            | EQL
+            | QST
+            | PLS
+            | MIN
+            | MUL
+            | PRC
+            | Dispatch::AMP
+            | PIP
+            | CRT
+            | EXL
+            | TLD
+            | LSS => true,
             // An arrow function's body.
-            b'>' if before > 0 && self.source[before - 1] == b'=' => false,
-            b'>' => true,
-            b')' => {
+            MOR if before > 0 && self.source[before - 1] == b'=' => false,
+            MOR => true,
+            PNC => {
                 // A function expression's body is a value, unlike a declaration's.
                 let Some(open_parenthesis) = self.matching_open(before, b'(') else {
                     return false;
@@ -916,7 +944,7 @@ impl Pass<'_, '_> {
                     _ => false,
                 }
             }
-            byte if byte.is_ascii_alphabetic() || matches!(byte, b'_' | b'$') => {
+            IDT | DOL => {
                 let word = self.word_at(before);
                 if is_operand_keyword(kind(
                     KEYWORD_KINDS[keyword(self.source, before, before + word.len()) as usize],

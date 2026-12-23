@@ -119,9 +119,8 @@ pub(super) fn scan_number(source: &[u8], start: usize) -> Option<usize> {
         _ => scan_integer(source, start, false)?,
     };
     // A number followed by the start of an identifier is an error.
-    match byte(end) {
-        byte if byte.is_ascii_alphabetic() || matches!(byte, b'_' | b'$' | b'\\') => None,
-        byte if byte >= 0x80 => None,
+    match lookup_byte(byte(end)) {
+        IDT | DOL | BSL | UNI => None,
         _ => Some(end),
     }
 }

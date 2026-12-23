@@ -510,6 +510,7 @@ fn files_in_directories() {
     let dirs = std::env::var_os("BIOME_BULK_LEX_DIRS").expect("BIOME_BULK_LEX_DIRS to be set");
     for dir in std::env::split_paths(&dirs) {
         let count = check_files_in(&dir);
+        assert!(count > 0, "no files to check in {}", dir.display());
         println!("checked {count} files in {}", dir.display());
     }
 }
