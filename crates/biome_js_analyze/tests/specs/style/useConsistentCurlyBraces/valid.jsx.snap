@@ -30,6 +30,18 @@ let baz = 4;
 
 <Foo>{'  '}</Foo>
 
+<Foo>{' · '}</Foo>
+
+<Foo>{'Hello '}</Foo>
+
+<Foo>{' Hello'}</Foo>
+
+<p>
+	<span>one</span>
+	{" · "}
+	<span>two</span>
+</p>
+
 <Foo>Invalid closing tag {'}'}</Foo>
 
 <Foo>{'Invalid closing tag }'}</Foo>
