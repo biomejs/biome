@@ -7,7 +7,7 @@ use crate::runner::process_file::{
     DiffKind, FileStatus, Message, ProcessFile, ProcessStdinFilePayload, WorkspaceFile,
 };
 use biome_analyze::RuleCategoriesBuilder;
-use biome_diagnostics::{DiagnosticExt, Error, Severity};
+use biome_diagnostics::{DiagnosticExt, Error, Severity, SharedSourceCode};
 use biome_service::workspace::{FeaturesSupported, FileContent, ProcessFileParams};
 use tracing::info;
 
@@ -89,7 +89,7 @@ impl ProcessFile for CheckProcessFile {
             };
             ctx.push_message(Message::Diagnostics {
                 file_path: workspace_file.path.to_string(),
-                content,
+                source_code: SharedSourceCode::new(content),
                 diagnostics: result.diagnostics.into_iter().map(Error::from).collect(),
                 skipped_diagnostics: result.skipped_diagnostics as u32,
                 errors: result.errors,

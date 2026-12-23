@@ -1,7 +1,7 @@
 use crate::to_capitalized;
+use biome_ruledoc::{RuleSummaryFragment, parse_rule_summary};
 use biome_string_case::Case;
 use proc_macro2::{Ident, Literal, Span, TokenStream};
-use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use quote::quote;
 use std::collections::BTreeMap;
 
@@ -15,6 +15,8 @@ pub fn generate_group_struct(
     let mut lines_all_rule_as_filter = Vec::new();
     let mut lines_rule = Vec::new();
     let mut schema_lines_rules = Vec::new();
+    let mut options_names = Vec::new();
+    let options_names_mod = quote::format_ident!("{}_options_names", group);
     let mut rule_enabled_check_line = Vec::new();
     let mut rule_disabled_check_line = Vec::new();
     let mut get_rule_configuration_line = Vec::new();
@@ -23,38 +25,20 @@ pub fn generate_group_struct(
 
     for (index, (rule, metadata)) in rules.iter().enumerate() {
         let summary = {
+            let parsed = parse_rule_summary(metadata.docs);
             let mut docs = String::new();
-            let parser = Parser::new(metadata.docs);
-            for event in parser {
-                match event {
-                    Event::Text(text) => {
-                        docs.push_str(text.as_ref());
-                    }
-                    Event::Code(text) => {
-                        // Escape `[` and `<` to obtain valid Markdown
-                        docs.push_str(text.replace('[', "\\[").replace('<', "\\<").as_ref());
-                    }
-                    Event::SoftBreak => {
-                        docs.push(' ');
-                    }
-
-                    Event::Start(Tag::Paragraph) => {}
-                    Event::End(TagEnd::Paragraph) => {
-                        break;
-                    }
-
-                    Event::Start(tag) => match tag {
-                        Tag::Emphasis | Tag::Strong | Tag::Paragraph => {}
-                        _ => panic!("Unimplemented tag {:?}", { tag }),
-                    },
-
-                    Event::End(tag) => match tag {
-                        TagEnd::Emphasis | TagEnd::Strong | TagEnd::Paragraph => {}
-                        _ => panic!("Unimplemented tag {:?}", { tag }),
-                    },
-
-                    _ => {
-                        panic!("Unimplemented event {:?}", { event })
+            if let Some(summary) = parsed
+                .summary()
+                .unwrap_or_else(|error| panic!("Failed to lower documentation for {rule}: {error}"))
+            {
+                for fragment in summary.fragments() {
+                    match fragment {
+                        RuleSummaryFragment::Text(text) => docs.push_str(text),
+                        RuleSummaryFragment::InlineCode(code) => {
+                            // Escape `[` and `<` to obtain valid Markdown.
+                            docs.push_str(&code.replace('[', "\\[").replace('<', "\\<"));
+                        }
+                        RuleSummaryFragment::SoftBreak => docs.push(' '),
                     }
                 }
             }
@@ -74,7 +58,7 @@ pub fn generate_group_struct(
             }
         };
 
-        let rule_position = Literal::u8_unsuffixed(index as u8);
+        let rule_position = Literal::usize_unsuffixed(index);
         let rule_identifier = quote::format_ident!("{}", Case::Snake.convert(rule));
         let rule_config_type = quote::format_ident!(
             "{}",
@@ -129,11 +113,24 @@ pub fn generate_group_struct(
             biome_rule_options::#rule_base_name::#rule_name
         };
 
-        let rule_option = quote! { Option<#rule_config_type<#rule_option_type>> };
+        // The JSON schema names the options of a rule after the rule,
+        // also when the rule shares its options type with other rules.
+        let options_name = rule_name.to_string();
+        options_names.push(quote! {
+            pub struct #rule_name;
+            impl crate::analyzer::RuleOptionsName for #rule_name {
+                const NAME: &'static str = #options_name;
+                type Options = #rule_option_type;
+            }
+        });
+        let schema_type = format!(
+            "Option<{rule_config_type}<crate::analyzer::NamedRuleOptions<{options_names_mod}::{rule_name}>>>"
+        );
         schema_lines_rules.push(quote! {
             #[doc = #summary]
             #[serde(skip_serializing_if = "Option::is_none")]
-            pub #rule_identifier: #rule_option
+            #[cfg_attr(feature = "schema", schemars(with = #schema_type))]
+            pub #rule_identifier: Option<#rule_config_type<#rule_option_type>>
         });
 
         rule_enabled_check_line.push(quote! {
@@ -223,7 +220,12 @@ pub fn generate_group_struct(
 
     if kind == biome_analyze::RuleCategory::Action {
         quote! {
-            #[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[cfg(feature = "schema")]
+            mod #options_names_mod {
+                #( #options_names )*
+            }
+
+            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
             /// Configures one group of assist actions.
@@ -326,7 +328,12 @@ pub fn generate_group_struct(
         }
     } else {
         quote! {
-            #[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[cfg(feature = "schema")]
+            mod #options_names_mod {
+                #( #options_names )*
+            }
+
+            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
             /// Configures all rules in one lint group.

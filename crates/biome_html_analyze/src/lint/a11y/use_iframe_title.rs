@@ -71,6 +71,16 @@ impl Rule for UseIframeTitle {
             return None;
         }
 
+        let has_spread = match element.find_attribute_or_vue_binding("title") {
+            // An empty `title` written after a spread attribute replaces the
+            // `title` that the spread attribute provides.
+            Some(title) => element.has_trailing_dynamic_spread(&title),
+            None => element.has_dynamic_spread(),
+        };
+        if has_spread {
+            return None;
+        }
+
         Some(element.syntax().text_trimmed_range())
     }
 

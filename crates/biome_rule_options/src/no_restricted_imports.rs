@@ -20,9 +20,9 @@ use biome_js_syntax::{
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxNode, SyntaxNodeCast, SyntaxToken, TokenText};
 use biome_string_case::comparable_token::ComparableToken;
 use rustc_hash::FxHashMap;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoRestrictedImportsOptions {
@@ -45,7 +45,7 @@ impl biome_deserialize::Merge for NoRestrictedImportsOptions {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Paths {
@@ -69,12 +69,12 @@ impl From<Paths> for PathOptions {
 }
 
 impl Deserializable for Paths {
-    fn deserialize(
-        ctx: &mut dyn DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         name: &str,
     ) -> Option<Self> {
-        if value.visitable_type()? == DeserializableType::Str {
+        if value.visitable_type(ctx)? == DeserializableType::Str {
             biome_deserialize::Deserializable::deserialize(ctx, value, name).map(Self::Plain)
         } else {
             biome_deserialize::Deserializable::deserialize(ctx, value, name).map(Self::WithOptions)
@@ -83,14 +83,7 @@ impl Deserializable for Paths {
 }
 
 #[derive(
-    Clone,
-    Debug,
-    Default,
-    Deserialize,
-    biome_deserialize_macros::Deserializable,
-    Eq,
-    PartialEq,
-    Serialize,
+    Clone, Debug, Default, biome_deserialize_macros::Deserializable, Eq, PartialEq, Serialize,
 )]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
@@ -163,7 +156,7 @@ fn default_message(import_source: &str, imported_name: &str, cause: Cause) -> St
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Patterns {
@@ -179,9 +172,9 @@ impl From<Patterns> for PatternOptions {
 }
 
 impl Deserializable for Patterns {
-    fn deserialize(
-        ctx: &mut dyn DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         name: &str,
     ) -> Option<Self> {
         biome_deserialize::Deserializable::deserialize(ctx, value, name).map(Self::WithOptions)
@@ -189,14 +182,7 @@ impl Deserializable for Patterns {
 }
 
 #[derive(
-    Clone,
-    Debug,
-    Default,
-    Deserialize,
-    biome_deserialize_macros::Deserializable,
-    Eq,
-    PartialEq,
-    Serialize,
+    Clone, Debug, Default, biome_deserialize_macros::Deserializable, Eq, PartialEq, Serialize,
 )]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]

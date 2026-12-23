@@ -33,6 +33,7 @@ use biome_rowan::{
 use regex::Regex;
 use rustc_hash::FxHashSet;
 use std::ops::{Deref, DerefMut};
+use std::rc::Rc;
 use std::sync::LazyLock;
 
 declare_lint_rule! {
@@ -492,7 +493,7 @@ impl Rule for NoUnusedImports {
 }
 
 /// Model for tracking any types referenced in JsDoc or TSDoc comments (like {@link TypeName} or @param {TypeName})
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct JsDocTypeModel(FxHashSet<String>);
 
 impl Deref for JsDocTypeModel {
@@ -543,7 +544,7 @@ impl Visitor for JsDocTypeCollectorVisitor {
     }
 
     fn finish(self: Box<Self>, ctx: VisitorFinishContext<JsLanguage>) {
-        ctx.services.insert_service(self.jsdoc_types);
+        ctx.services.insert_service(Rc::new(self.jsdoc_types));
     }
 }
 
@@ -588,7 +589,7 @@ fn load_jsdoc_types_from_jsdoc_comment(model: &mut JsDocTypeModel, comment: &str
 }
 
 pub struct JsDocTypeServices {
-    jsdoc_types: JsDocTypeModel,
+    jsdoc_types: Rc<JsDocTypeModel>,
     semantic_services: SemanticServices,
 }
 impl JsDocTypeServices {
@@ -607,7 +608,7 @@ impl FromServices for JsDocTypeServices {
         rule_metadata: &RuleMetadata,
         services: &ServiceBag,
     ) -> Result<Self, ServicesDiagnostic> {
-        let jsdoc_types: &JsDocTypeModel = services
+        let jsdoc_types: &Rc<JsDocTypeModel> = services
             .get_service()
             .ok_or_else(|| ServicesDiagnostic::new(rule_key.rule_name(), &["JsDocTypeModel"]))?;
 
@@ -696,9 +697,7 @@ fn is_unused(
     // Used in the template, as a value or a type, which the script's semantic
     // model can't see.
     if let Some(token) = binding_name.as_ref()
-        && (embedded.is_used(token.token_text_trimmed())
-            || file_source.as_embedding_kind().is_svelte()
-                && embedded.is_svelte_store_used(token.token_text_trimmed()))
+        && embedded.is_binding_used(token)
     {
         return false;
     }
@@ -723,7 +722,7 @@ fn is_unused(
     let is_defined_in_embed = !file_source.is_embedded_source()
         && binding_name
             .as_ref()
-            .is_some_and(|token| embedded.contains_binding(token.token_text_trimmed()));
+            .is_some_and(|token| embedded.contains_binding_declaration(token));
     if is_defined_in_embed {
         return false;
     }

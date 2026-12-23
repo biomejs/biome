@@ -25,6 +25,11 @@ pub trait QueryMatcher<L: Language> {
         let _ = phase;
         None
     }
+
+    /// Returns whether rule matching stopped after a panic.
+    fn has_panicked(&self) -> bool {
+        false
+    }
 }
 
 /// Parameters provided to [QueryMatcher::match_query] and require to run lint rules
@@ -36,6 +41,31 @@ pub struct MatchQueryParams<'phase, 'query, L: Language> {
     pub signal_queue: &'query mut BinaryHeap<SignalEntry<'phase, L>>,
     pub suppression_action: &'phase dyn SuppressionAction<Language = L>,
     pub options: &'phase AnalyzerOptions,
+}
+
+impl<'phase, L: Language> MatchQueryParams<'phase, '_, L> {
+    /// Queues a signal that `rule` emitted for the current query match. Without
+    /// a `text_range`, the signal covers the range of the query match.
+    // Every rule calls this, so inlining it would copy the queue insertion into
+    // the code of each of them.
+    #[inline(never)]
+    pub(crate) fn push_rule_signal(
+        &mut self,
+        rule: RuleKey,
+        category: RuleCategory,
+        signal: Box<dyn AnalyzerSignal<L> + 'phase>,
+        instances: Box<[Box<str>]>,
+        text_range: Option<TextRange>,
+    ) {
+        let text_range = text_range.unwrap_or_else(|| self.query.text_range());
+        self.signal_queue.push(SignalEntry {
+            signal,
+            rule: rule.into(),
+            instances,
+            text_range,
+            category,
+        });
+    }
 }
 
 /// Wrapper type for a [QueryMatch]
@@ -113,6 +143,12 @@ impl Display for RuleKey {
     }
 }
 
+impl biome_console::fmt::Display for RuleKey {
+    fn fmt(&self, fmt: &mut biome_console::fmt::Formatter) -> std::io::Result<()> {
+        write!(fmt, "{}/{}", self.group, self.rule)
+    }
+}
+
 impl RuleKey {
     pub fn new(group: &'static str, rule: &'static str) -> Self {
         Self { group, rule }
@@ -150,6 +186,7 @@ impl PartialEq<RuleKey> for RuleFilter<'static> {
 pub enum SignalRuleKey {
     Rule(RuleKey),
     Plugin(Box<str>),
+    Internal,
 }
 
 impl From<RuleKey> for SignalRuleKey {
@@ -162,7 +199,7 @@ impl From<RuleKey> for SignalRuleKey {
 pub struct SignalEntry<'phase, L: Language> {
     /// Boxed analyzer signal to be emitted
     pub signal: Box<dyn AnalyzerSignal<L> + 'phase>,
-    /// Unique identifier for the rule that emitted this signal
+    /// Origin of this signal, used when matching suppression comments
     pub rule: SignalRuleKey,
     /// Optional rule instances being suppressed
     pub instances: Box<[Box<str>]>,
@@ -230,6 +267,10 @@ where
 
     fn syntax_query_kinds(&self, phase: Phases) -> Option<SyntaxKindSet<L>> {
         self.inner.syntax_query_kinds(phase)
+    }
+
+    fn has_panicked(&self) -> bool {
+        self.inner.has_panicked()
     }
 }
 

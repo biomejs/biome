@@ -1,0 +1,54 @@
+---
+source: crates/biome_migrate/tests/spec_tests.rs
+expression: renamedNoArrayForEach.json
+---
+# Input
+```json
+{
+  "linter": {
+    "rules": {
+      "complexity": {
+        "noUselessTernary": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "warn",
+        "noArrayForEach": { "level": "error" }
+      }
+    }
+  }
+}
+
+```
+
+# Diagnostics
+```
+renamedNoArrayForEach.json:9:9 migrate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This lint rule has been promoted to complexity/noForEach.
+  
+     7 │       "nursery": {
+     8 │         "noFloatingPromises": "warn",
+   > 9 │         "noArrayForEach": { "level": "error" }
+       │         ^^^^^^^^^^^^^^^^
+    10 │       }
+    11 │     }
+  
+  i Safe fix: Move and rename the lint rule.
+  
+     3  3 │       "rules": {
+     4  4 │         "complexity": {
+     5    │ - ········"noUselessTernary":·"error"
+     6    │ - ······},
+     7    │ - ······"nursery":·{
+     8    │ - ········"noFloatingPromises":·"warn",
+     9    │ - ········"noArrayForEach":·{·"level":·"error"·}
+        5 │ + ········"noUselessTernary":·"error",
+        6 │ + ········"noForEach":·{·"level":·"error"·}
+        7 │ + ······},
+        8 │ + ······"nursery":·{
+        9 │ + ········"noFloatingPromises":·"warn"
+    10 10 │         }
+    11 11 │       }
+  
+
+```

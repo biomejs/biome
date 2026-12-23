@@ -55,6 +55,7 @@ mod client;
 pub(crate) mod document;
 pub mod search;
 mod server;
+pub(crate) mod views;
 
 use biome_analyze::{ActionCategory, RuleCategories};
 use biome_configuration::{Configuration, analyzer::AnalyzerSelector};
@@ -98,6 +99,7 @@ pub use client::{TransportRequest, WorkspaceClient, WorkspaceTransport};
 pub use search::grit::GritSearchQuery;
 pub use search::{NoopQueryProvider, SearchLanguage, SearchQuery};
 pub use server::OpenFileReason;
+pub use views::ClientId;
 
 /// Notification regarding a workspace's service data.
 #[derive(Clone, Copy, Debug)]
@@ -123,7 +125,7 @@ pub struct SupportsFeatureParams {
     pub features: FeatureName,
 
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 
     #[serde(default, skip_serializing_if = "is_false")]
     pub skip_ignore_check: bool,
@@ -131,6 +133,9 @@ pub struct SupportsFeatureParams {
     /// Features that shouldn't be enabled
     #[serde(default, skip_serializing_if = "FeatureName::is_empty")]
     pub not_requested_features: FeatureName,
+
+    /// Controls whether the ignore checks also cover the directories that contain the file.
+    pub ignore_kind: IgnoreKind,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize, Default)]
@@ -835,7 +840,7 @@ pub struct OpenFileParams {
     pub persist_node_cache: bool,
 
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 
     /// Used to enable further document services e.g. semantic model
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -979,7 +984,7 @@ pub struct ChangeFileParams {
     pub version: i32,
 
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 
     /// Used to enable further document services e.g. semantic model
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1038,7 +1043,7 @@ pub struct PullDiagnosticsParams {
     #[serde(default)]
     pub include_code_fix: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 
     /// Max limit of diagnostics types to pull. This limit is meant to cap the number of [Diagnostic] to pull.
     /// However, the workspace still processes ALL diagnostics coming from the analyzer to compute their severity.
@@ -1134,7 +1139,7 @@ pub struct PullActionsParams {
     #[serde(default)]
     pub categories: RuleCategories,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
     /// When `false`, returned actions have `suggestion: None` (no `BatchMutation`
     /// computed). Used by `codeAction/resolve` to defer edit computation.
     #[serde(default = "default_true")]
@@ -1160,7 +1165,7 @@ pub struct PullDiagnosticsAndActionsParams {
     #[serde(default)]
     pub categories: RuleCategories,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -1197,7 +1202,7 @@ pub struct FormatFileParams {
     pub project_key: ProjectKey,
     pub path: BiomePath,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -1208,7 +1213,7 @@ pub struct FormatRangeParams {
     pub path: BiomePath,
     pub range: TextRange,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -1219,7 +1224,7 @@ pub struct FormatOnTypeParams {
     pub path: BiomePath,
     pub offset: TextSize,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, PartialEq)]
@@ -1254,7 +1259,7 @@ pub struct FixFileParams {
     #[serde(default)]
     pub suppression_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -1523,20 +1528,29 @@ pub struct PathIsIgnoredParams {
     /// Whether the path is ignored for specific features e.g. `formatter.includes`.
     /// When this field is empty, Biome checks only `files.includes`.
     pub features: FeatureName,
-    #[serde(default)]
-    /// Controls how to ignore check should be done
+    /// Controls whether the ignore checks also cover the directories that contain the path.
     pub ignore_kind: IgnoreKind,
 }
-#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+
+/// Selects which paths an ignore check matches against the `files.includes` patterns and the
+/// version control ignore files.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum IgnoreKind {
-    /// Checks whether a path itself is explicitly ignored only.
-    #[default]
+    /// Checks only the path itself.
+    ///
+    /// Use this only when every directory that contains the path was already checked and wasn't
+    /// ignored, for example while walking a directory tree from the top. Otherwise, a file inside
+    /// an ignored directory is reported as not ignored.
+    ///
+    /// The folder that contains a nested configuration file is the exception: its parent
+    /// directories are also checked against the `files.includes` of that configuration, because
+    /// they were checked against different settings.
     Path,
 
-    /// Checks whether a path itself or one of its ancestors is ignored,
-    /// up to the root path of the current project.
+    /// Checks the path itself and each directory that contains it, up to the root of the
+    /// project.
     Ancestors,
 }
 
@@ -1566,9 +1580,10 @@ pub struct OpenProjectResult {
 pub struct ScanProjectParams {
     pub project_key: ProjectKey,
 
-    /// Whether the watcher should watch this path.
+    /// Whether the scan should watch every folder it traverses.
     ///
-    /// Does nothing if the watcher is already watching this path.
+    /// Referenced-files scans watch only folders containing indexed
+    /// dependencies.
     pub watch: bool,
 
     /// Forces scanning of the folder, even if it is already being watched.
@@ -1662,8 +1677,10 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
 
     /// Closes the project with the given key.
     ///
-    /// Any settings related to the project are unloaded, and any open files
-    /// that belong to the project are also closed.
+    /// Releases the calling client's use of the project. The project is unloaded only after every
+    /// client releases it. Filesystem-backed documents that belong only to the unloaded project are
+    /// closed. Virtual documents remain open until their clients close them, and later operations
+    /// must use another open project as their processing context.
     ///
     /// Projects should normally **not** be closed, so that follow-up
     /// invocations to Biome can reuse the loaded settings and open files. Only
@@ -1681,11 +1698,22 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
 
     /// Opens a new file in the workspace.
     ///
-    /// If the file path is under a folder that belongs to an opened project
+    /// Content sent by the client belongs to that client: changes on disk and
+    /// requests from other clients don't replace it until the client closes
+    /// the file. When several clients have the file open, the services they
+    /// share, such as the module graph, use the content of the client that
+    /// opened it first.
+    ///
+    /// If a filesystem path is under a folder that belongs to an opened project
     /// other than the current one, the current project is changed accordingly.
+    /// Virtual documents use the project's root settings and do not participate
+    /// in filesystem ignore or override matching.
     fn open_file(&self, params: OpenFileParams) -> Result<OpenFileResult, WorkspaceError>;
 
-    /// Checks if `file_path` exists in the workspace.
+    /// Checks if `file_path` exists in the workspace for this client: the
+    /// client opened it, or Biome read it from the file system, for example
+    /// while scanning the project. A file that only other clients opened
+    /// doesn't exist for this client.
     ///
     /// This method is useful to avoid unexpected errors before using the file method and avoid errors.
     ///
@@ -1712,7 +1740,8 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// considered ignored.
     fn is_path_ignored(&self, params: PathIsIgnoredParams) -> Result<bool, WorkspaceError>;
 
-    /// Returns the content of a given file.
+    /// Returns the content of a file as this client sees it: the content that
+    /// the client sent, if it opened the file, otherwise the content on disk.
     fn get_file_content(&self, params: GetFileContentParams) -> Result<String, WorkspaceError>;
 
     /// Returns the size of a given file, as well as the allowed maximum file
@@ -1722,7 +1751,11 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
         params: CheckFileSizeParams,
     ) -> Result<CheckFileSizeResult, WorkspaceError>;
 
-    /// Changes the content of an open file.
+    /// Changes the content of a file.
+    ///
+    /// When the client opened the file, the change applies to the content of
+    /// the client. Otherwise, the change records the content on disk, for
+    /// example after the client wrote the file.
     fn change_file(&self, params: ChangeFileParams) -> Result<ChangeFileResult, WorkspaceError>;
 
     /// Processes a file by applying linting, formatting, and assist without changing the open workspace document.
@@ -1771,11 +1804,12 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
         params: GoToDefinitionParams,
     ) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
 
-    /// Closes a file that is opened in the workspace.
+    /// Closes a file that this client opened.
     ///
-    /// This only unloads the document from the workspace if the file is NOT
-    /// opened by the scanner as well. If the scanner has opened the file, it
-    /// may still be required for multi-file analysis.
+    /// Other clients that have the file open keep their content. When no
+    /// client has the file open anymore, the file is unloaded from the
+    /// workspace, unless the scanner indexed it: it may still be required for
+    /// multi-file analysis, so its content on disk is used again.
     fn close_file(&self, params: CloseFileParams) -> Result<(), WorkspaceError>;
 
     /// Updates the internal module graph using the provided path.

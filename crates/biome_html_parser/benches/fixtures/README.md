@@ -1,2 +1,2 @@
-- `real/` contains pages from real websites, saved as HTML files with no modifications.
+- `real/` contains pages from real websites, saved as HTML files with no modifications, or files from real projects, vendored because they don't have a URL (private projects, used with permission).
 - `synthetic/` contains HTML files that were created specifically for testing purposes.

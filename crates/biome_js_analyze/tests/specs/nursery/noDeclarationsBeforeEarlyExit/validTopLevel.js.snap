@@ -1,0 +1,15 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: validTopLevel.js
+---
+# Input
+```js
+/* should not generate diagnostics */
+export const exported = 1;
+const awaited = await getResult();
+if (!bar) {
+	throw new Error();
+}
+console.log(exported, awaited);
+
+```

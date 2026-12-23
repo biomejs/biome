@@ -1,11 +1,14 @@
 use std::any::type_name;
 use std::fmt::Display;
+use std::path::{Path, PathBuf};
 use std::slice;
 use std::str::FromStr;
 
 use crate::WorkspaceSettings;
 pub(crate) use crate::server::{LSPServer, ServerFactory};
 use anyhow::{Context, Error, Result, bail};
+use biome_fs::BiomePath;
+use camino::Utf8PathBuf;
 use futures::channel::mpsc::Sender;
 use futures::{Sink, SinkExt, Stream, StreamExt};
 use serde::Serialize;
@@ -24,6 +27,20 @@ use tower_lsp_server::ls_types::{
     TextDocumentContentChangeEvent, TextDocumentIdentifier, TextDocumentItem, Uri,
     VersionedTextDocumentIdentifier, WorkspaceFolder,
 };
+
+/// Adds platform-path construction for LSP tests.
+pub(crate) trait BiomePathTestExt {
+    /// Converts a platform test path to UTF-8 and anchors it at the empty path.
+    fn from_platform_path(path: impl AsRef<Path>) -> Result<Self, PathBuf>
+    where
+        Self: Sized;
+}
+
+impl BiomePathTestExt for BiomePath {
+    fn from_platform_path(path: impl AsRef<Path>) -> Result<Self, PathBuf> {
+        Utf8PathBuf::from_path_buf(path.as_ref().to_path_buf()).map(Self::new)
+    }
+}
 
 /// Statically build an [Uri] instance that points to the file at `$path`
 /// within the workspace.
@@ -397,6 +414,7 @@ pub(crate) const CHANNEL_BUFFER_SIZE: usize = 8;
 pub(crate) enum ServerNotification {
     PublishDiagnostics(PublishDiagnosticsParams),
     RegisterCapability(lsp::RegistrationParams),
+    UnregisterCapability(lsp::UnregistrationParams),
     ShowMessage(ShowMessageParams),
 }
 
@@ -510,7 +528,20 @@ where
                 }
                 Response::from_ok(id.clone(), to_value(())?)
             }
-            "client/unregisterCapability" => Response::from_ok(id.clone(), to_value(())?),
+            "client/unregisterCapability" => {
+                let params: lsp::UnregistrationParams =
+                    from_value(params).context("invalid unregistration params")?;
+                if params
+                    .unregisterations
+                    .iter()
+                    .any(|unregistration| unregistration.id == "biome_did_change_watched_files")
+                {
+                    let _ = notify
+                        .send(ServerNotification::UnregisterCapability(params))
+                        .await;
+                }
+                Response::from_ok(id.clone(), to_value(())?)
+            }
             "workspace/configuration" => {
                 let result =
                     to_value(slice::from_ref(&settings)).context("failed to serialize settings")?;

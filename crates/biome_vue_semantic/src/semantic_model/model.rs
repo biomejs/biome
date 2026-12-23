@@ -5,71 +5,47 @@
 //! the analyzers of different languages. Rows refer to each other with small
 //! integer ids.
 //!
+//! A row that stands for a syntax node also holds its id: a [`JsNodeId`] for
+//! a JavaScript node, an [`HtmlNodeId`] for a node of the host document. The
+//! id names a pointer to the node, which only the analyzer of the tree holding
+//! the node can resolve. See [`AnalyzedVueModel`](super::nodes::AnalyzedVueModel).
+//!
 //! Every row belongs to one syntax tree: the host document, or one embedded
 //! JavaScript snippet. A handle's `range()` is expressed in the coordinates of
 //! the tree the row belongs to, which is what a lint rule analyzing that tree
 //! needs for a diagnostic. `host_range()` is expressed in the coordinates of
 //! the host document and is comparable across trees.
 
-use biome_rowan::{TextRange, TextSize, TokenText};
+use super::nodes::{HtmlNodeId, JsNodeId};
+use biome_html_syntax::HtmlLanguage;
+use biome_js_syntax::JsLanguage;
+use biome_rowan::{SyntaxNodePtr, Text, TextRange, TextSize, TokenText};
+use biome_semantic::{Id, Table};
 use enumflags2::{BitFlags, bitflags};
+use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::Arc;
 
-macro_rules! define_id {
-    ($(#[$meta:meta])* $name:ident) => {
-        $(#[$meta])*
-        #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-        pub struct $name(pub(crate) u32);
+type ModelTable<Kind, Row> = Table<VueSemanticModel, Kind, Row>;
 
-        impl $name {
-            pub(crate) fn new(index: usize) -> Self {
-                Self(index as u32)
-            }
-
-            pub(crate) fn index(self) -> usize {
-                self.0 as usize
-            }
-        }
-    };
-}
-
-define_id!(
-    /// Identifies a top-level block of a single-file component.
-    BlockId
-);
-define_id!(
-    /// Identifies an element of the host document.
-    ElementId
-);
-define_id!(
-    /// Identifies an attribute or directive of an element.
-    AttrId
-);
-define_id!(
-    /// Identifies a chain of `v-if`, `v-else-if` and `v-else` siblings.
-    ChainId
-);
-define_id!(
-    /// Identifies an embedded JavaScript snippet.
-    SnippetId
-);
-define_id!(
-    /// Identifies a scope.
-    ScopeId
-);
-define_id!(
-    /// Identifies a declaration.
-    SymbolId
-);
-define_id!(
-    /// Identifies a use of a name.
-    ReferenceId
-);
-define_id!(
-    /// Identifies a component.
-    ComponentId
-);
+/// Identifies a top-level block of a single-file component.
+pub type BlockId = Id<VueSemanticModel, Block>;
+/// Identifies an element of the host document.
+pub type ElementId = Id<VueSemanticModel, Element>;
+/// Identifies an attribute or directive of an element.
+pub type AttrId = Id<VueSemanticModel, Attr>;
+/// Identifies a chain of `v-if`, `v-else-if` and `v-else` siblings.
+pub type ChainId = Id<VueSemanticModel, Chain>;
+/// Identifies an embedded JavaScript snippet.
+pub type SnippetId = Id<VueSemanticModel, Snippet>;
+/// Identifies a scope.
+pub type ScopeId = Id<VueSemanticModel, Scope>;
+/// Identifies a declaration.
+pub type SymbolId = Id<VueSemanticModel, Symbol>;
+/// Identifies a use of a name.
+pub type ReferenceId = Id<VueSemanticModel, Reference>;
+/// Identifies a component.
+pub type ComponentId = Id<VueSemanticModel, Component>;
 
 /// An answer that the source may not allow the model to give.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -136,6 +112,23 @@ pub enum OpenReason {
 /// Why a component's declarations in a namespace may be incomplete.
 pub type OpenReasons = BitFlags<OpenReason>;
 
+/// An option of the default export of the plain `<script>` block that the
+/// `<script setup>` block of the same file can also declare with a compiler
+/// macro.
+#[bitflags]
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MacroOption {
+    /// The `props` option, which `defineProps()` also declares.
+    Props = 1 << 0,
+    /// The `emits` option, which `defineEmits()` also declares.
+    Emits = 1 << 1,
+}
+
+/// The options of the default export of the plain `<script>` block that the
+/// `<script setup>` block of the same file can also declare with a macro.
+pub type MacroOptions = BitFlags<MacroOption>;
+
 /// The kind of a top-level block.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BlockKind {
@@ -165,7 +158,7 @@ pub(crate) struct ElementData {
     pub(crate) range: TextRange,
     pub(crate) start_tag: TextRange,
     pub(crate) parent: Option<ElementId>,
-    pub(crate) tag: TokenText,
+    pub(crate) tag: Text,
     pub(crate) is_component: bool,
     pub(crate) tag_ref: Option<ReferenceId>,
     pub(crate) attrs: Range<u32>,
@@ -174,6 +167,7 @@ pub(crate) struct ElementData {
     pub(crate) chain: Option<(ChainId, u8)>,
     pub(crate) self_closing: bool,
     pub(crate) class_open: bool,
+    pub(crate) node: HtmlNodeId,
 }
 
 /// The built-in directives, and `Custom` for everything else.
@@ -238,7 +232,7 @@ pub(crate) enum AttrName {
     Directive {
         kind: DirectiveKind,
         /// The directive name in its long form, such as `v-bind`.
-        name: TokenText,
+        name: Text,
         arg: DirectiveArg,
         modifiers: Box<[TokenText]>,
         shorthand: bool,
@@ -263,6 +257,7 @@ pub(crate) struct AttrData {
     pub(crate) name: AttrName,
     pub(crate) value: AttrValueData,
     pub(crate) value_range: Option<TextRange>,
+    pub(crate) node: HtmlNodeId,
 }
 
 /// The role of an element in a conditional chain.
@@ -312,6 +307,9 @@ pub enum SnippetHost {
     DirectiveValue(AttrId),
     /// The iterable of a `v-for`.
     VForIterable(AttrId),
+    /// The default value of a variable of a `v-for`, such as `fallback` in
+    /// `{ item = fallback } in items`.
+    VForDefault(AttrId),
     /// A `v-bind()` inside a `<style>` block.
     StyleVBind(BlockId),
     /// A snippet the model could not place.
@@ -324,7 +322,10 @@ pub enum RootShape {
     Identifier,
     MemberChain,
     Call,
-    /// A string literal, or a template literal without substitutions.
+    /// A string literal, or a template literal without substitutions. The
+    /// text is written as in the source, between the quotes, with its escapes
+    /// kept: `'it\'s'` holds `it\'s`. See [`Snippet::string_value`] for the
+    /// value with the escapes resolved.
     String(Box<str>),
     Bool(bool),
     Null,
@@ -336,16 +337,26 @@ pub enum RootShape {
     },
     /// More than one statement, or a statement that is not an expression.
     Statements,
-    /// `target = $event`, or `param => target = param`. `target` is the
-    /// fingerprint of the assigned expression.
+    /// An assignment, such as `target = value` or `target += $event`.
+    /// `target` is the fingerprint of the assigned expression. `from_event`
+    /// is `true` when the assignment stores the event payload unchanged:
+    /// `target = $event`, or `param => target = param`.
     Assignment {
         target: u64,
         from_event: bool,
     },
-    /// `!operand`.
-    Not,
-    /// `a != b` or `a !== b`.
-    NotEqual,
+    /// `!operand`, where the operand is not itself a `!` expression.
+    /// `operator` is the range of `!` in the host document.
+    Not {
+        operator: TextRange,
+    },
+    /// `!!operand`, which converts the operand to a boolean.
+    DoubleNot,
+    /// `a != b` or `a !== b`. `operator` is the range of `!=` or `!==` in the
+    /// host document.
+    NotEqual {
+        operator: TextRange,
+    },
     Binary,
     Logical,
     Conditional,
@@ -358,6 +369,25 @@ pub enum RootShape {
     Invalid,
 }
 
+/// Whether the outermost expression of a snippet can be assigned to, as the
+/// value of `v-model` must be.
+///
+/// Parentheses and TypeScript wrappers such as `name as string` and `name!`
+/// are looked through.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Assignability {
+    /// A variable or a property: `name`, `user.name`, `list[0]`.
+    Assignable,
+    /// A property read through `?.`: `user?.name`, `user?.address.city`.
+    OptionalChain,
+    /// A property of a value that may be `null` or `undefined`:
+    /// `(user?.address).city`, `(null).name`.
+    MaybeNullObject,
+    /// Anything else, such as a call, an operator or a literal. Also a
+    /// snippet that is empty, failed to parse, or holds statements.
+    NotAssignable,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SnippetData {
     /// The content range in the host document.
@@ -366,8 +396,23 @@ pub(crate) struct SnippetData {
     pub(crate) offset: TextSize,
     pub(crate) host: SnippetHost,
     pub(crate) root: RootShape,
+    pub(crate) assignability: Assignability,
     pub(crate) fingerprint: u64,
     pub(crate) operands: Range<u32>,
+    pub(crate) has_comments: bool,
+    /// Where the bare names of a template expression are looked up. `None`
+    /// for a script block.
+    pub(crate) name_scope: Option<NameScope>,
+}
+
+/// Where the bare names of a template expression are looked up.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct NameScope {
+    /// The innermost scope the expression sees.
+    pub(crate) scope: ScopeId,
+    /// The scope whose slot parameters the expression cannot see: the scope
+    /// of the element whose directive the expression is.
+    pub(crate) hidden_slot_params: Option<ScopeId>,
 }
 
 /// One operand of a logical condition. `a || (b && c)` has three operands in
@@ -459,6 +504,8 @@ pub enum Origin {
     DefineEmits,
     DefineModel,
     DefineSlots,
+    UseSlots,
+    UseAttrs,
     Ref,
     ShallowRef,
     UseTemplateRef,
@@ -501,27 +548,35 @@ pub enum PropForm {
     ArrayString,
     /// `props: { name: String }`
     Constructor,
-    /// `props: { name: { type: String } }`
+    /// `props: { name: { type: String } }` or `defineModel({ type: String })`
     Options,
-    /// `defineProps<{ name: string }>()`
+    /// `defineProps<{ name: string }>()` or `defineModel<string>()`
     TypeMember,
 }
 
 /// Where a prop's default value is written.
+#[bitflags]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DefaultSource {
     /// `{ type: Boolean, default: true }`
-    Inline,
+    Inline = 1 << 0,
     /// `withDefaults(defineProps<Props>(), { name: true })`
-    WithDefaults,
+    WithDefaults = 1 << 1,
     /// `const { name = true } = defineProps<Props>()`
-    Destructure,
+    Destructure = 1 << 2,
 }
+
+/// A set of places where a prop's default value can be written.
+pub type DefaultSources = BitFlags<DefaultSource>;
 
 /// A default value of a prop.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PropDefaultData {
     pub(crate) range: TextRange,
+    /// The node of the value, or of the object member that holds it when the
+    /// value is written as a method or a shorthand property.
+    pub(crate) node: JsNodeId,
     pub(crate) source: DefaultSource,
 }
 
@@ -530,7 +585,15 @@ pub(crate) struct PropDetail {
     pub(crate) types: TypeSet,
     pub(crate) required: Tri,
     pub(crate) defaults: Box<[PropDefaultData]>,
+    /// The places outside the prop's own declaration where the component
+    /// lets a default value be written for it.
+    pub(crate) external_default_sources: DefaultSources,
+    /// Whether `defaults` lists every default value written for the prop.
+    pub(crate) defaults_complete: bool,
     pub(crate) validator: Option<TextRange>,
+    /// The expression written as the prop's runtime type, as in `String` or
+    /// `{ type: String }`.
+    pub(crate) runtime_type: Option<JsNodeRef>,
     pub(crate) form: PropForm,
 }
 
@@ -543,33 +606,69 @@ pub enum EmitForm {
     Object,
     /// `defineEmits<{ (e: 'change', id: number): void }>()`
     CallSignature,
-    /// `defineEmits<{ change: [id: number] }>()`
+    /// `defineEmits<(e: 'change', id: number) => void>()`
+    FunctionType,
+    /// `defineEmits<{ change: [id: number] }>()` or
+    /// `defineEmits<{ change(id: number): void }>()`
     TypeMember,
+}
+
+/// What an expression evaluates to, as far as the model needs to tell whether
+/// it is a function.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ValueSource {
+    /// A value that is never a function: a literal, an object, an array, or
+    /// the result of an operator.
+    NotFunction,
+    /// A function or a class.
+    Function,
+    /// A member of the component instance: `this.name`.
+    Member(TokenText),
+    /// The result of calling a member of the component instance:
+    /// `this.name()`.
+    MemberCall(TokenText),
+    Unknown,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Detail {
     None,
     Prop(PropDetail),
+    Data {
+        /// What the member's value may be. More than one source for a value
+        /// such as `a ? b : c`.
+        value: Box<[ValueSource]>,
+    },
     Emit {
         /// The number of payload arguments, when the declaration says.
         payload_params: Option<u8>,
-        validator: Option<TextRange>,
+        validator: Option<JsNodeRef>,
         form: EmitForm,
     },
     Method {
         params: u8,
         rest: bool,
+        /// What the method's `return` statements return.
+        returns: Box<[ValueSource]>,
     },
     Computed {
-        getter: Option<TextRange>,
+        getter: Option<JsNodeRef>,
         setter: Option<TextRange>,
+        /// What the getter's `return` statements return. `None` when the
+        /// getter is not a function the model can read.
+        returns: Option<Box<[ValueSource]>>,
+    },
+    /// A data property whose value is an object literal.
+    Object {
+        /// Whether the object has members the model cannot name, such as a
+        /// spread or a computed key.
+        open: bool,
     },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SymbolData {
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     /// The range of the name.
     pub(crate) range: TextRange,
     /// The range of the whole declaration.
@@ -583,6 +682,11 @@ pub(crate) struct SymbolData {
     pub(crate) component: Option<ComponentId>,
     pub(crate) detail: Detail,
     pub(crate) type_only: bool,
+    /// The node of the whole declaration, for a declaration written in
+    /// JavaScript.
+    pub(crate) node: Option<JsNodeId>,
+    /// The node of the name, for a declaration made by a JavaScript binding.
+    pub(crate) name_node: Option<JsNodeId>,
 }
 
 /// Where a reference is written.
@@ -602,6 +706,9 @@ pub enum RefSite {
     EventName,
     /// The name passed to `useTemplateRef()`, or the member read from `$refs`.
     TemplateRefKey,
+    /// A name written as a string in a component option: a key of `watch`,
+    /// a method named as a watcher, or an entry of `expose`.
+    OptionName,
 }
 
 /// What a reference is reached through.
@@ -623,11 +730,13 @@ pub enum Access {
     Read,
     /// Assigned to, incremented, or deleted.
     Write,
-    /// A method that changes the value in place is called on it.
+    /// A method that changes the value in place is called on it, or it is
+    /// the target of `Object.assign()`.
     Mutate,
     Call,
     /// The value goes somewhere the model does not follow: it is passed as an
-    /// argument, returned, spread, or indexed with a computed key.
+    /// argument, returned, spread, assigned to another variable, or its keys
+    /// are enumerated with `for...in`.
     Escape,
 }
 
@@ -646,7 +755,7 @@ pub enum Resolution {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ReferenceData {
     pub(crate) range: TextRange,
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     pub(crate) snippet: Option<SnippetId>,
     pub(crate) site: RefSite,
     pub(crate) namespace: Namespace,
@@ -655,8 +764,11 @@ pub(crate) struct ReferenceData {
     pub(crate) path: Box<[TokenText]>,
     pub(crate) path_open: bool,
     pub(crate) access: Access,
+    pub(crate) type_only: bool,
     pub(crate) call_args: Option<u8>,
     pub(crate) resolution: Resolution,
+    /// The node `range` covers, for a reference written in JavaScript.
+    pub(crate) node: Option<JsNodeId>,
 }
 
 /// The syntax a component was defined with.
@@ -676,14 +788,36 @@ pub enum ComponentKind {
 pub(crate) struct ComponentData {
     pub(crate) kind: ComponentKind,
     pub(crate) definition: TextRange,
+    pub(crate) node: JsNodeId,
     pub(crate) snippet: Option<SnippetId>,
     pub(crate) has_template: bool,
     pub(crate) instance: ScopeId,
     pub(crate) name: Option<(TokenText, TextRange)>,
     pub(crate) inherit_attrs: Tri,
+    /// The `render` option.
+    pub(crate) render: Option<JsNodeRef>,
+    /// The `model` option, when its value is an object.
+    pub(crate) model_option: Option<TextRange>,
     pub(crate) decl_open: [OpenReasons; Namespace::COUNT],
     pub(crate) uses_open: [bool; Namespace::COUNT],
-    pub(crate) macro_conflict: bool,
+    pub(crate) macro_options: MacroOptions,
+    /// The function the `data` option is written as.
+    pub(crate) data_function: Option<JsNodeRef>,
+    /// The `setup()` function.
+    pub(crate) setup_function: Option<JsNodeRef>,
+    /// The object literal the definition is written as.
+    pub(crate) options_object: Option<JsNodeRef>,
+    /// The range of the `mixins` option.
+    pub(crate) mixins: Option<TextRange>,
+    /// The object the options are written in: the definition object, or the
+    /// object passed to `defineOptions()`.
+    pub(crate) options_literal: Option<JsNodeRef>,
+    /// Whether the definition is written in place rather than reused from a
+    /// value defined elsewhere.
+    pub(crate) is_defined_in_place: bool,
+    /// Whether the component is the default export of the plain `<script>`
+    /// block of a single-file component.
+    pub(crate) is_default_export: bool,
     /// For a `<script setup>` component, the component defined by the default
     /// export of the plain `<script>` block of the same file.
     pub(crate) merged: Option<ComponentId>,
@@ -695,24 +829,69 @@ pub(crate) struct ComponentData {
 
 #[derive(Debug, Default, Eq, PartialEq)]
 pub(crate) struct SemanticModelData {
-    pub(crate) blocks: Vec<BlockData>,
-    pub(crate) elements: Vec<ElementData>,
-    pub(crate) attrs: Vec<AttrData>,
-    pub(crate) chains: Vec<ChainData>,
+    pub(crate) blocks: ModelTable<Block, BlockData>,
+    pub(crate) elements: ModelTable<Element, ElementData>,
+    pub(crate) attrs: ModelTable<Attr, AttrData>,
+    pub(crate) chains: ModelTable<Chain, ChainData>,
     pub(crate) class_entries: Vec<ClassEntryData>,
-    pub(crate) snippets: Vec<SnippetData>,
+    pub(crate) snippets: ModelTable<Snippet, SnippetData>,
     pub(crate) operands: Vec<Operand>,
-    pub(crate) scopes: Vec<ScopeData>,
-    pub(crate) symbols: Vec<SymbolData>,
-    pub(crate) references: Vec<ReferenceData>,
+    pub(crate) scopes: ModelTable<Scope, ScopeData>,
+    pub(crate) symbols: ModelTable<Symbol, SymbolData>,
+    pub(crate) references: ModelTable<Reference, ReferenceData>,
     /// For each symbol, the references that resolve to it.
-    pub(crate) uses: Vec<Vec<ReferenceId>>,
-    pub(crate) components: Vec<ComponentData>,
+    pub(crate) uses: ModelTable<Symbol, Vec<ReferenceId>>,
+    /// The references written outside every snippet, then those of each
+    /// snippet: index `0` holds the former, index `i + 1` those of snippet `i`.
+    pub(crate) references_by_snippet: Vec<Vec<ReferenceId>>,
+    pub(crate) components: ModelTable<Component, ComponentData>,
+    /// Whether template refs may be used in ways the model cannot follow
+    /// while no component renders the template: by `$refs[key]` in the
+    /// template, or by a `<script src>` block.
+    pub(crate) template_ref_uses_open: bool,
+    pub(crate) js_nodes: Vec<JsNodeData>,
+    /// The nodes of the host document that rows of the model point to.
+    pub(crate) html_nodes: Vec<HtmlNodeData>,
+}
+
+/// A node of the host document that a row of the model points to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct HtmlNodeData {
+    /// The node, in the coordinates of the host document.
+    pub(crate) ptr: SyntaxNodePtr<HtmlLanguage>,
+    /// The row the node stands for.
+    pub(crate) row: HtmlRow,
+}
+
+/// The row of the model that a node of the host document stands for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum HtmlRow {
+    Element(ElementId),
+    Attr(AttrId),
+}
+
+/// A JavaScript syntax node a row of the model stands for, by its range in the
+/// host document and its id.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct JsNodeRef {
+    pub(crate) range: TextRange,
+    pub(crate) node: JsNodeId,
+}
+
+/// A JavaScript syntax node that rows of the model point to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct JsNodeData {
+    /// The snippet whose tree holds the node. `None` for a JavaScript file.
+    pub(crate) snippet: Option<SnippetId>,
+    /// The node, in the coordinates of its tree.
+    pub(crate) ptr: SyntaxNodePtr<JsLanguage>,
+    /// The first reference written at the node, if any.
+    pub(crate) reference: Option<ReferenceId>,
 }
 
 impl SemanticModelData {
     fn snippet_offset(&self, snippet: Option<SnippetId>) -> TextSize {
-        snippet.map_or(TextSize::from(0), |id| self.snippets[id.index()].offset)
+        snippet.map_or(TextSize::from(0), |id| self.snippets[id].offset)
     }
 
     /// Converts a host range to the coordinates of the tree it belongs to.
@@ -754,7 +933,7 @@ macro_rules! define_handle {
             }
 
             fn row(&self) -> &$row {
-                &self.data.$table[self.id.index()]
+                &self.data.$table[self.id]
             }
         }
 
@@ -768,7 +947,9 @@ macro_rules! define_handle {
 
         impl std::fmt::Debug for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.debug_tuple(stringify!($name)).field(&self.id.0).finish()
+                f.debug_tuple(stringify!($name))
+                    .field(&self.id.index())
+                    .finish()
             }
         }
     };
@@ -847,9 +1028,9 @@ impl VueSemanticModel {
 
     /// Returns every component the file defines, in source order.
     pub fn components(&self) -> impl Iterator<Item = Component> + '_ {
-        (0..self.data.components.len()).map(|index| Component {
+        self.data.components.ids().map(|id| Component {
             data: self.data.clone(),
-            id: ComponentId::new(index),
+            id,
         })
     }
 
@@ -862,37 +1043,51 @@ impl VueSemanticModel {
     /// Returns the top-level blocks of a single-file component, in source
     /// order.
     pub fn blocks(&self) -> impl Iterator<Item = Block> + '_ {
-        (0..self.data.blocks.len()).map(|index| Block {
+        self.data.blocks.ids().map(|id| Block {
             data: self.data.clone(),
-            id: BlockId::new(index),
+            id,
         })
     }
 
     /// Returns every element of the host document, parents before children.
     pub fn elements(&self) -> impl Iterator<Item = Element> + '_ {
-        (0..self.data.elements.len()).map(|index| self.element(ElementId::new(index)))
+        self.data.elements.ids().map(|id| self.element(id))
     }
 
     /// Returns every embedded JavaScript snippet, in source order.
     pub fn snippets(&self) -> impl Iterator<Item = Snippet> + '_ {
-        (0..self.data.snippets.len()).map(|index| self.snippet(SnippetId::new(index)))
+        self.data.snippets.ids().map(|id| self.snippet(id))
     }
 
     /// Returns every declaration in the model.
     pub fn symbols(&self) -> impl Iterator<Item = Symbol> + '_ {
-        (0..self.data.symbols.len()).map(|index| self.symbol(SymbolId::new(index)))
+        self.data.symbols.ids().map(|id| self.symbol(id))
     }
 
     /// Returns every reference in the model.
     pub fn references(&self) -> impl Iterator<Item = Reference> + '_ {
-        (0..self.data.references.len()).map(|index| self.reference(ReferenceId::new(index)))
+        self.data.references.ids().map(|id| self.reference(id))
+    }
+
+    /// Returns the references written in `snippet`, or, for `None`, those of a
+    /// model built from a single JavaScript tree.
+    pub fn references_in(
+        &self,
+        snippet: Option<SnippetId>,
+    ) -> impl Iterator<Item = Reference> + '_ {
+        self.data
+            .references_by_snippet
+            .get(snippet.map_or(0, |id| id.index() + 1))
+            .into_iter()
+            .flatten()
+            .map(|id| self.reference(*id))
     }
 
     /// Returns every conditional chain in the template.
     pub fn chains(&self) -> impl Iterator<Item = Chain> + '_ {
-        (0..self.data.chains.len()).map(|index| Chain {
+        self.data.chains.ids().map(|id| Chain {
             data: self.data.clone(),
-            id: ChainId::new(index),
+            id,
         })
     }
 
@@ -953,27 +1148,7 @@ impl VueSemanticModel {
             .snippets
             .iter()
             .position(|snippet| snippet.offset == offset)
-            .map(|index| self.snippet(SnippetId::new(index)))
-    }
-
-    /// Returns the innermost element whose range in the host document
-    /// contains `host_range`.
-    pub fn element_at(&self, host_range: TextRange) -> Option<Element> {
-        // Elements are stored parents first, so the last match is the innermost.
-        self.data
-            .elements
-            .iter()
-            .rposition(|element| element.range.contains_range(host_range))
-            .map(|index| self.element(ElementId::new(index)))
-    }
-
-    /// Returns the reference written at `host_range`.
-    pub fn reference_at(&self, host_range: TextRange) -> Option<Reference> {
-        self.data
-            .references
-            .iter()
-            .position(|reference| reference.range == host_range)
-            .map(|index| self.reference(ReferenceId::new(index)))
+            .map(|index| self.snippet(self.data.snippets.id(index)))
     }
 
     /// Returns the elements at the root of the template block.
@@ -1056,6 +1231,11 @@ impl Element {
         self.row().start_tag
     }
 
+    /// The node of the element, the one [`Self::range`] covers.
+    pub fn html_node(&self) -> HtmlNodeId {
+        self.row().node
+    }
+
     pub fn parent(&self) -> Option<Self> {
         self.row().parent.map(|id| Self {
             data: self.data.clone(),
@@ -1088,7 +1268,7 @@ impl Element {
     pub fn attrs(&self) -> impl Iterator<Item = Attr> + '_ {
         self.row().attrs.clone().map(|index| Attr {
             data: self.data.clone(),
-            id: AttrId(index),
+            id: self.data.attrs.id(index as usize),
         })
     }
 
@@ -1228,6 +1408,12 @@ impl Attr {
     /// The range of the value, without its quotes, in the host document.
     pub fn value_range(&self) -> Option<TextRange> {
         self.row().value_range
+    }
+
+    /// The node of the attribute or directive, the one [`Self::range`]
+    /// covers.
+    pub fn html_node(&self) -> HtmlNodeId {
+        self.row().node
     }
 
     pub fn element(&self) -> Element {
@@ -1374,6 +1560,11 @@ impl Snippet {
         self.row().range
     }
 
+    /// The range of the snippet's content, in the coordinates of its tree.
+    pub fn range(&self) -> TextRange {
+        self.data.local(self.row().range, Some(self.id))
+    }
+
     /// The position in the host document of the start of the snippet's tree.
     pub fn offset(&self) -> TextSize {
         self.row().offset
@@ -1383,10 +1574,12 @@ impl Snippet {
         self.row().host
     }
 
-    /// The directive whose value or iterable this snippet is.
+    /// The directive whose value, iterable or default value this snippet is.
     pub fn attr(&self) -> Option<Attr> {
         match self.row().host {
-            SnippetHost::DirectiveValue(id) | SnippetHost::VForIterable(id) => Some(Attr {
+            SnippetHost::DirectiveValue(id)
+            | SnippetHost::VForIterable(id)
+            | SnippetHost::VForDefault(id) => Some(Attr {
                 data: self.data.clone(),
                 id,
             }),
@@ -1401,9 +1594,9 @@ impl Snippet {
                 data: self.data.clone(),
                 id,
             }),
-            SnippetHost::DirectiveValue(_) | SnippetHost::VForIterable(_) => {
-                self.attr().map(|attr| attr.element())
-            }
+            SnippetHost::DirectiveValue(_)
+            | SnippetHost::VForIterable(_)
+            | SnippetHost::VForDefault(_) => self.attr().map(|attr| attr.element()),
             _ => None,
         }
     }
@@ -1412,12 +1605,52 @@ impl Snippet {
         &self.row().root
     }
 
+    pub fn assignability(&self) -> Assignability {
+        self.row().assignability
+    }
+
     /// A hash of the snippet's tokens, ignoring whitespace and comments.
     ///
     /// Two snippets with equal fingerprints hold the same expression, up to
     /// hash collisions.
     pub fn fingerprint(&self) -> u64 {
         self.row().fingerprint
+    }
+
+    /// Whether the snippet contains a comment.
+    pub fn has_comments(&self) -> bool {
+        self.row().has_comments
+    }
+
+    /// Returns the value of the string at the root of the snippet, with its
+    /// escapes resolved: `it's` for `'it\'s'`.
+    ///
+    /// Returns `None` when the root isn't a string, and when the string has an
+    /// escape that stands for another character, such as `\n`, `\x41` or
+    /// `\0`, or a backslash that continues the string on the next line. The
+    /// escapes that remain stand for the escaped character itself, such as
+    /// `\'` and `\\`.
+    pub fn string_value(&self) -> Option<Cow<'_, str>> {
+        let RootShape::String(text) = self.root() else {
+            return None;
+        };
+        let Some(first_escape) = text.find('\\') else {
+            return Some(Cow::Borrowed(text));
+        };
+        let mut value = String::with_capacity(text.len());
+        value.push_str(&text[..first_escape]);
+        let mut chars = text[first_escape..].chars();
+        while let Some(char) = chars.next() {
+            if char != '\\' {
+                value.push(char);
+                continue;
+            }
+            match chars.next() {
+                Some(escaped) if !is_special_escape(escaped) => value.push(escaped),
+                _ => return None,
+            }
+        }
+        Some(Cow::Owned(value))
     }
 
     /// The operands of the snippet's root, when it is a `||` or `&&`
@@ -1429,18 +1662,51 @@ impl Snippet {
 
     /// The references written inside this snippet.
     pub fn references(&self) -> impl Iterator<Item = Reference> + '_ {
-        let id = self.id;
         self.data
-            .references
-            .iter()
-            .enumerate()
-            .filter(move |(_, reference)| reference.snippet == Some(id))
-            .map(|(index, _)| Reference {
+            .references_by_snippet
+            .get(self.id.index() + 1)
+            .into_iter()
+            .flatten()
+            .map(|id| Reference {
                 data: self.data.clone(),
-                id: ReferenceId::new(index),
+                id: *id,
             })
     }
+
+    /// Finds the declaration that the bare name `name` refers to when it is
+    /// written in this snippet, such as a `v-for` variable, a slot parameter
+    /// or a prop.
+    ///
+    /// Returns `None` when nothing the model reads declares `name`, and for
+    /// a script block, which resolves its own names.
+    pub fn lookup(&self, name: &str) -> Option<Symbol> {
+        let name_scope = self.row().name_scope?;
+        let id = super::references::lookup(
+            &self.data,
+            name_scope.scope,
+            name,
+            name_scope.hidden_slot_params,
+        )?;
+        Some(Symbol {
+            data: self.data.clone(),
+            id,
+        })
+    }
 }
+
+/// Whether a backslash followed by `char` in a JavaScript string stands for
+/// something other than `char` itself: a control character, a character
+/// code, or nothing at all when the backslash continues the string on the
+/// next line.
+fn is_special_escape(char: char) -> bool {
+    char.is_ascii_digit() || SPECIAL_ESCAPES.binary_search(&char).is_ok()
+}
+
+/// The characters, other than digits, that make an escape special. Sorted, so
+/// [`is_special_escape`] can search it.
+const SPECIAL_ESCAPES: &[char] = &[
+    '\n', '\r', 'b', 'f', 'n', 'r', 't', 'u', 'v', 'x', '\u{2028}', '\u{2029}',
+];
 
 impl Scope {
     pub fn kind(&self) -> ScopeKind {
@@ -1547,6 +1813,50 @@ impl Symbol {
         self.row().type_only
     }
 
+    /// The symbols nested in this one: `name` for `user` in
+    /// `data() { return { user: { name: '' } } }`.
+    pub fn members(&self) -> impl Iterator<Item = Self> + '_ {
+        let siblings: &[SymbolId] = match self.row().component {
+            Some(component) => &self.data.components[component.index()].symbols,
+            None => &[],
+        };
+        siblings
+            .iter()
+            .filter(|id| self.data.symbols[id.index()].parent == Some(self.id))
+            .map(|id| Self {
+                data: self.data.clone(),
+                id: *id,
+            })
+    }
+
+    /// Whether [`Self::members`] lists every member of the symbol's value.
+    ///
+    /// That is only the case for a data property whose value is an object
+    /// literal with no spread and no computed key.
+    pub fn has_known_members(&self) -> bool {
+        matches!(self.row().detail, Detail::Object { open: false })
+    }
+
+    /// The node of the whole declaration, the one [`Self::declaration_range`]
+    /// covers, for a declaration written in JavaScript.
+    ///
+    /// The node is in the tree [`Self::snippet`] names.
+    pub fn js_node(&self) -> Option<JsNodeId> {
+        self.row().node
+    }
+
+    /// The node of the name, the one [`Self::range`] covers, for a
+    /// declaration made by a JavaScript binding: a top-level binding of a
+    /// script block, or a parameter of `v-slot`.
+    ///
+    /// Returns `None` for every other declaration. The name of a prop, for
+    /// example, is part of the syntax of [`Self::js_node`].
+    ///
+    /// The node is in the tree [`Self::snippet`] names.
+    pub fn name_node(&self) -> Option<JsNodeId> {
+        self.row().name_node
+    }
+
     /// The references that resolve to this symbol.
     pub fn uses(&self) -> impl Iterator<Item = Reference> + '_ {
         self.data.uses[self.id.index()].iter().map(|id| Reference {
@@ -1558,12 +1868,19 @@ impl Symbol {
     /// Whether [`Self::uses`] lists every use.
     ///
     /// It does not when the component uses names of this namespace in a way
-    /// the model cannot follow, such as `$refs[key]` or `emit(eventName)`, or
-    /// when the model could not read the template of the component.
+    /// the model cannot follow, such as `$refs[key]` or `emit(eventName)`,
+    /// or when the model could not read the template of the component. For a
+    /// template ref, it also does not when a `<script src>` block keeps a
+    /// script in another file.
     pub fn has_complete_uses(&self) -> bool {
-        self.row().component.is_none_or(|component| {
-            !self.data.components[component.index()].uses_open[self.row().namespace.index()]
-        })
+        match self.row().component {
+            Some(component) => {
+                !self.data.components[component.index()].uses_open[self.row().namespace.index()]
+            }
+            None => {
+                self.row().namespace != Namespace::TemplateRef || !self.data.template_ref_uses_open
+            }
+        }
     }
 
     pub(crate) fn detail(&self) -> &Detail {
@@ -1587,6 +1904,17 @@ impl Reference {
         self.row().range
     }
 
+    /// The node of the reference, the one [`Self::range`] covers, for a
+    /// reference written in JavaScript.
+    ///
+    /// Returns `None` for a reference written in the markup of the template,
+    /// whose [`Self::site`] names its element or attribute instead.
+    ///
+    /// The node is in the tree [`Self::snippet`] names.
+    pub fn js_node(&self) -> Option<JsNodeId> {
+        self.row().node
+    }
+
     pub fn snippet(&self) -> Option<Snippet> {
         self.row().snippet.map(|id| Snippet {
             data: self.data.clone(),
@@ -1606,6 +1934,18 @@ impl Reference {
         self.row().base
     }
 
+    /// The binding the reference is reached through: `props` in
+    /// `props.title`.
+    pub fn base_symbol(&self) -> Option<Symbol> {
+        match self.row().base {
+            RefBase::Via(id) => Some(Symbol {
+                data: self.data.clone(),
+                id,
+            }),
+            _ => None,
+        }
+    }
+
     /// The static members read after the name: `[b, c]` for `a.b.c`.
     pub fn path(&self) -> impl Iterator<Item = &str> + '_ {
         self.row().path.iter().map(TokenText::text)
@@ -1619,6 +1959,11 @@ impl Reference {
 
     pub fn access(&self) -> Access {
         self.row().access
+    }
+
+    /// Whether the reference is only used in a type context.
+    pub fn is_type_only(&self) -> bool {
+        self.row().type_only
     }
 
     /// The number of arguments, when the reference is called. For an event
@@ -1681,6 +2026,7 @@ define_declaration!(
 pub struct PropDefault {
     range: TextRange,
     host_range: TextRange,
+    node: JsNodeId,
     source: DefaultSource,
 }
 
@@ -1699,6 +2045,15 @@ impl PropDefault {
     pub fn source(&self) -> DefaultSource {
         self.source
     }
+
+    /// The node of the default value, the one [`Self::range`] covers: the
+    /// expression, or the object member that holds it when the value is
+    /// written as a method or a shorthand property.
+    ///
+    /// The node is in the tree that declares the prop.
+    pub fn js_node(&self) -> JsNodeId {
+        self.node
+    }
 }
 
 impl Prop {
@@ -1714,9 +2069,7 @@ impl Prop {
     /// The set is empty when the declaration names no type, as in
     /// `props: ['name']`.
     pub fn types(&self) -> TypeSet {
-        self.prop_detail()
-            .map(|detail| detail.types)
-            .unwrap_or_default()
+        self.prop_detail().map_or_default(|detail| detail.types)
     }
 
     pub fn required(&self) -> Tri {
@@ -1729,14 +2082,35 @@ impl Prop {
     pub fn defaults(&self) -> impl Iterator<Item = PropDefault> + '_ {
         let snippet = self.0.row().snippet;
         self.prop_detail()
-            .map(|detail| &*detail.defaults)
-            .unwrap_or_default()
+            .map_or_default(|detail| &*detail.defaults)
             .iter()
             .map(move |default| PropDefault {
                 range: self.0.data.local(default.range, snippet),
                 host_range: default.range,
+                node: default.node,
                 source: default.source,
             })
+    }
+
+    /// The places outside the prop's own declaration where the component
+    /// lets a default value be written for it:
+    /// [`DefaultSource::WithDefaults`] when the `defineProps()` call is passed
+    /// to `withDefaults()`, and [`DefaultSource::Destructure`] when the props
+    /// object is destructured.
+    pub fn external_default_sources(&self) -> DefaultSources {
+        self.prop_detail()
+            .map_or_default(|detail| detail.external_default_sources)
+    }
+
+    /// Whether [`Self::defaults`] lists every default value of the prop.
+    ///
+    /// It does not when the prop's options object, or the object passed to
+    /// `withDefaults()`, holds members the model cannot read, such as a
+    /// spread, or when `withDefaults()` receives a variable or a function
+    /// call.
+    pub fn has_complete_defaults(&self) -> bool {
+        self.prop_detail()
+            .is_none_or(|detail| detail.defaults_complete)
     }
 
     /// The range of the prop's validator function, in the coordinates of the
@@ -1744,6 +2118,25 @@ impl Prop {
     pub fn validator_range(&self) -> Option<TextRange> {
         let range = self.prop_detail()?.validator?;
         Some(self.0.data.local(range, self.0.row().snippet))
+    }
+
+    /// The range of the expression that gives the prop's runtime type, in
+    /// the coordinates of the tree that declares the prop: `Object as
+    /// PropType<User>` in `user: Object as PropType<User>` or in
+    /// `user: { type: Object as PropType<User> }`.
+    ///
+    /// `None` when the declaration has no runtime type, as in
+    /// `props: ['user']`, `{ default: null }`, or a prop declared with a
+    /// TypeScript type.
+    pub fn runtime_type_range(&self) -> Option<TextRange> {
+        let runtime_type = self.prop_detail()?.runtime_type?;
+        Some(self.0.data.local(runtime_type.range, self.0.row().snippet))
+    }
+
+    /// The node of the expression that gives the prop's runtime type, the
+    /// one [`Self::runtime_type_range`] covers.
+    pub fn runtime_type_node(&self) -> Option<JsNodeId> {
+        Some(self.prop_detail()?.runtime_type?.node)
     }
 
     pub fn form(&self) -> Option<PropForm> {
@@ -1763,11 +2156,19 @@ impl Emit {
     /// The range of the validator function, in the coordinates of the tree
     /// that declares the emit.
     pub fn validator_range(&self) -> Option<TextRange> {
+        let validator = self.validator()?;
+        Some(self.0.data.local(validator.range, self.0.row().snippet))
+    }
+
+    /// The node of the validator function, the one [`Self::validator_range`]
+    /// covers.
+    pub fn validator_node(&self) -> Option<JsNodeId> {
+        Some(self.validator()?.node)
+    }
+
+    fn validator(&self) -> Option<JsNodeRef> {
         match self.0.detail() {
-            Detail::Emit {
-                validator: Some(range),
-                ..
-            } => Some(self.0.data.local(*range, self.0.row().snippet)),
+            Detail::Emit { validator, .. } => *validator,
             _ => None,
         }
     }
@@ -1795,14 +2196,28 @@ impl Method {
 }
 
 impl Computed {
+    /// Returns `symbol` as a computed property, or `None` when it is not one.
+    pub fn from_symbol(symbol: Symbol) -> Option<Self> {
+        (symbol.kind() == SymbolKind::Computed || symbol.origin() == Origin::Computed)
+            .then_some(Self(symbol))
+    }
+
     /// The range of the getter function, in the coordinates of the tree that
     /// declares the computed property.
     pub fn getter_range(&self) -> Option<TextRange> {
+        let getter = self.getter()?;
+        Some(self.0.data.local(getter.range, self.0.row().snippet))
+    }
+
+    /// The node of the getter function, the one [`Self::getter_range`]
+    /// covers.
+    pub fn getter_node(&self) -> Option<JsNodeId> {
+        Some(self.getter()?.node)
+    }
+
+    fn getter(&self) -> Option<JsNodeRef> {
         match self.0.detail() {
-            Detail::Computed {
-                getter: Some(range),
-                ..
-            } => Some(self.0.data.local(*range, self.0.row().snippet)),
+            Detail::Computed { getter, .. } => *getter,
             _ => None,
         }
     }
@@ -1815,6 +2230,146 @@ impl Computed {
                 ..
             }
         )
+    }
+
+    /// Whether the value of the computed property is a function.
+    ///
+    /// The model reads what the getter returns: literals and other values
+    /// that are never functions, functions, and members of the component
+    /// instance read as `this.name` or called as `this.name()`, which it
+    /// follows to their declarations. It answers [`Tri::Unknown`] as soon as
+    /// one returned value is something else, such as a variable or a call of
+    /// an imported function.
+    pub fn value_is_function(&self) -> Tri {
+        let mut budget = MAX_VALUE_LOOKUPS;
+        self.0.data.value_is_function(self.0.id, false, &mut budget)
+    }
+}
+
+/// How many declarations [`Computed::value_is_function`] follows before it
+/// gives up. Getters can refer to each other in cycles.
+const MAX_VALUE_LOOKUPS: u8 = 32;
+
+impl SemanticModelData {
+    /// Whether the value of `symbol` is a function, or with `called`, whether
+    /// calling `symbol` returns one.
+    fn value_is_function(&self, symbol: SymbolId, called: bool, budget: &mut u8) -> Tri {
+        if *budget == 0 {
+            return Tri::Unknown;
+        }
+        *budget -= 1;
+        let row = &self.symbols[symbol.index()];
+        match (&row.detail, called) {
+            (Detail::Method { returns, .. }, true) => {
+                self.sources_are_functions(returns, row.component, budget)
+            }
+            (Detail::Method { .. }, false) => Tri::Yes,
+            (_, false) if row.kind == SymbolKind::Method => Tri::Yes,
+            (Detail::Computed { returns, .. }, false) => {
+                returns.as_ref().map_or(Tri::Unknown, |returns| {
+                    self.sources_are_functions(returns, row.component, budget)
+                })
+            }
+            // Data can be replaced after it is initialized, as in
+            // `this.name = fn`, so its initializer only tells when nothing
+            // else is assigned to it.
+            (Detail::Data { value }, false) if !self.may_be_reassigned(symbol) => {
+                self.sources_are_functions(value, row.component, budget)
+            }
+            // Data initialized with an object literal.
+            (Detail::Object { .. }, false) if !self.may_be_reassigned(symbol) => Tri::No,
+            (Detail::Prop(prop), false) => {
+                if prop.types.is_empty() || prop.types.contains(PropType::Unknown) {
+                    Tri::Unknown
+                } else if prop.types == PropType::Function {
+                    Tri::Yes
+                } else if prop.types.contains(PropType::Function) {
+                    Tri::Unknown
+                } else {
+                    Tri::No
+                }
+            }
+            _ => Tri::Unknown,
+        }
+    }
+
+    /// Whether a value may be assigned to `symbol` itself, as in
+    /// `this.name = value`. Assigning to a member of it, as in
+    /// `this.name.key = value`, does not count.
+    ///
+    /// The answer is `true` when the model cannot see every use of `symbol`.
+    fn may_be_reassigned(&self, symbol: SymbolId) -> bool {
+        let row = &self.symbols[symbol.index()];
+        let uses_open = row.component.is_some_and(|component| {
+            self.components[component.index()].uses_open[row.namespace.index()]
+        });
+        uses_open
+            || self.uses[symbol.index()].iter().any(|reference| {
+                let reference = &self.references[reference.index()];
+                reference.access == Access::Write && reference.path.is_empty()
+            })
+    }
+
+    /// Combines what each of `sources` is: [`Tri::Yes`] or [`Tri::No`] when
+    /// all of them agree, [`Tri::No`] when there are none.
+    fn sources_are_functions(
+        &self,
+        sources: &[ValueSource],
+        component: Option<ComponentId>,
+        budget: &mut u8,
+    ) -> Tri {
+        let mut result = None;
+        for source in sources {
+            let is_function = match source {
+                ValueSource::NotFunction => Tri::No,
+                ValueSource::Function => Tri::Yes,
+                ValueSource::Member(name) | ValueSource::MemberCall(name) => {
+                    match self.instance_member(component, name.text()) {
+                        Some(member) => self.value_is_function(
+                            member,
+                            matches!(source, ValueSource::MemberCall(_)),
+                            budget,
+                        ),
+                        None => Tri::Unknown,
+                    }
+                }
+                ValueSource::Unknown => Tri::Unknown,
+            };
+            if is_function == Tri::Unknown || result.is_some_and(|result| result != is_function) {
+                return Tri::Unknown;
+            }
+            result = Some(is_function);
+        }
+        result.unwrap_or(Tri::No)
+    }
+
+    /// Finds what the instance of `component` exposes as `name`, including
+    /// what the plain `<script>` block merged into it declares.
+    ///
+    /// Returns `None` when the declarations may be incomplete, because the
+    /// name could then belong to a declaration the model cannot see.
+    fn instance_member(&self, component: Option<ComponentId>, name: &str) -> Option<SymbolId> {
+        let component = &self.components[component?.index()];
+        let components = std::iter::once(component).chain(
+            component
+                .merged
+                .map(|merged| &self.components[merged.index()]),
+        );
+        let mut found = None;
+        for component in components {
+            if !component.decl_open[Namespace::Binding.index()].is_empty() {
+                return None;
+            }
+            found = found.or_else(|| {
+                component.symbols.iter().copied().find(|id| {
+                    let symbol = &self.symbols[id.index()];
+                    symbol.namespace == Namespace::Binding
+                        && symbol.parent.is_none()
+                        && symbol.name.text() == name
+                })
+            });
+        }
+        found
     }
 }
 
@@ -1832,6 +2387,13 @@ impl Component {
     /// The range of the definition in the host document.
     pub fn host_range(&self) -> TextRange {
         self.row().definition
+    }
+
+    /// The node of the definition, the one [`Self::range`] covers.
+    ///
+    /// The node is in the tree [`Self::snippet`] names.
+    pub fn js_node(&self) -> JsNodeId {
+        self.row().node
     }
 
     /// The snippet that defines the component, in a single-file component.
@@ -1864,10 +2426,155 @@ impl Component {
         self.row().inherit_attrs
     }
 
+    /// The range of the `render` option, in the coordinates of the tree that
+    /// holds it. The range covers the whole object member, such as
+    /// `render() {}` or `render: h`, whatever its value is.
+    pub fn render_range(&self) -> Option<TextRange> {
+        let render = self.row().render?;
+        Some(self.data.local(render.range, self.row().snippet))
+    }
+
+    /// The node of the `render` option, the one [`Self::render_range`]
+    /// covers.
+    pub fn render_node(&self) -> Option<JsNodeId> {
+        Some(self.row().render?.node)
+    }
+
+    /// The range of the `mixins` option, in the coordinates of the tree that
+    /// holds it.
+    pub fn mixins_range(&self) -> Option<TextRange> {
+        let range = self.row().mixins?;
+        Some(self.data.local(range, self.row().snippet))
+    }
+
+    /// The range of the object literal the options of the component are
+    /// written in, in the coordinates of the tree that holds it: the object
+    /// passed to `defineComponent()` or `createApp()`, the object of
+    /// `export default { ... }`, or the object passed to the first
+    /// `defineOptions()` call of `<script setup>`.
+    ///
+    /// `None` when the options are not written as an object literal in
+    /// place, as in `export default options`.
+    pub fn options_range(&self) -> Option<TextRange> {
+        let options_literal = self.row().options_literal?;
+        Some(self.data.local(options_literal.range, self.row().snippet))
+    }
+
+    /// The node of the object literal the options of the component are
+    /// written in, the one [`Self::options_range`] covers. It casts to
+    /// [`JsObjectExpression`](biome_js_syntax::JsObjectExpression).
+    pub fn options_node(&self) -> Option<JsNodeId> {
+        Some(self.row().options_literal?.node)
+    }
+
+    /// The range of the `model` option, in the coordinates of the tree that
+    /// holds it, when its value is an object such as
+    /// `model: { prop: "checked", event: "change" }`.
+    ///
+    /// Vue 3 ignores this option.
+    pub fn model_option_range(&self) -> Option<TextRange> {
+        let range = self.row().model_option?;
+        Some(self.data.local(range, self.row().snippet))
+    }
+
+    /// The range of the `model` option in the host document.
+    pub fn model_option_host_range(&self) -> Option<TextRange> {
+        self.row().model_option
+    }
+
     /// Whether the plain `<script>` block declares props or emits that the
     /// `<script setup>` block also declares with a macro.
     pub fn has_macro_conflict(&self) -> bool {
-        self.row().macro_conflict
+        !self.macro_options().is_empty()
+    }
+
+    /// For a `<script setup>` component, the options among `props` and
+    /// `emits` that the default export of the plain `<script>` block of the
+    /// same file writes, whatever their value.
+    pub fn macro_options(&self) -> MacroOptions {
+        self.row().macro_options
+    }
+
+    /// The range of the function the `data` option is written as, in the
+    /// coordinates of the tree that holds the component: `data() { ... }`,
+    /// `data: function () { ... }` or `data: () => ({ ... })`.
+    ///
+    /// `None` when the component has no `data` option, or when its value is
+    /// not a function written in place, as in `data: { ... }` or
+    /// `data: createData`.
+    pub fn data_function_range(&self) -> Option<TextRange> {
+        let data_function = self.row().data_function?;
+        Some(self.data.local(data_function.range, self.row().snippet))
+    }
+
+    /// The node of the function the `data` option is written as, the one
+    /// [`Self::data_function_range`] covers.
+    pub fn data_function_node(&self) -> Option<JsNodeId> {
+        Some(self.row().data_function?.node)
+    }
+
+    /// The range of the object literal that defines the component's options,
+    /// in the coordinates of the tree that holds the component: the object in
+    /// `export default { ... }`, the last argument of
+    /// `defineComponent(..., { ... })`, or the first argument of
+    /// `createApp({ ... })`.
+    ///
+    /// `None` for a `<script setup>` component, and when the options are not
+    /// an object literal written in place, as in `createApp(App)`.
+    pub fn options_object_range(&self) -> Option<TextRange> {
+        let options_object = self.row().options_object?;
+        Some(self.data.local(options_object.range, self.row().snippet))
+    }
+
+    /// The node of the options object, the one
+    /// [`Self::options_object_range`] covers. It casts to
+    /// [`JsObjectExpression`](biome_js_syntax::JsObjectExpression).
+    pub fn options_object_node(&self) -> Option<JsNodeId> {
+        Some(self.row().options_object?.node)
+    }
+
+    /// The range of the `setup()` function, in the coordinates of the tree
+    /// that holds the component: the `setup` option written as
+    /// `setup() { ... }`, `setup: function () { ... }` or
+    /// `setup: () => { ... }`, or the function passed to
+    /// `defineComponent((props, context) => { ... }, { ... })`.
+    ///
+    /// When `defineComponent()` receives both a function and an options
+    /// object, Vue runs the function and ignores the `setup` option.
+    ///
+    /// `None` for a `<script setup>` component, which has no such function,
+    /// and when the function that runs is not written in place, as in
+    /// `setup: sharedSetup` or `defineComponent(sharedSetup, { ... })`.
+    pub fn setup_function_range(&self) -> Option<TextRange> {
+        let setup_function = self.row().setup_function?;
+        Some(self.data.local(setup_function.range, self.row().snippet))
+    }
+
+    /// The node of the `setup()` function, the one
+    /// [`Self::setup_function_range`] covers. It casts to
+    /// [`AnyFunctionLike`](biome_js_syntax::AnyFunctionLike).
+    pub fn setup_function_node(&self) -> Option<JsNodeId> {
+        Some(self.row().setup_function?.node)
+    }
+
+    /// Whether the definition is written where the component is created: a
+    /// `<script setup>` block, an options object, or the setup function
+    /// passed to `defineComponent()`.
+    ///
+    /// `false` when the component reuses a value defined elsewhere, as in
+    /// `createApp(App)` or `export default options`.
+    pub fn is_defined_in_place(&self) -> bool {
+        self.row().is_defined_in_place
+    }
+
+    /// Whether the component is the default export of the plain `<script>`
+    /// block of a single-file component, as in `export default { ... }` or
+    /// `export default defineComponent({ ... })`.
+    ///
+    /// Unlike [`Self::has_template`], this is known when the model is built
+    /// from the block alone.
+    pub fn is_default_export(&self) -> bool {
+        self.row().is_default_export
     }
 
     /// For a `<script setup>` component, the component defined by the default
@@ -1933,8 +2640,10 @@ impl Component {
         self.of_kind(SymbolKind::Prop).map(Prop)
     }
 
-    pub fn models(&self) -> impl Iterator<Item = Symbol> + '_ {
-        self.of_kind(SymbolKind::Model)
+    /// The models the component declares with `defineModel()`. Each model
+    /// declares a prop, described by the returned [`Prop`].
+    pub fn models(&self) -> impl Iterator<Item = Prop> + '_ {
+        self.of_kind(SymbolKind::Model).map(Prop)
     }
 
     pub fn emits(&self) -> impl Iterator<Item = Emit> + '_ {
@@ -1953,11 +2662,7 @@ impl Component {
     /// Computed properties, declared in the `computed` option or with
     /// `computed()` at the top level of `<script setup>`.
     pub fn computed(&self) -> impl Iterator<Item = Computed> + '_ {
-        self.declarations()
-            .filter(|symbol| {
-                symbol.kind() == SymbolKind::Computed || symbol.origin() == Origin::Computed
-            })
-            .map(Computed)
+        self.declarations().filter_map(Computed::from_symbol)
     }
 
     pub fn methods(&self) -> impl Iterator<Item = Method> + '_ {
@@ -1998,5 +2703,22 @@ impl Component {
 
     pub fn registered_directives(&self) -> impl Iterator<Item = Symbol> + '_ {
         self.of_kind(SymbolKind::DirectiveRegistration)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SPECIAL_ESCAPES;
+
+    #[test]
+    fn special_escapes_are_sorted() {
+        for pair in SPECIAL_ESCAPES.windows(2) {
+            assert!(
+                pair[0] < pair[1],
+                "{:?} must come after {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
     }
 }

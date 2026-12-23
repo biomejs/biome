@@ -56,6 +56,7 @@ a { animation: foo max(10ms, var(--duration)); }
 			transform 0.3s;
 	}
 }
+a { -WEBKIT-Transition-Delay: 0.006s; }
 
 ```
 
@@ -864,6 +865,26 @@ invalid.css:49:12 lint/nursery/noShortTimeValues ━━━━━━━━━━�
        │ 			        ^^^^
     50 │ 			transform 0.3s;
     51 │ 	}
+  
+  i Times this short are hard to notice, and an animation or transition that is too short can look like flickering.
+  
+  i Use a time of at least 100ms.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.css:53:31 lint/nursery/noShortTimeValues ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This time is shorter than the configured minimum of 100ms.
+  
+    51 │ 	}
+    52 │ }
+  > 53 │ a { -WEBKIT-Transition-Delay: 0.006s; }
+       │                               ^^^^^^
+    54 │ 
   
   i Times this short are hard to notice, and an animation or transition that is too short can look like flickering.
   

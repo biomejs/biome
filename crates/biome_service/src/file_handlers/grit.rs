@@ -14,12 +14,11 @@ use crate::{
     WorkspaceError,
     settings::{ServiceLanguage, Settings},
 };
-use biome_analyze::{AnalyzerOptions, QueryMatch};
+use biome_analyze::{AnalyzerOptions, EmbeddedSignalInspector, QueryMatch};
 use biome_configuration::grit::{
     GritAssistConfiguration, GritAssistEnabled, GritFormatterConfiguration, GritFormatterEnabled,
     GritLinterConfiguration, GritLinterEnabled,
 };
-use biome_db::AnyParsedSource;
 use biome_diagnostics::{Diagnostic, Severity};
 use biome_formatter::rowan::Printed;
 use biome_formatter::{
@@ -29,6 +28,7 @@ use biome_fs::BiomePath;
 use biome_grit_formatter::{context::GritFormatOptions, format_node};
 use biome_grit_parser::parse_grit_with_cache;
 use biome_grit_syntax::{GritLanguage, GritRoot, GritSyntaxKind, GritSyntaxNode};
+use biome_parser::db::AnalyzedSource;
 use biome_rowan::{AstNode, NodeCache, SyntaxKind, TextRange, TextSize, TokenAtOffset};
 use camino::Utf8Path;
 use tracing::debug_span;
@@ -108,6 +108,14 @@ impl ServiceLanguage for GritLanguage {
         _overrides: &OverrideSettings,
         _language: &Self::ParserSettings,
         _path: &BiomePath,
+        _file_source: &DocumentFileSource,
+    ) -> Self::ParserOptions {
+    }
+
+    fn resolve_parse_options_by_indices(
+        _overrides: &OverrideSettings,
+        _language: &Self::ParserSettings,
+        _override_indices: &[usize],
         _file_source: &DocumentFileSource,
     ) -> Self::ParserOptions {
     }
@@ -221,6 +229,27 @@ impl ServiceLanguage for GritLanguage {
             .into()
     }
 
+    fn formatter_enabled_by_indices(settings: &Settings, override_indices: &[usize]) -> bool {
+        let overrides_activity = settings
+            .override_settings
+            .patterns_by_indices(override_indices)
+            .rev()
+            .find_map(|pattern| {
+                check_override_feature_activity(
+                    pattern.languages.grit.formatter.enabled,
+                    pattern.formatter.enabled,
+                )
+            });
+
+        overrides_activity
+            .or(check_feature_activity(
+                settings.languages.grit.formatter.enabled,
+                settings.formatter.enabled,
+            ))
+            .unwrap_or_default()
+            .into()
+    }
+
     fn assist_enabled_for_file_path(settings: &Settings, path: &Utf8Path) -> bool {
         let overrides_activity =
             settings
@@ -268,7 +297,6 @@ fn resolved_grit_format_options<'db>(
 }
 
 pub(in crate::file_handlers) fn resolve_format_options(
-    _path: &BiomePath,
     source: &DocumentFileSource,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
@@ -301,6 +329,9 @@ impl ExtensionHandler for GritFileHandler {
                 linter: Some(linter_enabled),
                 assist: Some(assist_enabled),
                 search: Some(search_enabled),
+                embedded_formatter: None,
+                embedded_linter: None,
+                embedded_assist: None,
             },
             parser: ParserCapabilities {
                 parse: Some(parse),
@@ -320,6 +351,7 @@ impl ExtensionHandler for GritFileHandler {
                 rename: None,
                 fix_all: Some(fix_all),
                 update_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -370,7 +402,7 @@ fn parse(
 
 fn debug_syntax_tree(
     _biome_path: &BiomePath,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     workspace_db: WorkspaceDb,
 ) -> GetSyntaxTreeResult {
     let syntax: GritSyntaxNode = parse.syntax(&workspace_db);
@@ -382,13 +414,12 @@ fn debug_syntax_tree(
 }
 
 fn debug_formatter_ir(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<String, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -399,13 +430,12 @@ fn debug_formatter_ir(
 
 #[tracing::instrument(level = "debug", skip(parse, settings, workspace_db))]
 fn format(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: super::ParsedOrigin,
     settings: &SettingsWithEditor,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let formatted = format_node(options, &tree)?;
@@ -418,14 +448,13 @@ fn format(
 
 #[tracing::instrument(level = "debug", skip_all)]
 fn format_range(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     range: TextRange,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
     let printed = biome_grit_formatter::format_range(options, &tree, range)?;
@@ -434,14 +463,13 @@ fn format_range(
 
 #[tracing::instrument(level = "debug", skip_all)]
 fn format_on_type(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
-    parse: AnyParsedSource,
+    parse: AnalyzedSource,
     settings: &SettingsWithEditor,
     offset: TextSize,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
 
     let tree = parse.syntax(&workspace_db);
 
@@ -519,8 +547,11 @@ fn lint(params: LintParams) -> LintResults {
     }
 }
 
-#[tracing::instrument(level = "debug", skip(params))]
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+#[tracing::instrument(level = "debug", skip_all)]
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    _inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let tree: GritRoot = params.parsed_source.tree(&params.workspace_db);
     Ok(Some(FixedFileResult {
         root: tree.syntax().as_send().unwrap(),

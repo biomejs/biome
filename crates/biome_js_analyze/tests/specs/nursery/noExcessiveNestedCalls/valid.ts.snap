@@ -1,0 +1,12 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: valid.ts
+---
+# Input
+```ts
+/* should not generate diagnostics */
+foo(bar(baz() as Qux));
+foo<ReturnType<typeof bar>>(bar(baz()));
+foo(bar(baz()!));
+
+```

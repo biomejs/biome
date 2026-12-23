@@ -73,7 +73,10 @@ fn write_symbol(f: &mut Formatter<'_>, indent: &str, symbol: &Symbol) -> fmt::Re
         write!(f, " in={}", parent.name())?;
     }
     match symbol.kind() {
-        SymbolKind::Prop => {
+        // A bare `defineModel()` has no prop details to print.
+        SymbolKind::Prop | SymbolKind::Model
+            if symbol.kind() == SymbolKind::Prop || Prop(symbol.clone()).form().is_some() =>
+        {
             let prop = Prop(symbol.clone());
             if let Some(form) = prop.form() {
                 write!(f, " form={form:?}")?;
@@ -89,6 +92,17 @@ fn write_symbol(f: &mut Formatter<'_>, indent: &str, symbol: &Symbol) -> fmt::Re
                     default.source(),
                     range(default.host_range())
                 )?;
+            }
+            let external = prop.external_default_sources();
+            if !external.is_empty() {
+                let names: Vec<_> = external
+                    .iter()
+                    .map(|source| format!("{source:?}"))
+                    .collect();
+                write!(f, " external-defaults={}", names.join("|"))?;
+            }
+            if !prop.has_complete_defaults() {
+                f.write_str(" defaults-open")?;
             }
             if prop.validator_range().is_some() {
                 f.write_str(" validator")?;
@@ -177,6 +191,9 @@ impl Display for VueSemanticModel {
             if component.inherit_attrs() != Tri::Unknown {
                 write!(f, " inheritAttrs={:?}", component.inherit_attrs())?;
             }
+            if let Some(model_option) = component.model_option_host_range() {
+                write!(f, " model-option={}", range(model_option))?;
+            }
             if component.has_macro_conflict() {
                 f.write_str(" macro-conflict")?;
             }
@@ -200,7 +217,7 @@ impl Display for VueSemanticModel {
                 f.write_str(" component")?;
             }
             if let Some((chain, index)) = element.chain() {
-                write!(f, " chain={}#{index}", chain.id().0)?;
+                write!(f, " chain={}#{index}", chain.id().index())?;
             }
             f.write_char('\n')?;
             for attr in element.attrs() {
@@ -225,7 +242,7 @@ impl Display for VueSemanticModel {
                 match attr.value() {
                     AttrValue::Absent => {}
                     AttrValue::Static(text) => write!(f, " = {text:?}")?,
-                    AttrValue::Expr(snippet) => write!(f, " = snippet#{}", snippet.id().0)?,
+                    AttrValue::Expr(snippet) => write!(f, " = snippet#{}", snippet.id().index())?,
                     AttrValue::Unparsed => f.write_str(" = <unparsed>")?,
                 }
                 f.write_char('\n')?;
@@ -255,7 +272,7 @@ impl Display for VueSemanticModel {
             write!(
                 f,
                 "snippet#{} {} {:?} root={:?}",
-                snippet.id().0,
+                snippet.id().index(),
                 range(snippet.host_range()),
                 snippet.host(),
                 snippet.root()
@@ -266,9 +283,9 @@ impl Display for VueSemanticModel {
             f.write_char('\n')?;
         }
 
-        for scope in (0..self.data.scopes.len()).map(|index| Scope {
+        for scope in self.data.scopes.ids().map(|id| Scope {
             data: self.data.clone(),
-            id: ScopeId::new(index),
+            id,
         }) {
             if !matches!(scope.kind(), ScopeKind::Module(_) | ScopeKind::Builtins) {
                 continue;

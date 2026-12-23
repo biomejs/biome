@@ -17,20 +17,21 @@ use biome_analyze::{
     AddVisitor, AnalysisFilter, Analyzer, AnalyzerContext, AnalyzerOptions, AnalyzerPluginSlice,
     AnalyzerSignal, BatchPluginVisitor, ControlFlow, EmbeddedSignalInspector, InspectMatcher,
     LanguageRoot, MatchQueryParams, MetadataRegistry, Phases, PluginTargetLanguage, RuleAction,
-    RuleRegistry, SnippetAnalyzer,
+    RuleExecutionContext, RuleRegistry, SnippetAnalyzer,
 };
 use biome_aria::AriaRoles;
-use biome_db::AnyParsedSource;
+use biome_db::Source;
 use biome_diagnostics::Error as DiagnosticError;
 use biome_embeds::EmbeddedData;
 use biome_js_syntax::{AnyJsRoot, JsLanguage};
 use biome_languages::{JsFileSource, LanguageDb};
 use biome_module_graph::ModuleDb;
 use biome_package::TurboJson;
+use biome_parser::db::AnalyzedSource;
 use biome_project_layout::ProjectLayout;
 use biome_rowan::TextSize;
 use biome_tailwind_logic::syntax_service::TwSyntaxService;
-use biome_tailwind_logic::use_tailwind_sorted_classes::TailwindDesignSystem;
+use biome_tailwind_logic::tailwind_v4::TailwindDesignSystem;
 use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
@@ -64,8 +65,20 @@ pub static METADATA: LazyLock<MetadataRegistry> = LazyLock::new(|| {
 pub struct JsAnalyzerServices {
     module_db: Option<Rc<dyn ModuleDb>>,
     language_db: Option<Rc<dyn LanguageDb>>,
-    parsed_source: Option<AnyParsedSource>,
+    parsed_source: Option<AnalyzedSource>,
+    /// The host document of the analyzed source, which the embedded queries
+    /// of `language_db` read. It stays set after fixes, when the analyzed tree
+    /// no longer matches `parsed_source`.
+    document: Option<Source>,
     embedded_data: Option<Arc<EmbeddedData>>,
+    /// Whether the analyzed tree was edited after `document` was parsed, for
+    /// example by fixes applied to the tree without updating the document.
+    /// The framework model of `document` then describes the text before the
+    /// edits, and the embedded service stops answering from it.
+    tree_is_edited: bool,
+    /// The execution scopes of the rules that run on the analyzed source.
+    /// Every scope runs unless the source is embedded in a host document.
+    rule_execution: RuleExecutionContext,
     /// The offset of the analyzed snippet in its host document.
     snippet_offset: Option<TextSize>,
     project_layout: Arc<ProjectLayout>,
@@ -94,7 +107,10 @@ impl From<(Rc<dyn ModuleDb>, Arc<ProjectLayout>, JsFileSource)> for JsAnalyzerSe
             module_db: Some(module_db),
             language_db: None,
             parsed_source: None,
+            document: None,
             embedded_data: None,
+            tree_is_edited: false,
+            rule_execution: RuleExecutionContext::default(),
             snippet_offset: None,
             project_layout,
             source_type,
@@ -108,7 +124,10 @@ impl From<&AnyJsRoot> for JsAnalyzerServices {
             module_db: None,
             language_db: None,
             parsed_source: None,
+            document: None,
             embedded_data: None,
+            tree_is_edited: false,
+            rule_execution: RuleExecutionContext::default(),
             snippet_offset: None,
             project_layout: Arc::new(ProjectLayout::default()),
             source_type: JsFileSource::default(),
@@ -132,13 +151,33 @@ impl JsAnalyzerServices {
         self
     }
 
-    pub fn with_parsed_source(mut self, source: AnyParsedSource) -> Self {
+    /// Sets the parsed source of the analyzed tree, and its host document.
+    pub fn with_parsed_source(mut self, source: AnalyzedSource) -> Self {
+        self.document = Some(source.document());
         self.parsed_source = Some(source);
+        self
+    }
+
+    pub fn with_document(mut self, document: Source) -> Self {
+        self.document = Some(document);
         self
     }
 
     pub fn with_embedded_data(mut self, embedded_data: Option<Arc<EmbeddedData>>) -> Self {
         self.embedded_data = embedded_data;
+        self
+    }
+
+    /// Sets whether the analyzed tree was edited after its host document was
+    /// parsed, for example by fixes applied to the tree without updating the
+    /// document.
+    pub fn with_tree_edited(mut self, tree_is_edited: bool) -> Self {
+        self.tree_is_edited = tree_is_edited;
+        self
+    }
+
+    pub fn with_rule_execution(mut self, rule_execution: RuleExecutionContext) -> Self {
+        self.rule_execution = rule_execution;
         self
     }
 
@@ -207,14 +246,18 @@ where
         snippet_inspector,
         snippets,
     } = params;
-    let mut registry = RuleRegistry::builder(&filter, root);
+    let mut registry =
+        RuleRegistry::builder(&filter, root).with_execution_context(services.rule_execution);
     visit_registry(&mut registry);
 
     let JsAnalyzerServices {
         module_db,
         language_db: embedded_db,
         parsed_source,
+        document,
         embedded_data,
+        tree_is_edited,
+        rule_execution: _,
         snippet_offset,
         project_layout,
         source_type,
@@ -300,12 +343,21 @@ where
     }
     let snippet_offset = snippet_offset.unwrap_or_default();
     if let Some(embedded_data) = embedded_data {
-        services.insert_service(EmbeddedService::from_data(embedded_data, snippet_offset));
-    } else if let Some(embedded_db) = embedded_db {
-        services.insert_service(EmbeddedService::new(
-            embedded_db,
-            options.file_path.clone(),
+        services.insert_service(EmbeddedService::from_data(
+            embedded_data,
             snippet_offset,
+            tree_is_edited,
+        ));
+    } else if let Some(embedded_db) = embedded_db {
+        // A path can have a different document for each client of the
+        // workspace, so the embedded content comes from the analyzed document
+        // rather than from its path.
+        services.insert_service(EmbeddedService::new_with_globals(
+            embedded_db,
+            document,
+            snippet_offset,
+            tree_is_edited,
+            options.globals(),
         ));
     }
 

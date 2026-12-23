@@ -1,0 +1,152 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+const x = aaaa<
+  test
+>/*
+test
+*/`foo`
+
+const a = foo<T>
+(x || y).doSomething();
+
+const b = foo
+<T>(x).doSomething();
+
+const c = foo
+<T>`hello`;
+
+const d = foo!
+[a, b].forEach(callback);
+
+const e = foo as any
+;foo!
+(x || y).doSomething();
+
+```
+
+# Diagnostics
+```
+invalid.ts:6:3 lint/nursery/noMisleadingLineBreaks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This ` continues the expression that started before the line break.
+  
+    4 │ >/*
+    5 │ test
+  > 6 │ */`foo`
+      │   ^
+    7 │ 
+    8 │ const a = foo<T>
+  
+  i The line break doesn't end the statement, so the value before it is called as a function with the template literal.
+  
+  i If these are separate statements, add a semicolon before the `. Otherwise, remove the line break.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:9:1 lint/nursery/noMisleadingLineBreaks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This ( continues the expression that started before the line break.
+  
+     8 │ const a = foo<T>
+   > 9 │ (x || y).doSomething();
+       │ ^
+    10 │ 
+    11 │ const b = foo
+  
+  i The line break doesn't end the statement, so the value before it is called as a function.
+  
+  i If these are separate statements, add a semicolon before the (. Otherwise, remove the line break.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:12:1 lint/nursery/noMisleadingLineBreaks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This < continues the expression that started before the line break.
+  
+    11 │ const b = foo
+  > 12 │ <T>(x).doSomething();
+       │ ^
+    13 │ 
+    14 │ const c = foo
+  
+  i The line break doesn't end the statement, so the value before it is called as a function.
+  
+  i If these are separate statements, add a semicolon before the <. Otherwise, remove the line break.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:15:1 lint/nursery/noMisleadingLineBreaks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This < continues the expression that started before the line break.
+  
+    14 │ const c = foo
+  > 15 │ <T>`hello`;
+       │ ^
+    16 │ 
+    17 │ const d = foo!
+  
+  i The line break doesn't end the statement, so the value before it is called as a function with the template literal.
+  
+  i If these are separate statements, add a semicolon before the <. Otherwise, remove the line break.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:18:1 lint/nursery/noMisleadingLineBreaks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This [ continues the expression that started before the line break.
+  
+    17 │ const d = foo!
+  > 18 │ [a, b].forEach(callback);
+       │ ^
+    19 │ 
+    20 │ const e = foo as any
+  
+  i The line break doesn't end the statement, so the brackets access a property of the value before it.
+  
+  i If these are separate statements, add a semicolon before the [. Otherwise, remove the line break.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:22:1 lint/nursery/noMisleadingLineBreaks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This ( continues the expression that started before the line break.
+  
+    20 │ const e = foo as any
+    21 │ ;foo!
+  > 22 │ (x || y).doSomething();
+       │ ^
+    23 │ 
+  
+  i The line break doesn't end the statement, so the value before it is called as a function.
+  
+  i If these are separate statements, add a semicolon before the (. Otherwise, remove the line break.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

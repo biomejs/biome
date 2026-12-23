@@ -27,7 +27,10 @@ use biome_formatter::{
     FormatRefWithRule, FormatResult, FormatRule, Formatted, TransformSourceMap,
 };
 use biome_rowan::{AstNode, SyntaxNode};
-use biome_yaml_syntax::{YamlLanguage, YamlSyntaxNode, YamlSyntaxToken};
+use biome_yaml_syntax::{
+    AnyYamlBlockMapEntry, AnyYamlBlockSequenceEntry, AnyYamlDocument, YamlLanguage, YamlSyntaxNode,
+    YamlSyntaxToken,
+};
 use std::iter::FusedIterator;
 
 use crate::comments::YamlCommentStyle;
@@ -268,8 +271,14 @@ impl FormatLanguage for YamlFormatLanguage {
     type Context = YamlFormatContext;
     type FormatRule = FormatYamlSyntaxNode;
 
-    fn is_range_formatting_node(&self, _node: &SyntaxNode<Self::SyntaxLanguage>) -> bool {
-        true
+    // For YAML, range formatting allows:
+    // - any block mapping entry
+    // - any block sequence entry
+    // - any document
+    fn is_range_formatting_node(&self, node: &SyntaxNode<Self::SyntaxLanguage>) -> bool {
+        AnyYamlBlockMapEntry::can_cast(node.kind())
+            || AnyYamlBlockSequenceEntry::can_cast(node.kind())
+            || AnyYamlDocument::can_cast(node.kind())
     }
 
     fn options(&self) -> &<Self::Context as FormatContext>::Options {

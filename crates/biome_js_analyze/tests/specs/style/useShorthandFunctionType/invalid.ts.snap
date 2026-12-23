@@ -64,7 +64,7 @@ invalid.ts:2:2 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━━�
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Alias a function type instead of using an interface with a call signature.
+  i Unsafe fix: Alias a function type instead of using an interface with a call signature.
   
      1    │ - interface·Example·{
      2    │ - → ():·string;
@@ -90,7 +90,7 @@ invalid.ts:5:25 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━━
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Use a function type instead of an object type with a call signature.
+  i Unsafe fix: Use a function type instead of an object type with a call signature.
   
      3  3 │   }
      4  4 │   
@@ -116,7 +116,7 @@ invalid.ts:11:2 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━━
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Alias a function type instead of using an interface with a call signature.
+  i Unsafe fix: Alias a function type instead of using an interface with a call signature.
   
      8  8 │   
      9  9 │   // Interface with single call signature
@@ -143,7 +143,7 @@ invalid.ts:15:12 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━�
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Use a function type instead of an object type with a call signature.
+  i Unsafe fix: Use a function type instead of an object type with a call signature.
   
     13 13 │   
     14 14 │   // Object type literal with single call signature
@@ -168,7 +168,7 @@ invalid.ts:24:27 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━�
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Use a function type instead of an object type with a call signature.
+  i Unsafe fix: Use a function type instead of an object type with a call signature.
   
     22 22 │   
     23 23 │   // Nested object types with call signatures
@@ -193,7 +193,7 @@ invalid.ts:27:33 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━�
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Use a function type instead of an object type with a call signature.
+  i Unsafe fix: Use a function type instead of an object type with a call signature.
   
     25 25 │   
     26 26 │   // Object type with call signature as a type union member
@@ -218,7 +218,7 @@ invalid.ts:30:43 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━�
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Use a function type instead of an object type with a call signature.
+  i Unsafe fix: Use a function type instead of an object type with a call signature.
   
     28 28 │   
     29 29 │   // Object type with call signature as a type intersection member
@@ -243,7 +243,7 @@ invalid.ts:33:45 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━�
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Use a function type instead of an object type with a call signature.
+  i Unsafe fix: Use a function type instead of an object type with a call signature.
   
     31 31 │   
     32 32 │   // Object type with call signature as a type array
@@ -268,7 +268,7 @@ invalid.ts:36:34 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━�
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Use a function type instead of an object type with a call signature.
+  i Unsafe fix: Use a function type instead of an object type with a call signature.
   
     34 34 │   
     35 35 │   // Generic object type with a call signature
@@ -293,7 +293,7 @@ invalid.ts:39:21 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━�
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Use a function type instead of an object type with a call signature.
+  i Unsafe fix: Use a function type instead of an object type with a call signature.
   
     37 37 │   
     38 38 │   // Object type with optional call signature
@@ -318,7 +318,7 @@ invalid.ts:43:2 lint/style/useShorthandFunctionType  FIXABLE  ━━━━━━
   
   i Types containing only a call signature can be shortened to a function type.
   
-  i Safe fix: Alias a function type instead of using an interface with a call signature.
+  i Unsafe fix: Alias a function type instead of using an interface with a call signature.
   
     40 40 │   
     41 41 │   // Generic interface with a call signature

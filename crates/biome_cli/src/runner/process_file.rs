@@ -5,16 +5,16 @@ use crate::runner::diagnostics::{ResultExt, ResultIoExt, UnhandledDiagnostic};
 use crate::runner::execution::Execution;
 use biome_console::{Console, ConsoleExt};
 use biome_diagnostics::{
-    DiagnosticExt, DiagnosticTags, Error, PrintDiagnostic, Severity, category,
+    DiagnosticExt, DiagnosticTags, Error, PrintDiagnostic, Severity, SharedSourceCode, category,
 };
-use biome_fs::{BiomePath, File, OpenOptions};
+use biome_fs::{BiomePath, File, FileSystem, OpenOptions, resolve_symbolic_link_target};
 use biome_languages::DocumentFileSource;
 use biome_service::diagnostics::FileTooLarge;
 use biome_service::projects::ProjectKey;
 use biome_service::workspace::FileGuard;
 use biome_service::workspace::{
-    FeaturesSupported, FileContent, FileExistsParams, FileFeaturesResult, OpenFileParams,
-    SupportKind, SupportsFeatureParams,
+    FeaturesSupported, FileContent, FileExistsParams, FileFeaturesResult, IgnoreKind,
+    OpenFileParams, SupportKind, SupportsFeatureParams,
 };
 use biome_service::{Workspace, WorkspaceError};
 
@@ -58,10 +58,13 @@ pub(crate) enum Message {
         skipped_suggested_fixes: u32,
     },
     Failure,
-    Error(Error),
+    Error {
+        diagnostic: Error,
+        is_traversal_error: bool,
+    },
     Diagnostics {
         file_path: String,
-        content: String,
+        source_code: SharedSourceCode,
         diagnostics: Vec<Error>,
         skipped_diagnostics: u32,
         /// Total number of errors returned by the workspace (may exceed diagnostics.len()
@@ -91,7 +94,10 @@ where
     D: std::fmt::Debug,
 {
     fn from(err: D) -> Self {
-        Self::Error(Error::from(err))
+        Self::Error {
+            diagnostic: Error::from(err),
+            is_traversal_error: false,
+        }
     }
 }
 
@@ -115,6 +121,23 @@ pub(crate) struct ProcessStdinFilePayload<'a> {
     pub(crate) cli_options: &'a CliOptions,
     pub(crate) execution: &'a dyn Execution,
     pub(crate) skip_ignore_check: bool,
+}
+
+pub(crate) fn document_file_source(
+    fs: &dyn FileSystem,
+    biome_path: &BiomePath,
+) -> DocumentFileSource {
+    let source = DocumentFileSource::from_path(biome_path.as_path(), false);
+    if source != DocumentFileSource::Unknown {
+        return source;
+    }
+
+    resolve_symbolic_link_target(fs, biome_path.as_path())
+        .ok()
+        .flatten()
+        .map_or(source, |target| {
+            DocumentFileSource::from_path(&target, false)
+        })
 }
 
 pub(crate) fn print_stdin_diagnostics(
@@ -174,10 +197,11 @@ pub(crate) trait ProcessFile: Send + Sync + std::panic::RefUnwindSafe {
                     inline_config: None,
                     skip_ignore_check: false,
                     not_requested_features: ctx.execution().not_requested_features(),
+                    ignore_kind: IgnoreKind::Ancestors,
                 })
                 .with_file_path_and_code_and_tags(
                     biome_path.to_string(),
-                    category!("files/missingHandler"),
+                    category!("fs/missingHandler"),
                     DiagnosticTags::VERBOSE,
                 )?;
 
@@ -187,7 +211,9 @@ pub(crate) trait ProcessFile: Send + Sync + std::panic::RefUnwindSafe {
         // first we stop if there are some files that don't have ALL features enabled, e.g. images, fonts, etc.
         if file_features.is_ignored() || file_features.is_not_enabled() {
             return Ok(FileStatus::Ignored);
-        } else if file_features.is_not_supported() || !DocumentFileSource::can_read(biome_path) {
+        } else if file_features.is_not_supported()
+            || !document_file_source(ctx.fs(), biome_path).is_readable()
+        {
             return Err(Message::from(
                 UnhandledDiagnostic.with_file_path(biome_path.to_string()),
             ));
@@ -330,71 +356,24 @@ impl<'ctx, 'app> WorkspaceFile<'ctx, 'app> {
 mod tests {
     use super::{ChangedFile, FileStatus, ProcessFile, WorkspaceFile};
     use crate::runner::crawler::CrawlerContext;
-    use crate::runner::execution::{AnalyzerSelectors, Execution};
+    use crate::runner::execution::Execution;
     use crate::runner::process_file::Message;
-    use biome_console::MarkupBuf;
-    use biome_diagnostics::{Category, Error, Severity, category};
+    use crate::runner::test_utils::TestExecution;
+    use biome_diagnostics::{Error, Severity};
     use biome_fs::{
-        BiomePath, FileSystem, FileSystemExt, MemoryFileSystem, PathInterner, TraversalContext,
+        BiomePath, FileSystem, FileSystemExt, MemoryFileSystem, PathInterner, PathKind,
+        TraversalContext,
     };
     use biome_service::Workspace;
     use biome_service::projects::ProjectKey;
     use biome_service::workspace::{
-        FeatureName, FeaturesBuilder, FeaturesSupported, FileContent, GetFileContentParams,
-        OpenFileParams, OpenProjectParams, OpenProjectResult, SupportKind, server,
+        FeaturesSupported, FileContent, GetFileContentParams, OpenFileParams, OpenProjectParams,
+        OpenProjectResult, server,
     };
     use camino::Utf8PathBuf;
     use papaya::{HashMap, HashSet, HashSetRef, LocalGuard};
     use std::hash::RandomState;
     use std::sync::Arc;
-    use std::time::Duration;
-
-    #[derive(Debug)]
-    struct TestExecution {
-        write: bool,
-    }
-
-    impl Execution for TestExecution {
-        fn wanted_features(&self) -> FeatureName {
-            FeaturesBuilder::new().with_all().build()
-        }
-
-        fn not_requested_features(&self) -> FeatureName {
-            FeaturesBuilder::new().build()
-        }
-
-        fn can_handle(&self, _features: FeaturesSupported) -> bool {
-            true
-        }
-
-        fn is_vcs_targeted(&self) -> bool {
-            false
-        }
-
-        fn supports_kind(&self, _file_features: &FeaturesSupported) -> Option<SupportKind> {
-            None
-        }
-
-        fn get_stdin_file_path(&self) -> Option<&str> {
-            None
-        }
-
-        fn as_diagnostic_category(&self) -> &'static Category {
-            category!("check")
-        }
-
-        fn requires_write_access(&self) -> bool {
-            self.write
-        }
-
-        fn analyzer_selectors(&self) -> AnalyzerSelectors {
-            AnalyzerSelectors::default()
-        }
-
-        fn summary_phrase(&self, _files: usize, _duration: &Duration) -> MarkupBuf {
-            MarkupBuf::default()
-        }
-    }
 
     struct TestContext<'a> {
         fs: Arc<MemoryFileSystem>,
@@ -449,7 +428,12 @@ mod tests {
 
         fn push_diagnostic(&self, _error: Error) {}
 
-        fn can_handle(&self, _path: &BiomePath) -> bool {
+        fn can_handle_with_kind(
+            &self,
+            _path: &BiomePath,
+            _path_kind: PathKind,
+            _ancestors_checked: bool,
+        ) -> bool {
             true
         }
 

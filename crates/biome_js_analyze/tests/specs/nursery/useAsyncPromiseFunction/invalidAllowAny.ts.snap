@@ -1,0 +1,108 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidAllowAny.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+function returnsAny(): any {
+	return 0;
+}
+
+function returnsUnknown(): unknown {
+	return 0;
+}
+
+const inferredAny = (text: string) => JSON.parse(text);
+
+function returnsUnknownUnion(): unknown | number {
+	return 0;
+}
+
+```
+
+# Diagnostics
+```
+invalidAllowAny.ts:3:1 lint/nursery/useAsyncPromiseFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function might return a Promise, but isn't async.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ function returnsAny(): any {
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ 	return 0;
+    5 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i If the function returns a Promise, add the async keyword and change its return type to a Promise type. Otherwise, change its return type to the type it returns.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllowAny.ts:7:1 lint/nursery/useAsyncPromiseFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function might return a Promise, but isn't async.
+  
+    5 │ }
+    6 │ 
+  > 7 │ function returnsUnknown(): unknown {
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ 	return 0;
+    9 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i If the function returns a Promise, add the async keyword and change its return type to a Promise type. Otherwise, change its return type to the type it returns.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllowAny.ts:11:21 lint/nursery/useAsyncPromiseFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function might return a Promise, but isn't async.
+  
+     9 │ }
+    10 │ 
+  > 11 │ const inferredAny = (text: string) => JSON.parse(text);
+       │                     ^^^^^^^^^^^^^^^^^
+    12 │ 
+    13 │ function returnsUnknownUnion(): unknown | number {
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i If the function returns a Promise, add the async keyword and change its return type to a Promise type. Otherwise, change its return type to the type it returns.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllowAny.ts:13:1 lint/nursery/useAsyncPromiseFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function might return a Promise, but isn't async.
+  
+    11 │ const inferredAny = (text: string) => JSON.parse(text);
+    12 │ 
+  > 13 │ function returnsUnknownUnion(): unknown | number {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ 	return 0;
+    15 │ }
+  
+  i A function that returns a Promise without being async can either throw an error or return a rejected Promise, so callers have to handle both. An async function always reports errors through its Promise.
+  
+  i If the function returns a Promise, add the async keyword and change its return type to a Promise type. Otherwise, change its return type to the type it returns.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

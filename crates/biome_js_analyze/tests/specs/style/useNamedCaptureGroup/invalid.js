@@ -7,3 +7,7 @@ new RegExp("(foo)");
 RegExp("(foo)");
 new RegExp("(foo)(bar)");
 new RegExp("\\d+(foo)");
+new RegExp("\(x\)");
+new RegExp("\\\\(x)");
+new RegExp(`\\\\(x)`);
+new RegExp(String.raw`\\(x)`);

@@ -14,9 +14,9 @@
     "execute:v4": "tsx src/v4/generate-tailwind-preset-v4.ts"
   },
   "devDependencies": {
-    "@types/node": "24.13.6",
+    "@types/node": "24.19.5",
     "read-package-up": "12.0.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "5.9.3"
   }
 }

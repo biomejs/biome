@@ -13,10 +13,6 @@ expression: invalid.astro
 <button autofocus>Submit</button>
 <select autofocus><option>a</option></select>
 
-<!-- autofocus on dialog/popover container itself is invalid -->
-<dialog autofocus>content</dialog>
-<div popover autofocus>content</div>
-
 ```
 
 # Diagnostics
@@ -150,12 +146,11 @@ invalid.astro:8:9 lint/a11y/noAutofocus  FIXABLE  ━━━━━━━━━━
 
   × This element uses the autofocus attribute outside an allowed modal context.
   
-     6 │ <textarea autofocus>content</textarea>
-     7 │ <button autofocus>Submit</button>
-   > 8 │ <select autofocus><option>a</option></select>
-       │         ^^^^^^^^^
-     9 │ 
-    10 │ <!-- autofocus on dialog/popover container itself is invalid -->
+    6 │ <textarea autofocus>content</textarea>
+    7 │ <button autofocus>Submit</button>
+  > 8 │ <select autofocus><option>a</option></select>
+      │         ^^^^^^^^^
+    9 │ 
   
   i Autofocusing elements can disrupt navigation and confuse screen reader and keyboard users.
   
@@ -163,45 +158,5 @@ invalid.astro:8:9 lint/a11y/noAutofocus  FIXABLE  ━━━━━━━━━━
   
     8 │ <select·autofocus><option>a</option></select>
       │         ---------                            
-
-```
-
-```
-invalid.astro:11:9 lint/a11y/noAutofocus  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × This element uses the autofocus attribute outside an allowed modal context.
-  
-    10 │ <!-- autofocus on dialog/popover container itself is invalid -->
-  > 11 │ <dialog autofocus>content</dialog>
-       │         ^^^^^^^^^
-    12 │ <div popover autofocus>content</div>
-    13 │ 
-  
-  i Autofocusing elements can disrupt navigation and confuse screen reader and keyboard users.
-  
-  i Unsafe fix: Remove the autofocus attribute.
-  
-    11 │ <dialog·autofocus>content</dialog>
-       │         ---------                 
-
-```
-
-```
-invalid.astro:12:14 lint/a11y/noAutofocus  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × This element uses the autofocus attribute outside an allowed modal context.
-  
-    10 │ <!-- autofocus on dialog/popover container itself is invalid -->
-    11 │ <dialog autofocus>content</dialog>
-  > 12 │ <div popover autofocus>content</div>
-       │              ^^^^^^^^^
-    13 │ 
-  
-  i Autofocusing elements can disrupt navigation and confuse screen reader and keyboard users.
-  
-  i Unsafe fix: Remove the autofocus attribute.
-  
-    12 │ <div·popover·autofocus>content</div>
-       │              ---------              
 
 ```

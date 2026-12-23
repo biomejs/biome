@@ -1,22 +1,34 @@
 use crate::comments::is_type_comment;
 use biome_formatter::{TransformSourceMap, TransformSourceMapBuilder};
 use biome_js_syntax::{
-    AnyJsAssignment, AnyJsExpression, AnyJsOptionalChainExpression, AnyTsType, JsLanguage,
-    JsLogicalExpression, JsSyntaxKind, JsSyntaxNode, JsSyntaxTrivia, misc_ext::AnyJsParenthesized,
+    AnyJsAssignment, AnyJsExpression, AnyJsOptionalChainExpression, AnyTsType,
+    JsComputedMemberAssignment, JsLanguage, JsLogicalExpression, JsNewExpression,
+    JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsSyntaxTrivia,
+    JsTemplateExpression, misc_ext::AnyJsParenthesized,
 };
 use biome_rowan::{
-    AstNode, SyntaxKind, SyntaxRewriter, SyntaxToken, TextSize, VisitNodeSignal,
-    chain_trivia_pieces,
+    AstNode, RewriteSignal, SyntaxKind, TextSize, chain_trivia_pieces, declare_node_union,
 };
 use std::collections::BTreeSet;
+use std::iter;
 
-pub(super) fn transform(root: JsSyntaxNode) -> (JsSyntaxNode, TransformSourceMap) {
-    let mut rewriter = JsFormatSyntaxRewriter::with_offset(root.text_range_with_trivia().start());
-    let transformed = rewriter.transform(root);
-    (transformed, rewriter.finish())
+/// Removes parentheses and re-balances logical expressions in the tree rooted at `root`.
+///
+/// Returns the rewritten tree with a source map from its positions to the positions in `root`, or
+/// `None` when the rewrite changes nothing. The formatter then formats `root` without a source
+/// map.
+pub(super) fn transform(root: &JsSyntaxNode) -> Option<(JsSyntaxNode, TransformSourceMap)> {
+    let mut rewriter = JsFormatSyntaxRewriter::new(root);
+    let transformed = rewriter.transform(root)?;
+    Some((transformed, rewriter.finish()))
 }
 
-#[derive(Default)]
+declare_node_union! {
+    /// The nodes that [JsFormatSyntaxRewriter] rewrites. The rewriter keeps nodes of other kinds
+    /// and continues with their descendants.
+    AnyJsRewrittenNode = AnyJsParenthesized | JsLogicalExpression
+}
+
 struct JsFormatSyntaxRewriter {
     source_map: TransformSourceMapBuilder,
 
@@ -42,10 +54,35 @@ struct JsFormatSyntaxRewriter {
 }
 
 impl JsFormatSyntaxRewriter {
-    pub fn with_offset(offset: TextSize) -> Self {
+    pub fn new(root: &JsSyntaxNode) -> Self {
         Self {
-            source_map: TransformSourceMapBuilder::with_offset(offset),
-            ..Default::default()
+            source_map: TransformSourceMapBuilder::new(root),
+            l_paren_source_position: BTreeSet::new(),
+        }
+    }
+
+    /// Rewrites the subtree rooted at `node`. Returns the rewritten subtree as a new tree without
+    /// a parent, or `None` when the rewrite changes nothing.
+    pub fn transform(&mut self, node: &JsSyntaxNode) -> Option<JsSyntaxNode> {
+        node.rewrite_of_kinds(AnyJsRewrittenNode::KIND_SET, |node| self.rewrite_node(node))
+    }
+
+    /// Rewrites `operand`, a descendant of the node being rewritten. Returns `operand` itself when
+    /// the rewrite changes nothing.
+    fn transform_operand(&mut self, operand: JsSyntaxNode) -> JsSyntaxNode {
+        self.transform(&operand).unwrap_or(operand)
+    }
+
+    fn rewrite_node(&mut self, node: JsSyntaxNode) -> RewriteSignal<JsLanguage> {
+        match AnyJsRewrittenNode::cast(node) {
+            Some(AnyJsRewrittenNode::AnyJsParenthesized(parenthesized)) => {
+                self.visit_parenthesized(parenthesized)
+            }
+            Some(AnyJsRewrittenNode::JsLogicalExpression(logical)) => {
+                self.visit_logical_expression(logical)
+            }
+            // `rewrite_of_kinds` offers only the kinds of `AnyJsRewrittenNode`.
+            None => RewriteSignal::Descend,
         }
     }
 }
@@ -130,7 +167,7 @@ impl JsFormatSyntaxRewriter {
     fn visit_parenthesized(
         &mut self,
         parenthesized: AnyJsParenthesized,
-    ) -> VisitNodeSignal<JsLanguage> {
+    ) -> RewriteSignal<JsLanguage> {
         let (l_paren, inner, r_paren) = match (
             parenthesized.l_paren_token(),
             parenthesized.inner(),
@@ -153,27 +190,23 @@ impl JsFormatSyntaxRewriter {
                     || has_type_cast_comment_or_skipped(&l_paren.leading_trivia())
                     || prev_token.is_some_and(|prev_token| has_type_cast_comment_or_skipped(&prev_token.trailing_trivia()))
                     || r_paren.leading_trivia().has_skipped()
-                    // Don't remove parentheses if it is an optional chain inside a chain that doesn't start by an optional token
-                    // (a?.b).c
-                    || (parenthesized.syntax().parent().and_then(AnyJsOptionalChainExpression::cast).is_some_and(|chain| chain.optional_chain_token().is_none()) && AnyJsOptionalChainExpression::cast_ref(&inner).is_some_and(|x| x.is_optional_chain()))
+                    || optional_chain_needs_parens(&parenthesized, &inner)
                 {
-                    return VisitNodeSignal::Traverse(parenthesized.into_syntax());
+                    return RewriteSignal::Descend;
                 } else {
                     (l_paren, inner, r_paren)
                 }
             }
             _ => {
                 // At least one missing child, handle as a regular node
-                return VisitNodeSignal::Traverse(parenthesized.into_syntax());
+                return RewriteSignal::Descend;
             }
         };
-
-        self.source_map.push_source_text(l_paren.text());
 
         let inner_trimmed_range = inner.text_trimmed_range();
         // Store away the inner offset because the new returned inner might be a detached node
         let original_inner_offset = inner.text_range_with_trivia().start();
-        let inner = self.transform(inner);
+        let inner = self.transform_operand(inner);
         let inner_offset = original_inner_offset - inner.text_range_with_trivia().start();
 
         match inner.first_token() {
@@ -198,9 +231,7 @@ impl JsFormatSyntaxRewriter {
                     }
                 };
 
-                self.source_map.push_source_text(r_paren.text());
-
-                VisitNodeSignal::Replace(updated)
+                RewriteSignal::Replace(updated)
             }
 
             Some(first_token) => {
@@ -298,12 +329,10 @@ impl JsFormatSyntaxRewriter {
                 let new_last = last_token.append_trivia_pieces(r_paren_trivia);
 
                 self.source_map
-                    .add_deleted_range(r_paren.text_trimmed_range());
-
-                self.source_map.push_source_text(r_paren.text());
+                    .add_deleted_r_paren(r_paren.text_trimmed_range());
 
                 // SAFETY: Calling `unwrap` is safe because we know that `last_token` is part of the `updated` subtree.
-                VisitNodeSignal::Replace(
+                RewriteSignal::Replace(
                     updated
                         .replace_child(last_token.into(), new_last.into())
                         .unwrap(),
@@ -338,18 +367,23 @@ impl JsFormatSyntaxRewriter {
     fn visit_logical_expression(
         &mut self,
         logical: JsLogicalExpression,
-    ) -> VisitNodeSignal<JsLanguage> {
+    ) -> RewriteSignal<JsLanguage> {
         match (logical.left(), logical.operator_token(), logical.right()) {
             (Ok(left), Ok(operator), Ok(right)) => {
                 let left_key = left.syntax().key();
-                let operator_key = operator.key();
                 let right_key = right.syntax().key();
 
                 // SAFETY: Safe because the rewriter never rewrites an expression to a non expression.
-                let left = AnyJsExpression::unwrap_cast(self.transform(left.into_syntax()));
-                let operator = self.visit_token(operator);
+                let left = AnyJsExpression::unwrap_cast(self.transform_operand(left.into_syntax()));
                 // SAFETY: Safe because the rewriter never rewrites an expression to a non expression.
-                let right = AnyJsExpression::unwrap_cast(self.transform(right.into_syntax()));
+                let right =
+                    AnyJsExpression::unwrap_cast(self.transform_operand(right.into_syntax()));
+
+                // Rebuilding a node with unchanged children gives it a new identity, so
+                // `rewrite_of_kinds` would copy every ancestor up to the root. Comparing the
+                // operands is enough because the rewriter never changes the operator token.
+                let unchanged =
+                    left.syntax().key() == left_key && right.syntax().key() == right_key;
 
                 let updated = match right {
                     AnyJsExpression::JsLogicalExpression(right_logical) => {
@@ -363,7 +397,7 @@ impl JsFormatSyntaxRewriter {
                             {
                                 logical
                                     .with_left(
-                                        biome_js_factory::make::js_logical_expression(
+                                        make_left_recursive_logical_expression(
                                             left, operator, right_left,
                                         )
                                         .into(),
@@ -372,7 +406,9 @@ impl JsFormatSyntaxRewriter {
                                     .with_right(right_right)
                             }
 
-                            // Don't re-balance a logical expression that has syntax errors
+                            // Don't re-balance a right operand with a different operator or with
+                            // syntax errors
+                            _ if unchanged => logical,
                             _ => logical
                                 .with_left(left)
                                 .with_operator_token_token(operator)
@@ -380,33 +416,55 @@ impl JsFormatSyntaxRewriter {
                         }
                     }
 
-                    // Don't re-balance logical expressions with different operators
-                    // Avoid updating the node if none of the children have changed to avoid
-                    // re-spinning all parents.
-                    right => {
-                        if left.syntax().key() != left_key
-                            || operator.key() != operator_key
-                            || right.syntax().key() != right_key
-                        {
-                            logical
-                                .with_left(left)
-                                .with_operator_token_token(operator)
-                                .with_right(right)
-                        } else {
-                            logical
-                        }
-                    }
+                    _ if unchanged => logical,
+                    right => logical
+                        .with_left(left)
+                        .with_operator_token_token(operator)
+                        .with_right(right),
                 };
 
-                VisitNodeSignal::Replace(updated.into_syntax())
+                RewriteSignal::Replace(updated.into_syntax())
             }
-            _ => VisitNodeSignal::Traverse(logical.into_syntax()),
+            _ => RewriteSignal::Descend,
         }
     }
 
     pub(crate) fn finish(self) -> TransformSourceMap {
         self.source_map.finish()
     }
+}
+
+/// Creates the logical expression `left operator right`, keeping it left-recursive when `right` is
+/// itself a logical expression with the same operator.
+///
+/// This happens when re-balancing a right operand with more than two operands: for
+/// `a && (b && c && d)`, `right` is `b && c`, which must become `(a && b) && c` rather than
+/// `a && (b && c)`.
+fn make_left_recursive_logical_expression(
+    left: AnyJsExpression,
+    operator: JsSyntaxToken,
+    right: AnyJsExpression,
+) -> JsLogicalExpression {
+    // The operators and right operands along the left spine of `right`, from the outermost to the
+    // innermost expression.
+    let mut tail = Vec::new();
+    let mut innermost = right;
+
+    while let AnyJsExpression::JsLogicalExpression(logical) = &innermost
+        && let (Ok(logical_left), Ok(logical_operator), Ok(logical_right)) =
+            (logical.left(), logical.operator_token(), logical.right())
+        && logical_operator.kind() == operator.kind()
+    {
+        tail.push((logical_operator, logical_right));
+        innermost = logical_left;
+    }
+
+    let mut result = biome_js_factory::make::js_logical_expression(left, operator, innermost);
+    for (operator, right) in tail.into_iter().rev() {
+        result = biome_js_factory::make::js_logical_expression(result.into(), operator, right);
+    }
+
+    result
 }
 
 // TODO: This should be handled with a `NeedsParentheses` impl.
@@ -426,29 +484,76 @@ fn decorator_expression_needs_parens(inner: &JsSyntaxNode) -> bool {
     }
 }
 
-impl SyntaxRewriter for JsFormatSyntaxRewriter {
-    type Language = JsLanguage;
+/// Returns `true` if `inner` is an optional chain and removing the parentheses around it would
+/// join it to the expression that continues it. Neither a non-null assertion nor type arguments
+/// end an optional chain, so this looks through `!` on both sides of the parentheses, and through
+/// type arguments and other parentheses (which may be removed too) after them.
+///
+/// The joined chain either short-circuits more than the original, or doesn't parse:
+///
+/// ```js
+/// (a?.b).c;         // `a?.b.c` returns `undefined` instead of throwing when `a` is nullish
+/// (a?.b)!.c;        // same for `a?.b!.c`, and for `a?.b!()`
+/// ((a?.b)).c;       // same once both parentheses are removed
+/// new (a?.b)!();    // `new a?.b!()` doesn't parse
+/// new (a?.b)!<T>(); // `new a?.b!<T>()` doesn't parse
+/// (a?.b)`t`;        // `a?.b`t`` doesn't parse
+/// (a?.b).c = 1;     // `a?.b.c = 1` doesn't parse
+/// ```
+fn optional_chain_needs_parens(parenthesized: &AnyJsParenthesized, inner: &JsSyntaxNode) -> bool {
+    if !AnyJsExpression::cast_ref(inner).is_some_and(is_optional_chain_through_non_null) {
+        return false;
+    }
 
-    fn visit_node(&mut self, node: JsSyntaxNode) -> VisitNodeSignal<Self::Language> {
-        match node.kind() {
-            kind if AnyJsParenthesized::can_cast(kind) => {
-                let parenthesized = AnyJsParenthesized::unwrap_cast(node);
-
-                self.visit_parenthesized(parenthesized)
-            }
-            JsSyntaxKind::JS_LOGICAL_EXPRESSION => {
-                let logical = JsLogicalExpression::unwrap_cast(node);
-
-                self.visit_logical_expression(logical)
-            }
-            _ => VisitNodeSignal::Traverse(node),
+    let mut chain_element = parenthesized.syntax().clone();
+    for ancestor in parenthesized.syntax().ancestors().skip(1) {
+        if !matches!(
+            ancestor.kind(),
+            JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION
+                | JsSyntaxKind::TS_INSTANTIATION_EXPRESSION
+                | JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION
+        ) {
+            return continues_optional_chain(&ancestor, &chain_element);
         }
+        chain_element = ancestor;
     }
+    false
+}
 
-    fn visit_token(&mut self, token: SyntaxToken<Self::Language>) -> SyntaxToken<Self::Language> {
-        self.source_map.push_source_text(token.text());
-        token
-    }
+/// Returns `true` if `parent` continues an optional chain from its child `chain_element`: as the
+/// object of a member or call expression without its own `?.`, a `new` callee, a template tag, or
+/// the object of a member assignment.
+fn continues_optional_chain(parent: &JsSyntaxNode, chain_element: &JsSyntaxNode) -> bool {
+    let object = if let Some(chain) = AnyJsOptionalChainExpression::cast_ref(parent) {
+        if chain.optional_chain_token().is_some() {
+            return false;
+        }
+        chain.object().ok()
+    } else if let Some(new_expression) = JsNewExpression::cast_ref(parent) {
+        new_expression.callee().ok()
+    } else if let Some(template) = JsTemplateExpression::cast_ref(parent) {
+        template.tag()
+    } else if let Some(assignment) = JsStaticMemberAssignment::cast_ref(parent) {
+        assignment.object().ok()
+    } else if let Some(assignment) = JsComputedMemberAssignment::cast_ref(parent) {
+        assignment.object().ok()
+    } else {
+        None
+    };
+    object.is_some_and(|object| object.syntax() == chain_element)
+}
+
+/// Returns `true` if `expression` is an optional chain, including one that a non-null assertion
+/// wraps or interrupts, such as `a?.b!` or `a?.b!.c`.
+fn is_optional_chain_through_non_null(expression: AnyJsExpression) -> bool {
+    iter::successors(Some(expression), |expression| match expression {
+        AnyJsExpression::TsNonNullAssertionExpression(non_null) => non_null.expression().ok(),
+        expression => AnyJsOptionalChainExpression::cast_ref(expression.syntax())?
+            .object()
+            .ok(),
+    })
+    .filter_map(|expression| AnyJsOptionalChainExpression::cast(expression.into_syntax()))
+    .any(|chain| chain.is_optional())
 }
 
 fn has_type_cast_comment_or_skipped(trivia: &JsSyntaxTrivia) -> bool {
@@ -475,13 +580,13 @@ mod tests {
         JsUnaryExpression, JsxTagExpression,
     };
     use biome_languages::JsFileSource;
-    use biome_rowan::{AstNode, SyntaxRewriter, TextSize};
+    use biome_rowan::{AstNode, TextSize};
 
     #[test]
     fn rebalances_logical_expressions() {
         let root = parse_module("a && (b && c)", JsParserOptions::default()).syntax();
 
-        let transformed = JsFormatSyntaxRewriter::default().transform(root.clone());
+        let transformed = JsFormatSyntaxRewriter::new(&root).transform(&root).unwrap();
 
         // Changed the root tree
         assert_ne!(&transformed, &root);
@@ -509,7 +614,7 @@ mod tests {
     #[test]
     fn only_rebalances_logical_expressions_with_same_operator() {
         let root = parse_module("a && (b || c)", JsParserOptions::default()).syntax();
-        let transformed = JsFormatSyntaxRewriter::default().transform(root);
+        let transformed = JsFormatSyntaxRewriter::new(&root).transform(&root).unwrap();
 
         // Removes parentheses
         assert_eq!(&transformed.text_with_trivia().to_string(), "a && b || c");
@@ -528,6 +633,38 @@ mod tests {
         assert_eq!(top.right().unwrap().syntax(), right.syntax());
         assert_eq!(right.left().unwrap().to_trimmed_string(), "b");
         assert_eq!(right.right().unwrap().to_trimmed_string(), "c");
+    }
+
+    #[test]
+    fn keeps_unchanged_logical_expression_that_is_not_rebalanced() {
+        // Neither input re-balances the right operand of `||`. `b && c` has a different operator,
+        // and `b &&` has no right operand.
+        for input in ["a || b && c", "a || b &&"] {
+            let root = parse_module(input, JsParserOptions::default()).syntax();
+
+            let transformed = JsFormatSyntaxRewriter::new(&root).transform(&root);
+
+            assert_eq!(transformed, None, "{input}");
+        }
+    }
+
+    #[test]
+    fn rewrites_logical_expression_with_different_operator_when_an_operand_changes() {
+        for (input, expected) in [
+            ("(a) || b && c", "a || b && c"),
+            ("a || (b) && c", "a || b && c"),
+        ] {
+            let root = parse_module(input, JsParserOptions::default()).syntax();
+
+            let transformed = JsFormatSyntaxRewriter::new(&root).transform(&root).unwrap();
+
+            assert_ne!(&transformed, &root, "{input}");
+            assert_eq!(
+                &transformed.text_with_trivia().to_string(),
+                expected,
+                "{input}"
+            );
+        }
     }
 
     #[test]
@@ -837,8 +974,8 @@ mod tests {
     fn source_map_test(input: &str) -> (JsSyntaxNode, TransformSourceMap) {
         let tree = parse(input, JsFileSource::jsx(), JsParserOptions::default()).syntax();
 
-        let mut rewriter = JsFormatSyntaxRewriter::default();
-        let transformed = rewriter.transform(tree);
+        let mut rewriter = JsFormatSyntaxRewriter::new(&tree);
+        let transformed = rewriter.transform(&tree).unwrap_or(tree);
         let source_map = rewriter.finish();
 
         (transformed, source_map)

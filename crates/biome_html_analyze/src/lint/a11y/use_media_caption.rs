@@ -93,6 +93,12 @@ impl Rule for UseMediaCaption {
             return None;
         }
 
+        // A spread attribute can provide the `muted` of a `video`. It can't
+        // provide the caption track of an `audio`, which is a child.
+        if is_video && tag_element.has_dynamic_spread() {
+            return None;
+        }
+
         // Check for track element with kind="captions" in children
         let html_element = node.as_html_element()?;
         // Skip analysis if we can't fully parse the element to avoid false positives

@@ -3,9 +3,9 @@ use biome_deserialize::{
     DeserializableValidator, DeserializationContext, DeserializationDiagnostic, TextRange,
 };
 use biome_deserialize_macros::Deserializable;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 #[deserializable(with_validator)]
@@ -24,9 +24,9 @@ impl biome_deserialize::Merge for NoForEachOptions {
 }
 
 impl DeserializableValidator for NoForEachOptions {
-    fn validate(
+    fn validate<S>(
         &mut self,
-        ctx: &mut dyn DeserializationContext,
+        ctx: &mut dyn DeserializationContext<State = S>,
         _name: &str,
         range: TextRange,
     ) -> bool {

@@ -1,18 +1,21 @@
 use crate::{
-    AddVisitor, AnalysisFilter, GroupCategory, QueryMatcher, Rule, RuleGroup, RuleKey,
-    RuleMetadata, ServiceBag, SignalEntry, Visitor,
+    AddVisitor, AnalysisFilter, GroupCategory, QueryMatcher, Rule, RuleCategory,
+    RuleExecutionContext, RuleGroup, RuleKey, RuleMetadata, ServiceBag, SignalEntry, SignalRuleKey,
+    Visitor,
     context::RuleContext,
+    diagnostics::AnalyzerPanicDiagnostic,
     matcher::{GroupKey, MatchQueryParams},
     query::{QueryKey, Queryable},
-    signals::RuleSignal,
+    signals::{DiagnosticSignal, RuleSignal},
 };
-use biome_diagnostics::Error;
+use biome_diagnostics::{Error, panic::catch_unwind};
 use biome_rowan::{AstNode, Language, RawSyntaxKind, SyntaxKind, SyntaxKindSet, SyntaxNode};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
     any::TypeId,
     borrow,
     collections::{BTreeMap, BTreeSet},
+    panic::AssertUnwindSafe,
 };
 
 /// Defines all the phases that the [RuleRegistry] supports.
@@ -104,6 +107,7 @@ impl<L: Language> RegistryVisitor<L> for MetadataRegistry {
 pub struct RuleRegistry<L: Language> {
     /// Holds a collection of rules for each phase.
     phase_rules: [PhaseRules<L>; 2],
+    panicked: bool,
 }
 
 impl<L: Language + Default> RuleRegistry<L> {
@@ -116,7 +120,9 @@ impl<L: Language + Default> RuleRegistry<L> {
             root,
             registry: Self {
                 phase_rules: Default::default(),
+                panicked: false,
             },
+            execution_context: RuleExecutionContext::default(),
             visitors: BTreeMap::default(),
             services: ServiceBag::default(),
             diagnostics: Vec::new(),
@@ -145,6 +151,9 @@ pub struct RuleRegistryBuilder<'a, L: Language> {
     root: &'a L::Root,
     // Rule Registry
     registry: RuleRegistry<L>,
+    /// The execution scopes of the rules to register. A rule whose scope is
+    /// outside the context is skipped, as if the filter excluded it.
+    execution_context: RuleExecutionContext,
     // Analyzer Visitors
     visitors: BTreeMap<(Phases, TypeId), Box<dyn Visitor<Language = L>>>,
     // Service Bag
@@ -170,7 +179,8 @@ impl<L: Language + Default + 'static> RegistryVisitor<L> for RuleRegistryBuilder
     where
         R: Rule<Options: Default, Query: Queryable<Language = L, Output: Clone>> + 'static,
     {
-        if !self.filter.match_rule::<R>() {
+        if !self.filter.match_rule::<R>() || !self.execution_context.includes(R::execution_scope())
+        {
             return;
         }
 
@@ -258,6 +268,11 @@ type BuilderResult<L> = (
 );
 
 impl<L: Language> RuleRegistryBuilder<'_, L> {
+    pub fn with_execution_context(mut self, execution_context: RuleExecutionContext) -> Self {
+        self.execution_context = execution_context;
+        self
+    }
+
     pub fn build(self) -> BuilderResult<L> {
         (
             self.registry,
@@ -270,6 +285,10 @@ impl<L: Language> RuleRegistryBuilder<'_, L> {
 
 impl<L: Language + 'static> QueryMatcher<L> for RuleRegistry<L> {
     fn match_query(&mut self, mut params: MatchQueryParams<L>) {
+        if self.panicked {
+            return;
+        }
+
         let phase = &mut self.phase_rules[params.phase as usize];
 
         let query_type = params.query.type_id();
@@ -295,16 +314,56 @@ impl<L: Language + 'static> QueryMatcher<L> for RuleRegistry<L> {
             TypeRules::TypeRules { rules } => rules,
         };
 
+        let query_range = params.query.text_range();
+        let mut panicked = false;
+
         // Run all the rules registered to this QueryMatch
         for rule in rules {
             let state = &mut phase.rule_states[rule.state_index];
-            // TODO: #3394 track error in the signal queue
-            let _ = (rule.run)(&mut params, state);
+            if let Some(node) = params.query.downcast_ref::<SyntaxNode<L>>()
+                && state.suppressions.inner.contains(node)
+            {
+                continue;
+            }
+
+            match catch_unwind(AssertUnwindSafe(|| (rule.run)(&mut params, state))) {
+                Ok(result) => {
+                    // TODO: #3394 track error in the signal queue
+                    let _ = result;
+                }
+                Err(panic) => {
+                    let thread_name = std::thread::current().name().map(str::to_owned);
+                    let diagnostic = AnalyzerPanicDiagnostic::new(
+                        rule.key,
+                        rule.category,
+                        query_range,
+                        panic,
+                        thread_name,
+                    );
+                    params.signal_queue.push(SignalEntry {
+                        signal: Box::new(DiagnosticSignal::new(move || diagnostic.clone())),
+                        rule: SignalRuleKey::Internal,
+                        instances: Default::default(),
+                        text_range: query_range,
+                        category: rule.category,
+                    });
+                    panicked = true;
+                    break;
+                }
+            }
+        }
+
+        if panicked {
+            self.panicked = true;
         }
     }
 
     fn syntax_query_kinds(&self, phase: Phases) -> Option<SyntaxKindSet<L>> {
         Some(self.phase_rules[phase as usize].syntax_kinds)
+    }
+
+    fn has_panicked(&self) -> bool {
+        self.panicked
     }
 }
 
@@ -373,6 +432,8 @@ impl RegistryRuleMetadata {
 pub struct RegistryRule<L: Language> {
     run: RuleExecutor<L>,
     state_index: usize,
+    key: RuleKey,
+    category: RuleCategory,
 }
 
 /// Internal state for a given rule
@@ -403,6 +464,8 @@ impl<L: Language + Default> RegistryRule<L> {
         R: Rule<Options: Default, Query: Queryable<Language = L, Output: Clone>> + 'static,
     {
         /// Generic implementation of RuleExecutor for any rule type R
+        // This is compiled once per rule. Code that doesn't need the types of `R`
+        // belongs in `match_query` or `push_rule_signal`.
         fn run<R>(
             params: &mut MatchQueryParams<RuleLanguage<R>>,
             state: &mut RuleState<RuleLanguage<R>>,
@@ -410,48 +473,19 @@ impl<L: Language + Default> RegistryRule<L> {
         where
             R: Rule<Options: Default, Query: Queryable<Output: Clone>> + 'static,
         {
-            if let Some(node) = params.query.downcast_ref::<SyntaxNode<RuleLanguage<R>>>()
-                && state.suppressions.inner.contains(node)
-            {
-                return Ok(());
-            }
-
             // SAFETY: The rule should never get executed in the first place
             // if the query doesn't match
             let query_result = params.query.downcast_ref().unwrap();
             let query_result = <R::Query as Queryable>::unwrap_match(params.services, query_result);
-            let globals = params.options.globals();
-            let preferred_quote = params.options.preferred_quote();
-            let preferred_jsx_quote = params.options.preferred_jsx_quote();
-            let preferred_indentation = params.options.preferred_indentation();
-            let jsx_runtime = params.options.jsx_runtime();
-            let jsx_factory = params.options.jsx_factory();
-            let jsx_fragment_factory = params.options.jsx_fragment_factory();
-            let options = params.options.rule_options::<R>().unwrap_or_default();
-            let working_directory = params.options.working_directory.as_deref();
-            let ctx = RuleContext::new(
-                &query_result,
-                params.root,
-                params.services,
-                globals,
-                params.options.file_path.as_path(),
-                &options,
-                preferred_quote,
-                preferred_jsx_quote,
-                preferred_indentation,
-                jsx_runtime,
-                jsx_factory,
-                jsx_fragment_factory,
-                working_directory,
-            )?;
+            let ctx =
+                RuleContext::new(&query_result, params.root, params.services, params.options)?;
 
             let rule_timer = crate::profiling::start_rule::<R>();
             let signals = R::run(&ctx);
             rule_timer.stop();
 
             for result in signals {
-                let text_range =
-                    R::text_range(&ctx, &result).unwrap_or_else(|| params.query.text_range());
+                let text_range = R::text_range(&ctx, &result);
 
                 R::suppressed_nodes(&ctx, &result, &mut state.suppressions);
 
@@ -460,18 +494,19 @@ impl<L: Language + Default> RegistryRule<L> {
                     params.root,
                     query_result.clone(),
                     result,
+                    text_range,
                     params.services,
                     params.suppression_action,
                     params.options,
                 ));
 
-                params.signal_queue.push(SignalEntry {
+                params.push_rule_signal(
+                    RuleKey::rule::<R>(),
+                    <R::Group as RuleGroup>::Category::CATEGORY,
                     signal,
-                    rule: RuleKey::rule::<R>().into(),
                     instances,
                     text_range,
-                    category: <R::Group as RuleGroup>::Category::CATEGORY,
-                });
+                );
             }
 
             Ok(())
@@ -480,6 +515,419 @@ impl<L: Language + Default> RegistryRule<L> {
         Self {
             run: run::<R>,
             state_index,
+            key: RuleKey::rule::<R>(),
+            category: <R::Group as RuleGroup>::Category::CATEGORY,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        ActionFilter, AnalysisFilter, AnalyzerOptions, ApplySuppression, Ast, GroupCategory,
+        RuleExecutionScope, RuleMeta, SuppressionAction, context::RuleContext, matcher::Query,
+    };
+    use biome_diagnostics::{
+        Diagnostic, DiagnosticExt, Error, category, print_diagnostic_to_string,
+    };
+    use biome_rowan::{
+        AstNode, BatchMutation, BatchMutationExt, SyntaxToken, TextRange,
+        raw_language::{RawLanguage, RawLanguageKind, RawLanguageRoot, RawSyntaxTreeBuilder},
+    };
+    use std::collections::BinaryHeap;
+
+    enum TestCategory {}
+
+    impl GroupCategory for TestCategory {
+        type Language = RawLanguage;
+        const CATEGORY: RuleCategory = RuleCategory::Lint;
+
+        fn record_groups<V: RegistryVisitor<Self::Language> + ?Sized>(_: &mut V) {}
+    }
+
+    enum TestGroup {}
+
+    impl RuleGroup for TestGroup {
+        type Language = RawLanguage;
+        type Category = TestCategory;
+        const NAME: &'static str = "test";
+
+        fn record_rules<V: RegistryVisitor<Self::Language> + ?Sized>(_: &mut V) {}
+    }
+
+    enum PanicRule {}
+
+    impl RuleMeta for PanicRule {
+        type Group = TestGroup;
+        const METADATA: RuleMetadata = RuleMetadata::new("next", "panicRule", "Test rule.", "raw");
+    }
+
+    impl Rule for PanicRule {
+        type Query = Ast<RawLanguageRoot>;
+        type State = ();
+        type Signals = Option<Self::State>;
+        type Options = ();
+
+        fn run(_: &RuleContext<Self>) -> Self::Signals {
+            panic!("intentional analyzer panic");
+        }
+    }
+
+    macro_rules! declare_execution_rule {
+        ($name:ident, $rule_name:literal $(, $scope:expr)?) => {
+            enum $name {}
+
+            impl RuleMeta for $name {
+                type Group = TestGroup;
+                const METADATA: RuleMetadata =
+                    RuleMetadata::new("next", $rule_name, "Test rule.", "raw");
+            }
+
+            impl Rule for $name {
+                type Query = Ast<RawLanguageRoot>;
+                type State = ();
+                type Signals = Option<Self::State>;
+                type Options = ();
+
+                $(
+                    fn execution_scope() -> RuleExecutionScope {
+                        $scope
+                    }
+                )?
+
+                fn run(_: &RuleContext<Self>) -> Self::Signals {
+                    None
+                }
+            }
+        };
+    }
+
+    declare_execution_rule!(
+        HostDocumentRule,
+        "hostDocumentRule",
+        RuleExecutionScope::HostDocument
+    );
+    // Keeps the default scope of `Rule::execution_scope`.
+    declare_execution_rule!(SnippetRule, "snippetRule");
+
+    enum TestTransformationCategory {}
+
+    impl GroupCategory for TestTransformationCategory {
+        type Language = RawLanguage;
+        const CATEGORY: RuleCategory = RuleCategory::Transformation;
+
+        fn record_groups<V: RegistryVisitor<Self::Language> + ?Sized>(_: &mut V) {}
+    }
+
+    enum TestTransformationGroup {}
+
+    impl RuleGroup for TestTransformationGroup {
+        type Language = RawLanguage;
+        type Category = TestTransformationCategory;
+        const NAME: &'static str = "testTransformation";
+
+        fn record_rules<V: RegistryVisitor<Self::Language> + ?Sized>(_: &mut V) {}
+    }
+
+    /// Declares a rule that emits a signal with a text range and a signal
+    /// without one for every match, and that implements [Rule::transform].
+    macro_rules! declare_signal_rule {
+        ($name:ident, $rule_name:literal, $group:ty) => {
+            enum $name {}
+
+            impl RuleMeta for $name {
+                type Group = $group;
+                const METADATA: RuleMetadata =
+                    RuleMetadata::new("next", $rule_name, "Test rule.", "raw");
+            }
+
+            impl Rule for $name {
+                type Query = Ast<RawLanguageRoot>;
+                type State = Option<TextRange>;
+                type Signals = [Self::State; 2];
+                type Options = ();
+
+                fn run(ctx: &RuleContext<Self>) -> Self::Signals {
+                    [Some(ctx.query().syntax().text_trimmed_range()), None]
+                }
+
+                fn text_range(_: &RuleContext<Self>, state: &Self::State) -> Option<TextRange> {
+                    *state
+                }
+
+                fn transform(
+                    ctx: &RuleContext<Self>,
+                    _: &Self::State,
+                ) -> Option<BatchMutation<RawLanguage>> {
+                    Some(ctx.root().begin())
+                }
+            }
+        };
+    }
+
+    declare_signal_rule!(LintSignalRule, "lintSignalRule", TestGroup);
+    declare_signal_rule!(
+        TransformationSignalRule,
+        "transformationSignalRule",
+        TestTransformationGroup
+    );
+
+    /// Suppresses every node that it matches.
+    enum SuppressingRule {}
+
+    impl RuleMeta for SuppressingRule {
+        type Group = TestGroup;
+        const METADATA: RuleMetadata =
+            RuleMetadata::new("next", "suppressingRule", "Test rule.", "raw");
+    }
+
+    impl Rule for SuppressingRule {
+        type Query = Ast<RawLanguageRoot>;
+        type State = ();
+        type Signals = Option<Self::State>;
+        type Options = ();
+
+        fn run(_: &RuleContext<Self>) -> Self::Signals {
+            Some(())
+        }
+
+        fn suppressed_nodes(
+            ctx: &RuleContext<Self>,
+            _: &Self::State,
+            suppressions: &mut RuleSuppressions<RawLanguage>,
+        ) {
+            suppressions.suppress_node(ctx.query().syntax().clone());
+        }
+    }
+
+    struct TestSuppressionAction;
+
+    impl SuppressionAction for TestSuppressionAction {
+        type Language = RawLanguage;
+
+        fn find_token_for_inline_suppression(
+            &self,
+            token: SyntaxToken<Self::Language>,
+        ) -> Option<ApplySuppression<Self::Language>> {
+            Some(ApplySuppression {
+                token_has_trailing_comments: false,
+                token_to_apply_suppression: token,
+                should_insert_leading_newline: false,
+            })
+        }
+
+        fn apply_inline_suppression(
+            &self,
+            mutation: &mut BatchMutation<Self::Language>,
+            apply_suppression: ApplySuppression<Self::Language>,
+            _: &str,
+            _: &str,
+            _: &TextRange,
+        ) {
+            // An inline suppression that changes nothing isn't offered as an action.
+            let token = apply_suppression.token_to_apply_suppression;
+            let new_token = SyntaxToken::new_detached(token.kind(), "2", [], []);
+            mutation.replace_token_discard_trivia(token, new_token);
+        }
+
+        fn apply_top_level_suppression(
+            &self,
+            _: &mut BatchMutation<Self::Language>,
+            _: SyntaxToken<Self::Language>,
+            _: &str,
+        ) {
+        }
+
+        fn suppression_top_level_comment(&self, _: &str) -> String {
+            String::new()
+        }
+    }
+
+    #[test]
+    fn filters_rules_by_execution_context() {
+        assert_eq!(SnippetRule::execution_scope(), RuleExecutionScope::Snippet);
+
+        fn registered_rule_count(context: RuleExecutionContext) -> usize {
+            let root = RawLanguageRoot::unwrap_cast(RawSyntaxTreeBuilder::wrap_with_node(
+                RawLanguageKind::ROOT,
+                |builder| {
+                    builder.token(RawLanguageKind::NUMBER_TOKEN, "1");
+                },
+            ));
+            let filter = AnalysisFilter::default();
+            let mut builder = RuleRegistry::builder(&filter, &root).with_execution_context(context);
+            builder.record_rule::<HostDocumentRule>();
+            builder.record_rule::<SnippetRule>();
+            let (registry, _, diagnostics, _) = builder.build();
+            assert!(diagnostics.is_empty());
+            registry.phase_rules[Phases::Syntax as usize]
+                .rule_states
+                .len()
+        }
+
+        assert_eq!(registered_rule_count(RuleExecutionContext::new()), 2);
+        assert_eq!(
+            registered_rule_count(RuleExecutionContext::new_host_document()),
+            1
+        );
+        assert_eq!(
+            registered_rule_count(RuleExecutionContext::from_scopes(
+                RuleExecutionScope::Snippet
+            )),
+            1
+        );
+        assert_eq!(
+            registered_rule_count(RuleExecutionContext::from_scopes(
+                RuleExecutionScope::Snippet | RuleExecutionScope::HostDocument
+            )),
+            2
+        );
+    }
+
+    #[test]
+    fn reports_rule_panics_as_diagnostics() {
+        let root = RawLanguageRoot::unwrap_cast(RawSyntaxTreeBuilder::wrap_with_node(
+            RawLanguageKind::ROOT,
+            |builder| {
+                builder.token(RawLanguageKind::NUMBER_TOKEN, "1");
+            },
+        ));
+        let filter = AnalysisFilter::default();
+        let mut builder = RuleRegistry::builder(&filter, &root);
+        builder.record_rule::<PanicRule>();
+        let (mut registry, services, diagnostics, _) = builder.build();
+        assert!(diagnostics.is_empty());
+
+        let options = AnalyzerOptions::default();
+        let suppression_action = TestSuppressionAction;
+        let mut signal_queue = BinaryHeap::new();
+        registry.match_query(MatchQueryParams {
+            phase: Phases::Syntax,
+            root: &root,
+            query: Query::new(root.syntax().clone()),
+            services: &services,
+            signal_queue: &mut signal_queue,
+            suppression_action: &suppression_action,
+            options: &options,
+        });
+
+        assert!(registry.has_panicked());
+        let entry = signal_queue.pop().expect("panic diagnostic");
+        assert!(matches!(entry.rule, SignalRuleKey::Internal));
+
+        let diagnostic = entry.signal.diagnostic().expect("panic diagnostic");
+        assert_eq!(
+            diagnostic.category(),
+            Some(category!("internalError/panic"))
+        );
+        assert_eq!(
+            diagnostic.get_span(),
+            Some(root.syntax().text_trimmed_range())
+        );
+        let diagnostic = Error::from(diagnostic)
+            .with_file_path("example.raw")
+            .with_file_source_code("1");
+        let output = print_diagnostic_to_string(&diagnostic);
+        assert!(output.contains("test/panicRule"), "{output}");
+        assert!(output.contains("intentional analyzer panic"), "{output}");
+
+        registry.match_query(MatchQueryParams {
+            phase: Phases::Syntax,
+            root: &root,
+            query: Query::new(root.syntax().clone()),
+            services: &services,
+            signal_queue: &mut signal_queue,
+            suppression_action: &suppression_action,
+            options: &options,
+        });
+        assert!(signal_queue.is_empty());
+    }
+
+    /// Matches the root node against `R` twice and passes the queued signals to
+    /// `check`.
+    fn check_signals_of_two_matches<R>(check: impl FnOnce(Vec<SignalEntry<RawLanguage>>))
+    where
+        R: Rule<Query = Ast<RawLanguageRoot>> + 'static,
+    {
+        let root = RawLanguageRoot::unwrap_cast(RawSyntaxTreeBuilder::wrap_with_node(
+            RawLanguageKind::ROOT,
+            |builder| {
+                builder.token(RawLanguageKind::NUMBER_TOKEN, "1");
+            },
+        ));
+        let filter = AnalysisFilter::default();
+        let mut builder = RuleRegistry::builder(&filter, &root);
+        builder.record_rule::<R>();
+        let (mut registry, services, diagnostics, _) = builder.build();
+        assert!(diagnostics.is_empty());
+
+        let options = AnalyzerOptions::default();
+        let mut signal_queue = BinaryHeap::new();
+        for _ in 0..2 {
+            registry.match_query(MatchQueryParams {
+                phase: Phases::Syntax,
+                root: &root,
+                query: Query::new(root.syntax().clone()),
+                services: &services,
+                signal_queue: &mut signal_queue,
+                suppression_action: &TestSuppressionAction,
+                options: &options,
+            });
+        }
+        assert!(!registry.has_panicked());
+        check(signal_queue.into_vec());
+    }
+
+    #[test]
+    fn skips_nodes_that_a_rule_suppressed() {
+        check_signals_of_two_matches::<LintSignalRule>(|entries| assert_eq!(entries.len(), 4));
+        check_signals_of_two_matches::<SuppressingRule>(|entries| assert_eq!(entries.len(), 1));
+    }
+
+    #[test]
+    fn offers_inline_suppressions_only_for_signals_with_a_text_range() {
+        check_signals_of_two_matches::<LintSignalRule>(|entries| {
+            let mut inline_suppressions = 0;
+            for entry in &entries {
+                // Signals without a range are still queued at the range of the node.
+                assert_eq!(entry.text_range, TextRange::new(0.into(), 1.into()));
+
+                let top_level: Vec<_> = entry
+                    .signal
+                    .actions(ActionFilter::toplevel_suppression())
+                    .collect();
+                assert_eq!(top_level.len(), 1);
+                assert!(top_level[0].is_top_level_suppression());
+                assert_eq!(top_level[0].rule_name, Some(("test", "lintSignalRule")));
+
+                for action in entry.signal.actions(ActionFilter::inline_suppression()) {
+                    assert!(action.is_inline_suppression());
+                    assert_eq!(action.rule_name, Some(("test", "lintSignalRule")));
+                    inline_suppressions += 1;
+                }
+
+                assert_eq!(entry.signal.actions(ActionFilter::rule_fix()).len(), 0);
+            }
+            assert_eq!(inline_suppressions, 2);
+        });
+    }
+
+    #[test]
+    fn transforms_only_for_transformation_rules() {
+        check_signals_of_two_matches::<LintSignalRule>(|entries| {
+            assert!(
+                entries
+                    .iter()
+                    .all(|entry| entry.signal.transformations().len() == 0)
+            );
+        });
+        check_signals_of_two_matches::<TransformationSignalRule>(|entries| {
+            assert_eq!(entries.len(), 4);
+            for entry in &entries {
+                assert_eq!(entry.signal.transformations().len(), 1);
+                assert_eq!(entry.signal.actions(ActionFilter::all()).len(), 0);
+            }
+        });
     }
 }

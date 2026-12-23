@@ -19,6 +19,9 @@ pub(crate) struct DefaultCollector {
     /// Mutable reference to a boolean flag tracking whether the console thread
     /// printed any error-level message
     errors: AtomicU32,
+    /// Counts hard failures before file processing, distinguishing failed inputs
+    /// from unmatched inputs.
+    traversal_errors: AtomicU32,
     /// Mutable reference to a boolean flag tracking whether the console thread
     /// printed any warnings-level message
     warnings: AtomicU32,
@@ -54,6 +57,7 @@ impl DefaultCollector {
     pub(crate) fn new(working_directory: Option<&Utf8Path>) -> Self {
         Self {
             errors: AtomicU32::new(0),
+            traversal_errors: AtomicU32::new(0),
             warnings: AtomicU32::new(0),
             infos: AtomicU32::new(0),
             remaining_diagnostics: AtomicU32::new(0),
@@ -94,6 +98,10 @@ impl DefaultCollector {
 
     fn errors(&self) -> u32 {
         self.errors.load(Ordering::Relaxed)
+    }
+
+    fn traversal_errors(&self) -> u32 {
+        self.traversal_errors.load(Ordering::Relaxed)
     }
 
     fn warnings(&self) -> u32 {
@@ -170,15 +178,21 @@ impl Collector for DefaultCollector {
                     self.errors.fetch_add(1, Ordering::Relaxed);
                 }
 
-                Message::Error(mut err) => {
+                Message::Error {
+                    diagnostic: mut err,
+                    is_traversal_error,
+                } => {
                     let location = err.location();
+                    if is_traversal_error {
+                        self.errors.fetch_add(1, Ordering::Relaxed);
+                        self.traversal_errors.fetch_add(1, Ordering::Relaxed);
+                    }
                     if self.should_skip_diagnostic(err.severity(), err.tags()) {
                         continue;
                     }
-                    if err.severity() == Severity::Warning {
+                    if !is_traversal_error && err.severity() == Severity::Warning {
                         self.warnings.fetch_add(1, Ordering::Relaxed);
-                    }
-                    if err.severity() == Severity::Information {
+                    } else if err.severity() == Severity::Information {
                         self.infos.fetch_add(1, Ordering::Relaxed);
                     }
                     if let Some(Resource::File(file_path)) = location.resource.as_ref() {
@@ -217,7 +231,7 @@ impl Collector for DefaultCollector {
 
                 Message::Diagnostics {
                     file_path,
-                    content,
+                    source_code,
                     diagnostics,
                     skipped_diagnostics,
                     errors,
@@ -255,7 +269,7 @@ impl Collector for DefaultCollector {
                         if should_collect || execution.is_ci() {
                             let diag = diag
                                 .with_file_path(file_path.as_str())
-                                .with_file_source_code(content.as_str());
+                                .with_file_source_code(&source_code);
                             self.push_diagnostic(diag);
                         }
                     }
@@ -341,6 +355,7 @@ impl Collector for DefaultCollector {
 
     fn result(self, duration: Duration) -> Self::Result {
         let errors = self.errors();
+        let traversal_errors = self.traversal_errors();
         let warnings = self.warnings();
         let infos = self.infos();
         let suggested_fixes_skipped = self.skipped_fixes();
@@ -356,6 +371,7 @@ impl Collector for DefaultCollector {
             duration,
             scanner_duration: None,
             errors,
+            traversal_errors,
             warnings,
             infos,
             suggested_fixes_skipped,
@@ -375,6 +391,7 @@ pub(crate) struct CollectorSummary {
     // We skip it during testing because the time isn't predictable
     pub scanner_duration: Option<Duration>,
     pub errors: u32,
+    pub traversal_errors: u32,
     pub warnings: u32,
     pub infos: u32,
     pub suggested_fixes_skipped: u32,
@@ -384,4 +401,53 @@ pub(crate) struct CollectorSummary {
     pub unchanged: usize,
     pub matches: usize,
     pub skipped: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DefaultCollector;
+    use crate::runner::collector::Collector;
+    use crate::runner::diagnostics::SearchDiagnostic;
+    use crate::runner::process_file::Message;
+    use crate::runner::test_utils::TestExecution;
+    use biome_diagnostics::{DiagnosticExt, SharedSourceCode};
+    use biome_rowan::{TextRange, TextSize};
+    use crossbeam::channel::unbounded;
+
+    #[test]
+    fn diagnostics_of_one_file_share_its_source_text() {
+        let collector = DefaultCollector::new(None).with_max_diagnostics(u32::MAX);
+        let (sender, receiver) = unbounded();
+        let (_interner_sender, interner) = unbounded();
+        let diagnostics = (0u32..3)
+            .map(|offset| {
+                SearchDiagnostic.with_file_span(TextRange::at(TextSize::from(offset), 1.into()))
+            })
+            .collect();
+        sender
+            .send(Message::Diagnostics {
+                file_path: "file.json".to_string(),
+                source_code: SharedSourceCode::new("abc"),
+                diagnostics,
+                skipped_diagnostics: 0,
+                errors: 0,
+                warnings: 0,
+                infos: 0,
+            })
+            .unwrap();
+        drop(sender);
+
+        collector.run(receiver, interner, &TestExecution { write: false });
+
+        let collected = collector.diagnostics_to_print.read().unwrap();
+        assert_eq!(collected.len(), 3);
+        let texts: Vec<_> = collected
+            .iter()
+            .map(|diagnostic| diagnostic.location().source_code.unwrap().text.as_ptr())
+            .collect();
+        assert!(
+            texts.iter().all(|text| *text == texts[0]),
+            "each diagnostic holds its own copy of the source text"
+        );
+    }
 }

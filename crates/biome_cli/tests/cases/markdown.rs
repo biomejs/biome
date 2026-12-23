@@ -1172,3 +1172,52 @@ export { a, b };
         result,
     ));
 }
+
+const UNFORMATTED_FRONTMATTER: &str = r#"---
+title:    Title
+tags: [   a, b ]
+---
+
+#   Heading
+"#;
+
+#[test]
+fn check_markdown_with_frontmatter_ignored_by_formatter_includes() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    fs.insert(
+        Utf8Path::new("biome.json").into(),
+        r#"{
+    "formatter": {
+        "includes": ["**", "!**/folder"]
+    },
+    "markdown": {
+        "parser": {
+            "frontmatter": true
+        }
+    }
+}"#
+        .as_bytes(),
+    );
+
+    let file_path = Utf8Path::new("folder/file.md");
+    fs.insert(file_path.into(), UNFORMATTED_FRONTMATTER.as_bytes());
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["check", file_path.as_str()].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    assert_file_contents(&fs, file_path, UNFORMATTED_FRONTMATTER);
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "check_markdown_with_frontmatter_ignored_by_formatter_includes",
+        fs,
+        console,
+        result,
+    ));
+}

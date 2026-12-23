@@ -1,0 +1,13 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: validSetup.vue
+---
+# Input
+```vue
+<!-- should not generate diagnostics -->
+<script setup>
+import { defineComponent } from "vue";
+const Child = defineComponent({});
+</script>
+
+```

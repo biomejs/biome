@@ -6,16 +6,18 @@
 //! compared without their trees.
 
 use super::builder::ModelBuilder;
+use super::component::static_string_text;
 use super::layout::{Layout, split_classes};
 use super::model::*;
 use biome_js_semantic::SemanticModel as JsSemanticModel;
 use biome_js_syntax::{
     AnyJsArrayElement, AnyJsArrowFunctionParameters, AnyJsExpression, AnyJsFunctionBody,
-    AnyJsLiteralExpression, AnyJsObjectMember, AnyJsRoot, AnyJsStatement, JsLogicalOperator,
-    JsSyntaxKind, JsSyntaxNode, JsUnaryOperator, inner_string_text,
+    AnyJsLiteralExpression, AnyJsMemberExpression, AnyJsObjectMember, AnyJsRoot, AnyJsStatement,
+    JsAssignmentOperator, JsExpressionStatement, JsLogicalOperator, JsSyntaxKind, JsSyntaxNode,
+    JsUnaryOperator, inner_string_text,
 };
 use biome_languages::JsFileSource;
-use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, TextRange, TextSize};
+use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, Text, TextRange, TextSize};
 use rustc_hash::FxHasher;
 use std::hash::{Hash, Hasher};
 
@@ -43,23 +45,25 @@ pub(crate) fn collect_snippets(
     // snippets in.
     let mut order: Vec<usize> = (0..snippets.len()).collect();
     order.sort_by_key(|index| snippets[*index].content_range.start());
-    let mut ids = vec![SnippetId::new(0); snippets.len()];
+    let mut ids = vec![None; snippets.len()];
 
-    for (row, index) in order.into_iter().enumerate() {
+    for index in order {
         let snippet = &snippets[index];
-        let id = SnippetId::new(row);
-        ids[index] = id;
-        let host = find_host(builder, snippet.content_range);
+        let host = find_host(builder, layout, snippet.content_range);
         let first_operand = builder.data.operands.len() as u32;
         let root = root_shape(builder, snippet, host);
-        builder.data.snippets.push(SnippetData {
+        let id = builder.data.snippets.push(SnippetData {
             range: snippet.content_range,
             offset: snippet.content_offset,
             host,
             root,
+            assignability: assignability(snippet),
             fingerprint: fingerprint(snippet.root.syntax()),
             operands: first_operand..builder.data.operands.len() as u32,
+            has_comments: has_comments(snippet.root.syntax()),
+            name_scope: None,
         });
+        ids[index] = Some(id);
 
         match host {
             SnippetHost::Script(block) => {
@@ -89,16 +93,18 @@ pub(crate) fn collect_snippets(
             builder.data.chains[chain.index()].branches[*branch].condition = Some(snippet);
         }
     }
-    ids
+    ids.into_iter()
+        .map(|id| id.expect("every snippet must receive an id"))
+        .collect()
 }
 
 /// Finds what holds the snippet whose text is at `range`.
-fn find_host(builder: &ModelBuilder, range: TextRange) -> SnippetHost {
-    for (index, block) in builder.data.blocks.iter().enumerate() {
+fn find_host(builder: &ModelBuilder, layout: &Layout, range: TextRange) -> SnippetHost {
+    for (id, block) in builder.data.blocks.iter_enumerated() {
         if block.content.contains_range(range) {
             match block.kind {
-                BlockKind::Script => return SnippetHost::Script(BlockId::new(index)),
-                BlockKind::Style => return SnippetHost::StyleVBind(BlockId::new(index)),
+                BlockKind::Script => return SnippetHost::Script(id),
+                BlockKind::Style => return SnippetHost::StyleVBind(id),
                 _ => {}
             }
         }
@@ -115,12 +121,24 @@ fn find_host(builder: &ModelBuilder, range: TextRange) -> SnippetHost {
             .is_some_and(|value| value.contains_range(range))
             || (range.is_empty() && attr.range.contains_range(range))
         {
-            let id = AttrId::new(index);
+            let id = attrs.id(index);
             return match &attr.name {
                 AttrName::Directive {
                     kind: DirectiveKind::For,
                     ..
-                } => SnippetHost::VForIterable(id),
+                } => {
+                    let in_binding = layout.v_fors.iter().any(|v_for| {
+                        v_for.element == attr.element
+                            && v_for
+                                .binding_range
+                                .is_some_and(|binding| binding.contains_range(range))
+                    });
+                    if in_binding {
+                        SnippetHost::VForDefault(id)
+                    } else {
+                        SnippetHost::VForIterable(id)
+                    }
+                }
                 AttrName::Directive { .. } => SnippetHost::DirectiveValue(id),
                 AttrName::Plain(_) => SnippetHost::Unknown,
             };
@@ -133,7 +151,7 @@ fn find_host(builder: &ModelBuilder, range: TextRange) -> SnippetHost {
         .elements
         .iter()
         .rposition(|element| element.range.contains_range(range))
-        .map(ElementId::new);
+        .map(|index| builder.data.elements.id(index));
     match element {
         Some(_) => SnippetHost::Interpolation(element),
         None => SnippetHost::Unknown,
@@ -151,6 +169,11 @@ pub(crate) fn fingerprint(node: &JsSyntaxNode) -> u64 {
         token.text_trimmed().hash(&mut hasher);
     }
     hasher.finish()
+}
+
+fn has_comments(node: &JsSyntaxNode) -> bool {
+    node.descendants_tokens(biome_rowan::Direction::Next)
+        .any(|token| token.has_leading_comments() || token.has_trailing_comments())
 }
 
 fn root_shape(builder: &mut ModelBuilder, snippet: &SfcSnippet, host: SnippetHost) -> RootShape {
@@ -194,6 +217,21 @@ fn root_shape(builder: &mut ModelBuilder, snippet: &SfcSnippet, host: SnippetHos
             }
         }
     }
+}
+
+/// Returns the text of the string that makes up the whole of `snippet`, a
+/// snippet whose root shape is [`RootShape::String`].
+pub(crate) fn root_string_text(snippet: &SfcSnippet) -> Option<Text> {
+    let expression = match snippet.root {
+        AnyJsRoot::JsExpressionTemplateRoot(root) => root.expression(),
+        // The root shape guarantees that the only statement is the string.
+        root => root
+            .syntax()
+            .descendants()
+            .find_map(JsExpressionStatement::cast)
+            .and_then(|statement| statement.expression().ok()),
+    }?;
+    static_string_text(&expression.omit_parentheses())
 }
 
 fn expression_shape(
@@ -256,7 +294,23 @@ fn expression_shape(
                     let single = (items.len() == 1)
                         .then(|| items.iter().next()?.ok())
                         .flatten()
-                        .map(|parameter| parameter.syntax().text_trimmed().to_string());
+                        .and_then(|parameter| {
+                            // Only the name of a plain parameter, so `(value: string)`
+                            // counts and `(value = 0)` doesn't.
+                            let parameter = parameter
+                                .as_any_js_formal_parameter()?
+                                .as_js_formal_parameter()?;
+                            if parameter.initializer().is_some() {
+                                return None;
+                            }
+                            let binding = parameter.binding().ok()?;
+                            let name = binding
+                                .as_any_js_binding()?
+                                .as_js_identifier_binding()?
+                                .name_token()
+                                .ok()?;
+                            Some(name.text_trimmed().to_string())
+                        });
                     (items.len() as u8, single)
                 }
                 Err(_) => (0, None),
@@ -265,6 +319,7 @@ fn expression_shape(
             if let Some(param) = single
                 && let Ok(AnyJsFunctionBody::AnyJsExpression(body)) = arrow.body()
                 && let AnyJsExpression::JsAssignmentExpression(assignment) = body.omit_parentheses()
+                && let Ok(JsAssignmentOperator::Assign) = assignment.operator()
                 && let (Ok(left), Ok(right)) = (assignment.left(), assignment.right())
                 && right.syntax().text_trimmed() == param.as_str()
             {
@@ -276,24 +331,39 @@ fn expression_shape(
             RootShape::Function { params }
         }
         AnyJsExpression::JsAssignmentExpression(assignment) => {
-            match (assignment.left(), assignment.right()) {
-                (Ok(left), Ok(right)) => RootShape::Assignment {
+            match (assignment.left(), assignment.operator(), assignment.right()) {
+                (Ok(left), Ok(operator), Ok(right)) => RootShape::Assignment {
                     target: fingerprint(left.syntax()),
-                    from_event: right.syntax().text_trimmed() == "$event",
+                    from_event: operator == JsAssignmentOperator::Assign
+                        && right.syntax().text_trimmed() == "$event",
                 },
                 _ => RootShape::Invalid,
             }
         }
         AnyJsExpression::JsUnaryExpression(unary) => match unary.operator() {
-            Ok(JsUnaryOperator::LogicalNot) => RootShape::Not,
+            Ok(JsUnaryOperator::LogicalNot) => {
+                if let Ok(AnyJsExpression::JsUnaryExpression(argument)) =
+                    unary.argument().map(AnyJsExpression::omit_parentheses)
+                    && argument.operator() == Ok(JsUnaryOperator::LogicalNot)
+                {
+                    return RootShape::DoubleNot;
+                }
+                unary
+                    .operator_token()
+                    .map_or(RootShape::Invalid, |token| RootShape::Not {
+                        operator: token.text_trimmed_range() + offset,
+                    })
+            }
             _ => RootShape::Other,
         },
-        AnyJsExpression::JsBinaryExpression(binary) => {
-            match binary.operator_token().map(|token| token.kind()) {
-                Ok(JsSyntaxKind::NEQ | JsSyntaxKind::NEQ2) => RootShape::NotEqual,
-                _ => RootShape::Binary,
+        AnyJsExpression::JsBinaryExpression(binary) => match binary.operator_token() {
+            Ok(token) if matches!(token.kind(), JsSyntaxKind::NEQ | JsSyntaxKind::NEQ2) => {
+                RootShape::NotEqual {
+                    operator: token.text_trimmed_range() + offset,
+                }
             }
-        }
+            _ => RootShape::Binary,
+        },
         AnyJsExpression::JsLogicalExpression(_) => {
             let mut group = 0;
             collect_operands(builder, &expression, offset, &mut group);
@@ -302,6 +372,51 @@ fn expression_shape(
         AnyJsExpression::JsConditionalExpression(_) => RootShape::Conditional,
         _ => RootShape::Other,
     }
+}
+
+fn assignability(snippet: &SfcSnippet) -> Assignability {
+    let AnyJsRoot::JsExpressionTemplateRoot(root) = snippet.root else {
+        return Assignability::NotAssignable;
+    };
+    let Some(expression) = root
+        .expression()
+        .and_then(AnyJsExpression::omit_type_wrappers)
+    else {
+        return Assignability::NotAssignable;
+    };
+    let member = match expression {
+        AnyJsExpression::JsIdentifierExpression(_) => return Assignability::Assignable,
+        AnyJsExpression::JsStaticMemberExpression(member) => AnyJsMemberExpression::from(member),
+        AnyJsExpression::JsComputedMemberExpression(member) => AnyJsMemberExpression::from(member),
+        _ => return Assignability::NotAssignable,
+    };
+    if member.is_optional_chain() {
+        return Assignability::OptionalChain;
+    }
+    // Parentheses end an optional chain: `(a?.b).c` reads `c` of `undefined`
+    // when `a` is missing.
+    let mut object = member.object();
+    while let Ok(current) = object {
+        object = match current {
+            AnyJsExpression::JsStaticMemberExpression(member) => member.object(),
+            AnyJsExpression::JsComputedMemberExpression(member) => member.object(),
+            current => {
+                let inner = current.omit_parentheses();
+                if inner.is_optional_chain()
+                    || matches!(
+                        inner,
+                        AnyJsExpression::AnyJsLiteralExpression(
+                            AnyJsLiteralExpression::JsNullLiteralExpression(_)
+                        )
+                    )
+                {
+                    return Assignability::MaybeNullObject;
+                }
+                break;
+            }
+        };
+    }
+    Assignability::Assignable
 }
 
 /// Splits a condition on `||` into groups and each group on `&&` into

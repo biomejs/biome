@@ -42,25 +42,7 @@ impl ExportDefaultItemKind {
     }
     const fn can_merge(a: &Self, b: &Self) -> bool {
         match (a, b) {
-            // test ts decorator_export_default_function_and_function_overload
-            // export default function a():void;
-            // export default function a(v: number):void;
-            // export default function a(v?: any){
-            // }
             (Self::FunctionOverload, Self::FunctionDeclaration | Self::FunctionOverload) => true,
-            // test ts decorator_export_default_function_and_interface
-            // export default interface A{};
-            // export default interface A{};
-            // export default function a(){};
-            // export default interface A{};
-            // export default interface A{};
-            //
-            // test ts decorator_export_default_class_and_interface
-            // export default interface A{};
-            // export default interface A{};
-            // export default class A{};
-            // export default interface A{};
-            // export default interface A{};
             (
                 Self::Interface,
                 Self::ClassDeclaration | Self::FunctionDeclaration | Self::Interface,
@@ -140,8 +122,6 @@ impl JsParserState {
             state.parsing_context |= ParsingContextFlags::IN_ASYNC
         }
 
-        // test d.ts arguments_in_definition_file
-        // function a(...arguments: any[]): void;
         if source_type.language().is_definition_file() {
             EnterAmbientContext.apply(&mut state);
         }

@@ -1,0 +1,122 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidConstructor.js
+---
+# Input
+```js
+/* should generate diagnostics */
+"something".match(new RegExp("thing"));
+"something".match(new RegExp("thing", "i"));
+
+const pattern = "thing";
+"something".match(new RegExp(pattern));
+
+const alias = new RegExp(pattern);
+const regex = alias;
+"something".match(regex);
+"something".match(new RegExp(regex));
+
+```
+
+# Diagnostics
+```
+invalidConstructor.js:2:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ "something".match(new RegExp("thing"));
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ "something".match(new RegExp("thing", "i"));
+    4 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.js:3:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    1 │ /* should generate diagnostics */
+    2 │ "something".match(new RegExp("thing"));
+  > 3 │ "something".match(new RegExp("thing", "i"));
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ 
+    5 │ const pattern = "thing";
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.js:6:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    5 │ const pattern = "thing";
+  > 6 │ "something".match(new RegExp(pattern));
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ 
+    8 │ const alias = new RegExp(pattern);
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.js:10:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+     8 │ const alias = new RegExp(pattern);
+     9 │ const regex = alias;
+  > 10 │ "something".match(regex);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ "something".match(new RegExp(regex));
+    12 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.js:11:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+     9 │ const regex = alias;
+    10 │ "something".match(regex);
+  > 11 │ "something".match(new RegExp(regex));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    12 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

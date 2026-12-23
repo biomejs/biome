@@ -6,7 +6,7 @@ use crate::{SfcSnippet, VueSemanticModel, component_model, sfc_model};
 use biome_html_parser::{HtmlParserOptions, parse_html};
 use biome_html_syntax::{
     AnyHtmlAttributeInitializer, AnyVueDirective, HtmlDoubleTextExpression, HtmlElement,
-    HtmlEmbeddedContent, HtmlRoot, VueVForValue,
+    HtmlEmbeddedContent, HtmlRoot, VueVForDefaultBinding, VueVForValue,
 };
 use biome_js_parser::JsParserOptions;
 use biome_js_semantic::{SemanticModelOptions, semantic_model};
@@ -105,13 +105,25 @@ pub(crate) fn sfc(code: &str) -> VueSemanticModel {
                     vue_kind(SnippetKind::Expression),
                 ));
             }
+        } else if let Some(binding) = VueVForDefaultBinding::cast_ref(&node) {
+            if let Some(token) = binding
+                .default()
+                .ok()
+                .and_then(|expression| expression.html_literal_token().ok())
+            {
+                found.push((
+                    token.text_trimmed().to_string(),
+                    token.text_trimmed_range(),
+                    token.text_trimmed_range().start(),
+                    vue_kind(SnippetKind::Expression),
+                ));
+            }
         } else if let Some(directive) = AnyVueDirective::cast_ref(&node) {
             let (initializer, kind) = match &directive {
                 AnyVueDirective::VueDirective(directive) => {
                     let name = directive
                         .name_token()
-                        .map(|token| token.text_trimmed().to_string())
-                        .unwrap_or_default();
+                        .map_or_default(|token| token.text_trimmed().to_string());
                     (
                         directive.initializer(),
                         if name == "v-on" && directive.arg().is_some() {

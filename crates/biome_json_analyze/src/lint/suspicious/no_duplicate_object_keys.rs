@@ -1,8 +1,11 @@
-use biome_analyze::{Ast, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule, RuleSource};
+use biome_analyze::{
+    Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+};
 use biome_console::markup;
+use biome_deserialize::json::unescape_json_string;
 use biome_diagnostics::Severity;
 use biome_json_syntax::{JsonMemberName, JsonObjectValue, TextRange};
-use biome_rowan::{AstNode, AstSeparatedList};
+use biome_rowan::{AstNode, AstSeparatedList, Text};
 use biome_rule_options::no_duplicate_object_keys::NoDuplicateObjectKeysOptions;
 use rustc_hash::FxHashMap;
 
@@ -50,7 +53,7 @@ impl Rule for NoDuplicateObjectKeys {
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let query = ctx.query();
         let mut names = FxHashMap::<JsonMemberName, Vec<TextRange>>::default();
-        let mut keys_found = FxHashMap::<String, JsonMemberName>::default();
+        let mut keys_found = FxHashMap::<Text, JsonMemberName>::default();
         for member in query.json_member_list().iter().flatten() {
             let Ok(any_name) = member.name() else {
                 continue;
@@ -61,14 +64,15 @@ impl Rule for NoDuplicateObjectKeys {
             let Ok(text) = name.inner_string_text() else {
                 continue;
             };
-            if let Some(original_member) = keys_found.get(text.text()) {
+            let unescaped = unescape_json_string(text);
+            if let Some(original_member) = keys_found.get(unescaped.text()) {
                 if let Some(ranges) = names.get_mut(original_member) {
                     ranges.push(name.range());
                 } else {
                     names.insert(original_member.clone(), vec![name.range()]);
                 }
             } else {
-                keys_found.insert(text.to_string(), name);
+                keys_found.insert(unescaped, name);
             }
         }
         let duplicated_keys: Vec<_> = names.into_iter().collect();

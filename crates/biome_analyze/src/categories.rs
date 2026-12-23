@@ -307,6 +307,10 @@ impl RuleCategories {
         self.0.contains(other.into().0)
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Checks if `category` matches the current categories
     pub fn matches(&self, category: &str) -> bool {
         if let Ok(category) = Self::from_str(category) {

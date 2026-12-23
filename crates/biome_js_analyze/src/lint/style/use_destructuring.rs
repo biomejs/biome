@@ -102,7 +102,10 @@ declare_lint_rule! {
         name: "useDestructuring",
         language: "js",
         recommended: false,
-        sources: &[RuleSource::Eslint("prefer-destructuring").inspired()],
+        sources: &[
+            RuleSource::Eslint("prefer-destructuring").inspired(),
+            RuleSource::EslintTypeScript("prefer-destructuring").same(),
+        ],
     }
 }
 

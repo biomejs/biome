@@ -63,6 +63,7 @@ impl<'a> SpecTestFile<'a> {
 
     pub fn relative_file_name(&self) -> String {
         self.input_file
+            .as_path()
             .strip_prefix(self.root_path)
             .unwrap_or_else(|_| {
                 panic!(
@@ -205,7 +206,6 @@ impl<'a> SpecSnapshot<'a> {
                 editor_features: None,
             })
             .unwrap();
-
         // 5. Format — try without formatWithErrors first to detect parse errors
         let text_range = self.test_file.range();
         let is_range_format = text_range.is_some();
@@ -309,7 +309,10 @@ impl<'a> SpecSnapshot<'a> {
                 inline_config: None,
             }) {
                 Ok(printed) => printed,
-                Err(_) => return, // Re-formatting failed (e.g., file with errors), skip check
+                // The input has no syntax errors, so the output must have none.
+                Err(error) => {
+                    panic!("Formatter output can't be formatted again: {error:?}\n\n{output_code}")
+                }
             };
 
             if re_printed.as_code() != output_code && !re_printed.as_code().is_empty() {

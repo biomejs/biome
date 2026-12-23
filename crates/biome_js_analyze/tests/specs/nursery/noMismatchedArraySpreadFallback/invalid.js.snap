@@ -1,0 +1,437 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+const items = [1, 2];
+const letters = "abc";
+const alias = letters;
+
+[
+    ...(flag ? [a, b] : ""),
+    ...(flag ? '' : [a, b]),
+    ...(flag ? [] : "abc"),
+    ...(flag ? 'abc' : []),
+];
+
+[,...(flag ? "" : items),,...(flag ? alias : []),];
+[...(flag ? items : ``)];
+[...(flag ? [] : letters)];
+[...(flag ? "" : [])];
+[...(flag ? [] : ``)];
+[...(flag ? `\
+` : [1])];
+[...((flag ? (/* keep */ ``) : ([1])))];
+[...(flag ? `text` : /* keep */ [] /* keep */)];
+[...(flag ? [/* keep me */] : "abc")];
+[...(flag ? "abc" : [ // keep me
+])];
+
+```
+
+# Diagnostics
+```
+invalid.js:7:25 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty string, but the other branch is an array.
+  
+    6 │ [
+  > 7 │     ...(flag ? [a, b] : ""),
+      │                         ^^
+    8 │     ...(flag ? '' : [a, b]),
+    9 │     ...(flag ? [] : "abc"),
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty array.
+  
+     5  5 │   
+     6  6 │   [
+     7    │ - ····...(flag·?·[a,·b]·:·""),
+        7 │ + ····...(flag·?·[a,·b]·:·[]),
+     8  8 │       ...(flag ? '' : [a, b]),
+     9  9 │       ...(flag ? [] : "abc"),
+  
+
+```
+
+```
+invalid.js:8:16 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty string, but the other branch is an array.
+  
+     6 │ [
+     7 │     ...(flag ? [a, b] : ""),
+   > 8 │     ...(flag ? '' : [a, b]),
+       │                ^^
+     9 │     ...(flag ? [] : "abc"),
+    10 │     ...(flag ? 'abc' : []),
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty array.
+  
+     6  6 │   [
+     7  7 │       ...(flag ? [a, b] : ""),
+     8    │ - ····...(flag·?·''·:·[a,·b]),
+        8 │ + ····...(flag·?·[]·:·[a,·b]),
+     9  9 │       ...(flag ? [] : "abc"),
+    10 10 │       ...(flag ? 'abc' : []),
+  
+
+```
+
+```
+invalid.js:9:16 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty array, but the other branch is a string.
+  
+     7 │     ...(flag ? [a, b] : ""),
+     8 │     ...(flag ? '' : [a, b]),
+   > 9 │     ...(flag ? [] : "abc"),
+       │                ^^
+    10 │     ...(flag ? 'abc' : []),
+    11 │ ];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty string.
+  
+     7  7 │       ...(flag ? [a, b] : ""),
+     8  8 │       ...(flag ? '' : [a, b]),
+     9    │ - ····...(flag·?·[]·:·"abc"),
+        9 │ + ····...(flag·?·""·:·"abc"),
+    10 10 │       ...(flag ? 'abc' : []),
+    11 11 │   ];
+  
+
+```
+
+```
+invalid.js:10:24 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty array, but the other branch is a string.
+  
+     8 │     ...(flag ? '' : [a, b]),
+     9 │     ...(flag ? [] : "abc"),
+  > 10 │     ...(flag ? 'abc' : []),
+       │                        ^^
+    11 │ ];
+    12 │ 
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty string.
+  
+     8  8 │       ...(flag ? '' : [a, b]),
+     9  9 │       ...(flag ? [] : "abc"),
+    10    │ - ····...(flag·?·'abc'·:·[]),
+       10 │ + ····...(flag·?·'abc'·:·""),
+    11 11 │   ];
+    12 12 │   
+  
+
+```
+
+```
+invalid.js:13:14 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty string, but the other branch is an array.
+  
+    11 │ ];
+    12 │ 
+  > 13 │ [,...(flag ? "" : items),,...(flag ? alias : []),];
+       │              ^^
+    14 │ [...(flag ? items : ``)];
+    15 │ [...(flag ? [] : letters)];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty array.
+  
+    11 11 │   ];
+    12 12 │   
+    13    │ - [,...(flag·?·""·:·items),,...(flag·?·alias·:·[]),];
+       13 │ + [,...(flag·?·[]·:·items),,...(flag·?·alias·:·[]),];
+    14 14 │   [...(flag ? items : ``)];
+    15 15 │   [...(flag ? [] : letters)];
+  
+
+```
+
+```
+invalid.js:13:46 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty array, but the other branch is a string.
+  
+    11 │ ];
+    12 │ 
+  > 13 │ [,...(flag ? "" : items),,...(flag ? alias : []),];
+       │                                              ^^
+    14 │ [...(flag ? items : ``)];
+    15 │ [...(flag ? [] : letters)];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty string.
+  
+    11 11 │   ];
+    12 12 │   
+    13    │ - [,...(flag·?·""·:·items),,...(flag·?·alias·:·[]),];
+       13 │ + [,...(flag·?·""·:·items),,...(flag·?·alias·:·""),];
+    14 14 │   [...(flag ? items : ``)];
+    15 15 │   [...(flag ? [] : letters)];
+  
+
+```
+
+```
+invalid.js:14:21 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty string, but the other branch is an array.
+  
+    13 │ [,...(flag ? "" : items),,...(flag ? alias : []),];
+  > 14 │ [...(flag ? items : ``)];
+       │                     ^^
+    15 │ [...(flag ? [] : letters)];
+    16 │ [...(flag ? "" : [])];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty array.
+  
+    12 12 │   
+    13 13 │   [,...(flag ? "" : items),,...(flag ? alias : []),];
+    14    │ - [...(flag·?·items·:·``)];
+       14 │ + [...(flag·?·items·:·[])];
+    15 15 │   [...(flag ? [] : letters)];
+    16 16 │   [...(flag ? "" : [])];
+  
+
+```
+
+```
+invalid.js:15:13 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty array, but the other branch is a string.
+  
+    13 │ [,...(flag ? "" : items),,...(flag ? alias : []),];
+    14 │ [...(flag ? items : ``)];
+  > 15 │ [...(flag ? [] : letters)];
+       │             ^^
+    16 │ [...(flag ? "" : [])];
+    17 │ [...(flag ? [] : ``)];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty string.
+  
+    13 13 │   [,...(flag ? "" : items),,...(flag ? alias : []),];
+    14 14 │   [...(flag ? items : ``)];
+    15    │ - [...(flag·?·[]·:·letters)];
+       15 │ + [...(flag·?·""·:·letters)];
+    16 16 │   [...(flag ? "" : [])];
+    17 17 │   [...(flag ? [] : ``)];
+  
+
+```
+
+```
+invalid.js:16:13 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty string, but the other branch is an array.
+  
+    14 │ [...(flag ? items : ``)];
+    15 │ [...(flag ? [] : letters)];
+  > 16 │ [...(flag ? "" : [])];
+       │             ^^
+    17 │ [...(flag ? [] : ``)];
+    18 │ [...(flag ? `\
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty array.
+  
+    14 14 │   [...(flag ? items : ``)];
+    15 15 │   [...(flag ? [] : letters)];
+    16    │ - [...(flag·?·""·:·[])];
+       16 │ + [...(flag·?·[]·:·[])];
+    17 17 │   [...(flag ? [] : ``)];
+    18 18 │   [...(flag ? `\
+  
+
+```
+
+```
+invalid.js:17:18 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty string, but the other branch is an array.
+  
+    15 │ [...(flag ? [] : letters)];
+    16 │ [...(flag ? "" : [])];
+  > 17 │ [...(flag ? [] : ``)];
+       │                  ^^
+    18 │ [...(flag ? `\
+    19 │ ` : [1])];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty array.
+  
+    15 15 │   [...(flag ? [] : letters)];
+    16 16 │   [...(flag ? "" : [])];
+    17    │ - [...(flag·?·[]·:·``)];
+       17 │ + [...(flag·?·[]·:·[])];
+    18 18 │   [...(flag ? `\
+    19 19 │   ` : [1])];
+  
+
+```
+
+```
+invalid.js:18:13 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty string, but the other branch is an array.
+  
+    16 │ [...(flag ? "" : [])];
+    17 │ [...(flag ? [] : ``)];
+  > 18 │ [...(flag ? `\
+       │             ^^
+  > 19 │ ` : [1])];
+       │ ^
+    20 │ [...((flag ? (/* keep */ ``) : ([1])))];
+    21 │ [...(flag ? `text` : /* keep */ [] /* keep */)];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty array.
+  
+    16 16 │   [...(flag ? "" : [])];
+    17 17 │   [...(flag ? [] : ``)];
+    18    │ - [...(flag·?·`\
+    19    │ - `·:·[1])];
+       18 │ + [...(flag·?·[]·:·[1])];
+    20 19 │   [...((flag ? (/* keep */ ``) : ([1])))];
+    21 20 │   [...(flag ? `text` : /* keep */ [] /* keep */)];
+  
+
+```
+
+```
+invalid.js:20:26 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty string, but the other branch is an array.
+  
+    18 │ [...(flag ? `\
+    19 │ ` : [1])];
+  > 20 │ [...((flag ? (/* keep */ ``) : ([1])))];
+       │                          ^^
+    21 │ [...(flag ? `text` : /* keep */ [] /* keep */)];
+    22 │ [...(flag ? [/* keep me */] : "abc")];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty array.
+  
+    18 18 │   [...(flag ? `\
+    19 19 │   ` : [1])];
+    20    │ - [...((flag·?·(/*·keep·*/·``)·:·([1])))];
+       20 │ + [...((flag·?·(/*·keep·*/·[])·:·([1])))];
+    21 21 │   [...(flag ? `text` : /* keep */ [] /* keep */)];
+    22 22 │   [...(flag ? [/* keep me */] : "abc")];
+  
+
+```
+
+```
+invalid.js:21:33 lint/nursery/noMismatchedArraySpreadFallback  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty array, but the other branch is a string.
+  
+    19 │ ` : [1])];
+    20 │ [...((flag ? (/* keep */ ``) : ([1])))];
+  > 21 │ [...(flag ? `text` : /* keep */ [] /* keep */)];
+       │                                 ^^
+    22 │ [...(flag ? [/* keep me */] : "abc")];
+    23 │ [...(flag ? "abc" : [ // keep me
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use an empty string.
+  
+    19 19 │   ` : [1])];
+    20 20 │   [...((flag ? (/* keep */ ``) : ([1])))];
+    21    │ - [...(flag·?·`text`·:·/*·keep·*/·[]·/*·keep·*/)];
+       21 │ + [...(flag·?·`text`·:·/*·keep·*/·""·/*·keep·*/)];
+    22 22 │   [...(flag ? [/* keep me */] : "abc")];
+    23 23 │   [...(flag ? "abc" : [ // keep me
+  
+
+```
+
+```
+invalid.js:22:13 lint/nursery/noMismatchedArraySpreadFallback ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty array, but the other branch is a string.
+  
+    20 │ [...((flag ? (/* keep */ ``) : ([1])))];
+    21 │ [...(flag ? `text` : /* keep */ [] /* keep */)];
+  > 22 │ [...(flag ? [/* keep me */] : "abc")];
+       │             ^^^^^^^^^^^^^^^
+    23 │ [...(flag ? "abc" : [ // keep me
+    24 │ ])];
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:23:21 lint/nursery/noMismatchedArraySpreadFallback ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This branch uses an empty array, but the other branch is a string.
+  
+    21 │ [...(flag ? `text` : /* keep */ [] /* keep */)];
+    22 │ [...(flag ? [/* keep me */] : "abc")];
+  > 23 │ [...(flag ? "abc" : [ // keep me
+       │                     ^^^^^^^^^^^^
+  > 24 │ ])];
+       │ ^
+    25 │ 
+  
+  i Using the same type in both branches makes it clear whether the spread adds array elements or characters.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

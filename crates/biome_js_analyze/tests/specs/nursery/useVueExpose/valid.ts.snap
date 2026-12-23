@@ -1,0 +1,23 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: valid.ts
+---
+# Input
+```ts
+/* should not generate diagnostics */
+import { defineComponent as component } from "vue";
+
+component({
+  setup(_, ctx) {
+    (ctx.expose!)({});
+  },
+});
+
+component({
+  setup() {
+    const render = (() => null) as () => null;
+    return (render);
+  },
+});
+
+```

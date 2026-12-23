@@ -1,0 +1,4 @@
+{
+	"name": "my-package",
+	"os": ["!win32", "!android"]
+}

@@ -7,4 +7,5 @@
 <!-- static Vue href bindings with invalid values should also be flagged -->
 <a :href="'javascript:void(0)'">invalid</a>
 <a v-bind:href="'javascript:'">invalid</a>
+<a @click="something" v-bind="attrs">invalid</a>
 </template>

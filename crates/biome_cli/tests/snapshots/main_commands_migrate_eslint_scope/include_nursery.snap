@@ -59,6 +59,8 @@ biome migrate eslint --include-nursery --write
       },
       "nursery": {
         "noSvelteLegacyConst": "error",
+        "noTailwindLegacyImportant": "error",
+        "noVueRestrictedVOn": "error",
         "usePromiseRejectErrors": "error",
         "useTailwindShorthandClasses": "warn"
       },
@@ -100,9 +102,9 @@ migrate ━━━━━━━━━━━━━━━━━━━━━━━━
 
   i 133 ESLint rules found
     - 17 are obsolete because of Biome's formatter
-    - 62 have been migrated to Biome's rules
-    - 66% (89) of your ESLint rules are fully covered by Biome
-      - 46% (62) via direct migration to Biome rules
+    - 64 have been migrated to Biome's rules
+    - 68% (91) of your ESLint rules are fully covered by Biome
+      - 48% (64) via direct migration to Biome rules
   
   
   i Migrated rules:
@@ -162,11 +164,13 @@ migrate ━━━━━━━━━━━━━━━━━━━━━━━━
   - svelte/no-target-blank
   - svelte/prefer-const
   - tailwindcss/enforces-shorthand
+  - tailwindcss/important-modifier-suffix
   - vue/eqeqeq
   - vue/html-button-has-type
   - vue/no-console
   - vue/no-irregular-whitespace
   - vue/no-loss-of-precision
+  - vue/no-restricted-v-on
   - vue/no-unused-vars
   - vue/object-shorthand
   
@@ -183,7 +187,7 @@ migrate ━━━━━━━━━━━━━━━━━━━━━━━━
   - vue/camelcase
   - vue/component-api-style
   
-  i Unsupported rules (21 incompatible with formatter, 11 made obsolete by the formatter, 6 covered by a formatter option, 1 not yet implemented, 0 unknown source):
+  i Unsupported rules (21 incompatible with formatter, 11 made obsolete by the formatter, 6 covered by a formatter option, 0 not yet implemented, 0 unknown source):
   
   i These rules enforce code styles that are incompatible with the formatter in some way:
   
@@ -232,10 +236,6 @@ migrate ━━━━━━━━━━━━━━━━━━━━━━━━
   - yml/indent - Covered by Biome's indentWidth formatter option.
   - yml/quotes - Covered by Biome's quoteStyle formatter option.
   
-  i These rules have not yet been implemented:
-  
-  - vue/no-restricted-v-on
-  
   i These rules are covered by another rule, but they require manual migration:
   
   - block-scoped-var - Covered by the noVar rule.
@@ -254,7 +254,6 @@ migrate ━━━━━━━━━━━━━━━━━━━━━━━━
   - n/no-hide-core-modules
   - n/shebang
   - qwik/no-async-prevent-default
-  - tailwindcss/important-modifier-suffix
   - vue/valid-model-definition
   - vue/valid-v-bind-sync
   

@@ -1,7 +1,9 @@
 use crate::prelude::*;
+use crate::verbatim::format_html_source_node_preserving_line_endings;
 use biome_formatter::write;
 use biome_formatter::{CstFormatContext, FormatRuleWithOptions, normalize_newlines};
 use biome_html_syntax::HtmlTextExpression;
+use biome_rowan::TextRange;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatHtmlTextExpression {
@@ -21,6 +23,23 @@ pub(crate) struct FormatHtmlTextExpressionOptions {
 }
 
 impl FormatNodeRule<HtmlTextExpression> for FormatHtmlTextExpression {
+    fn embedded_range(&self, node: &HtmlTextExpression) -> TextRange {
+        embedded_range(node)
+    }
+
+    fn fmt_verbatim_embedded_node(
+        &self,
+        node: &HtmlTextExpression,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        let token = node.html_literal_token()?;
+        if self.options.compact {
+            format_removed(&token).fmt(f)
+        } else {
+            format_html_source_node_preserving_line_endings(node.syntax()).fmt(f)
+        }
+    }
+
     fn fmt_fields(&self, node: &HtmlTextExpression, f: &mut HtmlFormatter) -> FormatResult<()> {
         if f.context().comments().is_suppressed(node.syntax()) {
             return write!(f, [format_suppressed_node(node.syntax())]);
@@ -54,4 +73,13 @@ impl FormatRuleWithOptions<HtmlTextExpression> for FormatHtmlTextExpression {
         self.options = options;
         self
     }
+}
+
+/// Returns the range of the snippet that the workspace parses for `expression`:
+/// the range of its token, trivia included. A line break before the expression,
+/// as in `on:click={⏎ handler}`, is leading trivia of the token.
+pub(crate) fn embedded_range(expression: &HtmlTextExpression) -> TextRange {
+    expression
+        .html_literal_token()
+        .map_or_else(|_| expression.range(), |token| token.text_range())
 }

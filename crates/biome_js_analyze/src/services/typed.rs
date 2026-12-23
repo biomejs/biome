@@ -6,8 +6,8 @@ use biome_analyze::{
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsFunction, AnyJsRoot, JsCallArgumentList,
-    JsClassDeclaration, JsClassExpression, JsLanguage, JsObjectExpression, JsReferenceIdentifier,
-    JsSyntaxNode,
+    JsClassDeclaration, JsClassExportDefaultDeclaration, JsClassExpression, JsLanguage,
+    JsObjectExpression, JsReferenceIdentifier, JsSyntaxNode,
 };
 use biome_js_type_info::InferredType;
 use biome_module_graph::{
@@ -228,6 +228,15 @@ impl TypedService {
                     .text_trimmed_range();
                 return Some(TypeInferenceSource::Binding(binding_range));
             }
+            if let Some(class) = JsClassExportDefaultDeclaration::cast(ancestor.clone()) {
+                let binding_range = class
+                    .id()?
+                    .as_js_identifier_binding()?
+                    .name_token()
+                    .ok()?
+                    .text_trimmed_range();
+                return Some(TypeInferenceSource::Binding(binding_range));
+            }
             if let Some(class) = JsClassExpression::cast(ancestor.clone()) {
                 return Some(TypeInferenceSource::Expression(class.range()));
             }
@@ -314,6 +323,11 @@ impl TypedService {
         };
 
         Some(InferredType::new(typed_module.db.as_ref(), ty))
+    }
+
+    /// Returns the semantic model of the analyzed file, or `None` if it wasn't built.
+    pub fn model(&self) -> Option<&SemanticModel> {
+        self.model.as_ref()
     }
 
     pub fn has_binding(&self, reference: &JsReferenceIdentifier) -> bool {

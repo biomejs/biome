@@ -55,10 +55,6 @@ impl<'parser, 'source> RewriteParser<'parser, 'source> {
         debug_assert!(self.offset < token.end);
         self.inner.context_mut().push_token(token.kind, token.end);
 
-        // test ts ts_decorator_assignment
-        // @test(--a)
-        // class Test {}
-
         self.offset = token.end;
         self.skip_trivia(true);
     }

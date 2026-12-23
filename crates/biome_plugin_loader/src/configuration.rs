@@ -307,12 +307,12 @@ impl Hash for PluginConfiguration {
 }
 
 impl Deserializable for PluginConfiguration {
-    fn deserialize(
-        ctx: &mut dyn DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         rule_name: &str,
     ) -> Option<Self> {
-        if value.visitable_type()? == DeserializableType::Str {
+        if value.visitable_type(ctx)? == DeserializableType::Str {
             Deserializable::deserialize(ctx, value, rule_name).map(Self::Path)
         } else {
             Deserializable::deserialize(ctx, value, rule_name).map(Self::PathWithOptions)
@@ -351,7 +351,7 @@ pub struct PluginWithOptions {
     /// Configuration loading may resolve the package before `UpdateSettingsParams`
     /// crosses the workspace transport. Retaining the original specifier lets the
     /// server namespace package rules after `path` has become absolute.
-    #[deserializable(skip)]
+    #[deserializable(transport_only)]
     #[serde(
         rename = "__resolvedPackageSpecifier",
         default,
