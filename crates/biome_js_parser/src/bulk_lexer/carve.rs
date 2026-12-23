@@ -15,32 +15,35 @@ use biome_js_syntax::JsSyntaxKind::*;
 use biome_js_syntax::T;
 use biome_parser::lexer::{Lexer, TokenFlags};
 
-/// What `carve` reads at some point of the source.
+/// The kind of source that `carve` reads at the current offset. Each mode has its own
+/// method, which returns the mode to continue in.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Mode {
+    /// Code outside of JSX tags and children, including the code of the template substitutions
+    /// and JSX expressions that [Frame] records.
     JavaScript,
     /// A JSX tag, after its `<`.
-    Tag {
+    JsxTag {
+        /// The tag is a closing tag, such as `</a>`, so its `>` closes the element rather than
+        /// starting its children.
         closing: bool,
     },
     /// The children of a JSX element. With `first_token`, the parser asks for the next token in
     /// [JsLexContext::JsxChild], which it does after a `>` or a `}`; after text, it asks in
     /// [JsLexContext::Regular].
-    Children {
-        first_token: bool,
-    },
+    JsxChildren { first_token: bool },
 }
 
 /// An enclosing construct of the current position.
 #[derive(Clone, Copy, Debug)]
 enum Frame {
     /// The JavaScript of a `${` … `}` in a template literal, with the number of `{` open in it.
-    Substitution { braces: u32 },
+    TemplateSubstitution { braces: u32 },
     /// The JavaScript of a `{` … `}` in a JSX tag or among JSX children, with the number of `{`
     /// open in it.
     JsxExpression { braces: u32, among_children: bool },
     /// A JSX element, with where the parser continues after its last `>`.
-    Element { returns_to: Mode },
+    JsxElement { returns_to: Mode },
 }
 
 /// How many tokens [Pass::is_operand_at] walks back to match a bracket before it guesses.
@@ -61,8 +64,8 @@ impl Pass<'_, '_> {
         while offset < self.source.len() {
             (mode, offset) = match mode {
                 Mode::JavaScript => self.carve_javascript(offset, &mut frames, &mut next_angle),
-                Mode::Tag { closing } => self.carve_tag(offset, closing, &mut frames),
-                Mode::Children { first_token } => {
+                Mode::JsxTag { closing } => self.carve_tag(offset, closing, &mut frames),
+                Mode::JsxChildren { first_token } => {
                     self.carve_children(offset, first_token, &mut frames)
                 }
             };
@@ -81,7 +84,7 @@ impl Pass<'_, '_> {
         loop {
             let counts_braces = matches!(
                 frames.last(),
-                Some(Frame::Substitution { .. } | Frame::JsxExpression { .. })
+                Some(Frame::TemplateSubstitution { .. } | Frame::JsxExpression { .. })
             );
             let mut next = if counts_braces {
                 self.next_bit(offset, |block| {
@@ -105,7 +108,8 @@ impl Pass<'_, '_> {
                 b'`' => self.carve_template(next + 1, frames),
                 b'{' => {
                     if let Some(
-                        Frame::Substitution { braces } | Frame::JsxExpression { braces, .. },
+                        Frame::TemplateSubstitution { braces }
+                        | Frame::JsxExpression { braces, .. },
                     ) = frames.last_mut()
                     {
                         *braces += 1;
@@ -113,7 +117,7 @@ impl Pass<'_, '_> {
                     next + 1
                 }
                 b'}' => match frames.last_mut() {
-                    Some(Frame::Substitution { braces: 0 }) => {
+                    Some(Frame::TemplateSubstitution { braces: 0 }) => {
                         frames.pop();
                         self.carve_template(next + 1, frames)
                     }
@@ -124,13 +128,16 @@ impl Pass<'_, '_> {
                         let among_children = *among_children;
                         frames.pop();
                         let mode = if among_children {
-                            Mode::Children { first_token: true }
+                            Mode::JsxChildren { first_token: true }
                         } else {
-                            Mode::Tag { closing: false }
+                            Mode::JsxTag { closing: false }
                         };
                         return (mode, next + 1);
                     }
-                    Some(Frame::Substitution { braces } | Frame::JsxExpression { braces, .. }) => {
+                    Some(
+                        Frame::TemplateSubstitution { braces }
+                        | Frame::JsxExpression { braces, .. },
+                    ) => {
                         *braces -= 1;
                         next + 1
                     }
@@ -139,10 +146,10 @@ impl Pass<'_, '_> {
                 b'/' => self.carve_slash(next),
                 b'<' => {
                     if self.starts_jsx_element(next) {
-                        frames.push(Frame::Element {
+                        frames.push(Frame::JsxElement {
                             returns_to: Mode::JavaScript,
                         });
-                        return (Mode::Tag { closing: false }, next + 1);
+                        return (Mode::JsxTag { closing: false }, next + 1);
                     }
                     next + 1
                 }
@@ -196,7 +203,7 @@ impl Pass<'_, '_> {
                     if after_slash || closing {
                         return (self.close_element(offset, frames), offset + 1);
                     }
-                    return (Mode::Children { first_token: true }, offset + 1);
+                    return (Mode::JsxChildren { first_token: true }, offset + 1);
                 }
                 quote @ (b'"' | b'\'') => {
                     let end = if after_equals {
@@ -214,10 +221,10 @@ impl Pass<'_, '_> {
                     return (Mode::JavaScript, offset + 1);
                 }
                 b'<' if after_equals => {
-                    frames.push(Frame::Element {
-                        returns_to: Mode::Tag { closing: false },
+                    frames.push(Frame::JsxElement {
+                        returns_to: Mode::JsxTag { closing: false },
                     });
-                    return (Mode::Tag { closing: false }, offset + 1);
+                    return (Mode::JsxTag { closing: false }, offset + 1);
                 }
                 b'<' if self.options.typescript && !closing => {
                     type_arguments += 1;
@@ -250,7 +257,7 @@ impl Pass<'_, '_> {
     /// Returns where the parser continues after the last `>` of the innermost element.
     fn close_element(&mut self, angle: usize, frames: &mut Vec<Frame>) -> Mode {
         while let Some(frame) = frames.pop() {
-            if let Frame::Element { returns_to } = frame {
+            if let Frame::JsxElement { returns_to } = frame {
                 if returns_to == Mode::JavaScript {
                     self.jsx_ends.push(angle as u32);
                 }
@@ -303,12 +310,12 @@ impl Pass<'_, '_> {
             self.set_token(stop, stop + 1, T![<] as u16 | JSX_CHILD | regular);
         }
         if self.next_significant_byte(stop + 1) == b'/' {
-            return (Mode::Tag { closing: true }, stop + 1);
+            return (Mode::JsxTag { closing: true }, stop + 1);
         }
-        frames.push(Frame::Element {
-            returns_to: Mode::Children { first_token: true },
+        frames.push(Frame::JsxElement {
+            returns_to: Mode::JsxChildren { first_token: true },
         });
-        (Mode::Tag { closing: false }, stop + 1)
+        (Mode::JsxTag { closing: false }, stop + 1)
     }
 
     /// Returns the first byte at or after `offset` that isn't trivia, or zero at the end.
@@ -508,7 +515,7 @@ impl Pass<'_, '_> {
                 }
                 b'$' if self.byte(offset + 1) == b'{' => {
                     self.set_token(offset, offset + 2, DOLLAR_CURLY as u16 | TEMPLATE);
-                    frames.push(Frame::Substitution { braces: 0 });
+                    frames.push(Frame::TemplateSubstitution { braces: 0 });
                     return offset + 2;
                 }
                 _ => offset = self.carve_template_chunk(offset),
@@ -658,7 +665,7 @@ impl Pass<'_, '_> {
                 b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$' | b'\t' | 0x0B | 0x0C | b' ' | 0x80..
             );
         let mut start = if continues_token {
-            self.previous_start(offset)
+            self.previous_start_at(offset)
                 .unwrap_or(0)
                 .max(self.carved_end)
         } else {
@@ -674,9 +681,9 @@ impl Pass<'_, '_> {
     }
 
     /// Returns the start of the last token before `offset` that isn't trivia.
-    fn previous_token(&self, offset: usize) -> Option<usize> {
+    fn previous_token_at(&self, offset: usize) -> Option<usize> {
         let mut position = offset;
-        while let Some(start) = self.previous_start(position) {
+        while let Some(start) = self.previous_start_at(position) {
             position = start;
             match self.source[start] {
                 b' ' | b'\t' | b'\n' | b'\r' | 0x0B | 0x0C => {}
@@ -696,7 +703,7 @@ impl Pass<'_, '_> {
     /// starts a regex and a `<` may start a JSX element. Decides from the tokens before it, as
     /// the parser's grammar would.
     pub(super) fn is_operand_at(&self, offset: usize) -> bool {
-        self.is_operand_after(self.previous_token(offset))
+        self.is_operand_after(self.previous_token_at(offset))
     }
 
     /// Whether an operand follows the token starting at `previous`, or the start of the source.
@@ -728,7 +735,7 @@ impl Pass<'_, '_> {
                 }
                 let end = self.token_end(start);
                 match kind(KEYWORD_KINDS[keyword(self.source, start, end) as usize]) {
-                    T![of] => self.ends_for_of_binding(self.previous_token(start)),
+                    T![of] => self.ends_for_of_binding(self.previous_token_at(start)),
                     keyword => is_operand_keyword(keyword),
                 }
             }
@@ -810,7 +817,7 @@ impl Pass<'_, '_> {
         let mut depth = 1u32;
         let mut steps = 0;
         let mut position = close;
-        while let Some(start) = self.previous_start(position) {
+        while let Some(start) = self.previous_start_at(position) {
             position = start;
             steps += 1;
             if steps > MATCH_LIMIT {
@@ -848,18 +855,18 @@ impl Pass<'_, '_> {
         let Some(open) = self.matching_open(close, b'(') else {
             return false;
         };
-        let Some(before) = self.previous_token(open) else {
+        let Some(before) = self.previous_token_at(open) else {
             return false;
         };
         // `a.if(b)` and `a?.if(b)` call a method.
         let is_method = || {
-            self.previous_token(before)
+            self.previous_token_at(before)
                 .is_some_and(|dot| matches!(self.source[dot], b'.' | b'?'))
         };
         match self.word_at(before) {
             b"if" | b"for" | b"while" | b"with" => !is_method(),
             b"await" => self
-                .previous_token(before)
+                .previous_token_at(before)
                 .is_some_and(|start| self.word_at(start) == b"for"),
             _ => false,
         }
@@ -871,7 +878,7 @@ impl Pass<'_, '_> {
         let Some(open) = self.matching_open(close, b'{') else {
             return false;
         };
-        let Some(before) = self.previous_token(open) else {
+        let Some(before) = self.previous_token_at(open) else {
             return false;
         };
         if let Some(raw) = self.carved_kind(before)
@@ -890,21 +897,21 @@ impl Pass<'_, '_> {
                 let Some(open_parenthesis) = self.matching_open(before, b'(') else {
                     return false;
                 };
-                let mut keyword = self.previous_token(open_parenthesis);
+                let mut keyword = self.previous_token_at(open_parenthesis);
                 if let Some(name) = keyword
                     && self.word_at(name) != b"function"
                     && self.source[name].is_ascii_alphabetic()
                 {
-                    keyword = self.previous_token(name);
+                    keyword = self.previous_token_at(name);
                 }
                 if let Some(star) = keyword
                     && self.source[star] == b'*'
                 {
-                    keyword = self.previous_token(star);
+                    keyword = self.previous_token_at(star);
                 }
                 match keyword {
                     Some(function) if self.word_at(function) == b"function" => {
-                        self.only_expression_after(self.previous_token(function))
+                        self.only_expression_after(self.previous_token_at(function))
                     }
                     _ => false,
                 }
@@ -920,9 +927,9 @@ impl Pass<'_, '_> {
                 let mut position = before;
                 for _ in 0..6 {
                     if self.word_at(position) == b"class" {
-                        return self.only_expression_after(self.previous_token(position));
+                        return self.only_expression_after(self.previous_token_at(position));
                     }
-                    match self.previous_token(position) {
+                    match self.previous_token_at(position) {
                         Some(previous) => position = previous,
                         None => return false,
                     }

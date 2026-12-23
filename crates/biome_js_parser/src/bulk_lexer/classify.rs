@@ -6,13 +6,31 @@
 
 use enumflags2::{BitFlags, bitflags, make_bitflags};
 
-/// The class bitmaps of one 64-byte block, plus the token starts derived from them.
+/// The bitmaps of one 64-byte block of the source.
+///
+/// Each field is a mask with one bit per byte of the block: bit `i` of block `n` describes the
+/// byte at offset `n * 64 + i`. The fields hold no offsets, so their 64 bits are the block size
+/// rather than a limit on the length of the source.
+///
+/// The block of `let x = 'a';\n`, with bit 0 on the left and the bits after byte 12 zero:
+///
+/// ```text
+/// byte           0  1  2  3  4  5  6  7  8  9 10 11 12
+/// source         l  e  t     x     =     '  a  '  ;  \n
+/// token_starts   1  0  0  1  1  1  1  1  1  1  1  1  1
+/// special        0  0  0  0  0  0  0  0  1  0  1  0  0
+/// lower_pair     1  1  0  0  0  0  0  0  0  0  0  0  0
+/// line_break     0  0  0  0  0  0  0  0  0  0  0  0  1
+/// ```
+///
+/// [classify] marks the `a` and the closing `'` as token starts. `carve` then records the
+/// string as one token and clears them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Block {
     /// Bytes that start a token, assuming every token is an identifier, a number, consecutive
     /// whitespace, a line break or a single punctuator. The later passes correct this for
     /// literals, comments and operators longer than one byte.
-    pub(super) starts: u64,
+    pub(super) token_starts: u64,
     /// `\n` and `\r`.
     pub(super) line_break: u64,
     /// Bytes of non-ASCII chars.
@@ -178,11 +196,11 @@ impl StartTracker {
         // Consecutive word bytes or spaces are one token; `\r\n` is one line break; every other
         // byte starts a token of its own.
         let other = valid & !(word | space | lf | cr);
-        let starts =
+        let token_starts =
             (word & !previous_word) | (space & !previous_space) | cr | (lf & !previous_cr) | other;
 
         let block = Block {
-            starts,
+            token_starts,
             line_break: lf | cr,
             non_ascii: classes.non_ascii & valid,
             special: classes.special & valid,

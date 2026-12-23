@@ -4,16 +4,72 @@
 //! [JsLexer] lexes one token at a time in the context the parser asks for: inside a template
 //! literal, among JSX children, after `=` in a JSX tag. It never decides between a regex and a
 //! `/`, which the parser asks it to re-lex. This lexer decides all of that up front, from the
-//! source alone:
+//! source alone.
 //!
-//! 1. [classify] computes bitmaps of character classes with SIMD, and from them the token
-//!    starts, assuming every token is an identifier, a number, consecutive whitespace, a line
-//!    break or a single punctuator.
+//! # Terms
+//!
+//! - A *block* is 64 consecutive bytes of the source. Block `n` holds the bytes at offsets
+//!   `n * 64` to `n * 64 + 63`, and zeros pad the last block.
+//! - A *bitmap* is a `u64` that describes one block, with one bit per byte. Bit `i` is set when
+//!   byte `i` of the block has some property. A bitmap holds no offsets. [Block] holds the bitmaps
+//!   of one block.
+//! - A *character class* is a set of bytes that a bitmap tracks, such as the bytes of
+//!   identifiers.
+//! - A *token start* is a byte where a token begins. Every token ends where the next one starts,
+//!   so the token starts alone split the source into tokens. [Block::token_starts] holds them.
+//! - *SIMD* instructions apply one operation to 16 or 32 bytes at once. [classify()] uses them to
+//!   compute the bitmaps. The later passes work on the bitmaps with ordinary integer
+//!   instructions.
+//! - An *override* is the kind of a token that `carve` or `coalesce` found. It replaces the kind
+//!   that the token's first byte gives. [Block::overridden] marks the starts of those tokens.
+//! - The *context flags* of a token, [REGULAR], [TEMPLATE], [JSX_CHILD] and
+//!   [JSX_ATTRIBUTE_VALUE], record the [JsLexContext]s in which [JsLexer] returns the token as is.
+//! - To *delegate* a token is to lex it with [JsLexer] at its offset and record the result. The
+//!   passes delegate the tokens they don't handle themselves.
+//!
+//! # Working with bitmaps
+//!
+//! Shifting a bitmap left by one moves the bit of each byte to the position of the byte after
+//! it. So `word & !(word << 1)` keeps the identifier bytes that don't follow another identifier
+//! byte, which are the first bytes of identifiers. [classify()] computes the token starts this
+//! way, and carries the last bit of each block into the next.
+//!
+//! To find the next byte of a class, such as the next quote, a pass clears the bits before the
+//! current offset and counts the trailing zeros of what remains. That one instruction skips up
+//! to 64 bytes. [Pass::next_bit] moves on to the next block when nothing remains. Counting the
+//! set bits of [Block::token_starts] gives the number of tokens, which `compress` uses to size
+//! its output.
+//!
+//! # The passes
+//!
+//! 1. [classify()] computes the bitmaps of every block, and from them the token starts, assuming
+//!    every token is an identifier, a number, consecutive whitespace, a line break or a single
+//!    punctuator.
 //! 2. `carve` walks the bytes that open strings, comments, template literals, regexes and JSX,
 //!    and records those tokens. It tracks the nesting of template substitutions and JSX elements,
 //!    and decides from the tokens before a `/` or `<` whether it starts a regex or a JSX element.
-//! 3. `coalesce` merges the bytes of numbers and of operators longer than one byte.
-//! 4. `compress` writes the start and the kind of every token, and then finds the keywords.
+//!    Recording a token clears the token starts inside it.
+//! 3. `coalesce` merges the bytes of numbers and of operators longer than one byte, starting
+//!    from the token starts in [Block::merge].
+//! 4. `compress` writes the start and the kind of every token. A start that [Block::overridden]
+//!    marks takes the kind of its override, and any other start takes the kind its first byte
+//!    gives. Then `compress` looks up the identifiers that start with two lowercase letters,
+//!    which [Block::lower_pair] marks, in a hash table of the keywords.
+//!
+//! The token starts of `a += "b c";` after each pass:
+//!
+//! ```text
+//! offset      0  1  2  3  4  5  6  7  8  9 10
+//! source      a     +  =     "  b     c  "  ;
+//! classify    1  1  1  1  1  1  1  1  1  1  1
+//! carve       1  1  1  1  1  1  0  0  0  0  1
+//! coalesce    1  1  1  0  1  1  0  0  0  0  1
+//! ```
+//!
+//! `compress` then writes six tokens: `a`, a space, `+=`, a space, `"b c"` and `;`. The string
+//! and `+=` take their kinds from overrides, and the others from their first byte.
+//!
+//! # Using the tokens
 //!
 //! Each token records the lexing contexts in which [JsLexer] would return it as is, so that
 //! [BulkTokenSource] can check its prediction against the context the parser asks for. A regex
@@ -254,7 +310,7 @@ struct Pass<'a, 'src> {
     block_comment_end: Option<memchr::memmem::Finder<'static>>,
 }
 
-/// The kind and flags of a token that a pass after [classify] found, which
+/// The kind and flags of a token that a pass after [classify()] found, which
 /// [Block::overridden] marks.
 #[derive(Clone, Copy, Debug)]
 struct Override {
@@ -294,7 +350,7 @@ impl<'a, 'src> Pass<'a, 'src> {
     #[inline(always)]
     fn set_start(&mut self, offset: usize) {
         if offset < self.source.len() {
-            self.blocks[offset / 64].starts |= 1 << (offset % 64);
+            self.blocks[offset / 64].token_starts |= 1 << (offset % 64);
         }
     }
 
@@ -307,13 +363,13 @@ impl<'a, 'src> Pass<'a, 'src> {
         let low = u64::MAX << (from % 64);
         let high = u64::MAX >> (63 - (to - 1) % 64);
         if first == last {
-            self.blocks[first].starts &= !(low & high);
+            self.blocks[first].token_starts &= !(low & high);
         } else {
-            self.blocks[first].starts &= !low;
+            self.blocks[first].token_starts &= !low;
             for block in &mut self.blocks[first + 1..last] {
-                block.starts = 0;
+                block.token_starts = 0;
             }
-            self.blocks[last].starts &= !high;
+            self.blocks[last].token_starts &= !high;
         }
     }
 
@@ -340,7 +396,7 @@ impl<'a, 'src> Pass<'a, 'src> {
 
     #[inline(always)]
     fn is_start(&self, offset: usize) -> bool {
-        self.blocks[offset / 64].starts & (1 << (offset % 64)) != 0
+        self.blocks[offset / 64].token_starts & (1 << (offset % 64)) != 0
     }
 
     /// Returns the first offset at or after `from` with a bit in `field`, or the source length.
@@ -368,12 +424,12 @@ impl<'a, 'src> Pass<'a, 'src> {
     }
 
     /// Returns the last token start before `offset`.
-    fn previous_start(&self, offset: usize) -> Option<usize> {
+    fn previous_start_at(&self, offset: usize) -> Option<usize> {
         if offset == 0 {
             return None;
         }
         let mut index = (offset - 1) / 64;
-        let mut bits = self.blocks[index].starts & (u64::MAX >> (63 - (offset - 1) % 64));
+        let mut bits = self.blocks[index].token_starts & (u64::MAX >> (63 - (offset - 1) % 64));
         loop {
             if bits != 0 {
                 return Some(index * 64 + 63 - bits.leading_zeros() as usize);
@@ -382,7 +438,7 @@ impl<'a, 'src> Pass<'a, 'src> {
                 return None;
             }
             index -= 1;
-            bits = self.blocks[index].starts;
+            bits = self.blocks[index].token_starts;
         }
     }
 
@@ -390,7 +446,7 @@ impl<'a, 'src> Pass<'a, 'src> {
     /// starts already give.
     #[inline(always)]
     fn token_end(&self, offset: usize) -> usize {
-        self.next_bit(offset + 1, |block| block.starts)
+        self.next_bit(offset + 1, |block| block.token_starts)
     }
 
     /// Returns the kind and flags of the token that `carve` found at `start`.
@@ -459,7 +515,7 @@ impl<'a, 'src> Pass<'a, 'src> {
             let candidates = self.blocks[index].merge & !self.blocks[index].overridden;
             let mut done = 0;
             loop {
-                let bits = self.blocks[index].starts & candidates & !done;
+                let bits = self.blocks[index].token_starts & candidates & !done;
                 if bits == 0 {
                     break;
                 }
@@ -520,7 +576,7 @@ impl<'a, 'src> Pass<'a, 'src> {
         let count: usize = self
             .blocks
             .iter()
-            .map(|block| block.starts.count_ones() as usize)
+            .map(|block| block.token_starts.count_ones() as usize)
             .sum();
         let mut starts: Vec<u32> = Vec::with_capacity(count + 3);
         let mut kinds: Vec<u16> = Vec::with_capacity(count + 2);
@@ -530,7 +586,7 @@ impl<'a, 'src> Pass<'a, 'src> {
         let mut written = 0;
         let mut next_override = 0;
         for (index, block) in self.blocks.iter().enumerate() {
-            let mut bits = block.starts;
+            let mut bits = block.token_starts;
             while bits != 0 {
                 let bit = bits.trailing_zeros() as usize;
                 bits &= bits - 1;
@@ -607,13 +663,13 @@ impl<'a, 'src> Pass<'a, 'src> {
         // The index in `kinds` of the first token of the block.
         let mut first = 0;
         for (index, block) in self.blocks.iter().enumerate() {
-            let mut bits = block.starts & block.lower_pair & !block.overridden;
+            let mut bits = block.token_starts & block.lower_pair & !block.overridden;
             while bits != 0 {
                 let bit = bits.trailing_zeros() as usize;
                 bits &= bits - 1;
                 let start = index * 64 + bit;
-                let token = first + (block.starts & ((1 << bit) - 1)).count_ones() as usize;
-                let rest = block.starts >> bit >> 1;
+                let token = first + (block.token_starts & ((1 << bit) - 1)).count_ones() as usize;
+                let rest = block.token_starts >> bit >> 1;
                 let end = if rest != 0 {
                     start + 1 + rest.trailing_zeros() as usize
                 } else {
@@ -621,7 +677,7 @@ impl<'a, 'src> Pass<'a, 'src> {
                 };
                 kinds[token] = KEYWORD_KINDS[keyword(self.source, start, end) as usize];
             }
-            first += block.starts.count_ones() as usize;
+            first += block.token_starts.count_ones() as usize;
         }
     }
 }

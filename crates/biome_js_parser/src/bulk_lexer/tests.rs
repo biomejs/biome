@@ -501,15 +501,16 @@ fn spec_fixtures() {
     assert!(count > 700, "only found {count} fixtures");
 }
 
-/// Checks the files in the directories listed in `BIOME_BULK_LEX_DIRS`, separated by `:`, such
-/// as the inputs that the `js_parser` benchmark downloads into the `target` directory.
+/// Checks the files in the directories listed in `BIOME_BULK_LEX_DIRS`, such as the inputs that
+/// the `js_parser` benchmark downloads into the `target` directory. The directories are separated
+/// like those of `PATH`: by `:` on Unix and by `;` on Windows.
 #[test]
 #[ignore = "needs BIOME_BULK_LEX_DIRS"]
 fn files_in_directories() {
-    let dirs = std::env::var("BIOME_BULK_LEX_DIRS").expect("BIOME_BULK_LEX_DIRS to be set");
-    for dir in dirs.split(':') {
-        let count = check_files_in(Path::new(dir));
-        println!("checked {count} files in {dir}");
+    let dirs = std::env::var_os("BIOME_BULK_LEX_DIRS").expect("BIOME_BULK_LEX_DIRS to be set");
+    for dir in std::env::split_paths(&dirs) {
+        let count = check_files_in(&dir);
+        println!("checked {count} files in {}", dir.display());
     }
 }
 
