@@ -418,9 +418,11 @@ fn contains_jsx_tag(node: &JsxExpressionAttributeValue) -> bool {
 }
 
 fn has_leading_or_trailing_whitespace(literal: &JsStringLiteralExpression) -> bool {
-    literal
-        .inner_string_text()
-        .is_ok_and(|text| text.text() != text.text().trim())
+    literal.inner_string_text().is_ok_and(|text| {
+        let mut chars = text.text().chars();
+        chars.next().is_some_and(char::is_whitespace)
+            || chars.next_back().is_some_and(char::is_whitespace)
+    })
 }
 
 /// Characters that would cause parsing issues or semantic changes if a JSX expression

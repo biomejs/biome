@@ -2,4 +2,5 @@
 "@biomejs/biome": patch
 ---
 
-Fixed [`useConsistentCurlyBraces`](https://biomejs.dev/linter/rules/use-consistent-curly-braces/) so string literal children in JSX keep their curly braces when they have leading or trailing whitespace, avoiding fixes that would drop spaces at JSX line boundaries (such as `{" · "}` or `{"Hello "}`).
+Fixed [#13848](https://github.com/biomejs/biome/issues/13848): [`useConsistentCurlyBraces`](https://biomejs.dev/linter/rules/use-consistent-curly-braces/) now preserves curly braces on JSX string literal children with leading or trailing whitespace (such as `{" · "}` or `{"Hello "}`).
+
