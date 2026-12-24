@@ -1,9 +1,12 @@
-use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsAssignment, AnyJsExpression, JsAssignmentExpression, JsReferenceIdentifier,
+    AnyJsAssignment, AnyJsExpression, JsAssignmentExpression, JsLanguage, JsReferenceIdentifier,
     binding_ext::AnyJsBindingDeclaration, global_identifier, static_value::StaticValue,
 };
 use biome_rowan::AstNode;
@@ -66,6 +69,11 @@ impl Rule for NoDocumentCookie {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoDocumentCookieOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[
+        &[Prerequisite::Word("document")],
+        &[Prerequisite::Word("cookie")],
+    ];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

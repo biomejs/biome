@@ -1,8 +1,10 @@
 use biome_analyze::context::RuleContext;
-use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsStatement, JsLabeledStatement, JsSyntaxKind};
+use biome_js_syntax::{AnyJsStatement, JsLabeledStatement, JsLanguage, JsSyntaxKind};
 
 use crate::JsRuleAction;
 use biome_rowan::{AstNode, BatchMutationExt};
@@ -49,6 +51,9 @@ impl Rule for NoUselessLabel {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoUselessLabelOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        &[&[Prerequisite::Node(JsLabeledStatement::KIND_SET)]];
 
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let stmt = ctx.query();

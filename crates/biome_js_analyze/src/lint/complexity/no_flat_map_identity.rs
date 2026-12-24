@@ -1,12 +1,13 @@
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource,
+    context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make::{ident, js_call_argument_list, js_call_arguments, js_name, token};
 use biome_js_syntax::{
     AnyJsExpression, AnyJsFunctionBody, AnyJsMemberExpression, AnyJsName, AnyJsStatement,
-    JsCallExpression, JsSyntaxKind,
+    JsCallExpression, JsLanguage, JsSyntaxKind,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt};
 use biome_rule_options::no_flat_map_identity::NoFlatMapIdentityOptions;
@@ -52,6 +53,8 @@ impl Rule for NoFlatMapIdentity {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoFlatMapIdentityOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("flatMap")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let flat_map_call = ctx.query();

@@ -1,6 +1,6 @@
 use biome_analyze::{
-    FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
-    options::PreferredQuote,
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule, options::PreferredQuote,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
@@ -89,6 +89,8 @@ impl Rule for UseDomNodeTextContent {
     type State = TextRange;
     type Signals = Option<Self::State>;
     type Options = UseDomNodeTextContentOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("innerText")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let query = ctx.query();

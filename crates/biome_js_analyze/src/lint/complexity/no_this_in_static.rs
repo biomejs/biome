@@ -1,12 +1,14 @@
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource,
+    context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::{
-    AnyJsClass, AnyJsClassMember, AnyJsExpression, JsArrowFunctionExpression, JsNewExpression,
-    JsSuperExpression, JsSyntaxToken, JsThisExpression,
+    AnyJsClass, AnyJsClassMember, AnyJsExpression, JsArrowFunctionExpression, JsLanguage,
+    JsNewExpression, JsStaticInitializationBlockClassMember, JsStaticModifier, JsSuperExpression,
+    JsSyntaxToken, JsThisExpression,
 };
 use biome_rowan::{AstNode, AstNodeList, BatchMutationExt, SyntaxResult, declare_node_union};
 use biome_rule_options::no_this_in_static::NoThisInStaticOptions;
@@ -94,6 +96,10 @@ impl Rule for NoThisInStatic {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoThisInStaticOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Node(
+        JsStaticModifier::KIND_SET.union(JsStaticInitializationBlockClassMember::KIND_SET),
+    )]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let this_super_expression = ctx.query();

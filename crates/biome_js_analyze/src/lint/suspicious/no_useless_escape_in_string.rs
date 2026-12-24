@@ -1,8 +1,11 @@
-use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, context::RuleContext,
+    declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
-    AnyJsTemplateElement, JsLiteralMemberName, JsStringLiteralExpression, JsSyntaxKind,
+    AnyJsTemplateElement, JsLanguage, JsLiteralMemberName, JsStringLiteralExpression, JsSyntaxKind,
     JsSyntaxToken, JsTemplateExpression,
 };
 use biome_rowan::{BatchMutationExt, TextRange, declare_node_union};
@@ -72,6 +75,8 @@ impl Rule for NoUselessEscapeInString {
     type State = (JsSyntaxToken, usize);
     type Signals = Option<Self::State>;
     type Options = NoUselessEscapeInStringOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Substring("\\")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

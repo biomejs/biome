@@ -1,7 +1,7 @@
 use biome_analyze::context::RuleContext;
 use biome_analyze::{
-    AddVisitor, FixKind, Phases, QueryMatch, Queryable, Rule, RuleDiagnostic, RuleSource,
-    ServiceBag, Visitor, VisitorContext, declare_lint_rule,
+    AddVisitor, FixKind, Phases, Prerequisite, Prerequisites, QueryMatch, Queryable, Rule,
+    RuleDiagnostic, RuleSource, ServiceBag, Visitor, VisitorContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
@@ -80,6 +80,9 @@ impl Rule for NoUnusedLabels {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoUnusedLabelsOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        &[&[Prerequisite::Node(JsLabeledStatement::KIND_SET)]];
 
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let label = ctx.query().label_token().ok()?;

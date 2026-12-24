@@ -1,12 +1,14 @@
 use crate::react::{ReactApiCall, ReactCreateElementCall};
 use crate::services::semantic::Semantic;
 use biome_analyze::RuleSource;
-use biome_analyze::{Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
-    AnyJsxElementName, JsCallExpression, JsxAttribute, JsxOpeningElement, JsxSelfClosingElement,
-    TextRange,
+    AnyJsxElementName, JsCallExpression, JsLanguage, JsxAttribute, JsxOpeningElement,
+    JsxSelfClosingElement, TextRange,
 };
 use biome_rowan::{AstNode, declare_node_union};
 use biome_rule_options::use_button_type::UseButtonTypeOptions;
@@ -115,6 +117,8 @@ impl Rule for UseButtonType {
     type State = UseButtonTypeState;
     type Signals = Option<Self::State>;
     type Options = UseButtonTypeOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("button")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

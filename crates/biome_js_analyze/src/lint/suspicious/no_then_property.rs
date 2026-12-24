@@ -1,12 +1,12 @@
-use biome_analyze::{Ast, RuleSource};
+use biome_analyze::{Ast, Prerequisite, Prerequisites, RuleSource};
 use biome_analyze::{Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
-    AnyJsArrayElement, AnyJsAssignment, AnyJsAssignmentPattern, AnyJsBinding,
-    AnyJsBindingPattern, AnyJsCallArgument,
-    AnyJsDeclarationClause, AnyJsExportClause, AnyJsExportNamedSpecifier, AnyJsExpression,
-    AnyJsObjectMemberName, AnyJsTemplateElement, ClassMemberName, JsMethodObjectMember,
+    AnyJsArrayElement, AnyJsAssignment, AnyJsAssignmentPattern, AnyJsBinding, AnyJsBindingPattern,
+    AnyJsCallArgument, AnyJsDeclarationClause, AnyJsExportClause, AnyJsExportNamedSpecifier,
+    AnyJsExpression, AnyJsObjectMemberName, AnyJsTemplateElement, ClassMemberName, JsLanguage,
+    JsMethodObjectMember,
 };
 use biome_js_syntax::{
     AnyJsClassMember, AnyJsObjectMember, JsAssignmentExpression, JsCallExpression,
@@ -121,6 +121,8 @@ impl Rule for NoThenProperty {
     type State = RuleState;
     type Signals = Option<Self::State>;
     type Options = NoThenPropertyOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("then")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let binding = ctx.query();

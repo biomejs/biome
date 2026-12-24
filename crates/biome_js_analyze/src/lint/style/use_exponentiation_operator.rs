@@ -4,14 +4,16 @@ use crate::ast_utils::{
 };
 use crate::services::semantic::Semantic;
 use biome_analyze::context::RuleContext;
-use biome_analyze::{FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::{make, syntax::T};
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsMemberExpression, JsBinaryOperator, JsCallExpression,
     JsClassDeclaration, JsClassExpression, JsExpressionStatement, JsExtendsClause, JsInExpression,
-    OperatorPrecedence, global_identifier,
+    JsLanguage, OperatorPrecedence, global_identifier,
 };
 use biome_rowan::{
     AstNode, AstSeparatedList, BatchMutationExt, SyntaxResult, chain_trivia_pieces,
@@ -76,6 +78,8 @@ impl Rule for UseExponentiationOperator {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = UseExponentiationOperatorOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("Math")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

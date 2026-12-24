@@ -1,9 +1,14 @@
 use crate::services::semantic::Semantic;
-use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_semantic::JsDeclarationKind;
-use biome_js_syntax::{TsInterfaceDeclaration, binding_ext::AnyJsBindingDeclaration};
+use biome_js_syntax::{
+    JsClassDeclaration, JsLanguage, TsInterfaceDeclaration, binding_ext::AnyJsBindingDeclaration,
+};
 use biome_rowan::{AstNode, TextRange};
 use biome_rule_options::no_unsafe_declaration_merging::NoUnsafeDeclarationMergingOptions;
 
@@ -58,6 +63,9 @@ impl Rule for NoUnsafeDeclarationMerging {
     type State = TextRange;
     type Signals = Option<Self::State>;
     type Options = NoUnsafeDeclarationMergingOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        &[&[Prerequisite::Node(JsClassDeclaration::KIND_SET)]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let ts_interface = ctx.query();

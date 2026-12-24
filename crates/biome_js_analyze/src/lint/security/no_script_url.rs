@@ -1,10 +1,12 @@
 use crate::react::ReactCreateElementCall;
 use crate::services::semantic::Semantic;
 use biome_analyze::context::RuleContext;
-use biome_analyze::{Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsxAttributeName, JsCallExpression, JsxAttribute};
+use biome_js_syntax::{AnyJsxAttributeName, JsCallExpression, JsLanguage, JsxAttribute};
 use biome_rowan::{AstNode, TextRange, declare_node_union};
 use biome_rule_options::no_script_url::NoScriptUrlOptions;
 use biome_string_case::StrOnlyExtension;
@@ -85,6 +87,8 @@ impl Rule for NoScriptUrl {
     type State = NoScriptUrlState;
     type Signals = Option<Self::State>;
     type Options = NoScriptUrlOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("href")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

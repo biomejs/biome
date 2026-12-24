@@ -1,10 +1,12 @@
 use biome_analyze::{
-    Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    Ast, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, AnyJsFunction, JsNewExpression, JsNewExpressionFields,
+    AnyJsCallArgument, AnyJsExpression, AnyJsFunction, JsLanguage, JsNewExpression,
+    JsNewExpressionFields,
 };
 use biome_rowan::{AstNode, AstSeparatedList};
 use biome_rule_options::no_async_promise_executor::NoAsyncPromiseExecutorOptions;
@@ -55,6 +57,8 @@ impl Rule for NoAsyncPromiseExecutor {
     type State = AnyJsFunction;
     type Signals = Option<Self::State>;
     type Options = NoAsyncPromiseExecutorOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("Promise")]];
 
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let node = ctx.query();

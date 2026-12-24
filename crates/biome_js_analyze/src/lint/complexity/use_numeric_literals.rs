@@ -1,13 +1,15 @@
 use crate::services::semantic::Semantic;
 use crate::{JsRuleAction, ast_utils};
 use biome_analyze::context::RuleContext;
-use biome_analyze::{FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsExpression, AnyJsLiteralExpression, AnyJsMemberExpression, JsCallExpression,
+    AnyJsExpression, AnyJsLiteralExpression, AnyJsMemberExpression, JsCallExpression, JsLanguage,
     JsSyntaxToken, global_identifier, static_value::StaticValue,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt};
@@ -71,6 +73,8 @@ impl Rule for UseNumericLiterals {
     type State = CallInfo;
     type Signals = Option<Self::State>;
     type Options = UseNumericLiteralsOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("parseInt")]];
 
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let expr = ctx.query();

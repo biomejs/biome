@@ -1,7 +1,10 @@
-use biome_analyze::{Rule, RuleDiagnostic, context::RuleContext, declare_syntax_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, context::RuleContext, declare_syntax_rule,
+};
 use biome_console::markup;
 use biome_js_syntax::{
-    AnyJsExportClause, AnyJsImportClause, AnyJsModuleItem, JsNamedImportSpecifiers, JsSyntaxToken,
+    AnyJsExportClause, AnyJsImportClause, AnyJsModuleItem, JsImportAssertion, JsLanguage,
+    JsNamedImportSpecifiers, JsSyntaxToken,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{AstNode, AstSeparatedList, TextRange};
@@ -40,6 +43,9 @@ impl Rule for NoTypeOnlyImportAttributes {
     type State = RuleState;
     type Signals = Option<Self::State>;
     type Options = ();
+
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        &[&[Prerequisite::Node(JsImportAssertion::KIND_SET)]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let source_type = ctx.source_type::<JsFileSource>().language();

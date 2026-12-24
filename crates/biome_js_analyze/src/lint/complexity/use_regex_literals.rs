@@ -1,5 +1,6 @@
 use biome_analyze::{
-    FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
@@ -7,7 +8,7 @@ use biome_js_factory::make::js_regex_literal_expression;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsLiteralExpression, JsCallArguments,
-    JsComputedMemberExpression, JsNewOrCallExpression, JsSyntaxKind, JsSyntaxToken,
+    JsComputedMemberExpression, JsLanguage, JsNewOrCallExpression, JsSyntaxKind, JsSyntaxToken,
     global_identifier, static_value::StaticValue,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, SyntaxError, TextRange, TokenText};
@@ -66,6 +67,8 @@ impl Rule for UseRegexLiterals {
     type State = UseRegexLiteralsState;
     type Signals = Option<Self::State>;
     type Options = UseRegexLiteralsOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("RegExp")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

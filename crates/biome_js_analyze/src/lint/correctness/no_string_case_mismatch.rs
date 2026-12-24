@@ -1,7 +1,9 @@
 use std::borrow::Cow;
 
 use biome_analyze::context::RuleContext;
-use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
@@ -51,6 +53,11 @@ impl Rule for NoStringCaseMismatch {
     type State = CaseMismatchInfo;
     type Signals = Box<[Self::State]>;
     type Options = NoStringCaseMismatchOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+        Prerequisite::Word("toLowerCase"),
+        Prerequisite::Word("toUpperCase"),
+    ]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let query = ctx.query();

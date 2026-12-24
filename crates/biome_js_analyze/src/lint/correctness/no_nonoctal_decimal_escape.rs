@@ -1,11 +1,12 @@
 use crate::JsRuleAction;
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource,
+    context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
-    JsLiteralMemberName, JsStringLiteralExpression, JsSyntaxKind, JsSyntaxToken,
+    JsLanguage, JsLiteralMemberName, JsStringLiteralExpression, JsSyntaxKind, JsSyntaxToken,
 };
 use biome_rowan::{AstNode, BatchMutationExt, TextRange, declare_node_union};
 use biome_rule_options::no_nonoctal_decimal_escape::NoNonoctalDecimalEscapeOptions;
@@ -84,6 +85,11 @@ impl Rule for NoNonoctalDecimalEscape {
     type State = RuleState;
     type Signals = Box<[Self::State]>;
     type Options = NoNonoctalDecimalEscapeOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+        Prerequisite::Substring("\\8"),
+        Prerequisite::Substring("\\9"),
+    ]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

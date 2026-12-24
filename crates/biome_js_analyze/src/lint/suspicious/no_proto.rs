@@ -1,9 +1,10 @@
 use biome_analyze::{
-    Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    Ast, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsAssignment, AnyJsExpression, AnyJsMemberExpression};
+use biome_js_syntax::{AnyJsAssignment, AnyJsExpression, AnyJsMemberExpression, JsLanguage};
 use biome_rowan::{AstNode, declare_node_union};
 use biome_rule_options::no_proto::NoProtoOptions;
 
@@ -79,6 +80,8 @@ impl Rule for NoProto {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoProtoOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("__proto__")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

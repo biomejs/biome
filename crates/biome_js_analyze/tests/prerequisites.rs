@@ -1,5 +1,5 @@
-//! Checks that leaving out the rules that can't match a file doesn't change what
-//! the analyzer reports.
+//! Checks that leaving out the rules whose prerequisites a file lacks doesn't
+//! change what the analyzer reports.
 
 use biome_analyze::{ActionFilter, AnalysisFilter, AnalyzerOptions, ControlFlow, Never};
 use biome_db::{Db, Source};

@@ -1,10 +1,11 @@
 use crate::JsRuleAction;
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource,
+    context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{JsModule, JsSyntaxToken, TextLen};
+use biome_js_syntax::{JsLanguage, JsModule, JsSyntaxToken, TextLen};
 use biome_rowan::{AstNode, BatchMutationExt, TextRange, TextSize, TriviaPiece};
 use biome_rule_options::no_ts_ignore::NoTsIgnoreOptions;
 
@@ -56,6 +57,8 @@ impl Rule for NoTsIgnore {
     type State = RuleState;
     type Signals = Vec<Self::State>;
     type Options = NoTsIgnoreOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Substring("@ts-ignore")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let module = ctx.query().syntax();

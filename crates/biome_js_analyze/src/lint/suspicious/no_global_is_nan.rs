@@ -1,10 +1,14 @@
 use crate::{JsRuleAction, services::semantic::Semantic};
-use biome_analyze::{FixKind, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, context::RuleContext,
+    declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::{
-    AnyJsExpression, AnyJsMemberExpression, AnyPossibleGlobalIdentifier, T, global_identifier,
+    AnyJsExpression, AnyJsMemberExpression, AnyPossibleGlobalIdentifier, JsLanguage, T,
+    global_identifier,
 };
 use biome_rowan::{AstNode, BatchMutationExt};
 use biome_rule_options::no_global_is_nan::NoGlobalIsNanOptions;
@@ -46,6 +50,8 @@ impl Rule for NoGlobalIsNan {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoGlobalIsNanOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("isNaN")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

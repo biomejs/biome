@@ -1,4 +1,7 @@
-use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
+};
 use biome_console::markup;
 use biome_control_flow::{
     ExceptionHandlerKind, InstructionKind,
@@ -6,8 +9,9 @@ use biome_control_flow::{
 };
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
-    AnyJsClass, AnyJsExpression, JsCallExpression, JsConstructorClassMember, JsSuperExpression,
-    JsSyntaxKind, JsThisExpression, JsThrowStatement, TextRange, WalkEvent,
+    AnyJsClass, AnyJsExpression, JsCallExpression, JsConstructorClassMember, JsExtendsClause,
+    JsLanguage, JsSuperExpression, JsSyntaxKind, JsThisExpression, JsThrowStatement, TextRange,
+    WalkEvent,
 };
 use biome_rowan::{AstNode, NodeOrToken};
 use biome_rule_options::no_unreachable_super::NoUnreachableSuperOptions;
@@ -96,6 +100,11 @@ impl Rule for NoUnreachableSuper {
     type State = RuleState;
     type Signals = Option<Self::State>;
     type Options = NoUnreachableSuperOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[
+        &[Prerequisite::Node(JsConstructorClassMember::KIND_SET)],
+        &[Prerequisite::Node(JsExtendsClause::KIND_SET)],
+    ];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let cfg = ctx.query();

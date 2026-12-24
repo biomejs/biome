@@ -158,21 +158,21 @@ impl AnalyzedSource {
     }
 
     /// Returns [NodeParse::node_kinds](crate::NodeParse::node_kinds) of the
-    /// document.
+    /// document and the text that the document was parsed from.
     ///
     /// Returns `None` unless `root` is the unedited tree of the whole document.
-    pub fn node_kinds<L: Language>(
+    pub fn node_kinds_and_text<'db, L: Language>(
         &self,
-        db: &dyn ParseDb,
+        db: &'db dyn ParseDb,
         root: &SyntaxNode<L>,
-    ) -> Option<SyntaxKindSet<L>> {
+    ) -> Option<(SyntaxKindSet<L>, &'db str)> {
         let Self::Source(source) = self else {
             return None;
         };
         let parse = source.parsed(db);
         let node_kinds = parse.node_kinds()?;
         // The keys are equal only for nodes that share their allocation.
-        (parse.syntax::<L>().key() == root.key()).then_some(node_kinds)
+        (parse.syntax::<L>().key() == root.key()).then(|| (node_kinds, &**source.text(db)))
     }
 
     pub fn has_errors(&self, db: &dyn ParseDb) -> bool {

@@ -1,13 +1,15 @@
 use crate::JsRuleAction;
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource,
+    context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsCallArgument, AnyJsExpression, AnyJsFunctionBody,
     AnyJsMemberExpression, JsArrowFunctionExpression, JsBinaryExpression, JsCallExpression,
-    JsFunctionExpression, JsParameterList, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, T,
+    JsFunctionExpression, JsLanguage, JsParameterList, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken,
+    T,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, SyntaxToken, Text};
 use biome_rule_options::use_index_of::UseIndexOfOptions;
@@ -134,6 +136,11 @@ impl Rule for UseIndexOf {
     type State = JsSyntaxMatchPair;
     type Signals = Option<Self::State>;
     type Options = UseIndexOfOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+        Prerequisite::Word("findIndex"),
+        Prerequisite::Word("findLastIndex"),
+    ]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let call = ctx.query();

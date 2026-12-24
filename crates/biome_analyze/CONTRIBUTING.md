@@ -43,6 +43,7 @@ The analyzer allows implementors to create **three different** types of rules:
         * [Using Multiple Services in a Rule](#using-multiple-services-in-a-rule)
       - [Multiple Signals](#multiple-signals)
       - [Code Actions](#code-actions)
+      - [Skipping Files That a Rule Can't Match](#skipping-files-that-a-rule-cant-match)
       - [Custom Syntax Tree Visitors](#custom-syntax-tree-visitors)
       - [Common Mistakes](#common-mistakes)
         * [Not checking if a variable is global](#not-checking-if-a-variable-is-global)
@@ -1088,6 +1089,27 @@ impl Rule for ExampleRule {
 ```
 
 The `ctx.metadata().applicability()` function will compute the `Applicability` type from the `fix_kind` value you provided at the beginning inside the `declare_lint_rule!` macro.
+
+#### Skipping Files That a Rule Can't Match
+
+The analyzer leaves out a rule for a JavaScript or CSS file that has none of the nodes that its query matches. Many rules need more than that: `noGlobalEval` queries every member access and identifier, but it only reports files that contain the word `eval`. Declare such a condition with `PREREQUISITES`, and the analyzer also leaves the rule out for the files that don't meet it:
+
+```rust
+impl Rule for NoGlobalEval {
+    type Query = Semantic<AnyPossibleGlobalIdentifier>;
+    type State = ();
+    type Signals = Option<Self::State>;
+    type Options = NoGlobalEvalOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("eval")]];
+
+    // ...
+}
+```
+
+The outer list holds the requirements, which must all be met. Each inner list holds alternatives, one of which is enough. `run` must still check everything itself, because prerequisites aren't applied to embedded snippets, to trees that a code fix has changed, or to other languages.
+
+A wrong prerequisite hides diagnostics, so declare one only if **every** signal of the rule depends on it, whatever the options are. A prerequisite isn't valid if the rule compares names without regard to case, resolves escape sequences, or reports something because it is missing. The test in `crates/biome_js_analyze/tests/prerequisites.rs` checks that prerequisites don't change the results of any test file.
 
 #### Custom Syntax Tree Visitors
 

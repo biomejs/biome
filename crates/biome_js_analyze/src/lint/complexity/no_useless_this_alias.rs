@@ -2,7 +2,8 @@ use crate::{
     JsRuleAction, services::control_flow::AnyJsControlFlowRoot, services::semantic::Semantic,
 };
 use biome_analyze::{
-    FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
@@ -11,8 +12,8 @@ use biome_js_semantic::ReferencesExtensions;
 use biome_js_syntax::{
     AnyJsBinding, AnyJsBindingPattern, AnyJsExpression, JsArrowFunctionExpression,
     JsAssignmentExpression, JsExpressionStatement, JsIdentifierBinding, JsIdentifierExpression,
-    JsInitializerClause, JsPropertyClassMember, JsThisExpression, JsVariableDeclaration,
-    JsVariableDeclarator, JsVariableStatement, T,
+    JsInitializerClause, JsLanguage, JsPropertyClassMember, JsThisExpression,
+    JsVariableDeclaration, JsVariableDeclarator, JsVariableStatement, T,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt};
 use biome_rule_options::no_useless_this_alias::NoUselessThisAliasOptions;
@@ -68,6 +69,9 @@ impl Rule for NoUselessThisAlias {
     type State = JsIdentifierBinding;
     type Signals = Option<Self::State>;
     type Options = NoUselessThisAliasOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        &[&[Prerequisite::Node(JsThisExpression::KIND_SET)]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let declarator = ctx.query();

@@ -1,8 +1,13 @@
 use crate::services::semantic::Semantic;
-use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsExpression, JsCallExpression, JsNewExpression, global_identifier};
+use biome_js_syntax::{
+    AnyJsExpression, JsCallExpression, JsLanguage, JsNewExpression, global_identifier,
+};
 use biome_rowan::{SyntaxResult, TextRange, declare_node_union};
 use biome_rule_options::no_global_object_calls::NoGlobalObjectCallsOptions;
 use std::str::FromStr;
@@ -100,6 +105,14 @@ impl Rule for NoGlobalObjectCalls {
     type State = (NonCallableGlobals, TextRange);
     type Signals = Option<Self::State>;
     type Options = NoGlobalObjectCallsOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+        Prerequisite::Word("Atomics"),
+        Prerequisite::Word("JSON"),
+        Prerequisite::Word("Math"),
+        Prerequisite::Word("Reflect"),
+        Prerequisite::Word("Intl"),
+    ]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

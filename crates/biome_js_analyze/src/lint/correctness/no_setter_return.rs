@@ -1,8 +1,10 @@
 use biome_analyze::context::RuleContext;
-use biome_analyze::{Ast, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{
+    Ast, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{JsReturnStatement, JsSetterClassMember, JsSetterObjectMember};
+use biome_js_syntax::{JsLanguage, JsReturnStatement, JsSetterClassMember, JsSetterObjectMember};
 use biome_rowan::{AstNode, declare_node_union};
 use biome_rule_options::no_setter_return::NoSetterReturnOptions;
 
@@ -85,6 +87,10 @@ impl Rule for NoSetterReturn {
     type State = JsSetterMember;
     type Signals = Option<Self::State>;
     type Options = NoSetterReturnOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Node(
+        JsSetterClassMember::KIND_SET.union(JsSetterObjectMember::KIND_SET),
+    )]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let ret = ctx.query();

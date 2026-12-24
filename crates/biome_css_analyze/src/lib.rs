@@ -19,7 +19,8 @@ use crate::suppression_action::CssSuppressionAction;
 use biome_analyze::{
     AddVisitor, AnalysisFilter, AnalyzerOptions, AnalyzerPluginSlice, AnalyzerSignal,
     BatchPluginVisitor, ControlFlow, EmbeddedSignalInspector, LanguageRoot, MatchQueryParams,
-    MetadataRegistry, Phases, PluginTargetLanguage, RuleAction, RuleRegistry, SourceFacts,
+    MetadataRegistry, Phases, PluginTargetLanguage, RequiredTextIndex, RuleAction, RuleRegistry,
+    SourceFacts,
 };
 use biome_css_syntax::CssLanguage;
 use biome_diagnostics::Error;
@@ -38,6 +39,13 @@ pub static METADATA: LazyLock<MetadataRegistry> = LazyLock::new(|| {
     let mut metadata = MetadataRegistry::default();
     visit_registry(&mut metadata);
     metadata
+});
+
+/// The texts that the rules of [visit_registry] require.
+static REQUIRED_TEXT: LazyLock<RequiredTextIndex> = LazyLock::new(|| {
+    let mut index = RequiredTextIndex::default();
+    visit_registry(&mut index);
+    index.finish()
 });
 
 #[derive(Clone, Default)]
@@ -225,8 +233,8 @@ where
         .parsed_source
         .as_ref()
         .zip(css_services.language_db.as_deref())
-        .and_then(|(source, db)| source.node_kinds(db, root.syntax()))
-        .map(SourceFacts::new);
+        .and_then(|(source, db)| source.node_kinds_and_text(db, root.syntax()))
+        .map(|(node_kinds, text)| SourceFacts::new(node_kinds, text, &REQUIRED_TEXT));
     let mut registry = RuleRegistry::builder(&filter, root).with_source_facts(source_facts);
     visit_registry(&mut registry);
 

@@ -1,10 +1,14 @@
 use crate::JsRuleAction;
 use biome_analyze::context::RuleContext;
-use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{
+    Ast, FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make::{ident, js_name};
-use biome_js_syntax::{AnyJsExpression, AnyJsMemberExpression, AnyJsName, JsCallExpression};
+use biome_js_syntax::{
+    AnyJsExpression, AnyJsMemberExpression, AnyJsName, JsCallExpression, JsLanguage,
+};
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt};
 use biome_rule_options::use_flat_map::UseFlatMapOptions;
 
@@ -54,6 +58,8 @@ impl Rule for UseFlatMap {
     type State = JsCallExpression;
     type Signals = Option<Self::State>;
     type Options = UseFlatMapOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("flat")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let flat_call = ctx.query();

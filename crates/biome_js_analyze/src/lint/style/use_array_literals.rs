@@ -1,12 +1,13 @@
 use biome_analyze::{
-    FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make::{self};
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyTsType, AnyTsVariableAnnotation, JsInitializerClause,
-    JsNewOrCallExpression, JsSyntaxKind, JsVariableDeclarator, T, global_identifier,
+    JsLanguage, JsNewOrCallExpression, JsSyntaxKind, JsVariableDeclarator, T, global_identifier,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt};
 use biome_rule_options::use_array_literals::UseArrayLiteralsOptions;
@@ -72,6 +73,8 @@ impl Rule for UseArrayLiterals {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = UseArrayLiteralsOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("Array")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

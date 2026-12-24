@@ -1,10 +1,12 @@
-use biome_analyze::{Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsFunction, AnyJsMemberExpression, JsCallArgumentList, JsCallArguments, JsCallExpression,
-    JsFormalParameter, JsParameterList, JsParameters, JsReferenceIdentifier, JsSpread,
+    JsFormalParameter, JsLanguage, JsParameterList, JsParameters, JsReferenceIdentifier, JsSpread,
     JsStaticMemberExpression,
 };
 use biome_rowan::{AstNode, AstSeparatedList, TextRange, declare_node_union};
@@ -92,6 +94,11 @@ impl Rule for NoAccumulatingSpread {
     type State = FoundSpread;
     type Signals = Option<Self::State>;
     type Options = NoAccumulatingSpreadOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+        Prerequisite::Word("reduce"),
+        Prerequisite::Word("reduceRight"),
+    ]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let model = ctx.model();

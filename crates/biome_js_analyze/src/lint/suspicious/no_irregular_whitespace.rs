@@ -1,8 +1,10 @@
 use biome_analyze::RuleSource;
-use biome_analyze::{Ast, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Ast, Prerequisite, Prerequisites, Rule, RuleDiagnostic, context::RuleContext, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsRoot, JsSyntaxNode};
+use biome_js_syntax::{AnyJsRoot, JsLanguage, JsSyntaxNode};
 use biome_rowan::{AstNode, TextRange};
 use biome_rule_options::no_irregular_whitespace::NoIrregularWhitespaceOptions;
 
@@ -52,6 +54,31 @@ impl Rule for NoIrregularWhitespace {
     type State = TextRange;
     type Signals = Box<[Self::State]>;
     type Options = NoIrregularWhitespaceOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+        Prerequisite::Substring("\u{000B}"),
+        Prerequisite::Substring("\u{000C}"),
+        Prerequisite::Substring("\u{0085}"),
+        Prerequisite::Substring("\u{00A0}"),
+        Prerequisite::Substring("\u{1680}"),
+        Prerequisite::Substring("\u{180E}"),
+        Prerequisite::Substring("\u{2000}"),
+        Prerequisite::Substring("\u{2001}"),
+        Prerequisite::Substring("\u{2002}"),
+        Prerequisite::Substring("\u{2003}"),
+        Prerequisite::Substring("\u{2004}"),
+        Prerequisite::Substring("\u{2005}"),
+        Prerequisite::Substring("\u{2006}"),
+        Prerequisite::Substring("\u{2007}"),
+        Prerequisite::Substring("\u{2008}"),
+        Prerequisite::Substring("\u{2009}"),
+        Prerequisite::Substring("\u{200A}"),
+        Prerequisite::Substring("\u{200B}"),
+        Prerequisite::Substring("\u{202F}"),
+        Prerequisite::Substring("\u{205F}"),
+        Prerequisite::Substring("\u{3000}"),
+        Prerequisite::Substring("\u{FEFF}"),
+    ]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         get_irregular_whitespace(ctx.query().syntax()).into_boxed_slice()

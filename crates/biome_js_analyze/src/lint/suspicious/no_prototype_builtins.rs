@@ -1,14 +1,15 @@
 use crate::{JsRuleAction, services::semantic::Semantic};
 use biome_analyze::{
-    FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make::{self};
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, AnyJsMemberExpression, JsCallExpression, JsSyntaxKind, T,
-    TextRange,
+    AnyJsCallArgument, AnyJsExpression, AnyJsMemberExpression, JsCallExpression, JsLanguage,
+    JsSyntaxKind, T, TextRange,
 };
 use biome_rowan::{AstNode, BatchMutationExt};
 use biome_rule_options::no_prototype_builtins::NoPrototypeBuiltinsOptions;
@@ -79,6 +80,12 @@ impl Rule for NoPrototypeBuiltins {
     type State = RuleState;
     type Signals = Option<Self::State>;
     type Options = NoPrototypeBuiltinsOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+        Prerequisite::Word("hasOwnProperty"),
+        Prerequisite::Word("isPrototypeOf"),
+        Prerequisite::Word("propertyIsEnumerable"),
+    ]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let call_expr = ctx.query();

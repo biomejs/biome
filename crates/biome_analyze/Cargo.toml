@@ -39,7 +39,9 @@ serde                    = { workspace = true, features = ["derive"], optional =
 smallvec                 = { workspace = true }
 
 [dev-dependencies]
-insta = { workspace = true }
+biome_js_parser = { path = "../biome_js_parser" }
+biome_languages = { path = "../biome_languages", features = ["lang_js"] }
+insta           = { workspace = true }
 
 [lints]
 workspace = true

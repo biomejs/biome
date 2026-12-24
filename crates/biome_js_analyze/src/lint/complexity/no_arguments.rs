@@ -1,8 +1,11 @@
 use crate::services::semantic::Semantic;
-use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsIdentifierReference, TextRange};
+use biome_js_syntax::{AnyJsIdentifierReference, JsLanguage, TextRange};
 use biome_rule_options::no_arguments::NoArgumentsOptions;
 
 declare_lint_rule! {
@@ -41,6 +44,8 @@ impl Rule for NoArguments {
     type State = TextRange;
     type Signals = Option<Self::State>;
     type Options = NoArgumentsOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("arguments")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let reference = ctx.query();

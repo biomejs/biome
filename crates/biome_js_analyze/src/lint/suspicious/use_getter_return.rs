@@ -1,9 +1,12 @@
 use crate::ControlFlowGraph;
 use crate::utils::function_return::{InvalidReturn, invalid_returns};
-use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule};
+use biome_analyze::{
+    Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{JsGetterClassMember, JsGetterObjectMember};
+use biome_js_syntax::{JsGetterClassMember, JsGetterObjectMember, JsLanguage};
 use biome_rowan::AstNode;
 use biome_rule_options::use_getter_return::UseGetterReturnOptions;
 
@@ -73,6 +76,10 @@ impl Rule for UseGetterReturn {
     type State = InvalidReturn;
     type Signals = Box<[Self::State]>;
     type Options = UseGetterReturnOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Node(
+        JsGetterClassMember::KIND_SET.union(JsGetterObjectMember::KIND_SET),
+    )]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let cfg = ctx.query();

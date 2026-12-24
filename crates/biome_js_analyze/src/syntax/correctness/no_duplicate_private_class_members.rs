@@ -1,6 +1,11 @@
-use biome_analyze::{Ast, Rule, RuleDiagnostic, context::RuleContext, declare_syntax_rule};
+use biome_analyze::{
+    Ast, Prerequisite, Prerequisites, Rule, RuleDiagnostic, context::RuleContext,
+    declare_syntax_rule,
+};
 use biome_console::markup;
-use biome_js_syntax::{AnyJsClassMember, JsClassMemberList, TextRange};
+use biome_js_syntax::{
+    AnyJsClassMember, JsClassMemberList, JsLanguage, JsPrivateClassMemberName, TextRange,
+};
 use biome_rowan::{AstNode, TokenText};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -34,6 +39,9 @@ impl Rule for NoDuplicatePrivateClassMembers {
     type State = (TokenText, TextRange);
     type Signals = Box<[Self::State]>;
     type Options = ();
+
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        &[&[Prerequisite::Node(JsPrivateClassMemberName::KIND_SET)]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let mut defined_members: FxHashMap<TokenText, FxHashSet<MemberType>> = FxHashMap::default();

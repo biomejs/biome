@@ -46,7 +46,7 @@ pub use crate::matcher::{
     InspectMatcher, MatchQueryParams, QueryMatcher, RuleKey, SignalEntry, SignalRuleKey,
 };
 pub use crate::options::{AnalyzerConfiguration, AnalyzerOptions, AnalyzerRules};
-pub use crate::prerequisites::SourceFacts;
+pub use crate::prerequisites::{Prerequisite, Prerequisites, RequiredTextIndex, SourceFacts};
 pub use crate::query::{AddVisitor, QueryKey, QueryMatch, Queryable};
 pub use crate::registry::{
     LanguageRoot, MetadataRegistry, Phase, Phases, RegistryRuleMetadata, RegistryVisitor,

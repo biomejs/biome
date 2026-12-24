@@ -1,9 +1,10 @@
 use biome_analyze::{
-    Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    Ast, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
+    declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsExpression, TsNonNullAssertionExpression};
+use biome_js_syntax::{AnyJsExpression, JsLanguage, TsNonNullAssertionExpression};
 use biome_rowan::AstNode;
 use biome_rule_options::no_non_null_asserted_optional_chain::NoNonNullAssertedOptionalChainOptions;
 
@@ -59,6 +60,8 @@ impl Rule for NoNonNullAssertedOptionalChain {
     type State = ();
     type Signals = Option<Self::State>;
     type Options = NoNonNullAssertedOptionalChainOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Substring("?.")]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let assertion = ctx.query();

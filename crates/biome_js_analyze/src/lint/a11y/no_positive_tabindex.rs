@@ -3,7 +3,9 @@ use crate::a11y::TabindexSpelling;
 use crate::react::{ReactApiCall, ReactCreateElementCall};
 use crate::services::semantic::Semantic;
 use biome_analyze::context::RuleContext;
-use biome_analyze::{FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
+use biome_analyze::{
+    FixKind, Prerequisite, Prerequisites, Rule, RuleDiagnostic, RuleSource, declare_lint_rule,
+};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
@@ -11,8 +13,9 @@ use biome_js_factory::make::{jsx_string, jsx_string_literal};
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::jsx_ext::AnyJsxElement;
 use biome_js_syntax::{
-    AnyJsLiteralExpression, AnyJsxAttributeValue, JsCallExpression, JsNumberLiteralExpression,
-    JsPropertyObjectMember, JsStringLiteralExpression, JsUnaryExpression, JsxAttribute, TextRange,
+    AnyJsLiteralExpression, AnyJsxAttributeValue, JsCallExpression, JsLanguage,
+    JsNumberLiteralExpression, JsPropertyObjectMember, JsStringLiteralExpression,
+    JsUnaryExpression, JsxAttribute, TextRange,
 };
 use biome_rowan::{AstNode, BatchMutationExt, TokenText, declare_node_union};
 use biome_rule_options::no_positive_tabindex::NoPositiveTabindexOptions;
@@ -125,6 +128,11 @@ impl Rule for NoPositiveTabindex {
     type State = TextRange;
     type Signals = Option<Self::State>;
     type Options = NoPositiveTabindexOptions;
+
+    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+        Prerequisite::Word("tabIndex"),
+        Prerequisite::Word("tabindex"),
+    ]];
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();
