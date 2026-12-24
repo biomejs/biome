@@ -1,3 +1,4 @@
+use crate::commands::print_configuration_diagnostics;
 use crate::{CliDiagnostic, CliSession};
 use biome_configuration::ConfigurationPathHint;
 use biome_console::fmt::Formatter;
@@ -6,11 +7,10 @@ use biome_diagnostics::{
     Advices, Category, Diagnostic, LogCategory, PrintDiagnostic, Severity, Visit, category,
 };
 use biome_service::WorkspaceError;
-use biome_service::configuration::load_configuration;
-use biome_service::settings::ModuleGraphResolutionKind;
 use biome_service::workspace::{
     FileContent, GetFormatterIRParams, GetSemanticModelParams, GetSyntaxTreeParams,
-    GetSyntaxTreeResult, OpenFileParams, OpenProjectParams, UpdateSettingsParams,
+    GetSyntaxTreeResult, OpenFileParams, OpenProjectParams, ProjectConfiguration, ScanKind,
+    ScanProjectParams,
 };
 use camino::Utf8PathBuf;
 use std::ffi::OsString;
@@ -45,33 +45,26 @@ pub(crate) fn inspect_file(payload: InspectFile) -> Result<(), CliDiagnostic> {
         ));
     }
 
-    let path_hint = ConfigurationPathHint::default();
-    let loaded_configuration = load_configuration(fs, path_hint)?;
-    let extended_configurations = loaded_configuration.extended_configurations();
-    let configuration = loaded_configuration.resolved_configuration();
-
-    let project_directory = fs.biome_path(
-        &loaded_configuration
-            .directory_path()
-            .map_or_default(Utf8PathBuf::from),
-    );
-
+    let working_directory = fs.working_directory().unwrap_or_default();
     let result = workspace.open_project(OpenProjectParams {
-        path: project_directory.clone(),
+        path: fs.biome_path(&working_directory),
         open_uninitialized: true,
     })?;
     let project_key = result.project_key;
 
-    workspace.update_settings(UpdateSettingsParams {
+    let result = workspace.scan_project(ScanProjectParams {
         project_key,
-        configuration,
-        workspace_directory: Some(project_directory),
-        extended_configurations: extended_configurations
-            .into_iter()
-            .map(|(path, config)| (fs.biome_path(&path), config))
-            .collect(),
-        module_graph_resolution_kind: ModuleGraphResolutionKind::default(),
+        watch: false,
+        force: false,
+        scan_kind: ScanKind::NoScanner,
+        verbose: false,
+        load_configuration_only: false,
+        configuration: Some(ProjectConfiguration::FileSystem(
+            ConfigurationPathHint::FromWorkspace(working_directory),
+        )),
+        inline_configuration: None,
     })?;
+    print_configuration_diagnostics(&result.diagnostics, console, false)?;
 
     let file_content = fs
         .read_file_from_path(path.as_path())

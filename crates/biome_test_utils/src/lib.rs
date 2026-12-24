@@ -50,14 +50,12 @@ use biome_service::WorkspaceError;
 use biome_service::configuration::{LoadedConfiguration, load_configuration};
 #[cfg(feature = "module_graph")]
 use biome_service::db::WorkspaceDb;
-#[cfg(feature = "html_embeds")]
-use biome_service::settings::ModuleGraphResolutionKind;
 use biome_service::settings::{ServiceLanguage, Settings};
 #[cfg(feature = "html_embeds")]
 use biome_service::test_utils::setup_workspace_and_open_project;
 #[cfg(feature = "html_embeds")]
 use biome_service::workspace::{
-    PullDiagnosticsParams, ScanKind, ScanProjectParams, UpdateSettingsParams,
+    ProjectConfiguration, PullDiagnosticsParams, ScanKind, ScanProjectParams,
 };
 use biome_string_case::StrLikeExtension;
 use camino::{Utf8Path, Utf8PathBuf};
@@ -458,18 +456,21 @@ pub fn module_graph_for_html_test_file(
     // are parsed as HTML-like (with embedded script/style extraction).
     // Also enable module graph resolution so imports are tracked.
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 html: Some(HtmlConfiguration {
                     experimental_full_support_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            workspace_directory: None,
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
+            }))),
+            inline_configuration: None,
         })
         .expect("can update settings");
 
@@ -1337,18 +1338,8 @@ pub fn analyze_with_workspace(
     // Build configuration: enable full HTML support + merge .options.json if present
     let config = build_test_configuration(input_file);
 
-    // Push configuration into the workspace
-    workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration: config,
-            workspace_directory: Some(BiomePath::new(&project_root)),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
-        })
-        .expect("failed to update settings");
-
-    // Scan project so package.json/tsconfig.json are discovered
+    // Push the configuration into the workspace, and scan the project so
+    // package.json/tsconfig.json are discovered
     workspace
         .scan_project(ScanProjectParams {
             project_key,
@@ -1356,6 +1347,9 @@ pub fn analyze_with_workspace(
             force: false,
             scan_kind: ScanKind::NoScanner,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(config))),
+            inline_configuration: None,
         })
         .expect("failed to scan project");
 

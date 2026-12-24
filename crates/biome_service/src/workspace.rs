@@ -53,12 +53,13 @@
 
 mod client;
 pub(crate) mod document;
+mod project_configuration;
 pub mod search;
 mod server;
 pub(crate) mod views;
 
 use biome_analyze::{ActionCategory, RuleCategories};
-use biome_configuration::{Configuration, analyzer::AnalyzerSelector};
+use biome_configuration::{Configuration, ConfigurationPathHint, analyzer::AnalyzerSelector};
 use biome_console::{Markup, MarkupBuf, markup};
 use biome_diagnostics::{Applicability, CodeSuggestion, Severity, serde::Diagnostic};
 use biome_formatter::rowan::Printed;
@@ -70,6 +71,7 @@ use biome_text_edit::TextEdit;
 use camino::Utf8Path;
 use crossbeam::channel::bounded;
 use enumflags2::{BitFlags, bitflags};
+pub use project_configuration::{ConfigurationChange, ConfigurationHook};
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 pub use server::{LocalWorkspace, WorkspaceServer};
@@ -92,6 +94,7 @@ pub use crate::{
 #[cfg(feature = "schema")]
 use schemars::{Schema, SchemaGenerator};
 
+use crate::configuration::LoadedLocation;
 use crate::module_graph::SerializedModuleInfo;
 use crate::settings::{EditorFeatures, ModuleGraphResolutionKind, SettingsWithEditor};
 pub use client::{TransportRequest, WorkspaceClient, WorkspaceTransport};
@@ -791,24 +794,34 @@ impl FeaturesBuilder {
     }
 }
 
+/// A resolved configuration that the workspace turns into the settings of a
+/// project, or of one of its nested configurations.
+#[derive(Clone, Debug)]
+pub(crate) struct UpdateSettingsParams {
+    pub(crate) project_key: ProjectKey,
+    pub(crate) configuration: Configuration,
+    pub(crate) workspace_directory: Option<BiomePath>,
+    pub(crate) extended_configurations: Vec<(BiomePath, Configuration)>,
+    pub(crate) module_graph_resolution_kind: ModuleGraphResolutionKind,
+}
+
+/// Where the workspace loads the configuration of a project from: either the
+/// configuration files that it finds on its file system from a hint, or a
+/// configuration that the client sends.
+///
+/// The workspace loads configuration files again when they change. It uses a
+/// configuration that the client sends as is, for clients that don't have a
+/// file system.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
-pub struct UpdateSettingsParams {
-    pub project_key: ProjectKey,
-    pub configuration: Configuration,
-    pub workspace_directory: Option<BiomePath>,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
-    pub extended_configurations: Vec<(BiomePath, Configuration)>,
-    #[serde(default)]
-    pub module_graph_resolution_kind: ModuleGraphResolutionKind,
-}
+pub enum ProjectConfiguration {
+    /// The workspace also resolves the `extends` of the configuration file.
+    /// When the configuration enables `useEditorconfig`, it loads the
+    /// `.editorconfig` file beneath the configuration file.
+    FileSystem(ConfigurationPathHint),
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateSettingsResult {
-    pub diagnostics: Vec<Diagnostic>,
+    Inline(Box<Configuration>),
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -1378,7 +1391,7 @@ pub enum LocalEmbeddedLanguage {
     Js,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ScanProjectResult {
@@ -1390,6 +1403,27 @@ pub struct ScanProjectResult {
 
     /// A list of child configuration files found inside the project
     pub configuration_files: Vec<BiomePath>,
+
+    /// The configuration of the project after this call, overrides included.
+    ///
+    /// If the configuration that this call loaded has errors, this is the
+    /// configuration that was in effect before the call.
+    #[serde(default)]
+    pub configuration: Configuration,
+
+    /// The path of the configuration file that the project loaded, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub configuration_path: Option<BiomePath>,
+
+    /// Where the configuration file was found.
+    #[serde(default)]
+    pub loaded_location: LoadedLocation,
+
+    /// Whether the configuration that the project loaded last is in effect.
+    /// When it isn't, an error in `diagnostics` blocked it, and the project
+    /// kept its previous settings. One of the diagnostics can be an error even
+    /// when the configuration is in effect.
+    pub configuration_applied: bool,
 }
 
 #[derive(Debug, Eq, PartialEq, Clone, Default, Deserialize, Serialize)]
@@ -1589,10 +1623,58 @@ pub struct ScanProjectParams {
     /// Forces scanning of the folder, even if it is already being watched.
     pub force: bool,
 
+    /// How to scan the project
     pub scan_kind: ScanKind,
 
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub verbose: bool,
+
+    /// Where the workspace loads the configuration of the project from before
+    /// the scan: the configuration files on disk, or a configuration that the
+    /// client sends.
+    ///
+    /// When omitted, the project keeps its current configuration. The
+    /// workspace loads the configuration again when one of its files changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub configuration: Option<ProjectConfiguration>,
+
+    /// Settings that take precedence over the configuration files of the
+    /// project, such as the options of a CLI command or the settings of an
+    /// editor.
+    ///
+    /// The project keeps these settings, and they also apply when the
+    /// workspace loads the configuration again after one of its files
+    /// changes. A later call that includes this field replaces them. When
+    /// omitted, the project keeps the settings it has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inline_configuration: Option<Configuration>,
+
+    /// Reads the configuration and returns it with its diagnostics, without
+    /// applying it to the project and without scanning. The next call that
+    /// doesn't set this field applies it, unless the diagnostics contain an
+    /// error. Defaults to `false`.
+    ///
+    /// A client uses this when the other fields of its next call depend on
+    /// the configuration, such as the scan kind.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub load_configuration_only: bool,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyFilesChangedParams {
+    /// The files that were created, changed or removed.
+    pub paths: Vec<BiomePath>,
+}
+
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyFilesChangedResult {
+    /// Diagnostics reported while the workspace processed the changes, such
+    /// as the errors of a configuration that it loaded again.
+    pub diagnostics: Vec<Diagnostic>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -1641,8 +1723,8 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// project will default settings.
     ///
     /// Note: Opening a project does not mean the project is ready for use. You
-    /// probably want to follow it up with a call to `scan_project()` or
-    /// explicitly load settings into the project using `update_settings()`.
+    /// probably want to follow it up with a call to `scan_project()`, which
+    /// loads the configuration of the project.
     ///
     /// Returns the key of the opened project and the [ScanKind] of this project.
     ///
@@ -1652,7 +1734,16 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// The `scan_kind` can be used to tell the scanner how it should scan the project.
     fn open_project(&self, params: OpenProjectParams) -> Result<OpenProjectResult, WorkspaceError>;
 
-    /// Scans the given project, and initializes all settings and service data.
+    /// Loads the configuration of the given project, then scans the project
+    /// and initializes all service data.
+    ///
+    /// The configuration comes from [ScanProjectParams::configuration], with
+    /// [ScanProjectParams::inline_configuration] merged on top. Without a configuration,
+    /// the project keeps the one it has, and the overrides of the call replace
+    /// the previous ones if given. With [ScanKind::NoScanner], this method
+    /// applies the configuration without scanning. With
+    /// [ScanProjectParams::load_configuration_only], it only reads the
+    /// configuration.
     ///
     /// The first time you call this method, it may take a long time since it
     /// will traverse the entire project folder recursively, parse all included
@@ -1662,18 +1753,36 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// Follow-up calls may be much faster as they can reuse cached data.
     ///
     /// If [`ScanProjectParams::watch`] is `true`, this method also
-    /// registers file watchers to make sure the cache remains up-to-date.
+    /// registers file watchers to make sure the cache remains up-to-date. The
+    /// watcher also loads the configuration again when one of its files
+    /// changes.
+    ///
+    /// ## Errors
+    ///
+    /// This method fails only when the workspace can't process the request,
+    /// for example when the project isn't open. Problems in the configuration,
+    /// plugins included, are returned in [ScanProjectResult::diagnostics]. When
+    /// one of them is an error, the project keeps the settings it had before
+    /// the call, or the default settings if it had none, and the client is
+    /// responsible for deciding whether to use the project.
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError>;
 
-    /// Updates the global settings for the given project.
+    /// Tells the workspace that files were created, changed or removed, when
+    /// the client watches the file system on its own, like an editor does.
     ///
-    /// TODO: This method should not be used in combination with
-    /// `scan_project()`. When scanning is enabled, the server should
-    /// manage project settings on its own.
-    fn update_settings(
+    /// The workspace processes them as its watcher does: it loads the
+    /// configuration of a project again when one of its files changes, and
+    /// updates nested configurations and ignore files.
+    ///
+    /// ## Errors
+    ///
+    /// As with [Self::scan_project], problems in a configuration are returned
+    /// as diagnostics, and a configuration with errors leaves the settings of
+    /// its project unchanged.
+    fn notify_files_changed(
         &self,
-        params: UpdateSettingsParams,
-    ) -> Result<UpdateSettingsResult, WorkspaceError>;
+        params: NotifyFilesChangedParams,
+    ) -> Result<NotifyFilesChangedResult, WorkspaceError>;
 
     /// Closes the project with the given key.
     ///
@@ -1948,7 +2057,7 @@ impl<W: Workspace> Workspace for RetryingWorkspace<W> {
 
     retrying_workspace_methods! {
         fn open_project(params: OpenProjectParams) -> Result<OpenProjectResult, WorkspaceError>;
-        fn update_settings(params: UpdateSettingsParams) -> Result<UpdateSettingsResult, WorkspaceError>;
+        fn notify_files_changed(params: NotifyFilesChangedParams) -> Result<NotifyFilesChangedResult, WorkspaceError>;
         fn close_project(params: CloseProjectParams) -> Result<(), WorkspaceError>;
         fn open_file(params: OpenFileParams) -> Result<OpenFileResult, WorkspaceError>;
         fn file_exists(params: FileExistsParams) -> Result<bool, WorkspaceError>;
@@ -2013,7 +2122,7 @@ pub fn server(fs: Arc<dyn FsWithResolverProxy>, threads: Option<usize>) -> Box<d
 /// Convenience function for constructing a client instance of [Workspace]
 pub fn client<T>(
     transport: T,
-    fs: Box<dyn FsWithResolverProxy>,
+    fs: Arc<dyn FsWithResolverProxy>,
 ) -> Result<Box<dyn Workspace>, WorkspaceError>
 where
     T: WorkspaceTransport + RefUnwindSafe + Send + Sync + 'static,

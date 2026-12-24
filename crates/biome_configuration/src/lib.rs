@@ -804,7 +804,9 @@ impl biome_deserialize::Deserializable for FilesConfiguration {
     }
 }
 
-#[derive(Debug, Default, PartialEq, Clone, Eq, Hash)]
+#[derive(Debug, Default, PartialEq, Clone, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub enum ConfigurationPathHint {
     /// The default mode, not having a configuration file is not an error.
     /// The path will be filled with the working directory if it is not filled at the time of usage.
@@ -814,20 +816,20 @@ pub enum ConfigurationPathHint {
     /// Very similar to [ConfigurationPathHint::None]. However, the path provided by this variant
     /// will be used as **working directory**, which means that all globs defined in the configuration
     /// will use **this path** as base path.
-    FromWorkspace(Utf8PathBuf),
+    FromWorkspace(#[cfg_attr(feature = "schema", schemars(with = "String"))] Utf8PathBuf),
 
     /// The configuration path provided by the LSP, not having a configuration file is not an error.
     /// The path will always be a directory path.
-    FromLsp(Utf8PathBuf),
+    FromLsp(#[cfg_attr(feature = "schema", schemars(with = "String"))] Utf8PathBuf),
 
     /// The configuration path provided by the user, not having a configuration file is an error.
     /// The path can either be a directory path or a file path.
     /// Throws any kind of I/O errors.
-    FromUser(Utf8PathBuf),
+    FromUser(#[cfg_attr(feature = "schema", schemars(with = "String"))] Utf8PathBuf),
 
     /// Very similar to [ConfigurationPathHint::FromUser]. However, this variant is used to indicate
     /// that the configuration is outside of the current workspace.
-    FromUserExternal(Utf8PathBuf),
+    FromUserExternal(#[cfg_attr(feature = "schema", schemars(with = "String"))] Utf8PathBuf),
 }
 
 impl Display for ConfigurationPathHint {

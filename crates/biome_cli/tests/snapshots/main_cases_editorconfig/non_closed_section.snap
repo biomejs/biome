@@ -21,6 +21,17 @@ indent_size = 8
 # Termination Message
 
 ```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome exited because the configuration resulted in errors. Please fix them.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
 .editorconfig:2:1 configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × A section must be closed with `]`.
@@ -30,6 +41,5 @@ indent_size = 8
     3 │ indent_style = space
     4 │ indent_size = 8
   
-
 
 ```

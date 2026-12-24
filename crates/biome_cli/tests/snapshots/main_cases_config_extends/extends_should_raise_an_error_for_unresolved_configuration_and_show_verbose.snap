@@ -37,6 +37,17 @@ debugger; console.log("string");
 ```block
 configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+  × Biome exited because the configuration resulted in errors. Please fix them.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
   × Failed to resolve the configuration from formatTYPO.json
     
     Caused by:
@@ -46,6 +57,5 @@ configuration ━━━━━━━━━━━━━━━━━━━━━━
   
     i Biome tried to resolve the configuration file "formatTYPO.json" in "extends" using "" as the base path.
     
-
 
 ```

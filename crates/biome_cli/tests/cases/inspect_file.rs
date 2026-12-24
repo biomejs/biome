@@ -220,3 +220,30 @@ Paragraph
         result,
     ));
 }
+
+#[test]
+fn reports_configuration_errors() {
+    let fs = MemoryFileSystem::default();
+    let path = Utf8Path::new("file.js");
+    fs.insert(path.into(), b"let a = 1;");
+    fs.insert(
+        Utf8Path::new("biome.json").into(),
+        br#"{ "extends": ["./missing.json"] }"#,
+    );
+    let mut console = BufferConsole::default();
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["inspect", "file", path.as_str()].as_slice()),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "reports_configuration_errors",
+        fs,
+        console,
+        result,
+    ));
+}

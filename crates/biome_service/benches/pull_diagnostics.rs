@@ -4,10 +4,9 @@ use biome_diagnostics::Severity;
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_service::{
     Workspace,
-    settings::ModuleGraphResolutionKind,
     workspace::{
-        CloseFileParams, FileContent, OpenFileParams, OpenProjectParams, PullDiagnosticsParams,
-        PullDiagnosticsResult, ScanKind, ScanProjectParams, UpdateSettingsParams, server,
+        CloseFileParams, FileContent, OpenFileParams, OpenProjectParams, ProjectConfiguration,
+        PullDiagnosticsParams, PullDiagnosticsResult, ScanKind, ScanProjectParams, server,
     },
 };
 use camino::Utf8PathBuf;
@@ -343,26 +342,19 @@ fn setup_benchmark(
         .project_key;
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: configuration_for(target),
-            workspace_directory: Some(BiomePath::new(PROJECT_ROOT)),
-            extended_configurations: Vec::new(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
+            watch: false,
+            force: false,
+            scan_kind,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration_for(
+                target,
+            )))),
+            inline_configuration: None,
         })
-        .expect("settings should be updated");
-
-    if !scan_kind.is_none() {
-        workspace
-            .scan_project(ScanProjectParams {
-                project_key,
-                watch: false,
-                force: false,
-                scan_kind,
-                verbose: false,
-            })
-            .expect("project should be scanned");
-    }
+        .expect("project should be scanned");
 
     workspace
         .open_file(OpenFileParams {

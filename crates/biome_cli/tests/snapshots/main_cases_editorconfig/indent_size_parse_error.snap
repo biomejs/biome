@@ -20,6 +20,17 @@ biome format --use-editorconfig=true
 # Termination Message
 
 ```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome exited because the configuration resulted in errors. Please fix them.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
 .editorconfig:3:17 configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × number too large to fit in target type
@@ -29,6 +40,5 @@ biome format --use-editorconfig=true
       │                 ^^^^
     4 │ 
   
-
 
 ```

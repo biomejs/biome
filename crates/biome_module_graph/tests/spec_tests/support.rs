@@ -11,9 +11,8 @@ use biome_module_graph::{
 use biome_resolver::FsWithResolverProxy;
 use biome_service::Workspace;
 use biome_service::db::WorkspaceDb;
-use biome_service::settings::ModuleGraphResolutionKind;
 use biome_service::test_utils::setup_workspace_and_open_project;
-use biome_service::workspace::UpdateSettingsParams;
+use biome_service::workspace::{ProjectConfiguration, ScanKind, ScanProjectParams};
 use biome_test_utils::{get_added_js_paths, get_css_added_paths};
 use camino::{Utf8Path, Utf8PathBuf};
 use std::sync::Arc;
@@ -152,18 +151,21 @@ pub fn build_module_db_via_workspace(files: &[(&str, &str)]) -> WorkspaceDb {
     }
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/src");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 html: Some(HtmlConfiguration {
                     experimental_full_support_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            workspace_directory: None,
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
     workspace.index_files_for_test(

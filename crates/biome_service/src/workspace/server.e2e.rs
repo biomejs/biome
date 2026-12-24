@@ -80,6 +80,9 @@ fn scan_project_on_one_thread(workspace: &LocalWorkspace, project_key: ProjectKe
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             })
         })
         .unwrap();
