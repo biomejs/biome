@@ -139,10 +139,16 @@ impl<'a, L: Language> SourceFacts<'a, L> {
     }
 }
 
-/// A [Prerequisite] that concerns the text of a file.
+/// A text that a rule needs to find in a file.
+///
+/// It holds the variants of [Prerequisite] that don't depend on a language, so
+/// that [RequiredTextIndex] doesn't either.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum RequiredText {
+    /// Found only where a token or the content of a string can start and end
+    /// with it: `eval` is found in `a.eval()`, but not in `medieval`.
     Word(&'static str),
+    /// Found anywhere, even inside a longer word.
     Substring(&'static str),
 }
 
@@ -158,7 +164,7 @@ type TextId = u16;
 pub struct RequiredTextIndex {
     texts: Vec<RequiredText>,
     ids: FxHashMap<RequiredText, TextId>,
-    scanner: Scanner,
+    finder: TextFinder,
 }
 
 impl<L: Language> RegistryVisitor<L> for RequiredTextIndex {
@@ -190,14 +196,15 @@ impl RequiredTextIndex {
     ///
     /// If a rule requires a text that [Prerequisite] doesn't allow.
     pub fn finish(mut self) -> Self {
-        self.scanner = Scanner::new(&self.texts);
+        self.finder = TextFinder::new(&self.texts);
         self
     }
 
     fn find_in(&self, text: &str) -> FoundTexts {
         let mut found = FoundTexts(vec![0; self.texts.len().div_ceil(64)]);
-        self.scanner.scan(text.as_bytes(), &self.texts, &mut found);
-        self.scanner.scan_short_texts(text, &mut found);
+        self.finder
+            .find_long_texts(text.as_bytes(), &self.texts, &mut found);
+        self.finder.find_short_texts(text, &mut found);
         found
     }
 }
@@ -218,7 +225,8 @@ impl FoundTexts {
 const HASH_BITS: u32 = 14;
 const FILTER_WORDS: usize = (1 << HASH_BITS) / 64;
 
-/// The number of bytes that [Scanner::scan] looks at to recognize a text.
+/// The number of bytes that [TextFinder::find_long_texts] looks at to recognize
+/// a text.
 const HASHED_LEN: usize = 4;
 
 /// Finds many texts at once.
@@ -226,7 +234,7 @@ const HASHED_LEN: usize = 4;
 /// It hashes the four bytes at every position of the file and compares the
 /// texts only where the hash is that of the first four bytes of one of them.
 #[derive(Debug)]
-struct Scanner {
+struct TextFinder {
     /// A bit for each hash, set if a text starts with four bytes of that hash.
     filter: [u64; FILTER_WORDS],
     /// The texts of at least [HASHED_LEN] bytes, sorted by the hash of their
@@ -236,7 +244,7 @@ struct Scanner {
     short_texts: BTreeMap<u8, Vec<(&'static str, TextId)>>,
 }
 
-impl Default for Scanner {
+impl Default for TextFinder {
     fn default() -> Self {
         Self {
             filter: [0; FILTER_WORDS],
@@ -246,9 +254,9 @@ impl Default for Scanner {
     }
 }
 
-impl Scanner {
+impl TextFinder {
     fn new(texts: &[RequiredText]) -> Self {
-        let mut scanner = Self::default();
+        let mut finder = Self::default();
         for (id, text) in texts.iter().enumerate() {
             let text = match text {
                 RequiredText::Word(word) => {
@@ -263,19 +271,19 @@ impl Scanner {
             };
             if text.len() < HASHED_LEN {
                 let first_byte = *text.as_bytes().first().expect("an empty substring");
-                let texts = scanner.short_texts.entry(first_byte).or_default();
+                let texts = finder.short_texts.entry(first_byte).or_default();
                 texts.push((text, id as TextId));
                 continue;
             }
             let hash = hash_at(text.as_bytes(), 0);
-            scanner.filter[usize::from(hash / 64)] |= 1 << (hash % 64);
-            scanner.texts_by_hash.push((hash, id as TextId));
+            finder.filter[usize::from(hash / 64)] |= 1 << (hash % 64);
+            finder.texts_by_hash.push((hash, id as TextId));
         }
-        scanner.texts_by_hash.sort_unstable();
-        scanner
+        finder.texts_by_hash.sort_unstable();
+        finder
     }
 
-    fn scan(&self, source: &[u8], texts: &[RequiredText], found: &mut FoundTexts) {
+    fn find_long_texts(&self, source: &[u8], texts: &[RequiredText], found: &mut FoundTexts) {
         if self.texts_by_hash.is_empty() {
             return;
         }
@@ -306,7 +314,7 @@ impl Scanner {
         }
     }
 
-    fn scan_short_texts(&self, source: &str, found: &mut FoundTexts) {
+    fn find_short_texts(&self, source: &str, found: &mut FoundTexts) {
         let mut find_at = |position: usize, texts: &[(&str, TextId)]| {
             for (text, id) in texts {
                 if source.as_bytes()[position..].starts_with(text.as_bytes()) {
