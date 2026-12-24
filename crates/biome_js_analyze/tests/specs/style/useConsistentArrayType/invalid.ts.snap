@@ -17,6 +17,14 @@ let readonlyInvalid4: ReadonlyArray<[number, number]>;
 let readonlyInvalid5: ReadonlyArray<ReadonlyArray<number>>;
 let readonlyInvalid6: ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
 
+let readonlyInvalid7: ReadonlyArray<string>[];
+let readonlyInvalid8: ReadonlyArray<string>[number];
+let readonlyInvalid9: Array<ReadonlyArray<string>>;
+let readonlyInvalid10: keyof ReadonlyArray<string>;
+let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+let readonlyInvalid12: (ReadonlyArray<string>)[];
+let readonlyInvalid13: Foo[ReadonlyArray<string>];
+
 ```
 
 # Diagnostics
@@ -333,6 +341,7 @@ invalid.ts:12:23 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━�
   > 12 │ let readonlyInvalid6: ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
        │                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     13 │ 
+    14 │ let readonlyInvalid7: ReadonlyArray<string>[];
   
   i Using one array type syntax throughout the code makes it consistent and easier to read.
   
@@ -343,6 +352,7 @@ invalid.ts:12:23 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━�
     12    │ - let·readonlyInvalid6:·ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
        12 │ + let·readonlyInvalid6:·readonly·(readonly·(readonly·number[])[])[];
     13 13 │   
+    14 14 │   let readonlyInvalid7: ReadonlyArray<string>[];
   
 
 ```
@@ -357,6 +367,7 @@ invalid.ts:12:37 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━�
   > 12 │ let readonlyInvalid6: ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
        │                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     13 │ 
+    14 │ let readonlyInvalid7: ReadonlyArray<string>[];
   
   i Using one array type syntax throughout the code makes it consistent and easier to read.
   
@@ -367,6 +378,7 @@ invalid.ts:12:37 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━�
     12    │ - let·readonlyInvalid6:·ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
        12 │ + let·readonlyInvalid6:·ReadonlyArray<readonly·(readonly·number[])[]>;
     13 13 │   
+    14 14 │   let readonlyInvalid7: ReadonlyArray<string>[];
   
 
 ```
@@ -381,6 +393,7 @@ invalid.ts:12:51 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━�
   > 12 │ let readonlyInvalid6: ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
        │                                                   ^^^^^^^^^^^^^^^^^^^^^
     13 │ 
+    14 │ let readonlyInvalid7: ReadonlyArray<string>[];
   
   i Using one array type syntax throughout the code makes it consistent and easier to read.
   
@@ -391,6 +404,238 @@ invalid.ts:12:51 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━�
     12    │ - let·readonlyInvalid6:·ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
        12 │ + let·readonlyInvalid6:·ReadonlyArray<ReadonlyArray<readonly·number[]>>;
     13 13 │   
+    14 14 │   let readonlyInvalid7: ReadonlyArray<string>[];
+  
+
+```
+
+```
+invalid.ts:14:23 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand readonly T[] syntax instead of ReadonlyArray<T> syntax.
+  
+    12 │ let readonlyInvalid6: ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
+    13 │ 
+  > 14 │ let readonlyInvalid7: ReadonlyArray<string>[];
+       │                       ^^^^^^^^^^^^^^^^^^^^^
+    15 │ let readonlyInvalid8: ReadonlyArray<string>[number];
+    16 │ let readonlyInvalid9: Array<ReadonlyArray<string>>;
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand readonly T[] syntax to replace
+  
+    12 12 │   let readonlyInvalid6: ReadonlyArray<ReadonlyArray<ReadonlyArray<number>>>;
+    13 13 │   
+    14    │ - let·readonlyInvalid7:·ReadonlyArray<string>[];
+       14 │ + let·readonlyInvalid7:·(readonly·string[])[];
+    15 15 │   let readonlyInvalid8: ReadonlyArray<string>[number];
+    16 16 │   let readonlyInvalid9: Array<ReadonlyArray<string>>;
+  
+
+```
+
+```
+invalid.ts:15:23 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand readonly T[] syntax instead of ReadonlyArray<T> syntax.
+  
+    14 │ let readonlyInvalid7: ReadonlyArray<string>[];
+  > 15 │ let readonlyInvalid8: ReadonlyArray<string>[number];
+       │                       ^^^^^^^^^^^^^^^^^^^^^
+    16 │ let readonlyInvalid9: Array<ReadonlyArray<string>>;
+    17 │ let readonlyInvalid10: keyof ReadonlyArray<string>;
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand readonly T[] syntax to replace
+  
+    13 13 │   
+    14 14 │   let readonlyInvalid7: ReadonlyArray<string>[];
+    15    │ - let·readonlyInvalid8:·ReadonlyArray<string>[number];
+       15 │ + let·readonlyInvalid8:·(readonly·string[])[number];
+    16 16 │   let readonlyInvalid9: Array<ReadonlyArray<string>>;
+    17 17 │   let readonlyInvalid10: keyof ReadonlyArray<string>;
+  
+
+```
+
+```
+invalid.ts:16:23 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand T[] syntax instead of Array<T> syntax.
+  
+    14 │ let readonlyInvalid7: ReadonlyArray<string>[];
+    15 │ let readonlyInvalid8: ReadonlyArray<string>[number];
+  > 16 │ let readonlyInvalid9: Array<ReadonlyArray<string>>;
+       │                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    17 │ let readonlyInvalid10: keyof ReadonlyArray<string>;
+    18 │ let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand T[] syntax to replace
+  
+    14 14 │   let readonlyInvalid7: ReadonlyArray<string>[];
+    15 15 │   let readonlyInvalid8: ReadonlyArray<string>[number];
+    16    │ - let·readonlyInvalid9:·Array<ReadonlyArray<string>>;
+       16 │ + let·readonlyInvalid9:·(readonly·string[])[];
+    17 17 │   let readonlyInvalid10: keyof ReadonlyArray<string>;
+    18 18 │   let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+  
+
+```
+
+```
+invalid.ts:16:29 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand readonly T[] syntax instead of ReadonlyArray<T> syntax.
+  
+    14 │ let readonlyInvalid7: ReadonlyArray<string>[];
+    15 │ let readonlyInvalid8: ReadonlyArray<string>[number];
+  > 16 │ let readonlyInvalid9: Array<ReadonlyArray<string>>;
+       │                             ^^^^^^^^^^^^^^^^^^^^^
+    17 │ let readonlyInvalid10: keyof ReadonlyArray<string>;
+    18 │ let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand readonly T[] syntax to replace
+  
+    14 14 │   let readonlyInvalid7: ReadonlyArray<string>[];
+    15 15 │   let readonlyInvalid8: ReadonlyArray<string>[number];
+    16    │ - let·readonlyInvalid9:·Array<ReadonlyArray<string>>;
+       16 │ + let·readonlyInvalid9:·Array<readonly·string[]>;
+    17 17 │   let readonlyInvalid10: keyof ReadonlyArray<string>;
+    18 18 │   let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+  
+
+```
+
+```
+invalid.ts:17:30 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand readonly T[] syntax instead of ReadonlyArray<T> syntax.
+  
+    15 │ let readonlyInvalid8: ReadonlyArray<string>[number];
+    16 │ let readonlyInvalid9: Array<ReadonlyArray<string>>;
+  > 17 │ let readonlyInvalid10: keyof ReadonlyArray<string>;
+       │                              ^^^^^^^^^^^^^^^^^^^^^
+    18 │ let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+    19 │ let readonlyInvalid12: (ReadonlyArray<string>)[];
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand readonly T[] syntax to replace
+  
+    15 15 │   let readonlyInvalid8: ReadonlyArray<string>[number];
+    16 16 │   let readonlyInvalid9: Array<ReadonlyArray<string>>;
+    17    │ - let·readonlyInvalid10:·keyof·ReadonlyArray<string>;
+       17 │ + let·readonlyInvalid10:·keyof·(readonly·string[]);
+    18 18 │   let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+    19 19 │   let readonlyInvalid12: (ReadonlyArray<string>)[];
+  
+
+```
+
+```
+invalid.ts:18:25 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand readonly T[] syntax instead of ReadonlyArray<T> syntax.
+  
+    16 │ let readonlyInvalid9: Array<ReadonlyArray<string>>;
+    17 │ let readonlyInvalid10: keyof ReadonlyArray<string>;
+  > 18 │ let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+       │                         ^^^^^^^^^^^^^^^^^^^^^
+    19 │ let readonlyInvalid12: (ReadonlyArray<string>)[];
+    20 │ let readonlyInvalid13: Foo[ReadonlyArray<string>];
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand readonly T[] syntax to replace
+  
+    16 16 │   let readonlyInvalid9: Array<ReadonlyArray<string>>;
+    17 17 │   let readonlyInvalid10: keyof ReadonlyArray<string>;
+    18    │ - let·readonlyInvalid11:·[ReadonlyArray<string>?,·...ReadonlyArray<string>];
+       18 │ + let·readonlyInvalid11:·[(readonly·string[])?,·...ReadonlyArray<string>];
+    19 19 │   let readonlyInvalid12: (ReadonlyArray<string>)[];
+    20 20 │   let readonlyInvalid13: Foo[ReadonlyArray<string>];
+  
+
+```
+
+```
+invalid.ts:18:52 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand readonly T[] syntax instead of ReadonlyArray<T> syntax.
+  
+    16 │ let readonlyInvalid9: Array<ReadonlyArray<string>>;
+    17 │ let readonlyInvalid10: keyof ReadonlyArray<string>;
+  > 18 │ let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+       │                                                    ^^^^^^^^^^^^^^^^^^^^^
+    19 │ let readonlyInvalid12: (ReadonlyArray<string>)[];
+    20 │ let readonlyInvalid13: Foo[ReadonlyArray<string>];
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand readonly T[] syntax to replace
+  
+    16 16 │   let readonlyInvalid9: Array<ReadonlyArray<string>>;
+    17 17 │   let readonlyInvalid10: keyof ReadonlyArray<string>;
+    18    │ - let·readonlyInvalid11:·[ReadonlyArray<string>?,·...ReadonlyArray<string>];
+       18 │ + let·readonlyInvalid11:·[ReadonlyArray<string>?,·...(readonly·string[])];
+    19 19 │   let readonlyInvalid12: (ReadonlyArray<string>)[];
+    20 20 │   let readonlyInvalid13: Foo[ReadonlyArray<string>];
+  
+
+```
+
+```
+invalid.ts:19:25 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand readonly T[] syntax instead of ReadonlyArray<T> syntax.
+  
+    17 │ let readonlyInvalid10: keyof ReadonlyArray<string>;
+    18 │ let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+  > 19 │ let readonlyInvalid12: (ReadonlyArray<string>)[];
+       │                         ^^^^^^^^^^^^^^^^^^^^^
+    20 │ let readonlyInvalid13: Foo[ReadonlyArray<string>];
+    21 │ 
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand readonly T[] syntax to replace
+  
+    17 17 │   let readonlyInvalid10: keyof ReadonlyArray<string>;
+    18 18 │   let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+    19    │ - let·readonlyInvalid12:·(ReadonlyArray<string>)[];
+       19 │ + let·readonlyInvalid12:·(readonly·string[])[];
+    20 20 │   let readonlyInvalid13: Foo[ReadonlyArray<string>];
+    21 21 │   
+  
+
+```
+
+```
+invalid.ts:20:28 lint/style/useConsistentArrayType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use shorthand readonly T[] syntax instead of ReadonlyArray<T> syntax.
+  
+    18 │ let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+    19 │ let readonlyInvalid12: (ReadonlyArray<string>)[];
+  > 20 │ let readonlyInvalid13: Foo[ReadonlyArray<string>];
+       │                            ^^^^^^^^^^^^^^^^^^^^^
+    21 │ 
+  
+  i Using one array type syntax throughout the code makes it consistent and easier to read.
+  
+  i Unsafe fix: Use shorthand readonly T[] syntax to replace
+  
+    18 18 │   let readonlyInvalid11: [ReadonlyArray<string>?, ...ReadonlyArray<string>];
+    19 19 │   let readonlyInvalid12: (ReadonlyArray<string>)[];
+    20    │ - let·readonlyInvalid13:·Foo[ReadonlyArray<string>];
+       20 │ + let·readonlyInvalid13:·Foo[readonly·string[]];
+    21 21 │   
   
 
 ```
