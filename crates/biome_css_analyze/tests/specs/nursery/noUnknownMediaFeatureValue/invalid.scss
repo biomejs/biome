@@ -1,0 +1,7 @@
+// should generate diagnostics
+$min: 40rem;
+@media (hover: pointer) {}
+@media (min-width: 768) {}
+@media (min-width: var(--breakpoint)) {}
+@media ($min <= width <= 100) {}
+.a { @media (hover: pointer) { color: red; } }

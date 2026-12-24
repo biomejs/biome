@@ -1,0 +1,3 @@
+/* should generate diagnostics */
+@value small: 320px;
+@media (min-width: 320) {}

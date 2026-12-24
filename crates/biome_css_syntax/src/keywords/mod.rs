@@ -2,6 +2,31 @@ mod generated;
 
 pub use self::generated::*;
 
+/// A media feature, such as `width` or `hover`, and the values it accepts.
+#[derive(Debug, Eq, PartialEq)]
+pub struct MediaFeature {
+    /// The lowercase name, without a `min-` or `max-` prefix.
+    pub name: &'static str,
+    /// Whether the feature also accepts the `min-` and `max-` prefixes.
+    pub is_range: bool,
+    /// The sorted, lowercase keywords that the feature accepts.
+    pub keywords: &'static [&'static str],
+    /// The type of the other values that the feature accepts.
+    pub value_type: Option<MediaFeatureValueType>,
+}
+
+/// The type of the values that a media feature accepts besides keywords.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MediaFeatureValueType {
+    /// The `<mq-boolean>` type, which is the integer `0` or `1`.
+    Boolean,
+    Integer,
+    Length,
+    /// The `<ratio>` type, such as `16 / 9` or `1.5`.
+    Ratio,
+    Resolution,
+}
+
 pub const BASIC_KEYWORDS: [&str; 5] = ["inherit", "initial", "revert", "revert-layer", "unset"];
 
 // https://drafts.csswg.org/css-fonts/#system-family-name-value
@@ -6281,6 +6306,21 @@ mod tests {
     fn test_media_feature_names_order() {
         for items in MEDIA_FEATURE_NAMES.windows(2) {
             assert!(items[0] < items[1], "{} < {}", items[0], items[1]);
+        }
+    }
+
+    #[test]
+    fn test_media_features_order() {
+        for items in MEDIA_FEATURES.windows(2) {
+            assert!(
+                items[0].name < items[1].name,
+                "{} < {}",
+                items[0].name,
+                items[1].name
+            );
+        }
+        for feature in MEDIA_FEATURES {
+            assert_strictly_ordered(feature.keywords);
         }
     }
 

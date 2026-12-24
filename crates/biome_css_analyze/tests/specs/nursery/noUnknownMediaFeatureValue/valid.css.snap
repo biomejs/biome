@@ -1,0 +1,72 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: valid.css
+---
+# Input
+```css
+/* should not generate diagnostics */
+@media screen and (min-width: 768px) {}
+@media screen and (min-width: 0) {}
+@media (min-width: 0.0) {}
+@media screen and (width <= 768px) {}
+@media (400px <= width <= 700px) {}
+@media (width: max(1rem * 10, 100px)) {}
+@media (MIN-WIDTH: 40REM) {}
+
+@media screen and ( min-resolution :  2dpcm ) {}
+@media screen and ( -moz-min-resolution :  2dpcm ) {}
+@media (resolution: 10.1dpcm) {}
+@media (resolution >= 2x) {}
+@media (resolution: 0) {}
+@media (resolution: infinite) {}
+@media (resolution > calc(1dppx * 2)) {}
+
+@media (color) {}
+@media (color : 1) {}
+@media (min-color: 8) {}
+@media (monochrome: 0) {}
+@media (color: calc(4 * 2)) {}
+@media (grid: 0) {}
+@media (grid: 1) {}
+@media (horizontal-viewport-segments: 3) {}
+
+@media (aspect-ratio : 1 / 1) {}
+@media (aspect-ratio: 16/9) {}
+@media (aspect-ratio : 1.2) {}
+@media (aspect-ratio: sqrt(2)) {}
+
+@media (hover: none) {}
+@media (HOVER: HOVER) {}
+@media (-webkit-hover: -webkit-hover) {}
+@media (any-pointer: coarse) {}
+@media (orientation: portrait) {}
+@media (prefers-reduced-motion: no-preference) {}
+@media (scripting: initial-only) {}
+@media (display-mode: standalone) {}
+@media (display-mode: window-controls-overlay) {}
+
+/* `env()` is only known to the browser. */
+@media (min-width: env(some-width-variable)) and (hover: env(some-width-variable)) {}
+
+/* Unknown media features, including `min-` with a feature that isn't a range. */
+@media (foo: 100px) {}
+@media (min-hover: 1) {}
+@media (-webkit-min-device-pixel-ratio: 1.5) {}
+@media (-o-min-device-pixel-ratio: 3/2) {}
+
+/* Unknown units and functions. */
+@media (width: 10foo) {}
+@media (width >= theme(--breakpoint-sm)) {}
+@media (width >= --theme(--breakpoint-sm)) {}
+@media (width: -webkit-calc(40rem + 1px)) {}
+
+/* Container features aren't media features. */
+@container (width > 10) {}
+@container (orientation: auto) {}
+@container style(--responsive: true) {}
+
+@import "hover.css" (hover: hover);
+@custom-media --hover (hover: hover);
+a { width: if(media(hover: hover): 10px; else: 20px); }
+
+```

@@ -1,0 +1,17 @@
+// should not generate diagnostics
+@use "breakpoints";
+$min: 40rem;
+$feature: hover;
+@media (min-width: $min) {}
+@media (min-width: breakpoints.$md) {}
+@media (min-width: breakpoints.get(md)) {}
+@media (min-width: #{$min}) {}
+@media (hover: #{$min}-foo) {}
+@media (min-width: $min + 1) {}
+@media (min-width: breakpoint(md)) {}
+@media (min-width: scale(2)) {}
+@media (min-width: map-get($breakpoints, md)) {}
+@media (min-width: if($min, 1px, 2px)) {}
+@media (#{$feature}: pointer) {}
+@media ($feature: pointer) {}
+@media ($min < width < $min + 10rem) {}
