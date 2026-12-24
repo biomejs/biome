@@ -1,0 +1,5 @@
+/* should not generate diagnostics */
+@value small: 320px;
+@value medium from "./breakpoints.module.css";
+@media (min-width: small) {}
+@media (min-width: medium) {}

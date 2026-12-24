@@ -1,5 +1,6 @@
 //! This is a generated file. Don't modify it by hand! Run 'just gen-css-keywords' to re-generate the file.
 
+use super::{MediaFeature, MediaFeatureValueType};
 #[doc = r" CSS `<named-color>` keywords."]
 pub const NAMED_COLORS: &[&str] = &[
     "aliceblue",
@@ -438,3 +439,262 @@ pub const FONT_PALETTE_VALUES_DESCRIPTORS: &[&str] =
 pub const PROPERTY_DESCRIPTORS: &[&str] = &["inherits", "initial-value", "syntax"];
 #[doc = " Descriptors of the CSS `@view-transition` at-rule."]
 pub const VIEW_TRANSITION_DESCRIPTORS: &[&str] = &["navigation", "types"];
+#[doc = r" Media features and the values they accept, sorted by name."]
+pub const MEDIA_FEATURES: &[MediaFeature] = &[
+    MediaFeature {
+        name: "any-hover",
+        is_range: false,
+        keywords: &["hover", "none"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "any-pointer",
+        is_range: false,
+        keywords: &["coarse", "fine", "none"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "aspect-ratio",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Ratio),
+    },
+    MediaFeature {
+        name: "color",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Integer),
+    },
+    MediaFeature {
+        name: "color-gamut",
+        is_range: false,
+        keywords: &["p3", "rec2020", "srgb"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "color-index",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Integer),
+    },
+    MediaFeature {
+        name: "device-aspect-ratio",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Ratio),
+    },
+    MediaFeature {
+        name: "device-height",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Length),
+    },
+    MediaFeature {
+        name: "device-width",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Length),
+    },
+    MediaFeature {
+        name: "display-mode",
+        is_range: false,
+        keywords: &[
+            "application",
+            "browser",
+            "fullscreen",
+            "minimal-ui",
+            "picture-in-picture",
+            "standalone",
+            "tabbed",
+            "unframed",
+            "window-controls-overlay",
+        ],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "display-state",
+        is_range: false,
+        keywords: &["fullscreen", "maximized", "minimized", "normal"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "dynamic-range",
+        is_range: false,
+        keywords: &["high", "standard"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "environment-blending",
+        is_range: false,
+        keywords: &["additive", "opaque", "subtractive"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "forced-colors",
+        is_range: false,
+        keywords: &["active", "none"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "grid",
+        is_range: false,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Boolean),
+    },
+    MediaFeature {
+        name: "height",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Length),
+    },
+    MediaFeature {
+        name: "horizontal-viewport-segments",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Integer),
+    },
+    MediaFeature {
+        name: "hover",
+        is_range: false,
+        keywords: &["hover", "none"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "inverted-colors",
+        is_range: false,
+        keywords: &["inverted", "none"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "monochrome",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Integer),
+    },
+    MediaFeature {
+        name: "nav-controls",
+        is_range: false,
+        keywords: &["back", "none"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "orientation",
+        is_range: false,
+        keywords: &["landscape", "portrait"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "overflow-block",
+        is_range: false,
+        keywords: &["none", "paged", "scroll"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "overflow-inline",
+        is_range: false,
+        keywords: &["none", "scroll"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "pointer",
+        is_range: false,
+        keywords: &["coarse", "fine", "none"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "prefers-color-scheme",
+        is_range: false,
+        keywords: &["dark", "light"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "prefers-contrast",
+        is_range: false,
+        keywords: &["custom", "less", "more", "no-preference"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "prefers-reduced-data",
+        is_range: false,
+        keywords: &["no-preference", "reduce"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "prefers-reduced-motion",
+        is_range: false,
+        keywords: &["no-preference", "reduce"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "prefers-reduced-transparency",
+        is_range: false,
+        keywords: &["no-preference", "reduce"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "resizable",
+        is_range: false,
+        keywords: &["false", "true"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "resolution",
+        is_range: true,
+        keywords: &["infinite"],
+        value_type: Some(MediaFeatureValueType::Resolution),
+    },
+    MediaFeature {
+        name: "scan",
+        is_range: false,
+        keywords: &["interlace", "progressive"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "scripting",
+        is_range: false,
+        keywords: &["enabled", "initial-only", "none"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "shape",
+        is_range: false,
+        keywords: &["rect", "round"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "ua-color-scheme",
+        is_range: false,
+        keywords: &["dark", "light"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "update",
+        is_range: false,
+        keywords: &["fast", "none", "slow"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "vertical-viewport-segments",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Integer),
+    },
+    MediaFeature {
+        name: "video-color-gamut",
+        is_range: false,
+        keywords: &["p3", "rec2020", "srgb"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "video-dynamic-range",
+        is_range: false,
+        keywords: &["high", "standard"],
+        value_type: None,
+    },
+    MediaFeature {
+        name: "width",
+        is_range: true,
+        keywords: &[],
+        value_type: Some(MediaFeatureValueType::Length),
+    },
+];

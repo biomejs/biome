@@ -1,0 +1,13 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: validValueAtRule.css
+---
+# Input
+```css
+/* should not generate diagnostics */
+@value small: 320px;
+@value medium from "./breakpoints.module.css";
+@media (min-width: small) {}
+@media (min-width: medium) {}
+
+```

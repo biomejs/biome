@@ -1,0 +1,38 @@
+/* should generate diagnostics */
+@media (color: purple) and (hover: pointer) {}
+@media (hover: 15) {}
+@media (hover: /* a comment */ 15) {}
+@media (hover: 10px) {}
+@media (hover: sin(90deg)) {}
+@media (-webkit-hover: -webkit-pointer) {}
+@media (HOVER: POINTER) {}
+@media (prefers-color-scheme: no-preference) {}
+
+@media (width: 15) {}
+@media (width: auto) {}
+@media (width: 50%) {}
+@media (width: 16 / 9) {}
+@media (width: sin(90deg)) {}
+@media (width: attr(data-width)) {}
+@media screen and (min-width: 1000khz) {}
+@media screen and (width <= 1000khz) {}
+@media screen and (-webkit-width = 1000khz) {}
+@media (min-width: var(--breakpoint)) {}
+@media (100 <= width) {}
+@media (100 <= width <= 200) {}
+
+@media (color: 1.1) {}
+@media (color: 1 / 1) {}
+@media (grid: 2) or (grid: -1) {}
+@media (aspect-ratio: 10px) {}
+@media (min-resolution: 2) {}
+@media (resolution: auto) {}
+
+@media not (hover: pointer) {}
+@media ((color) and (not (hover: pointer))) {}
+@media print, (hover: pointer) {}
+
+@import "hover.css" (hover: pointer);
+@custom-media --hover (hover: pointer);
+a { width: if(media(hover: pointer): 10px; else: 20px); }
+a { width: if(media((hover: pointer) and (color)): 10px; else: 20px); }

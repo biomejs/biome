@@ -7988,6 +7988,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoUnknownMediaFeatureValueConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnknownMediaFeatureValueOptions" }
+			]
+		},
+		"NoUnknownMediaFeatureValueOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoUnknownPropertyConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10935,6 +10945,13 @@
 					"description": "Disallow unknown descriptors in at-rules.\nSee https://biomejs.dev/linter/rules/no-unknown-at-rule-descriptor",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoUnknownAtRuleDescriptorConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noUnknownMediaFeatureValue": {
+					"description": "Disallow unknown values for media features.\nSee https://biomejs.dev/linter/rules/no-unknown-media-feature-value",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnknownMediaFeatureValueConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -17770,6 +17787,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUnknownMediaFeatureNameOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnknownMediaFeatureValueOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnknownMediaFeatureValueOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
