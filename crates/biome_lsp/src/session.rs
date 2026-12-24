@@ -52,6 +52,8 @@ use tokio::sync::watch;
 use tokio::task::{AbortHandle, spawn_blocking};
 use tokio::time::sleep;
 use tower_lsp_server::Client;
+#[cfg(feature = "lsp_language_features")]
+use tower_lsp_server::ls_types::MarkupKind;
 use tower_lsp_server::ls_types::{
     self as lsp, ClientCapabilities, Diagnostic, MessageType, ProgressToken, Registration,
     Unregistration, Uri, WorkDoneProgressCreateParams, WorkspaceFolder,
@@ -1169,6 +1171,38 @@ impl Session {
         info!("Can register completion: {result}");
 
         result
+    }
+
+    /// True if the client supports dynamic registration of "textDocument/hover" requests
+    /// and the extension settings enable hover
+    #[cfg(feature = "lsp_language_features")]
+    pub(crate) fn can_register_hover(&self) -> bool {
+        let result = self
+            .initialize_params
+            .get()
+            .and_then(|c| c.client_capabilities.text_document.as_ref())
+            .and_then(|c| c.hover.as_ref())
+            .and_then(|c| c.dynamic_registration)
+            == Some(true)
+            && self
+                .extension_settings
+                .read()
+                .editor_features()
+                .contains(EditorFeature::Hover);
+        info!("Can register hover: {result}");
+
+        result
+    }
+
+    /// True if the client renders Markdown in the content of a hover
+    #[cfg(feature = "lsp_language_features")]
+    pub(crate) fn supports_hover_markdown(&self) -> bool {
+        self.initialize_params
+            .get()
+            .and_then(|c| c.client_capabilities.text_document.as_ref())
+            .and_then(|c| c.hover.as_ref())
+            .and_then(|c| c.content_format.as_ref())
+            .is_some_and(|formats| formats.contains(&MarkupKind::Markdown))
     }
 
     /// Get the current workspace folders

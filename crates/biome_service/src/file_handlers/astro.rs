@@ -112,6 +112,7 @@ impl ExtensionHandler for AstroFileHandler {
                 resolve_binding: None,
                 resolve_definition: None,
                 complete: None,
+                hover: None,
             },
         }
     }

@@ -3,11 +3,12 @@ use super::{
     FileExistsParams, FixFileParams, FixFileResult, FormatFileParams, FormatOnTypeParams,
     FormatRangeParams, GetControlFlowGraphParams, GetFormatterIRParams, GetModuleGraphParams,
     GetModuleGraphResult, GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult,
-    GoToDefinitionParams, GoToDefinitionResult, OpenFileParams, OpenFileResult, ProcessFileParams,
-    ProcessFileResult, PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
-    PullDiagnosticsAndActionsResult, PullDiagnosticsParams, PullDiagnosticsResult, RenameParams,
-    RenameResult, ScanProjectParams, ScanProjectResult, SearchPatternParams, SearchResults,
-    SupportsFeatureParams, UpdateModuleGraphParams, UpdateSettingsParams, UpdateSettingsResult,
+    GoToDefinitionParams, GoToDefinitionResult, HoverParams, HoverResult, OpenFileParams,
+    OpenFileResult, ProcessFileParams, ProcessFileResult, PullActionsParams, PullActionsResult,
+    PullDiagnosticsAndActionsParams, PullDiagnosticsAndActionsResult, PullDiagnosticsParams,
+    PullDiagnosticsResult, RenameParams, RenameResult, ScanProjectParams, ScanProjectResult,
+    SearchPatternParams, SearchResults, SupportsFeatureParams, UpdateModuleGraphParams,
+    UpdateSettingsParams, UpdateSettingsResult,
 };
 use crate::workspace::{
     CheckFileSizeParams, CheckFileSizeResult, CloseProjectParams, FileFeaturesResult,
@@ -244,6 +245,10 @@ where
         params: CompletionsParams,
     ) -> Result<Option<CompletionsResult>, WorkspaceError> {
         self.request("biome/completions", params)
+    }
+
+    fn hover(&self, params: HoverParams) -> Result<Option<HoverResult>, WorkspaceError> {
+        self.request("biome/hover", params)
     }
 
     fn close_file(&self, params: CloseFileParams) -> Result<(), WorkspaceError> {
