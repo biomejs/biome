@@ -1383,6 +1383,9 @@ pub enum DefinitionReference {
         /// What the import binds `local_name` to.
         imported: ImportedSymbol,
     },
+    /// A module path, such as `./ui` in `import { paint } from './ui'`, which
+    /// denotes the file it resolves to.
+    ModulePath { specifier: String },
     /// A CSS class name from a JSX className/class attribute or a CSS-in-JS snippet (not yet supported)
     CssClass { class_name: String },
 }

@@ -558,6 +558,32 @@ fn describes_the_default_export_that_an_import_names() {
 }
 
 #[test]
+fn describes_the_export_that_a_renamed_dynamic_import_names() {
+    for marked_source in [
+        "const { paint: dr<|>aw } = await import('./defaults');",
+        "const { paint: draw } = await import('./defaults');\ndr<|>aw('red');",
+    ] {
+        let (result, source, marked_ranges) = hover_in_project(
+            &[(
+                "defaults.ts",
+                "export function «paint»(color: string): void {}",
+            )],
+            "index.ts",
+            marked_source,
+        );
+        let result = result.unwrap_or_else(|| panic!("expected a hover in {marked_source:?}"));
+
+        assert_eq!(&source[result.range], "draw", "{marked_source:?}");
+        assert_eq!(
+            result.print(&HoverFormat::PlainText).unwrap(),
+            "function paint(color: string): void",
+            "{marked_source:?}"
+        );
+        assert_eq!(result.declared_in, marked_ranges.into_iter().next());
+    }
+}
+
+#[test]
 fn describes_no_import_of_a_whole_module_or_outside_a_scanned_project() {
     let (result, _, _) = hover_in_project(
         &[("theme.ts", "export type Palette = { dark: boolean };")],
