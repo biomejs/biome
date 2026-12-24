@@ -6,7 +6,7 @@ use biome_languages::JsFileSource;
 use biome_languages::javascript::ModuleKind;
 use biome_parser::token_source::Trivia;
 use biome_parser::{AnyParse, EmbeddedNodeParse, NodeParse, event::Event};
-use biome_rowan::{AstNode, NodeCache, SyntaxNodeWithOffset, TextRange};
+use biome_rowan::{AstNode, NodeCache, SyntaxKindSet, SyntaxNodeWithOffset, TextRange};
 use std::marker::PhantomData;
 
 /// A utility struct for managing the result of a parser job
@@ -14,6 +14,8 @@ use std::marker::PhantomData;
 pub struct Parse<T> {
     root: JsSyntaxNode,
     errors: Vec<ParseDiagnostic>,
+    /// See [NodeParse::node_kinds].
+    node_kinds: Option<SyntaxKindSet<JsLanguage>>,
     _ty: PhantomData<T>,
 }
 
@@ -30,13 +32,19 @@ impl<T> Parse<T> {
         Self {
             root,
             errors,
+            node_kinds: None,
             _ty: PhantomData,
         }
     }
 
     pub fn cast<N: AstNode<Language = JsLanguage>>(self) -> Option<Parse<N>> {
         if N::can_cast(self.syntax().kind()) {
-            Some(Parse::new(self.root, self.errors))
+            Some(Parse {
+                root: self.root,
+                errors: self.errors,
+                node_kinds: self.node_kinds,
+                _ty: PhantomData,
+            })
         } else {
             None
         }
@@ -116,12 +124,14 @@ impl<T: AstNode<Language = JsLanguage>> Parse<T> {
 impl<T> From<Parse<T>> for AnyParse {
     fn from(parse: Parse<T>) -> Self {
         let root = parse.syntax();
+        let node_kinds = parse.node_kinds;
         let diagnostics = parse.into_diagnostics();
         NodeParse::new(
             // SAFETY: the parser should always return a root node
             root.as_send().unwrap(),
             diagnostics,
         )
+        .with_node_kinds(node_kinds.map(Into::into))
         .into()
     }
 }
@@ -316,8 +326,14 @@ fn parse_js_with_metavariables_and_cache(
     let (events, errors, tokens) = parse_common(text, source_type, options, metavariables);
     let mut tree_sink = JsLosslessTreeSink::with_cache(text, &tokens, cache);
     biome_parser::event::process(&mut tree_sink, events, errors);
+    let node_kinds = tree_sink.node_kinds();
     let (green, parse_errors) = tree_sink.finish();
-    Parse::new(green, parse_errors)
+    Parse {
+        root: green,
+        errors: parse_errors,
+        node_kinds: Some(node_kinds),
+        _ty: PhantomData,
+    }
 }
 
 /// A utility struct for managing the result of an offset-aware parser job

@@ -13,8 +13,8 @@ use biome_console::fmt::Display;
 use biome_diagnostics::location::AsSpan;
 use biome_diagnostics::serde::Diagnostic as SerdeDiagnostic;
 use biome_rowan::{
-    AstNode, EmbeddedSendNode, Language, SendNode, SyntaxKind, SyntaxNode, SyntaxNodeWithOffset,
-    TextRange, TextSize,
+    AstNode, EmbeddedSendNode, Language, SendNode, SendSyntaxKindSet, SyntaxKind, SyntaxKindSet,
+    SyntaxNode, SyntaxNodeWithOffset, TextRange, TextSize,
 };
 pub use marker::{CompletedMarker, Marker};
 use std::{any::type_name, ops::Range};
@@ -769,6 +769,8 @@ pub trait SyntaxFeature: Sized {
 pub struct NodeParse {
     pub(crate) root: SendNode,
     pub(crate) diagnostics: Vec<ParseDiagnostic>,
+    /// See [NodeParse::node_kinds].
+    node_kinds: Option<SendSyntaxKindSet>,
 }
 
 #[derive(Clone, Debug)]
@@ -816,6 +818,14 @@ impl AnyParse {
     {
         match self {
             Self::Node(node) => node.root.clone().into_language_root::<N>(),
+            Self::EmbeddedNode(_) => None,
+        }
+    }
+
+    /// Returns [NodeParse::node_kinds], or `None` for [AnyParse::EmbeddedNode].
+    pub fn node_kinds<L: Language>(&self) -> Option<SyntaxKindSet<L>> {
+        match self {
+            Self::Node(node) => node.node_kinds(),
             Self::EmbeddedNode(_) => None,
         }
     }
@@ -920,6 +930,7 @@ impl AnyParse {
         match self {
             Self::Node(node) => {
                 node.root = new_root;
+                node.node_kinds = None;
             }
             Self::EmbeddedNode(_) => {
                 panic!(
@@ -950,16 +961,33 @@ impl AnyParse {
 
 impl From<SendNode> for AnyParse {
     fn from(root: SendNode) -> Self {
-        Self::Node(NodeParse {
-            root,
-            diagnostics: Vec::new(),
-        })
+        Self::Node(NodeParse::new(root, Vec::new()))
     }
 }
 
 impl NodeParse {
     pub fn new(root: SendNode, diagnostics: Vec<ParseDiagnostic>) -> Self {
-        Self { root, diagnostics }
+        Self {
+            root,
+            diagnostics,
+            node_kinds: None,
+        }
+    }
+
+    /// Sets the kinds of the nodes of the tree. The set must contain the kind
+    /// of every node, and can contain others.
+    pub fn with_node_kinds(mut self, kinds: Option<SendSyntaxKindSet>) -> Self {
+        self.node_kinds = kinds;
+        self
+    }
+
+    /// Returns a set that contains the kind of every node of the tree, or
+    /// `None` if the parser didn't record it.
+    ///
+    /// A kind that isn't in the set doesn't occur in the tree. A kind that is
+    /// in the set usually does, but isn't guaranteed to.
+    pub fn node_kinds<L: Language>(&self) -> Option<SyntaxKindSet<L>> {
+        self.node_kinds?.into_kinds()
     }
 
     pub fn root(&self) -> SendNode {

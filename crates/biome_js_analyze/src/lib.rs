@@ -17,7 +17,7 @@ use biome_analyze::{
     AddVisitor, AnalysisFilter, Analyzer, AnalyzerContext, AnalyzerOptions, AnalyzerPluginSlice,
     AnalyzerSignal, BatchPluginVisitor, ControlFlow, EmbeddedSignalInspector, InspectMatcher,
     LanguageRoot, MatchQueryParams, MetadataRegistry, Phases, PluginTargetLanguage, RuleAction,
-    RuleExecutionContext, RuleRegistry, SnippetAnalyzer,
+    RuleExecutionContext, RuleRegistry, SnippetAnalyzer, SourceFacts,
 };
 use biome_aria::AriaRoles;
 use biome_db::Source;
@@ -29,7 +29,7 @@ use biome_module_graph::ModuleDb;
 use biome_package::TurboJson;
 use biome_parser::db::AnalyzedSource;
 use biome_project_layout::ProjectLayout;
-use biome_rowan::TextSize;
+use biome_rowan::{AstNode, TextSize};
 use biome_tailwind_logic::syntax_service::TwSyntaxService;
 use biome_tailwind_logic::tailwind_v4::TailwindDesignSystem;
 use std::ops::Deref;
@@ -246,8 +246,16 @@ where
         snippet_inspector,
         snippets,
     } = params;
-    let mut registry =
-        RuleRegistry::builder(&filter, root).with_execution_context(services.rule_execution);
+    let language_db = services.language_db.clone();
+    let source_facts = services
+        .parsed_source
+        .as_ref()
+        .zip(language_db.as_deref())
+        .and_then(|(source, db)| source.node_kinds(db, root.syntax()))
+        .map(SourceFacts::new);
+    let mut registry = RuleRegistry::builder(&filter, root)
+        .with_execution_context(services.rule_execution)
+        .with_source_facts(source_facts);
     visit_registry(&mut registry);
 
     let JsAnalyzerServices {

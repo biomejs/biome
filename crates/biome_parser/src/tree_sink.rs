@@ -1,8 +1,8 @@
 use crate::prelude::*;
 use crate::token_source::Trivia;
 use biome_rowan::{
-    Language, NodeCache, SyntaxFactory, SyntaxKind, SyntaxNode, TextRange, TextSize, TreeBuilder,
-    TriviaPiece,
+    Language, NodeCache, SyntaxFactory, SyntaxKind, SyntaxKindSet, SyntaxNode, TextRange, TextSize,
+    TreeBuilder, TriviaPiece,
 };
 
 /// Maximum depth of the green tree produced by the parser. This bounds the
@@ -47,6 +47,8 @@ where
     /// Signal that the sink must generate an EOF token when its finishing. See [LosslessTreeSink::finish] for more details.
     needs_eof: bool,
     trivia_pieces: Vec<TriviaPiece>,
+    /// The kinds of the nodes started so far.
+    started_kinds: SyntaxKindSet<L>,
 }
 
 impl<L, Factory> TreeSink for LosslessTreeSink<'_, L, Factory>
@@ -63,6 +65,7 @@ where
     fn start_node(&mut self, kind: L::Kind) {
         if self.parents_count < MAX_TREE_DEPTH {
             self.inner.start_node(kind);
+            self.started_kinds.insert(kind);
         } else if !self.depth_limit_exceeded {
             self.report_depth_limit();
         }
@@ -103,6 +106,7 @@ where
             errors: vec![],
             needs_eof: true,
             trivia_pieces: Vec::with_capacity(128),
+            started_kinds: SyntaxKindSet::EMPTY,
         }
     }
 
@@ -120,7 +124,21 @@ where
             errors: vec![],
             needs_eof: true,
             trivia_pieces: Vec::with_capacity(128),
+            started_kinds: SyntaxKindSet::EMPTY,
         }
+    }
+
+    /// Returns a set that contains the kind of every node built so far.
+    ///
+    /// It can contain kinds that the tree doesn't have, because the factory
+    /// turns a node whose children don't fit its kind into a bogus node.
+    pub fn node_kinds(&self) -> SyntaxKindSet<L> {
+        self.started_kinds
+            .iter()
+            .fold(self.started_kinds, |mut kinds, kind| {
+                kinds.insert(kind.to_bogus());
+                kinds
+            })
     }
 
     /// Finishes the tree and return the root node with possible parser errors.

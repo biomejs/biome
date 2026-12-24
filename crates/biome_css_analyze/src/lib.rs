@@ -19,7 +19,7 @@ use crate::suppression_action::CssSuppressionAction;
 use biome_analyze::{
     AddVisitor, AnalysisFilter, AnalyzerOptions, AnalyzerPluginSlice, AnalyzerSignal,
     BatchPluginVisitor, ControlFlow, EmbeddedSignalInspector, LanguageRoot, MatchQueryParams,
-    MetadataRegistry, Phases, PluginTargetLanguage, RuleAction, RuleRegistry,
+    MetadataRegistry, Phases, PluginTargetLanguage, RuleAction, RuleRegistry, SourceFacts,
 };
 use biome_css_syntax::CssLanguage;
 use biome_diagnostics::Error;
@@ -27,6 +27,7 @@ use biome_languages::{CssFileSource, LanguageDb};
 use biome_module_graph::ModuleDb;
 use biome_parser::db::AnalyzedSource;
 use biome_project_layout::ProjectLayout;
+use biome_rowan::AstNode;
 use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
@@ -220,7 +221,13 @@ where
         plugins,
         snippet_inspector,
     } = params;
-    let mut registry = RuleRegistry::builder(&filter, root);
+    let source_facts = css_services
+        .parsed_source
+        .as_ref()
+        .zip(css_services.language_db.as_deref())
+        .and_then(|(source, db)| source.node_kinds(db, root.syntax()))
+        .map(SourceFacts::new);
+    let mut registry = RuleRegistry::builder(&filter, root).with_source_facts(source_facts);
     visit_registry(&mut registry);
 
     let (registry, mut services, diagnostics, mut visitors) = registry.build();

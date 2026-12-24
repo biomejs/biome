@@ -5,7 +5,7 @@ use super::{ParseDb, SnippetOutput, SourceExt, TrackedSnippet};
 use crate::AnyParse;
 use crate::diagnostic::ParseDiagnostic;
 use biome_db::Source;
-use biome_rowan::{AstNode, Language, SendNode, SyntaxNode, TextRange, TextSize};
+use biome_rowan::{AstNode, Language, SendNode, SyntaxKindSet, SyntaxNode, TextRange, TextSize};
 
 /// A snippet of a [Source] that doesn't borrow the database.
 ///
@@ -155,6 +155,24 @@ impl AnalyzedSource {
             Self::Source(source) => source.parsed(db),
             Self::Snippet(snippet) => snippet.parsed(),
         }
+    }
+
+    /// Returns [NodeParse::node_kinds](crate::NodeParse::node_kinds) of the
+    /// document.
+    ///
+    /// Returns `None` unless `root` is the unedited tree of the whole document.
+    pub fn node_kinds<L: Language>(
+        &self,
+        db: &dyn ParseDb,
+        root: &SyntaxNode<L>,
+    ) -> Option<SyntaxKindSet<L>> {
+        let Self::Source(source) = self else {
+            return None;
+        };
+        let parse = source.parsed(db);
+        let node_kinds = parse.node_kinds()?;
+        // The keys are equal only for nodes that share their allocation.
+        (parse.syntax::<L>().key() == root.key()).then_some(node_kinds)
     }
 
     pub fn has_errors(&self, db: &dyn ParseDb) -> bool {

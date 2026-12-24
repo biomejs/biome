@@ -63,7 +63,9 @@ pub trait SyntaxKind: fmt::Debug + PartialEq + Copy {
     }
 }
 
-pub trait Language: Sized + Clone + Copy + fmt::Debug + Eq + Ord + std::hash::Hash {
+pub trait Language:
+    Sized + Clone + Copy + fmt::Debug + Eq + Ord + std::hash::Hash + 'static
+{
     type Kind: SyntaxKind;
     type Root: AstNode<Language = Self> + Clone + Eq + fmt::Debug;
 }
