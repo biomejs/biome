@@ -15,9 +15,7 @@ use biome_module_graph::{
     JsExportedSymbolLookup, JsOwnExport, ModuleDb, ModuleInfoKind, SymbolFromModuleInfo,
     find_js_exported_symbol,
 };
-#[cfg(feature = "module_graph")]
-use biome_rowan::TextRange;
-use biome_rowan::{AstNode, AstSeparatedList, TextSize, TokenAtOffset, TokenText};
+use biome_rowan::{AstNode, AstSeparatedList, TextRange, TextSize, TokenAtOffset, TokenText};
 #[cfg(feature = "module_graph")]
 use camino::Utf8Path;
 use std::ops::Add;
