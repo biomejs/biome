@@ -584,6 +584,37 @@ fn describes_the_export_that_a_renamed_dynamic_import_names() {
 }
 
 #[test]
+fn describes_the_declaration_in_a_package_without_type_declarations() {
+    for marked_source in [
+        "import { hel<|>per } from 'plain-pkg';",
+        "import { helper } from 'plain-pkg';\nhel<|>per('red');",
+    ] {
+        let (result, _, marked_ranges) = hover_in_project(
+            &[
+                (
+                    "node_modules/plain-pkg/package.json",
+                    r#"{ "name": "plain-pkg", "main": "index.js" }"#,
+                ),
+                (
+                    "node_modules/plain-pkg/index.js",
+                    "/** Helps with a color. */\nexport function «helper»(color) {}",
+                ),
+            ],
+            "index.ts",
+            marked_source,
+        );
+        let result = result.unwrap_or_else(|| panic!("expected a hover in {marked_source:?}"));
+
+        assert_eq!(
+            result.print(&HoverFormat::PlainText).unwrap(),
+            "function helper(color)\n\nHelps with a color.",
+            "{marked_source:?}"
+        );
+        assert_eq!(result.declared_in, marked_ranges.into_iter().next());
+    }
+}
+
+#[test]
 fn describes_no_import_of_a_whole_module_or_outside_a_scanned_project() {
     let (result, _, _) = hover_in_project(
         &[("theme.ts", "export type Palette = { dark: boolean };")],
