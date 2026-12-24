@@ -17451,6 +17451,11 @@ export interface OpenProjectParams {
 	 * The path to open
 	 */
 	path: BiomePath;
+	/**
+	 * Opens `path` directly as the project root without searching ancestor
+	 * directories for a root configuration file.
+	 */
+	skipRootSearch?: boolean;
 }
 export interface OpenProjectResult {
 	/**
@@ -17465,6 +17470,10 @@ export interface ScanProjectParams {
 	force: boolean;
 	projectKey: ProjectKey;
 	scanKind: ScanKind;
+	/**
+	 * Skips loading nested configuration files discovered during the scan.
+	 */
+	skipNestedConfigs?: boolean;
 	verbose?: boolean;
 	/**
 	 * Whether the scan should watch every folder it traverses.

@@ -183,6 +183,7 @@ fn should_not_index_a_source_file_with_scan_kind_known_files() {
             force: false,
             scan_kind: ScanKind::KnownFiles,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -212,6 +213,7 @@ fn should_index_pnpm_workspace_yaml_as_manifest() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -253,6 +255,7 @@ fn should_not_index_an_ignored_file_inside_vcs_ignore_file() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -298,6 +301,7 @@ fn nested_ignore_at_project_root_overrides_parent_vcs_root() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -347,6 +351,7 @@ fn intermediate_ancestor_ignore_applies_to_nested_project() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -391,6 +396,7 @@ fn rescanning_replaces_and_removes_root_ignore_matcher() {
                 force: true,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                skip_nested_configs: false,
             })
             .expect("can scan the project");
     };
@@ -461,6 +467,7 @@ fn rescanning_replaces_and_removes_nested_ignore_matchers() {
                 force: true,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                skip_nested_configs: false,
             })
             .expect("can scan the project");
     };
@@ -566,6 +573,7 @@ fn should_not_index_an_ignored_file_inside_file_includes() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -608,6 +616,7 @@ fn should_index_an_ignored_file_if_it_is_a_dependency_of_a_non_ignored_file() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -657,6 +666,7 @@ fn should_not_index_a_force_ignored_file_even_if_it_is_a_dependency() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -701,6 +711,7 @@ fn should_not_index_dependency_with_scan_kind_known_files() {
             force: false,
             scan_kind: ScanKind::KnownFiles,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -743,6 +754,7 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -784,6 +796,7 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes_in_memory() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -827,6 +840,7 @@ fn should_not_index_inside_an_ignored_folder_inside_vcs_ignore_file() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -860,6 +874,7 @@ fn should_index_used_type_definition_of_used_dependency() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 

@@ -109,6 +109,7 @@ impl Project {
             .open_project(OpenProjectParams {
                 path: BiomePath::new("/project"),
                 open_uninitialized: true,
+                skip_root_search: false,
             })
             .expect("can open the project")
             .project_key;
@@ -143,6 +144,7 @@ impl Project {
                 force: false,
                 scan_kind,
                 verbose: false,
+                skip_nested_configs: false,
             })
             .expect("can scan the project");
     }

@@ -1356,6 +1356,7 @@ pub fn analyze_with_workspace(
             force: false,
             scan_kind: ScanKind::NoScanner,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("failed to scan project");
 

@@ -3387,6 +3387,7 @@ impl WorkspaceServerWithDb<'_> {
             force: params.force,
             verbose: params.verbose,
             watch: params.watch,
+            skip_nested_configs: params.skip_nested_configs,
         };
         self.scanner
             .prepare_project_ignore_files(self, params.project_key, &scan_options)
@@ -3402,6 +3403,7 @@ impl WorkspaceServerWithDb<'_> {
             force,
             scan_kind,
             verbose,
+            skip_nested_configs,
         }: ScanProjectParams,
     ) -> Result<ScanSetupOutcome, WorkspaceError> {
         let mut diagnostics = Vec::new();
@@ -3433,6 +3435,7 @@ impl WorkspaceServerWithDb<'_> {
             force,
             verbose,
             watch,
+            skip_nested_configs,
         };
 
         Ok(
@@ -3561,7 +3564,9 @@ impl WorkspaceServerWithDb<'_> {
 
 impl Workspace for WorkspaceServerWithDb<'_> {
     fn open_project(&self, params: OpenProjectParams) -> Result<OpenProjectResult, WorkspaceError> {
-        let path = if params.open_uninitialized {
+        let path = if params.skip_root_search {
+            params.path.to_path_buf()
+        } else if params.open_uninitialized {
             let path = params.path.to_path_buf();
             self.find_project_root(params.path).unwrap_or(path)
         } else {

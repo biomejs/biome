@@ -1,8 +1,8 @@
 use crate::TestArgs as Args;
-use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot};
+use crate::{run_cli, run_cli_with_dyn_fs};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{MemoryFileSystem, TemporaryFs};
 use camino::Utf8Path;
 
 #[test]
@@ -147,6 +147,122 @@ fn raises_an_error_for_no_configuration_file_found() {
         module_path!(),
         "raises_an_error_for_no_configuration_file_found",
         fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn config_path_in_monorepo_nested_package() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("config_path_in_monorepo_nested_package");
+
+    fs.create_file("biome.json", r#"{ "root": true }"#);
+    fs.create_file(
+        "packages/app/biome.json",
+        r#"{
+  "root": false,
+  "files": {
+    "includes": ["**", "!fixtures"]
+  }
+}"#,
+    );
+    fs.create_file(
+        "packages/app/biome.fixtures.json",
+        r#"{
+  "root": false,
+  "files": {
+    "includes": ["fixtures/**"]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true
+  }
+}"#,
+    );
+    fs.create_file(
+        "packages/app/fixtures/nested/biome.json",
+        r#"{
+  "root": false,
+  "linter": {
+    "enabled": false
+  }
+}"#,
+    );
+    fs.create_file("packages/app/fixtures/bad.js", "debugger;\n");
+    fs.create_file("packages/app/fixtures/nested/bad.js", "debugger;\n");
+
+    fs.append_to_working_directory("packages/app");
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(["check", "--config-path=biome.fixtures.json", "fixtures"].as_slice()),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "config_path_in_monorepo_nested_package",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn config_path_from_monorepo_root_ignores_nested_config() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("config_path_from_monorepo_root_ignores_nested_config");
+
+    fs.create_file("biome.json", r#"{ "root": true }"#);
+    fs.create_file(
+        "packages/app/biome.json",
+        r#"{
+  "root": false,
+  "files": {
+    "includes": ["**", "!fixtures"]
+  }
+}"#,
+    );
+    fs.create_file(
+        "packages/app/biome.fixtures.json",
+        r#"{
+  "files": {
+    "includes": ["packages/app/fixtures/**"]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true
+  }
+}"#,
+    );
+    fs.create_file("packages/app/fixtures/bad.js", "debugger;\n");
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "check",
+                "--config-path=packages/app/biome.fixtures.json",
+                "packages/app/fixtures",
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "config_path_from_monorepo_root_ignores_nested_config",
+        fs.create_mem(),
         console,
         result,
     ));

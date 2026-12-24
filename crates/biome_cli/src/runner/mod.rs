@@ -151,6 +151,7 @@ use crate::runner::scan_kind::derive_best_scan_kind;
 use crate::runner::watcher::{Watcher, WatcherEvent};
 use crate::{CliDiagnostic, CliSession, setup_cli_subscriber};
 use biome_configuration::Configuration;
+use biome_configuration::bool::Bool;
 use biome_console::{Console, ConsoleExt, markup};
 use biome_diagnostics::PrintDiagnostic;
 use biome_fs::{BiomePath, FileSystem};
@@ -445,13 +446,19 @@ pub(crate) trait CommandRunner {
         let config_file_path = file_path.clone();
 
         // Merge the FS configuration with the CLI arguments
-        let configuration = self.merge_configuration(
+        let mut configuration = self.merge_configuration(
             configuration,
             directory_path.clone(),
             file_path,
             fs,
             console,
         )?;
+        let has_explicit_config_path = cli_options.config_path.is_some();
+        if has_explicit_config_path {
+            // Treat an explicitly supplied configuration file as the root
+            // configuration for this run, even when it declares `"root": false`.
+            configuration.root = Some(Bool(true));
+        }
 
         let execution = self.get_execution(cli_options, console, workspace)?;
 
@@ -487,6 +494,7 @@ pub(crate) trait CommandRunner {
         let open_project_result = workspace.open_project(OpenProjectParams {
             path: fs.biome_path(project_dir),
             open_uninitialized: true,
+            skip_root_search: has_explicit_config_path,
         })?;
 
         let stdin = execution.get_stdin_file_path().map(Utf8PathBuf::from);
@@ -530,6 +538,7 @@ pub(crate) trait CommandRunner {
             force: cli_options.use_server && !self.is_watch_mode(),
             scan_kind,
             verbose: cli_options.verbose,
+            skip_nested_configs: has_explicit_config_path,
         })?;
 
         if self.should_validate_configuration_diagnostics() {

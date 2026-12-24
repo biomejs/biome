@@ -1564,6 +1564,11 @@ pub struct OpenProjectParams {
     /// Whether the folder should be opened as a project, even if no
     /// `biome.json` can be found.
     pub open_uninitialized: bool,
+
+    /// Opens `path` directly as the project root without searching ancestor
+    /// directories for a root configuration file.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub skip_root_search: bool,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -1593,6 +1598,10 @@ pub struct ScanProjectParams {
 
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub verbose: bool,
+
+    /// Skips loading nested configuration files discovered during the scan.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_nested_configs: bool,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

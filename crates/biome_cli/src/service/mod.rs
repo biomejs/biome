@@ -602,6 +602,7 @@ mod tests {
             force: false,
             scan_kind: ScanKind::KnownFiles,
             verbose: false,
+            skip_nested_configs: false,
         });
 
         assert!(

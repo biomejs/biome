@@ -59,6 +59,7 @@ pub(crate) fn inspect_file(payload: InspectFile) -> Result<(), CliDiagnostic> {
     let result = workspace.open_project(OpenProjectParams {
         path: project_directory.clone(),
         open_uninitialized: true,
+        skip_root_search: false,
     })?;
     let project_key = result.project_key;
 

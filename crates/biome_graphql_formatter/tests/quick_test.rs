@@ -27,6 +27,7 @@ E {
         .open_project(OpenProjectParams {
             path: BiomePath::new(""),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 

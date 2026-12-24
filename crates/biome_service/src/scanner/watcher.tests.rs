@@ -236,6 +236,7 @@ fn nested_ignore_file_events_refresh_matchers() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -336,6 +337,7 @@ fn shared_ignore_file_refreshes_every_project_when_one_project_fails() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/repo/b"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -356,6 +358,7 @@ fn shared_ignore_file_refreshes_every_project_when_one_project_fails() {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                skip_nested_configs: false,
             })
             .expect("can scan the project");
     }
@@ -404,6 +407,7 @@ fn ignore_file_events_do_not_rescan_projects_without_vcs_ignores() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
     assert!(workspace.is_indexed(&file_path));
@@ -457,6 +461,7 @@ fn root_ignore_file_events_refresh_matcher() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -542,6 +547,7 @@ fn root_ignore_file_events_preserve_coexisting_ignore_files() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
 
@@ -624,6 +630,7 @@ fn git_info_exclude_events_refresh_root_matcher() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .expect("can scan the project");
     assert!(watcher_rx.try_iter().any(|instruction| {

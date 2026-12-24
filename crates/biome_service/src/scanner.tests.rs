@@ -38,6 +38,7 @@ fn scan_project_result_does_not_expose_source_file_candidates() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -73,6 +74,7 @@ fn scanner_doesnt_show_errors_for_inaccessible_files() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -85,6 +87,7 @@ fn scanner_doesnt_show_errors_for_inaccessible_files() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: true,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -115,6 +118,7 @@ fn scanner_watches_external_symlink_directories() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -173,6 +177,7 @@ fn scanner_skips_dependency_folders_behind_symlinks() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -226,6 +231,7 @@ fn scanner_does_not_watch_dependency_folders_without_watching() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -446,6 +452,7 @@ fn watched_scan_indexes_a_project_whose_vcs_watch_was_acknowledged_early() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -481,6 +488,7 @@ fn scan_reports_an_unreadable_nested_ignore_file_and_keeps_indexing() {
         force: false,
         scan_kind: ScanKind::Project,
         verbose: false,
+        skip_nested_configs: false,
     });
     std::fs::set_permissions(&nested_ignore_file, PermissionsExt::from_mode(0o644)).unwrap();
 
@@ -508,6 +516,7 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/repo/api"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -528,6 +537,7 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                skip_nested_configs: false,
             })
             .unwrap();
     }
@@ -590,6 +600,7 @@ fn scan(
             force,
             scan_kind,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 }
@@ -697,6 +708,7 @@ fn reopened_project_starts_from_the_kind_of_its_new_scan() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -734,6 +746,7 @@ fn scanner_only_loads_used_type_definitions_from_node_modules() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -815,6 +828,7 @@ fn scanner_ignored_files_are_not_loaded() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -869,6 +883,7 @@ fn scanner_required_files_are_only_ignored_in_ignored_directories() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            skip_nested_configs: false,
         })
         .unwrap();
 
@@ -881,6 +896,66 @@ fn scanner_required_files_are_only_ignored_in_ignored_directories() {
         !workspace.is_indexed(&fixtures_path.join("dist/package.json")),
         "package.json inside ignored dir should really be ignored"
     );
+}
+
+#[test]
+fn skip_root_search_and_skip_nested_configs_ignore_monorepo_configs() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from("/repo/biome.json"), r#"{ "root": true }"#);
+    fs.insert(
+        Utf8PathBuf::from("/repo/packages/app/biome.json"),
+        r#"{ "root": false, "files": { "includes": ["**", "!fixtures"] } }"#,
+    );
+    fs.insert(
+        Utf8PathBuf::from("/repo/packages/app/fixtures/nested/biome.json"),
+        r#"{ "root": false, "files": { "includes": ["!ignored.js"] } }"#,
+    );
+    fs.insert(
+        Utf8PathBuf::from("/repo/packages/app/fixtures/nested/ignored.js"),
+        "export const value = 1;",
+    );
+
+    let (workspace, _) = setup_workspace_and_open_project(fs, "/repo");
+    let project_key = workspace
+        .open_project(OpenProjectParams {
+            path: BiomePath::new("/repo/packages/app"),
+            open_uninitialized: true,
+            skip_root_search: true,
+        })
+        .unwrap()
+        .project_key;
+
+    assert_eq!(
+        workspace.get_project_path(project_key).as_deref(),
+        Some(Utf8Path::new("/repo/packages/app"))
+    );
+
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            workspace_directory: Some(BiomePath::new("/repo/packages/app")),
+            configuration: Configuration::default(),
+            extended_configurations: Default::default(),
+            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+        })
+        .unwrap();
+
+    let result = workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::Project,
+            verbose: false,
+            skip_nested_configs: true,
+        })
+        .unwrap();
+
+    assert!(result.diagnostics.is_empty());
+    assert!(result.configuration_files.is_empty());
+    assert!(workspace.is_indexed(Utf8Path::new(
+        "/repo/packages/app/fixtures/nested/ignored.js"
+    )));
 }
 
 /// Returns the path to the `fixtures/` directory, regardless of working dir.

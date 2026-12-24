@@ -100,6 +100,9 @@ pub(crate) struct ScanOptions {
     /// Referenced-files scans watch only folders containing indexed
     /// dependencies.
     pub watch: bool,
+
+    /// Skips loading nested configuration files discovered during the scan.
+    pub skip_nested_configs: bool,
 }
 
 impl ScanOptions {
@@ -207,6 +210,9 @@ struct ScannedProject {
 
     /// Whether the scan of [`Self::scan_kind`] is watched.
     watched: bool,
+
+    /// Whether nested configuration discovery is disabled for this project.
+    skip_nested_configs: bool,
 }
 
 impl ScannedProject {
@@ -409,6 +415,7 @@ impl Scanner {
             path: project_path,
             scan_kind: scan_options.scan_kind.clone_without_targeting_info(),
             watched: scan_options.watch,
+            skip_nested_configs: scan_options.skip_nested_configs,
         };
         // A narrower scan still indexes, but the project keeps the wider scan
         // kind until it closes, because another client of the project can rely
@@ -451,7 +458,7 @@ impl Scanner {
         project_key: ProjectKey,
         path: &Utf8Path,
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
-        let (scan_kind, watch) = self
+        let (scan_kind, watch, skip_nested_configs) = self
             .projects
             .pin()
             .get(&project_key)
@@ -459,6 +466,7 @@ impl Scanner {
                 (
                     project.scan_kind.clone_without_targeting_info(),
                     project.watched,
+                    project.skip_nested_configs,
                 )
             })
             .ok_or_else(WorkspaceError::no_project)?;
@@ -468,6 +476,7 @@ impl Scanner {
             force: true,
             verbose: false,
             watch,
+            skip_nested_configs,
         };
 
         let result = self.scan(
@@ -555,6 +564,7 @@ impl Scanner {
             force: true,
             verbose: false,
             watch: false,
+            skip_nested_configs: false,
         };
         let (ignore_paths, diagnostics) = self.discover_ignore_files(
             workspace,
@@ -656,6 +666,7 @@ impl Scanner {
             force: false,
             verbose: false,
             watch,
+            skip_nested_configs: false,
         };
         let (folders_to_watch, diagnostics) = self.run_scan_phase(
             workspace,
@@ -698,6 +709,7 @@ impl Scanner {
             trigger,
             request_kind,
             watch_traversed_folders: scan_options.watches_traversed_folders(),
+            skip_nested_configs: scan_options.skip_nested_configs,
             dependencies: Default::default(),
             // Only a project scan indexes with this trigger.
             tracker: (trigger == IndexTrigger::InitialScan)
@@ -1128,7 +1140,9 @@ impl Scanner {
                 folders_to_watch.insert(path.into());
             } else if kind == ScanFolderKind::Project {
                 if path.is_config() {
-                    configs.push(path);
+                    if !ctx.skip_nested_configs {
+                        configs.push(path);
+                    }
                 } else if path.is_manifest() {
                     manifests.push(path);
                 } else {
@@ -1139,26 +1153,30 @@ impl Scanner {
         self.watch_folders(fs, folders_to_watch);
         if kind == ScanFolderKind::Project {
             ctx.record_found(configs.len() + manifests.len() + handleable_paths.len());
-            fs.traversal(Box::new(|scope: &dyn TraversalScope| {
-                for path in &configs {
-                    scope.handle(ctx, path.clone());
-                }
-            }));
+            if !configs.is_empty() {
+                fs.traversal(Box::new(|scope: &dyn TraversalScope| {
+                    for path in &configs {
+                        scope.handle(ctx, path.clone());
+                    }
+                }));
+            }
             fs.traversal(Box::new(|scope: &dyn TraversalScope| {
                 for path in &manifests {
                     scope.handle(ctx, path.clone());
                 }
             }));
 
-            let result = workspace.update_project_config_files(ctx.project_key, &configs);
-            match result {
-                Ok(diagnostics) => {
-                    for diagnostic in diagnostics {
-                        ctx.send_diagnostic(diagnostic)
+            if !configs.is_empty() {
+                let result = workspace.update_project_config_files(ctx.project_key, &configs);
+                match result {
+                    Ok(diagnostics) => {
+                        for diagnostic in diagnostics {
+                            ctx.send_diagnostic(diagnostic)
+                        }
                     }
-                }
-                Err(error) => {
-                    ctx.send_diagnostic(error);
+                    Err(error) => {
+                        ctx.send_diagnostic(error);
+                    }
                 }
             }
         }
@@ -1585,6 +1603,9 @@ pub(crate) struct ScanContext<'app, W: WorkspaceScannerBridge> {
 
     /// Whether the folders that the scan traverses need to be watched.
     watch_traversed_folders: bool,
+
+    /// Whether nested configuration files should be skipped.
+    skip_nested_configs: bool,
 
     /// Dependencies discovered during scanning.
     dependencies: Mutex<Vec<Utf8PathBuf>>,
