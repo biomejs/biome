@@ -24,7 +24,7 @@ declare_lint_rule! {
     ///
     /// Each media feature accepts only certain values. For example, `hover` accepts `none` and
     /// `hover`, and `width` accepts a length. A media feature with any other value never matches,
-    /// so the styles that depend on it are not applied.
+    /// which can prevent the styles that depend on it from being applied.
     ///
     /// The rule doesn't report the following:
     ///
@@ -157,7 +157,7 @@ impl Rule for NoUnknownMediaFeatureValue {
             },
         )
         .note(markup! {
-            "A media feature with an unknown value never matches, so the styles that depend on it are not applied."
+            "A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied."
         });
 
         let diagnostic = match state.feature.value_type {

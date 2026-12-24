@@ -57,7 +57,7 @@ invalid.css:2:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     3 │ @media (hover: 15) {}
     4 │ @media (hover: /* a comment */ 15) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use an integer instead, such as 8.
   
@@ -77,7 +77,7 @@ invalid.css:2:36 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     3 │ @media (hover: 15) {}
     4 │ @media (hover: /* a comment */ 15) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -101,7 +101,7 @@ invalid.css:3:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     4 │ @media (hover: /* a comment */ 15) {}
     5 │ @media (hover: 10px) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -125,7 +125,7 @@ invalid.css:4:32 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     5 │ @media (hover: 10px) {}
     6 │ @media (hover: sin(90deg)) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -149,7 +149,7 @@ invalid.css:5:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     6 │ @media (hover: sin(90deg)) {}
     7 │ @media (-webkit-hover: -webkit-pointer) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -173,7 +173,7 @@ invalid.css:6:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     7 │ @media (-webkit-hover: -webkit-pointer) {}
     8 │ @media (HOVER: POINTER) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -197,7 +197,7 @@ invalid.css:7:24 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     8 │ @media (HOVER: POINTER) {}
     9 │ @media (prefers-color-scheme: no-preference) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -221,7 +221,7 @@ invalid.css:8:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
      9 │ @media (prefers-color-scheme: no-preference) {}
     10 │ 
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -245,7 +245,7 @@ invalid.css:9:31 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     10 │ 
     11 │ @media (width: 15) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -269,7 +269,7 @@ invalid.css:11:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     12 │ @media (width: auto) {}
     13 │ @media (width: 50%) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -289,7 +289,7 @@ invalid.css:12:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     13 │ @media (width: 50%) {}
     14 │ @media (width: 16 / 9) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -310,7 +310,7 @@ invalid.css:13:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     14 │ @media (width: 16 / 9) {}
     15 │ @media (width: sin(90deg)) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -331,7 +331,7 @@ invalid.css:14:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     15 │ @media (width: sin(90deg)) {}
     16 │ @media (width: attr(data-width)) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -352,7 +352,7 @@ invalid.css:15:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     16 │ @media (width: attr(data-width)) {}
     17 │ @media screen and (min-width: 1000khz) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -373,7 +373,7 @@ invalid.css:16:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     17 │ @media screen and (min-width: 1000khz) {}
     18 │ @media screen and (width <= 1000khz) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -394,7 +394,7 @@ invalid.css:17:31 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     18 │ @media screen and (width <= 1000khz) {}
     19 │ @media screen and (-webkit-width = 1000khz) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -415,7 +415,7 @@ invalid.css:18:29 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     19 │ @media screen and (-webkit-width = 1000khz) {}
     20 │ @media (min-width: var(--breakpoint)) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -436,7 +436,7 @@ invalid.css:19:36 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     20 │ @media (min-width: var(--breakpoint)) {}
     21 │ @media (100 <= width) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -457,7 +457,7 @@ invalid.css:20:20 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     21 │ @media (100 <= width) {}
     22 │ @media (100 <= width <= 200) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -478,7 +478,7 @@ invalid.css:21:9 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     22 │ @media (100 <= width <= 200) {}
     23 │ 
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -499,7 +499,7 @@ invalid.css:22:9 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     23 │ 
     24 │ @media (color: 1.1) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -520,7 +520,7 @@ invalid.css:22:25 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     23 │ 
     24 │ @media (color: 1.1) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
@@ -541,7 +541,7 @@ invalid.css:24:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     25 │ @media (color: 1 / 1) {}
     26 │ @media (grid: 2) or (grid: -1) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use an integer instead, such as 8.
   
@@ -561,7 +561,7 @@ invalid.css:25:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     26 │ @media (grid: 2) or (grid: -1) {}
     27 │ @media (aspect-ratio: 10px) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use an integer instead, such as 8.
   
@@ -582,7 +582,7 @@ invalid.css:26:15 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     27 │ @media (aspect-ratio: 10px) {}
     28 │ @media (min-resolution: 2) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use 0 or 1 instead.
   
@@ -603,7 +603,7 @@ invalid.css:26:28 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     27 │ @media (aspect-ratio: 10px) {}
     28 │ @media (min-resolution: 2) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use 0 or 1 instead.
   
@@ -624,7 +624,7 @@ invalid.css:27:23 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     28 │ @media (min-resolution: 2) {}
     29 │ @media (resolution: auto) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a ratio instead, such as 16 / 9.
   
@@ -645,7 +645,7 @@ invalid.css:28:25 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     29 │ @media (resolution: auto) {}
     30 │ 
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a resolution with a unit instead, such as 2dppx.
   
@@ -670,7 +670,7 @@ invalid.css:29:21 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     30 │ 
     31 │ @media not (hover: pointer) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a resolution with a unit instead, such as 2dppx.
   
@@ -695,7 +695,7 @@ invalid.css:31:20 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     32 │ @media ((color) and (not (hover: pointer))) {}
     33 │ @media print, (hover: pointer) {}
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -718,7 +718,7 @@ invalid.css:32:34 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     33 │ @media print, (hover: pointer) {}
     34 │ 
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -742,7 +742,7 @@ invalid.css:33:23 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     34 │ 
     35 │ @import "hover.css" (hover: pointer);
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -766,7 +766,7 @@ invalid.css:35:29 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     36 │ @custom-media --hover (hover: pointer);
     37 │ a { width: if(media(hover: pointer): 10px; else: 20px); }
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -789,7 +789,7 @@ invalid.css:36:31 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     37 │ a { width: if(media(hover: pointer): 10px; else: 20px); }
     38 │ a { width: if(media((hover: pointer) and (color)): 10px; else: 20px); }
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -813,7 +813,7 @@ invalid.css:37:28 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
     38 │ a { width: if(media((hover: pointer) and (color)): 10px; else: 20px); }
     39 │ 
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -836,7 +836,7 @@ invalid.css:38:29 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━�
        │                             ^^^^^^^
     39 │ 
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   

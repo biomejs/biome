@@ -22,7 +22,7 @@ invalidValueAtRule.css:3:20 lint/nursery/noUnknownMediaFeatureValue ━━━━
       │                    ^^^
     4 │ 
   
-  i A media feature with an unknown value never matches, so the styles that depend on it are not applied.
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
   
   i Use a length with a unit instead, such as 40rem.
   
