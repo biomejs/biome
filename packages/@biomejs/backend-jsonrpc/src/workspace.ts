@@ -17623,10 +17623,7 @@ export interface MdFileSource {
 }
 export type YamlFileSource = {};
 export type EditorFeature =
-	| "gotoDefinition"
-	| "completion"
-	| "hover"
-	| "typeDefinition";
+	"gotoDefinition" | "completion" | "hover" | "typeDefinition";
 export type JsEmbeddingKind =
 	| "None"
 	| {
