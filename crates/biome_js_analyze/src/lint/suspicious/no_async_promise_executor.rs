@@ -58,7 +58,8 @@ impl Rule for NoAsyncPromiseExecutor {
     type Signals = Option<Self::State>;
     type Options = NoAsyncPromiseExecutorOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("Promise")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("Promise")]);
 
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let node = ctx.query();

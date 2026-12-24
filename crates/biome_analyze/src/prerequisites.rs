@@ -40,7 +40,21 @@ pub enum Prerequisite<L: Language> {
 }
 
 /// The type of [Rule::PREREQUISITES].
-pub type Prerequisites<L> = &'static [&'static [Prerequisite<L>]];
+#[derive(Clone, Copy, Debug)]
+pub enum Prerequisites<L: Language> {
+    /// The file must have every item. An empty list requires nothing.
+    AllOf(&'static [Prerequisite<L>]),
+    /// The file must have at least one item. The list can't be empty.
+    AnyOf(&'static [Prerequisite<L>]),
+}
+
+impl<L: Language> Prerequisites<L> {
+    fn as_slice(&self) -> &'static [Prerequisite<L>] {
+        match self {
+            Self::AllOf(prerequisites) | Self::AnyOf(prerequisites) => prerequisites,
+        }
+    }
+}
 
 impl<L: Language> Prerequisite<L> {
     fn as_text(&self) -> Option<RequiredText> {
@@ -84,27 +98,35 @@ impl<'a, L: Language> SourceFacts<'a, L> {
     where
         R: Rule<Query: Queryable<Language = L>> + 'static,
     {
+        const {
+            assert!(
+                !matches!(R::PREREQUISITES, Prerequisites::AnyOf([])),
+                "a file can't meet an empty `AnyOf`"
+            );
+        }
+
         if let QueryKey::Syntax(kinds) = <R::Query as Queryable>::key()
             && self.present_kinds(kinds).is_empty()
         {
             return true;
         }
-        R::PREREQUISITES
-            .iter()
-            .any(|alternatives| !self.has_node_of(alternatives) && !self.has_text_of(alternatives))
+        !self.meets(R::PREREQUISITES)
     }
 
-    fn has_node_of(&self, alternatives: &[Prerequisite<L>]) -> bool {
-        alternatives.iter().any(|prerequisite| {
-            matches!(prerequisite, Prerequisite::Node(kinds) if !self.present_kinds(*kinds).is_empty())
-        })
+    fn meets(&self, prerequisites: Prerequisites<L>) -> bool {
+        match prerequisites {
+            Prerequisites::AllOf(all) => all.iter().all(|prerequisite| self.has(prerequisite)),
+            Prerequisites::AnyOf(any) => any.iter().any(|prerequisite| self.has(prerequisite)),
+        }
     }
 
-    fn has_text_of(&self, alternatives: &[Prerequisite<L>]) -> bool {
-        alternatives
-            .iter()
-            .filter_map(Prerequisite::as_text)
-            .any(|text| match self.index.ids.get(&text) {
+    fn has(&self, prerequisite: &Prerequisite<L>) -> bool {
+        if let Prerequisite::Node(kinds) = prerequisite {
+            return !self.present_kinds(*kinds).is_empty();
+        }
+        prerequisite
+            .as_text()
+            .is_some_and(|text| match self.index.ids.get(&text) {
                 Some(id) => self
                     .found
                     .get_or_init(|| self.index.find_in(self.text))
@@ -145,9 +167,8 @@ impl<L: Language> RegistryVisitor<L> for RequiredTextIndex {
         R: Rule<Query: Queryable<Language = L, Output: Clone>> + 'static,
     {
         for text in R::PREREQUISITES
+            .as_slice()
             .iter()
-            .copied()
-            .flatten()
             .filter_map(Prerequisite::as_text)
         {
             self.insert(text);
@@ -415,7 +436,8 @@ mod tests {
     use super::*;
     use biome_js_parser::{JsParserOptions, parse};
     use biome_languages::JsFileSource;
-    use biome_rowan::Direction;
+    use biome_rowan::raw_language::{RawLanguage, RawLanguageKind};
+    use biome_rowan::{Direction, RawSyntaxKind};
 
     fn index(texts: &[RequiredText]) -> RequiredTextIndex {
         let mut index = RequiredTextIndex::default();
@@ -429,6 +451,41 @@ mod tests {
     fn assert_found(source: &str, text: RequiredText, expected: bool) {
         let found = index(&[text]).find_in(source).contains(0);
         assert_eq!(found, expected, "{text:?} in {source:?}");
+    }
+
+    #[test]
+    fn combines_prerequisites() {
+        use Prerequisites::{AllOf, AnyOf};
+
+        const ROOT: Prerequisite<RawLanguage> = Prerequisite::Node(SyntaxKindSet::from_raw(
+            RawSyntaxKind(RawLanguageKind::ROOT as u16),
+        ));
+        const CONDITION: Prerequisite<RawLanguage> = Prerequisite::Node(SyntaxKindSet::from_raw(
+            RawSyntaxKind(RawLanguageKind::CONDITION as u16),
+        ));
+        const EVAL: Prerequisite<RawLanguage> = Prerequisite::Word("eval");
+        const THEN: Prerequisite<RawLanguage> = Prerequisite::Word("then");
+
+        let index = index(&[Word("eval"), Word("then")]);
+        let mut kinds = SyntaxKindSet::EMPTY;
+        kinds.insert(RawLanguageKind::ROOT);
+        let facts = SourceFacts::new(kinds, "eval()", &index);
+
+        for (prerequisites, expected) in [
+            (AllOf(&[]), true),
+            (AllOf(&[EVAL]), true),
+            (AllOf(&[THEN]), false),
+            (AllOf(&[ROOT, EVAL]), true),
+            (AllOf(&[ROOT, THEN]), false),
+            (AllOf(&[CONDITION, EVAL]), false),
+            (AnyOf(&[EVAL]), true),
+            (AnyOf(&[THEN]), false),
+            (AnyOf(&[CONDITION, EVAL]), true),
+            (AnyOf(&[ROOT, THEN]), true),
+            (AnyOf(&[CONDITION, THEN]), false),
+        ] {
+            assert_eq!(facts.meets(prerequisites), expected, "{prerequisites:?}");
+        }
     }
 
     #[test]

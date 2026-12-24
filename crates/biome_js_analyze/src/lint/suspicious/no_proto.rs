@@ -81,7 +81,8 @@ impl Rule for NoProto {
     type Signals = Option<Self::State>;
     type Options = NoProtoOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("__proto__")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("__proto__")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

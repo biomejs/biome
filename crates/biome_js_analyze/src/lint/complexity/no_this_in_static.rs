@@ -97,9 +97,9 @@ impl Rule for NoThisInStatic {
     type Signals = Option<Self::State>;
     type Options = NoThisInStaticOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Node(
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[Prerequisite::Node(
         JsStaticModifier::KIND_SET.union(JsStaticInitializationBlockClassMember::KIND_SET),
-    )]];
+    )]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let this_super_expression = ctx.query();

@@ -883,12 +883,12 @@ mod tests {
         type Signals = Option<Self::State>;
         type Options = ();
 
-        const PREREQUISITES: Prerequisites<RawLanguage> = &[&[
+        const PREREQUISITES: Prerequisites<RawLanguage> = Prerequisites::AnyOf(&[
             Prerequisite::Node(SyntaxKindSet::from_raw(RawSyntaxKind(
                 RawLanguageKind::CONDITION as u16,
             ))),
             Prerequisite::Word("eval"),
-        ]];
+        ]);
 
         fn run(_: &RuleContext<Self>) -> Self::Signals {
             None

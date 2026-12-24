@@ -76,7 +76,8 @@ impl Rule for NoUselessEscapeInString {
     type Signals = Option<Self::State>;
     type Options = NoUselessEscapeInStringOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Substring("\\")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Substring("\\")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

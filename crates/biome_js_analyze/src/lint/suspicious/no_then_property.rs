@@ -122,7 +122,8 @@ impl Rule for NoThenProperty {
     type Signals = Option<Self::State>;
     type Options = NoThenPropertyOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("then")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("then")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let binding = ctx.query();

@@ -118,7 +118,8 @@ impl Rule for UseButtonType {
     type Signals = Option<Self::State>;
     type Options = UseButtonTypeOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("button")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("button")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

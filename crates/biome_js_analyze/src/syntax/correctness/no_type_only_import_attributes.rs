@@ -45,7 +45,7 @@ impl Rule for NoTypeOnlyImportAttributes {
     type Options = ();
 
     const PREREQUISITES: Prerequisites<JsLanguage> =
-        &[&[Prerequisite::Node(JsImportAssertion::KIND_SET)]];
+        Prerequisites::AnyOf(&[Prerequisite::Node(JsImportAssertion::KIND_SET)]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let source_type = ctx.source_type::<JsFileSource>().language();

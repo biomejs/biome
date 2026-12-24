@@ -45,7 +45,8 @@ impl Rule for NoArguments {
     type Signals = Option<Self::State>;
     type Options = NoArgumentsOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("arguments")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("arguments")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let reference = ctx.query();

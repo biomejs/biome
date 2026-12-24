@@ -90,7 +90,8 @@ impl Rule for UseDomNodeTextContent {
     type Signals = Option<Self::State>;
     type Options = UseDomNodeTextContentOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("innerText")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("innerText")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let query = ctx.query();

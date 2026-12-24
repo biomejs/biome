@@ -65,7 +65,7 @@ impl Rule for NoUnsafeDeclarationMerging {
     type Options = NoUnsafeDeclarationMergingOptions;
 
     const PREREQUISITES: Prerequisites<JsLanguage> =
-        &[&[Prerequisite::Node(JsClassDeclaration::KIND_SET)]];
+        Prerequisites::AnyOf(&[Prerequisite::Node(JsClassDeclaration::KIND_SET)]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let ts_interface = ctx.query();

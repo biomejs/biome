@@ -88,9 +88,9 @@ impl Rule for NoSetterReturn {
     type Signals = Option<Self::State>;
     type Options = NoSetterReturnOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Node(
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[Prerequisite::Node(
         JsSetterClassMember::KIND_SET.union(JsSetterObjectMember::KIND_SET),
-    )]];
+    )]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let ret = ctx.query();

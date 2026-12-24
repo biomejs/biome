@@ -68,7 +68,8 @@ impl Rule for UseRegexLiterals {
     type Signals = Option<Self::State>;
     type Options = UseRegexLiteralsOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("RegExp")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("RegExp")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

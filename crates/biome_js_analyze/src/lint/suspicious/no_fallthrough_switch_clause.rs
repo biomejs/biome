@@ -76,7 +76,7 @@ impl Rule for NoFallthroughSwitchClause {
     type Options = NoFallthroughSwitchClauseOptions;
 
     const PREREQUISITES: Prerequisites<JsLanguage> =
-        &[&[Prerequisite::Node(JsSwitchStatement::KIND_SET)]];
+        Prerequisites::AnyOf(&[Prerequisite::Node(JsSwitchStatement::KIND_SET)]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let cfg = ctx.query();

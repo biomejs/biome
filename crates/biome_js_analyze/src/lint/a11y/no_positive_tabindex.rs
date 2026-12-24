@@ -129,10 +129,10 @@ impl Rule for NoPositiveTabindex {
     type Signals = Option<Self::State>;
     type Options = NoPositiveTabindexOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Word("tabIndex"),
         Prerequisite::Word("tabindex"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

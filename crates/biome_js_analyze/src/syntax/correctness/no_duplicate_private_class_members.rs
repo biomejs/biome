@@ -41,7 +41,7 @@ impl Rule for NoDuplicatePrivateClassMembers {
     type Options = ();
 
     const PREREQUISITES: Prerequisites<JsLanguage> =
-        &[&[Prerequisite::Node(JsPrivateClassMemberName::KIND_SET)]];
+        Prerequisites::AnyOf(&[Prerequisite::Node(JsPrivateClassMemberName::KIND_SET)]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let mut defined_members: FxHashMap<TokenText, FxHashSet<MemberType>> = FxHashMap::default();

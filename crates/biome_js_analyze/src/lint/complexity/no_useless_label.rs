@@ -53,7 +53,7 @@ impl Rule for NoUselessLabel {
     type Options = NoUselessLabelOptions;
 
     const PREREQUISITES: Prerequisites<JsLanguage> =
-        &[&[Prerequisite::Node(JsLabeledStatement::KIND_SET)]];
+        Prerequisites::AnyOf(&[Prerequisite::Node(JsLabeledStatement::KIND_SET)]);
 
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let stmt = ctx.query();

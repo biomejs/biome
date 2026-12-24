@@ -75,7 +75,8 @@ impl Rule for UseDateNow {
     type Signals = Option<Self::State>;
     type Options = UseDateNowOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("Date")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("Date")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let expr = ctx.query();

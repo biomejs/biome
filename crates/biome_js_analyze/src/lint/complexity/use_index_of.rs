@@ -137,10 +137,10 @@ impl Rule for UseIndexOf {
     type Signals = Option<Self::State>;
     type Options = UseIndexOfOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Word("findIndex"),
         Prerequisite::Word("findLastIndex"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let call = ctx.query();

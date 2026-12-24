@@ -54,10 +54,10 @@ impl Rule for NoStringCaseMismatch {
     type Signals = Box<[Self::State]>;
     type Options = NoStringCaseMismatchOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Word("toLowerCase"),
         Prerequisite::Word("toUpperCase"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let query = ctx.query();

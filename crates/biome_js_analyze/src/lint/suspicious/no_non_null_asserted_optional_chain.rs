@@ -61,7 +61,8 @@ impl Rule for NoNonNullAssertedOptionalChain {
     type Signals = Option<Self::State>;
     type Options = NoNonNullAssertedOptionalChainOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Substring("?.")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Substring("?.")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let assertion = ctx.query();

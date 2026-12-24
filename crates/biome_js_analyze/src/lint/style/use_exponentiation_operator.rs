@@ -79,7 +79,8 @@ impl Rule for UseExponentiationOperator {
     type Signals = Option<Self::State>;
     type Options = UseExponentiationOperatorOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("Math")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("Math")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

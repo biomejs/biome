@@ -107,10 +107,10 @@ impl Rule for NoVoidElementsWithChildren {
     type Signals = Option<Self::State>;
     type Options = NoVoidElementsWithChildrenOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Node(JsxElement::KIND_SET.union(JsxSelfClosingElement::KIND_SET)),
         Prerequisite::Word("createElement"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

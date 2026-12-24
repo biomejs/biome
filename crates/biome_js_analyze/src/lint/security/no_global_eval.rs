@@ -70,7 +70,8 @@ impl Rule for NoGlobalEval {
     type Signals = Option<Self::State>;
     type Options = NoGlobalEvalOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("eval")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("eval")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

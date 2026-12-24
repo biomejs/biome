@@ -77,9 +77,9 @@ impl Rule for UseGetterReturn {
     type Signals = Box<[Self::State]>;
     type Options = UseGetterReturnOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Node(
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[Prerequisite::Node(
         JsGetterClassMember::KIND_SET.union(JsGetterObjectMember::KIND_SET),
-    )]];
+    )]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let cfg = ctx.query();

@@ -67,7 +67,8 @@ impl Rule for UseParseIntRadix {
     type Signals = Option<Self::State>;
     type Options = UseParseIntRadixOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("parseInt")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("parseInt")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let call_expression = ctx.query();

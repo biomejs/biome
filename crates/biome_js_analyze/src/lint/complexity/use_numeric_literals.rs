@@ -74,7 +74,8 @@ impl Rule for UseNumericLiterals {
     type Signals = Option<Self::State>;
     type Options = UseNumericLiteralsOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("parseInt")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("parseInt")]);
 
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let expr = ctx.query();

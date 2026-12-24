@@ -86,10 +86,10 @@ impl Rule for NoNonoctalDecimalEscape {
     type Signals = Box<[Self::State]>;
     type Options = NoNonoctalDecimalEscapeOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Substring("\\8"),
         Prerequisite::Substring("\\9"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

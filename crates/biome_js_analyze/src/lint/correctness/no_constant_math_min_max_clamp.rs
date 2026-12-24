@@ -56,7 +56,8 @@ impl Rule for NoConstantMathMinMaxClamp {
     type Signals = Option<Self::State>;
     type Options = NoConstantMathMinMaxClampOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("Math")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("Math")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

@@ -50,7 +50,8 @@ impl Rule for NoGlobalIsFinite {
     type Signals = Option<Self::State>;
     type Options = NoGlobalIsFiniteOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("isFinite")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("isFinite")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

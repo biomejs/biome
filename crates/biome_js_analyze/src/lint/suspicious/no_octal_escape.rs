@@ -48,7 +48,7 @@ impl Rule for NoOctalEscape {
     type Signals = Option<Self::State>;
     type Options = NoOctalEscapeOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Substring("\\0"),
         Prerequisite::Substring("\\1"),
         Prerequisite::Substring("\\2"),
@@ -57,7 +57,7 @@ impl Rule for NoOctalEscape {
         Prerequisite::Substring("\\5"),
         Prerequisite::Substring("\\6"),
         Prerequisite::Substring("\\7"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let token = ctx.query().string_literal_token()?;

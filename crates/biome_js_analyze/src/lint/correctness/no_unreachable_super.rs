@@ -101,10 +101,10 @@ impl Rule for NoUnreachableSuper {
     type Signals = Option<Self::State>;
     type Options = NoUnreachableSuperOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[
-        &[Prerequisite::Node(JsConstructorClassMember::KIND_SET)],
-        &[Prerequisite::Node(JsExtendsClause::KIND_SET)],
-    ];
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AllOf(&[
+        Prerequisite::Node(JsConstructorClassMember::KIND_SET),
+        Prerequisite::Node(JsExtendsClause::KIND_SET),
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let cfg = ctx.query();

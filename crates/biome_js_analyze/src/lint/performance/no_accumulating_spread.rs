@@ -95,10 +95,10 @@ impl Rule for NoAccumulatingSpread {
     type Signals = Option<Self::State>;
     type Options = NoAccumulatingSpreadOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Word("reduce"),
         Prerequisite::Word("reduceRight"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let model = ctx.model();

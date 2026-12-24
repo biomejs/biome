@@ -55,7 +55,7 @@ impl Rule for NoIrregularWhitespace {
     type Signals = Box<[Self::State]>;
     type Options = NoIrregularWhitespaceOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Substring("\u{000B}"),
         Prerequisite::Substring("\u{000C}"),
         Prerequisite::Substring("\u{0085}"),
@@ -78,7 +78,7 @@ impl Rule for NoIrregularWhitespace {
         Prerequisite::Substring("\u{205F}"),
         Prerequisite::Substring("\u{3000}"),
         Prerequisite::Substring("\u{FEFF}"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         get_irregular_whitespace(ctx.query().syntax()).into_boxed_slice()

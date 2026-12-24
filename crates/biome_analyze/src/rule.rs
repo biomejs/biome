@@ -1471,18 +1471,16 @@ pub trait Rule: RuleMeta + Sized {
     /// The options that belong to a rule
     type Options: Default + Clone + Debug;
 
-    /// What a file must contain for this rule to emit a signal. The outer list
-    /// holds the requirements, and each requirement is a list of alternatives:
-    /// the file must contain at least one of them, anywhere.
+    /// What a file must contain, anywhere, for this rule to emit a signal.
     ///
-    /// The analyzer can leave out the rule for a file that lacks one, together
-    /// with the visitors and services that only this rule needs. The kinds of a
-    /// query for syntax nodes are implied.
+    /// The analyzer can leave out the rule for a file that doesn't meet the
+    /// prerequisites, together with the visitors and services that only this
+    /// rule needs. The kinds of a query for syntax nodes are implied.
     ///
     /// This is an optimization that `run` must not rely on. It applies to
     /// JavaScript and CSS files, but not to embedded snippets and edited trees.
     ///
-    /// Every signal must depend on all the requirements, including the signals
+    /// Every signal must depend on the prerequisites, including the signals
     /// that depend on options or on other files. Declare the names that `run`
     /// compares with the text of a token, and the kinds of the nodes that it
     /// looks for next to the queried one. A comparison that ignores case or
@@ -1490,12 +1488,12 @@ pub trait Rule: RuleMeta + Sized {
     ///
     /// ```ignore
     /// // Calls to `foo.reduce()` or `foo.reduceRight()`.
-    /// const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    /// const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
     ///     Prerequisite::Word("reduce"),
     ///     Prerequisite::Word("reduceRight"),
-    /// ]];
+    /// ]);
     /// ```
-    const PREREQUISITES: Prerequisites<RuleLanguage<Self>> = &[];
+    const PREREQUISITES: Prerequisites<RuleLanguage<Self>> = Prerequisites::AllOf(&[]);
 
     fn phase() -> Phases {
         <<<Self as Rule>::Query as Queryable>::Services as Phase>::phase()

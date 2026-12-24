@@ -71,7 +71,7 @@ impl Rule for NoUselessThisAlias {
     type Options = NoUselessThisAliasOptions;
 
     const PREREQUISITES: Prerequisites<JsLanguage> =
-        &[&[Prerequisite::Node(JsThisExpression::KIND_SET)]];
+        Prerequisites::AnyOf(&[Prerequisite::Node(JsThisExpression::KIND_SET)]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let declarator = ctx.query();

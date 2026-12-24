@@ -59,7 +59,8 @@ impl Rule for UseFlatMap {
     type Signals = Option<Self::State>;
     type Options = UseFlatMapOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("flat")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("flat")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let flat_call = ctx.query();

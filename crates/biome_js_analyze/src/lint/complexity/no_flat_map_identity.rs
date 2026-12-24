@@ -54,7 +54,8 @@ impl Rule for NoFlatMapIdentity {
     type Signals = Option<Self::State>;
     type Options = NoFlatMapIdentityOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("flatMap")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("flatMap")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let flat_map_call = ctx.query();

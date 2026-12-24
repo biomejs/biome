@@ -58,7 +58,8 @@ impl Rule for NoTsIgnore {
     type Signals = Vec<Self::State>;
     type Options = NoTsIgnoreOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Substring("@ts-ignore")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Substring("@ts-ignore")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let module = ctx.query().syntax();

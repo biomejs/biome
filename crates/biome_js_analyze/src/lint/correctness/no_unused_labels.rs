@@ -82,7 +82,7 @@ impl Rule for NoUnusedLabels {
     type Options = NoUnusedLabelsOptions;
 
     const PREREQUISITES: Prerequisites<JsLanguage> =
-        &[&[Prerequisite::Node(JsLabeledStatement::KIND_SET)]];
+        Prerequisites::AnyOf(&[Prerequisite::Node(JsLabeledStatement::KIND_SET)]);
 
     fn run(ctx: &RuleContext<Self>) -> Option<Self::State> {
         let label = ctx.query().label_token().ok()?;

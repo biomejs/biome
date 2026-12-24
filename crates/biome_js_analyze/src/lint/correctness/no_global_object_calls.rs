@@ -106,13 +106,13 @@ impl Rule for NoGlobalObjectCalls {
     type Signals = Option<Self::State>;
     type Options = NoGlobalObjectCallsOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Word("Atomics"),
         Prerequisite::Word("JSON"),
         Prerequisite::Word("Math"),
         Prerequisite::Word("Reflect"),
         Prerequisite::Word("Intl"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

@@ -51,7 +51,8 @@ impl Rule for NoGlobalIsNan {
     type Signals = Option<Self::State>;
     type Options = NoGlobalIsNanOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("isNaN")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("isNaN")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

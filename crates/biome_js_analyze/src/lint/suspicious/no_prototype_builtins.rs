@@ -81,11 +81,11 @@ impl Rule for NoPrototypeBuiltins {
     type Signals = Option<Self::State>;
     type Options = NoPrototypeBuiltinsOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[
+    const PREREQUISITES: Prerequisites<JsLanguage> = Prerequisites::AnyOf(&[
         Prerequisite::Word("hasOwnProperty"),
         Prerequisite::Word("isPrototypeOf"),
         Prerequisite::Word("propertyIsEnumerable"),
-    ]];
+    ]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let call_expr = ctx.query();

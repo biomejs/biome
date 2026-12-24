@@ -74,7 +74,8 @@ impl Rule for UseArrayLiterals {
     type Signals = Option<Self::State>;
     type Options = UseArrayLiteralsOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[&[Prerequisite::Word("Array")]];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AnyOf(&[Prerequisite::Word("Array")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();

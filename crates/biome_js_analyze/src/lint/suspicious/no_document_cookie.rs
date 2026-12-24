@@ -70,10 +70,8 @@ impl Rule for NoDocumentCookie {
     type Signals = Option<Self::State>;
     type Options = NoDocumentCookieOptions;
 
-    const PREREQUISITES: Prerequisites<JsLanguage> = &[
-        &[Prerequisite::Word("document")],
-        &[Prerequisite::Word("cookie")],
-    ];
+    const PREREQUISITES: Prerequisites<JsLanguage> =
+        Prerequisites::AllOf(&[Prerequisite::Word("document"), Prerequisite::Word("cookie")]);
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();
