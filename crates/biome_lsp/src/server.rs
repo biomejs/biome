@@ -334,6 +334,24 @@ impl LSPServer {
             },
         );
 
+        #[cfg(feature = "lsp_language_features")]
+        capabilities.add_capability(
+            "biome_completion",
+            "textDocument/completion",
+            if is_linting_and_formatting_disabled || !self.session.can_register_completion() {
+                CapabilityStatus::Disable
+            } else {
+                // The protocol defines registration options for completion, and
+                // a client can ignore a registration without them.
+                CapabilityStatus::Enable(Some(json!(CompletionRegistrationOptions {
+                    text_document_registration_options: TextDocumentRegistrationOptions {
+                        document_selector: None,
+                    },
+                    completion_options: CompletionOptions::default(),
+                })))
+            },
+        );
+
         self.session.register_capabilities(capabilities).await;
     }
 
@@ -470,9 +488,19 @@ impl LanguageServer for LSPServer {
     }
 
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
+        // With no workspace root, opening a standalone file can discover
+        // the first project that satisfies `requireConfiguration`.
+        #[cfg(feature = "lsp_language_features")]
+        let was_disabled = self.session.is_linting_and_formatting_disabled();
+
         handlers::text_document::did_open(&self.session, params)
             .await
             .ok();
+
+        #[cfg(feature = "lsp_language_features")]
+        if was_disabled != self.session.is_linting_and_formatting_disabled() {
+            self.setup_capabilities().await;
+        }
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
@@ -629,6 +657,18 @@ impl LanguageServer for LSPServer {
         let result = catch_lsp_operation(move || {
             handlers::formatting::format_on_type(&self.session, params)
         });
+
+        match result {
+            Ok(Ok(result)) => self.map_op_error(Ok(result)).await,
+            Ok(Err(cancelled)) => Err(cancelled_to_lsp_error(cancelled)),
+            Err(err) => Err(into_lsp_error(err)),
+        }
+    }
+
+    #[cfg(feature = "lsp_language_features")]
+    async fn completion(&self, params: CompletionParams) -> LspResult<Option<CompletionResponse>> {
+        let result =
+            catch_lsp_operation(move || handlers::completion::completion(&self.session, params));
 
         match result {
             Ok(Ok(result)) => self.map_op_error(Ok(result)).await,
@@ -1002,6 +1042,7 @@ impl ServerFactory {
         workspace_method!(builder, fix_file);
         workspace_method!(builder, rename);
         workspace_method!(builder, go_to_definition);
+        workspace_method!(builder, completions);
         workspace_method!(builder, parse_pattern);
         workspace_method!(builder, search_pattern);
         workspace_method!(builder, drop_pattern);
@@ -1073,6 +1114,10 @@ mod tests;
 #[cfg(test)]
 #[path = "server_astro.tests.rs"]
 mod server_astro;
+
+#[cfg(all(test, feature = "lsp_language_features"))]
+#[path = "server_completion.tests.rs"]
+mod server_completion;
 
 #[cfg(test)]
 #[path = "server_goto.tests.rs"]
