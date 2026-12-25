@@ -19,8 +19,10 @@ Note that there are two implementations of the `Workspace` trait:
 
 The [language server](../biome_lsp/src/session.rs) and the
 [CLI with `--watch`](../biome_cli/src/runner/mod.rs) both request watched
-scans through [`ScanProjectParams::watch`](src/workspace.rs). Both use the
-[scanner](src/scanner.rs) to register folders during the initial scan.
+scans through [`ScanProjectParams::watch`](src/workspace.rs). The
+[scanner](src/scanner.rs) sends logical folder paths to the workspace
+watcher during the initial scan. The watcher resolves symbolic links and
+updates the alias maps in instruction order.
 
 The daemon runs the [workspace watcher](src/scanner/watcher.rs) to keep the
 project index in sync with the filesystem. The CLI has its own

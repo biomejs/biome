@@ -36,6 +36,524 @@ use crate::{
 use super::*;
 
 #[test]
+#[cfg(target_os = "linux")]
+fn inotify_accepts_registrations_while_events_are_queued() {
+    use std::time::Instant;
+
+    let mut fs = TemporaryFs::new("watcher_queued_events");
+    fs.create_file("first/initial.js", "");
+    fs.create_file("second/initial.js", "");
+    let (mut watcher, channel) = Watcher::new(WatcherOptions::default()).unwrap();
+    let backend = watcher.watcher.as_mut().unwrap();
+    backend
+        .watch(
+            fs.working_directory.join("first").as_std_path(),
+            RecursiveMode::NonRecursive,
+        )
+        .unwrap();
+
+    for i in 0..200 {
+        fs.create_file(&format!("first/{i}.js"), "");
+    }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !watcher.notify_rx.is_full() {
+        assert!(Instant::now() < deadline);
+        sleep(Duration::from_millis(5));
+    }
+
+    let os = fs.create_os();
+    let (bridge, events) =
+        MockWorkspaceWatcherBridge::new(&os, ProjectKey::new(), ScanKind::Project);
+    let second = fs.working_directory.join("second");
+    // Registering the parent after the second folder confirms that the backend
+    // has finished adding the second folder before we write to it.
+    for path in [&second, &fs.working_directory] {
+        channel
+            .sender
+            .send(WatcherInstruction::WatchFolders(FxHashSet::from_iter([
+                path.clone(),
+            ])))
+            .unwrap();
+    }
+    thread::scope(|scope| {
+        scope.spawn(|| watcher.run(&bridge));
+        let _stop = StopSender(channel);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !bridge.watched_folders.pin().contains(&fs.working_directory)
+            || bridge.indexed_files.len() < 200
+        {
+            events
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .unwrap();
+        }
+        let new_file = fs.create_file("second/new.js", "statement();");
+        while !bridge.indexed_files.pin().contains(&new_file) {
+            events
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .unwrap();
+        }
+    });
+    drop(watcher);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+fn install(watcher: &mut Watcher, bridge: &impl WorkspaceWatcherBridge, path: &Utf8Path) {
+    let mut pending = PendingWatches::default();
+    let watch = WatcherInstruction::WatchFolders(FxHashSet::from_iter([path.to_path_buf()]));
+    assert!(pending.apply(bridge, watch).is_continue());
+    let changes = pending.take_changes(bridge);
+    let added = changes.apply(watcher.watcher.as_mut().unwrap().paths_mut());
+    pending.acknowledge(bridge, added);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn failed_registration_can_be_retried() {
+    let mut fs = TemporaryFs::new("watcher_failed_registration");
+    fs.create_file("project/file.js", "");
+    let path = fs.working_directory.join("project/missing");
+    let (workspace, _) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let (mut watcher, _channel) = Watcher::new(WatcherOptions::default()).unwrap();
+
+    install(&mut watcher, &bridge, &path);
+    assert!(!workspace.scanner.is_watched(&path));
+    fs::create_dir(&path).unwrap();
+    install(&mut watcher, &bridge, &path);
+    assert!(workspace.scanner.is_watched(&path));
+    let file = fs.create_file("project/missing/new.js", "");
+    let event = watcher
+        .notify_rx
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap()
+        .unwrap();
+    assert!(event.paths.contains(&file.into_std_path_buf()));
+    drop(watcher);
+    drop(workspace);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+fn polling_keeps_watching_and_allows_retry_after_registration_errors() {
+    let mut fs = TemporaryFs::new("watcher_missing_polled_folder");
+    fs.create_file("project/file.js", "");
+    let path = fs.working_directory.join("project/missing");
+    let valid = fs.working_directory.join("project");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(".", valid.join("loop")).unwrap();
+    let os = fs.create_os();
+    let (bridge, events) =
+        MockWorkspaceWatcherBridge::new(&os, ProjectKey::new(), ScanKind::Project);
+    let (mut watcher, channel) = Watcher::new(WatcherOptions {
+        watcher_kind: WatcherKind::Polling,
+        polling_interval: 20,
+    })
+    .unwrap();
+    let watch = |paths| WatcherInstruction::WatchFolders(FxHashSet::from_iter(paths));
+    channel
+        .sender
+        .send(watch(vec![valid.clone(), path.clone()]))
+        .unwrap();
+    thread::scope(|scope| {
+        scope.spawn(|| watcher.run(&bridge));
+        let stop = StopSender(channel);
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        let wait = || {
+            events
+                .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+                .unwrap()
+        };
+        while !bridge.is_watching_folder(&valid) {
+            wait();
+        }
+        assert!(!bridge.is_watching_folder(&path));
+        let file = fs.create_file("project/new.js", "");
+        while !bridge.indexed_files.pin().contains(&file) {
+            wait();
+        }
+        fs::create_dir(&path).unwrap();
+        stop.0.sender.send(watch(vec![path.clone()])).unwrap();
+        while !bridge.is_watching_folder(&path) {
+            wait();
+        }
+        let file = fs.create_file("project/missing/new.js", "");
+        while !bridge.indexed_files.pin().contains(&file) {
+            wait();
+        }
+    });
+    drop(watcher);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+fn commit_failure_invalidates_previously_confirmed_watches() {
+    struct FailedCommit;
+
+    impl notify::PathsMut for FailedCommit {
+        fn add(&mut self, _: &std::path::Path, _: RecursiveMode) -> NotifyResult<()> {
+            Ok(())
+        }
+
+        fn remove(&mut self, _: &std::path::Path) -> NotifyResult<()> {
+            unreachable!()
+        }
+
+        fn commit(self: Box<Self>) -> NotifyResult<()> {
+            Err(NotifyError::generic("could not commit watches"))
+        }
+    }
+
+    let changes = WatchChanges {
+        add: FxHashSet::from_iter(["/first".into(), "/second".into()]),
+        ..Default::default()
+    };
+    let fs = MemoryFileSystem::default();
+    let (workspace, _) = setup_workspace_and_open_project(fs, "/project");
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let project = Utf8Path::new("/project");
+    bridge.register_watch_folders(FxHashSet::from_iter([project.to_path_buf()]));
+    bridge.insert_watched_folder(project.to_path_buf());
+    assert!(workspace.scanner.is_watched(project));
+    let mut pending = PendingWatches::default();
+    pending.acknowledge(&bridge, changes.apply(Box::new(FailedCommit)));
+    assert!(!workspace.scanner.is_watched(project));
+    assert!(!bridge.is_watching_folder(project));
+    let cleanup = pending.take_changes(&bridge);
+    assert_eq!(
+        cleanup.remove,
+        FxHashSet::from_iter([project.to_path_buf(), "/first".into(), "/second".into()])
+    );
+}
+
+#[test]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn removing_a_replaced_directory_preserves_the_existing_target_watch() {
+    let mut fs = TemporaryFs::new("watcher_replaced_target");
+    fs.create_file("target/file.js", "");
+    let link = fs.working_directory.join("link");
+    let target = fs.working_directory.join("target");
+    fs::create_dir(&link).unwrap();
+    let (workspace, _) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let (mut watcher, _channel) = Watcher::new(WatcherOptions::default()).unwrap();
+    install(&mut watcher, &bridge, &target);
+    let mut pending = PendingWatches::default();
+    let watch = || WatcherInstruction::WatchFolders(FxHashSet::from_iter([link.clone()]));
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    let dispatched = pending.take_changes(&bridge);
+
+    // The backend follows the new symlink when it installs the old directory's watch.
+    fs::remove_dir(&link).unwrap();
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let backend = watcher.watcher.as_mut().unwrap();
+    let result = dispatched.apply(backend.paths_mut());
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    pending.acknowledge(&bridge, result);
+    // Polling watches have separate snapshots. Replacing the target's
+    // snapshot would lose any changes since the last poll.
+    let mut polling = PendingWatches {
+        kind: WatcherKind::Polling,
+        ..Default::default()
+    };
+    polling.changes.remove.insert(link.clone());
+    let polled = polling.take_changes(&bridge);
+    assert!(!polled.remove.contains(&target));
+    assert!(bridge.is_watching_folder(&target));
+
+    let changes = pending.take_changes(&bridge);
+    assert!(changes.remove.contains(&target));
+    assert!(changes.add.contains(&target));
+    assert!(!workspace.scanner.is_watched(&link));
+    assert!(!workspace.scanner.is_watched(&target));
+    pending.acknowledge(&bridge, changes.apply(backend.paths_mut()));
+    assert!(workspace.scanner.is_watched(&link));
+    assert!(workspace.scanner.is_watched(&target));
+    #[cfg(target_os = "linux")]
+    {
+        let file = fs.create_file("target/after.js", "").into_std_path_buf();
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            let event = watcher.notify_rx.recv_deadline(deadline).unwrap().unwrap();
+            if event.paths.contains(&file) {
+                break;
+            }
+        }
+    }
+    drop(watcher);
+    drop(workspace);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn a_directory_recreated_before_dispatch_needs_a_new_watch() {
+    let mut fs = TemporaryFs::new("watcher_recreated_before_dispatch");
+    fs.create_file("target/file.js", "");
+    let link = fs.working_directory.join("link");
+    let target = fs.working_directory.join("target");
+    fs::create_dir(&link).unwrap();
+    let (workspace, _) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let mut pending = PendingWatches::default();
+    let watch = || WatcherInstruction::WatchFolders(FxHashSet::from_iter([link.clone()]));
+    let initial =
+        WatcherInstruction::WatchFolders(FxHashSet::from_iter([link.clone(), target.clone()]));
+    assert!(pending.apply(&bridge, initial).is_continue());
+    let changes = pending.take_changes(&bridge);
+    pending.acknowledge(&bridge, WatchResult::Committed(changes.add));
+
+    fs::remove_dir(&link).unwrap();
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    assert!(!bridge.is_watching_folder(&link));
+    assert!(
+        pending
+            .apply(&bridge, WatcherInstruction::UnwatchFolder(link.clone()))
+            .is_continue()
+    );
+    fs::remove_file(&link).unwrap();
+    fs::create_dir(&link).unwrap();
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    let replacement = pending.take_changes(&bridge);
+    assert!(replacement.remove.contains(&link));
+    assert!(replacement.add.contains(&link));
+    assert!(!workspace.scanner.is_watched(&link));
+    drop(workspace);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn replacing_a_directory_with_a_symlink_requires_a_new_watch() {
+    use std::os::unix::fs::symlink;
+    let mut fs = TemporaryFs::new("watcher_replaced_directory");
+    fs.create_file("target/file.js", "");
+    let link = fs.working_directory.join("link");
+    let target = fs.working_directory.join("target");
+    fs::create_dir(&link).unwrap();
+    let (workspace, _) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let mut pending = PendingWatches::default();
+    let watch = || WatcherInstruction::WatchFolders(FxHashSet::from_iter([link.clone()]));
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    let initial = pending.take_changes(&bridge);
+    pending.acknowledge(&bridge, WatchResult::Committed(initial.add));
+    assert!(workspace.scanner.is_watched(&link));
+
+    fs::remove_dir(&link).unwrap();
+    symlink(&target, &link).unwrap();
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    assert!(!workspace.scanner.is_watched(&link));
+    let replacement = pending.take_changes(&bridge);
+    assert!(replacement.remove.contains(&link));
+    assert!(replacement.add.contains(&target));
+    pending.rejected.insert(target.clone());
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    pending.acknowledge(&bridge, WatchResult::Committed(replacement.add));
+    assert!(!workspace.scanner.is_watched(&link));
+    let retry = pending.take_changes(&bridge);
+    assert!(retry.remove.contains(&target));
+    assert!(retry.add.contains(&target));
+    pending.acknowledge(&bridge, WatchResult::Committed(retry.add));
+    assert!(workspace.scanner.is_watched(&link));
+
+    fs::remove_file(&link).unwrap();
+    fs::create_dir(&link).unwrap();
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    let direct = pending.take_changes(&bridge);
+    assert!(direct.remove.contains(&target));
+    assert!(direct.add.contains(&link));
+    assert!(!workspace.scanner.is_watched(&link));
+    drop(workspace);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn retargeting_an_alias_uses_the_new_targets_watch_status() {
+    use std::os::unix::fs::symlink;
+
+    let mut fs = TemporaryFs::new("watcher_retarget_status");
+    fs.create_file("first/sub/file.js", "");
+    fs.create_file("third/child/sub/file.js", "");
+    let link = fs.working_directory.join("link");
+    let first = fs.working_directory.join("first");
+    let third = fs.working_directory.join("third");
+    let second = third.join("child");
+    symlink(&first, &link).unwrap();
+    let (workspace, _) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let mut pending = PendingWatches::default();
+    let register = |pending: &mut PendingWatches, paths| {
+        assert!(
+            pending
+                .apply(&bridge, WatcherInstruction::WatchFolders(paths))
+                .is_continue()
+        );
+        pending.take_changes(&bridge)
+    };
+    let initial = register(
+        &mut pending,
+        FxHashSet::from_iter([
+            link.clone(),
+            second.clone(),
+            link.join("sub"),
+            second.join("sub"),
+        ]),
+    );
+    pending.acknowledge(&bridge, WatchResult::Committed(initial.add));
+    assert!(workspace.scanner.is_watched(&link));
+
+    fs::remove_file(&link).unwrap();
+    symlink(&second, &link).unwrap();
+    let reused = register(
+        &mut pending,
+        FxHashSet::from_iter([link.clone(), second.join("sub")]),
+    );
+    assert!(workspace.scanner.is_watched(&link.join("sub")));
+    assert!(reused.add.is_empty());
+    assert!(workspace.scanner.is_watched(&link));
+
+    fs::remove_file(&link).unwrap();
+    symlink(&third, &link).unwrap();
+    let new = register(&mut pending, FxHashSet::from_iter([link.clone()]));
+    assert!(!workspace.scanner.is_watched(&link));
+    assert!(workspace.scanner.is_watched(&second));
+    let projected = bridge.logical_paths_for_watcher_event(&second.join("file.js"));
+    assert!(!projected.contains(&link.join("file.js")));
+    assert!(projected.contains(&link.join("child/file.js")));
+    pending.acknowledge(&bridge, WatchResult::Committed(new.add));
+    assert!(workspace.scanner.is_watched(&link));
+    drop(workspace);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+fn delayed_release_preserves_a_renewed_watch() {
+    let mut fs = TemporaryFs::new("watcher_renewed_watch");
+    fs.create_file("project/file.js", "");
+    let path = fs.working_directory.join("project");
+    let (workspace, _) = setup_workspace_and_open_project(fs.create_os(), path.as_str());
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let (mut watcher, _channel) = Watcher::new(WatcherOptions::default()).unwrap();
+    install(&mut watcher, &bridge, &path);
+    let mut pending = PendingWatches::default();
+    let paths = || FxHashSet::from_iter([path.clone()]);
+    let release = || WatcherInstruction::UnwatchExactFolders(paths());
+    let renew = || WatcherInstruction::WatchFolders(paths());
+
+    assert!(pending.apply(&bridge, release()).is_continue());
+    assert!(pending.apply(&bridge, renew()).is_continue());
+    assert!(pending.take_changes(&bridge).is_empty());
+    assert!(workspace.scanner.is_watched(&path));
+
+    // Once dispatched, a removal cannot be cancelled. A renewal must wait for a new watch.
+    assert!(pending.apply(&bridge, release()).is_continue());
+    let removal = pending.take_changes(&bridge);
+    assert_eq!(removal.remove, paths());
+    assert!(pending.apply(&bridge, renew()).is_continue());
+    assert!(!workspace.scanner.is_watched(&path));
+    let backend = watcher.watcher.as_mut().unwrap();
+    pending.acknowledge(&bridge, removal.apply(backend.paths_mut()));
+    let changes = pending.take_changes(&bridge);
+    assert_eq!(changes.add, paths());
+    pending.acknowledge(&bridge, changes.apply(backend.paths_mut()));
+    assert!(workspace.scanner.is_watched(&path));
+
+    drop(watcher);
+    drop(workspace);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+fn a_deleted_folder_cannot_be_confirmed_by_an_earlier_registration() {
+    let mut fs = TemporaryFs::new("watcher_late_registration");
+    fs.create_file("project/file.js", "");
+    let path = fs.working_directory.join("project");
+    let (workspace, _) = setup_workspace_and_open_project(fs.create_os(), path.as_str());
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let mut pending = PendingWatches::default();
+    let watch = || WatcherInstruction::WatchFolders(FxHashSet::from_iter([path.clone()]));
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    let first = pending.take_changes(&bridge);
+    assert!(
+        pending
+            .apply(&bridge, WatcherInstruction::UnwatchFolder(path.clone()))
+            .is_continue()
+    );
+    assert!(pending.apply(&bridge, watch()).is_continue());
+    pending.acknowledge(&bridge, WatchResult::Committed(first.add));
+    assert!(!workspace.scanner.is_watched(&path));
+
+    let next = pending.take_changes(&bridge);
+    assert!(next.remove.contains(&path));
+    assert!(next.add.contains(&path));
+    pending.acknowledge(&bridge, WatchResult::Committed(next.add));
+    assert!(workspace.scanner.is_watched(&path));
+    drop(workspace);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn queued_alias_is_registered_before_projecting_a_file_event() {
+    use std::os::unix::fs::symlink;
+
+    let mut fs = TemporaryFs::new("queued_watcher_alias");
+    fs.create_file("project/root.js", "");
+    fs.create_file("external/initial.js", "");
+    let project = fs.working_directory.join("project");
+    let physical = fs.working_directory.join("external");
+    let first = project.join("first");
+    let second = project.join("second");
+    symlink(&physical, &first).unwrap();
+    symlink(&physical, &second).unwrap();
+
+    let (workspace, project_key) =
+        setup_workspace_and_open_project(fs.create_os(), project.as_str());
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::Project,
+            verbose: false,
+        })
+        .unwrap();
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let (mut watcher, channel) = Watcher::new(WatcherOptions::default()).unwrap();
+    install(&mut watcher, &bridge, &first);
+
+    // Both channels are ready when the watcher resumes. Disconnect the event
+    // channel after the edit so the loop exits as soon as it processes it.
+    let (tx, rx) = unbounded();
+    watcher.notify_rx = rx;
+    for alias in [&first, &second] {
+        channel
+            .sender
+            .send(WatcherInstruction::WatchFolders(FxHashSet::from_iter([
+                alias.clone(),
+            ])))
+            .unwrap();
+    }
+    fs.create_file("external/new.js", "statement();");
+    tx.send(Ok(NotifyEvent {
+        kind: EventKind::Create(CreateKind::File),
+        paths: vec![physical.join("new.js").into_std_path_buf()],
+        attrs: Default::default(),
+    }))
+    .unwrap();
+    drop(tx);
+    watcher.run(&bridge);
+
+    assert!(workspace.is_indexed(&first.join("new.js")));
+    assert!(workspace.is_indexed(&second.join("new.js")));
+    drop(watcher);
+    drop(workspace);
+    fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
+#[test]
 fn ignore_file_events_rescan_parent_directory() {
     let mut fs = TemporaryFs::new("ignore_file_events_rescan_parent_directory");
     fs.create_file("nested/.gitignore", "generated.js\n");
