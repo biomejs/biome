@@ -1,0 +1,66 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: otherImports.ts
+---
+# Input
+```ts
+import "vscode/test";
+import "vscode-extra";
+import "missing";
+
+```
+
+# Diagnostics
+```
+otherImports.ts:1:8 lint/correctness/noUndeclaredDependencies ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Dependency vscode isn't specified in tests/specs/correctness/noUndeclaredDependencies/package.json.
+  
+  > 1 │ import "vscode/test";
+      │        ^^^^^^^^^^^^^
+    2 │ import "vscode-extra";
+    3 │ import "missing";
+  
+  i This could lead to errors.
+  
+  i Add the dependency in your manifest.
+  
+
+```
+
+```
+otherImports.ts:2:8 lint/correctness/noUndeclaredDependencies ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Dependency vscode-extra isn't specified in tests/specs/correctness/noUndeclaredDependencies/package.json.
+  
+    1 │ import "vscode/test";
+  > 2 │ import "vscode-extra";
+      │        ^^^^^^^^^^^^^^
+    3 │ import "missing";
+    4 │ 
+  
+  i This could lead to errors.
+  
+  i Add the dependency in your manifest.
+  
+
+```
+
+```
+otherImports.ts:3:8 lint/correctness/noUndeclaredDependencies ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Dependency missing isn't specified in tests/specs/correctness/noUndeclaredDependencies/package.json.
+  
+    1 │ import "vscode/test";
+    2 │ import "vscode-extra";
+  > 3 │ import "missing";
+      │        ^^^^^^^^^
+    4 │ 
+  
+  i This could lead to errors.
+  
+  i Add the dependency in your manifest.
+  
+
+```

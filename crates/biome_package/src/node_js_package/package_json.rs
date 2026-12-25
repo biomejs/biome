@@ -52,6 +52,8 @@ pub struct PackageJson {
     pub license: Option<(Box<str>, TextRange)>,
 
     pub author: Option<Box<str>>,
+    /// Whether the manifest specifies a VS Code extension host version.
+    pub has_vscode_engine: bool,
     pub exports: Option<JsonValue>,
     pub imports: Option<JsonValue>,
     pub main: Option<Box<str>>,
@@ -730,6 +732,12 @@ impl<S> DeserializationVisitor<S> for PackageJsonVisitor {
                     if let Some(value) = Deserializable::deserialize(ctx, &value, &key_text) {
                         result.author = Some(value);
                     }
+                }
+                "engines" => {
+                    result.has_vscode_engine = JsonValue::deserialize(ctx, &value, &key_text)
+                        .as_ref()
+                        .and_then(|engines| engines.as_object()?.get("vscode")?.as_string())
+                        .is_some_and(|version| Range::is_constrained_engine(version.as_str()));
                 }
                 "exports" => {
                     if let Some(value) = JsonValue::deserialize(ctx, &value, &key_text) {
