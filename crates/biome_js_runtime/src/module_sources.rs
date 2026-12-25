@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use biome_fs::normalize_path;
+use biome_package::{PackageJson, TsConfigJson};
 use biome_resolver::{
-    FsWithResolverProxy, ResolveError, ResolveOptions, resolve, strip_query_and_fragment,
+    FsWithResolverProxy, PathInfo, ResolveError, ResolveOptions, ResolverFsProxy, resolve,
+    strip_query_and_fragment,
 };
 use boa_engine::JsResult;
 use camino::{Utf8Path, Utf8PathBuf};
@@ -22,7 +24,7 @@ pub struct JsModuleSources {
     resolutions: Mutex<FxHashMap<(Utf8PathBuf, String), Utf8PathBuf>>,
     /// Paths of the relative and absolute imports that don't resolve to a file.
     missing_paths: Mutex<FxHashSet<Utf8PathBuf>>,
-    /// Paths of the `package.json` files that affect how imports resolve.
+    /// Paths of the `package.json` and `tsconfig.json` files that affect how imports resolve.
     manifest_paths: Mutex<FxHashSet<Utf8PathBuf>>,
 }
 
@@ -42,7 +44,7 @@ impl JsModuleSources {
     }
 
     /// Returns the paths of the modules imported so far, including those that failed to load, and
-    /// of the `package.json` files that affect how they resolve.
+    /// of the `package.json` and `tsconfig.json` files that affect how they resolve.
     ///
     /// Missing modules are included when they are imported by path. A missing package has no known
     /// path, so it isn't included.
@@ -82,18 +84,10 @@ impl JsModuleSources {
             return Ok(path.clone());
         }
 
-        // The closest `package.json` defines the `#` aliases, and the exports of the package when it
-        // imports itself by name.
-        if !specifier.starts_with(['.', '/'])
-            && let Some(manifest) = self.fs.auto_search_files(base_dir, &["package.json"])
-        {
-            self.manifest_paths.lock().insert(manifest.file_path);
-        }
-
         let path = resolve(
             specifier,
             base_dir,
-            self.fs.as_ref(),
+            &ManifestRecorder(self),
             &ResolveOptions::default(),
         )
         .inspect_err(|_| {
@@ -104,5 +98,42 @@ impl JsModuleSources {
         })?;
 
         Ok(self.resolutions.lock().entry(key).or_insert(path).clone())
+    }
+}
+
+/// Records the manifests that the resolver looks up, including those that are missing or malformed.
+struct ManifestRecorder<'a>(&'a JsModuleSources);
+
+impl ResolverFsProxy for ManifestRecorder<'_> {
+    fn find_package_json(
+        &self,
+        search_dir: &Utf8Path,
+    ) -> Result<(Utf8PathBuf, PackageJson), ResolveError> {
+        let directory = self
+            .0
+            .fs
+            .auto_search_files(search_dir, &["package.json"])
+            .ok_or(ResolveError::NotFound)?
+            .directory_path;
+        let manifest = self.read_package_json_in_directory(&directory)?;
+        Ok((directory, manifest))
+    }
+
+    fn path_info(&self, path: &Utf8Path) -> Result<PathInfo, ResolveError> {
+        self.0.fs.path_info(path)
+    }
+
+    fn read_package_json_in_directory(
+        &self,
+        dir_path: &Utf8Path,
+    ) -> Result<PackageJson, ResolveError> {
+        let path = dir_path.join("package.json");
+        self.0.manifest_paths.lock().insert(path);
+        self.0.fs.read_package_json_in_directory(dir_path)
+    }
+
+    fn read_tsconfig_json(&self, path: &Utf8Path) -> Result<TsConfigJson, ResolveError> {
+        self.0.manifest_paths.lock().insert(path.to_path_buf());
+        self.0.fs.read_tsconfig_json(path)
     }
 }
