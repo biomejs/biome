@@ -1727,8 +1727,9 @@ mod tests {
     fn rejects_a_module_that_never_finishes_loading() {
         let fs = MemoryFileSystem::default();
         fs.insert("/plugin.js".into(), "await new Promise(() => {});");
-        AnalyzerJsPlugin::load(Arc::new(fs), "/plugin.js".into(), None)
+        let error = AnalyzerJsPlugin::load(Arc::new(fs), "/plugin.js".into(), None)
             .expect_err("the module never settles");
+        assert!(format!("{error:?}").contains("never settles"), "{error:?}");
     }
 
     #[test]
