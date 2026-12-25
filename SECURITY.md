@@ -24,7 +24,7 @@ Biome is maintained by volunteers, so we can't commit to a response time.
 
 Biome is a developer tool that runs with the permissions of the user who invokes it. **Biome trusts the project it runs on, including its configuration files, plugins, and dependencies.** If you don't trust a project, run Biome on it in a sandbox, without access to secrets.
 
-For example, `biome migrate` uses Node.js to load the configuration of other tools, such as ESLint, Prettier, and Stylelint. This executes JavaScript configuration files, and the shared configurations and plugins they reference, by design.
+Biome may use Node.js for limited code execution, such as `biome migrate`.
 
 ## Out of scope
 
