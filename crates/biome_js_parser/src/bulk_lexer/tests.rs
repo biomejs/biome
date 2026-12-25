@@ -1,8 +1,11 @@
 use super::scan::KEYWORDS;
 use super::*;
+use crate::bulk_lexer::token_source::BulkTokenSource;
 use crate::lexer::{JsLexContext, JsReLexContext};
 use biome_js_syntax::T;
+use biome_languages::JsFileSource;
 use biome_parser::lexer::ReLexer;
+use biome_parser::token_source::{BumpWithContext, TokenSource};
 use biome_rowan::SyntaxKind;
 use std::path::Path;
 
@@ -32,7 +35,7 @@ fn check_with(source: &str, options: BulkLexOptions) -> BulkTokens {
     let tokens = BulkTokens::new(&mut JsLexer::from_str(source), options);
     let portable = BulkTokens::new_portable(&mut JsLexer::from_str(source), options);
     assert!(
-        tokens.starts == portable.starts && tokens.kinds == portable.kinds,
+        tokens.iter().eq(portable.iter()),
         "the portable passes disagree on {source:?}"
     );
     let mut reference = JsLexer::from_str(source);
@@ -40,14 +43,8 @@ fn check_with(source: &str, options: BulkLexOptions) -> BulkTokens {
 
     let mut expected_start = 0;
     let all: Vec<_> = tokens.iter().collect();
-    let (all, eof) = all.split_at(all.len() - 2);
-    assert_eq!(
-        eof,
-        [
-            (len, len, EOF as u16 | REGULAR),
-            (len, len, EOF as u16 | REGULAR)
-        ]
-    );
+    let (all, eof) = all.split_at(all.len() - 1);
+    assert_eq!(eof, [(len, len, EOF as u16 | REGULAR)]);
 
     for &(start, end, raw) in all {
         let describe = || {
@@ -204,6 +201,24 @@ fn whitespace_and_line_breaks() {
     check_at_block_boundaries("a \t\x0B\x0C b\r\n\n\r\r\nc\n\r");
     check_at_block_boundaries("\r");
     check_at_block_boundaries("\n");
+}
+
+#[test]
+fn chunks_without_gaps_between_starts() {
+    // Every byte starts a token, so that the chunks of 1024 bytes hold as many as they can.
+    // Checking every length with all options takes minutes under Miri, so only one full chunk is
+    // checked there.
+    let (lengths, options): (&[_], &[_]) = if cfg!(miri) {
+        (&[1024], &[JS])
+    } else {
+        (&[1023, 1024, 1025, 2048], &[JS, TS, JSX, TSX])
+    };
+    for &len in lengths {
+        for &options in options {
+            check_with(&";".repeat(len), options);
+            check_with(&"\n".repeat(len), options);
+        }
+    }
 }
 
 #[test]
@@ -596,4 +611,23 @@ fn jsx() {
     check_at_block_boundaries("<Generic<T> a={1} />; <A<B<C>>></A>; <a b=\"unterminated />");
     check_at_block_boundaries("x = cond ? <a/> : <b>c</b>; return <d/>; f(<e/>, <f/>);");
     check_at_block_boundaries("<a><<b/><=c/></a>; <d></e>; <f g=></f>; <h");
+}
+
+#[test]
+fn rewind_restores_the_token_after_a_splice() {
+    let mut source = BulkTokenSource::new("a b\n{c}", &JsFileSource::ts(), &[]);
+    let checkpoint = source.checkpoint();
+
+    // The text ends at the `{`, so the line break before the `{` becomes part of the text.
+    source.bump_with_context(JsLexContext::JsxChild { astro: false });
+    assert_eq!(source.current(), JSX_TEXT_LITERAL);
+    source.bump();
+    assert_eq!(source.current(), T!['{']);
+    assert!(!source.has_preceding_line_break());
+
+    source.rewind(checkpoint);
+    source.bump();
+    source.bump();
+    assert_eq!(source.current(), T!['{']);
+    assert!(source.has_preceding_line_break());
 }
