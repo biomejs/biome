@@ -7,6 +7,17 @@ class ErrorWithCode extends Error {
 
 try {
 	doSomething();
+} catch (error) {
+	try {
+		cleanup();
+	} catch (cleanupError) {
+		const other = error;
+		throw new AggregateError([error, cleanupError], "failed", { cause: other });
+	}
+}
+
+try {
+	doSomething();
 } catch (err) {
 	throw new ErrorWithCode("Something went wrong", "E_CODE", { code: err.code });
 }
