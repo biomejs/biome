@@ -1733,6 +1733,21 @@ mod tests {
     }
 
     #[test]
+    fn manifests_that_define_import_aliases_are_tracked() {
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            "/package.json".into(),
+            r##"{ "imports": { "#helper": "./helper.js" } }"##,
+        );
+        fs.insert("/helper.js".into(), "");
+        fs.insert("/src/plugin.js".into(), "import '#helper';");
+        let sources = Arc::new(JsModuleSources::new(Arc::new(fs)));
+        AnalyzerJsPlugin::load_from_sources(sources.clone(), "/src/plugin.js".into(), None)
+            .expect_err("the plugin has no rules");
+        assert_eq!(sources.imported_paths(), ["/helper.js", "/package.json"]);
+    }
+
+    #[test]
     fn missing_imports_are_tracked_without_their_query() {
         let fs = MemoryFileSystem::default();
         fs.insert("/plugin.js".into(), "import './helper.js?v=1#a';");

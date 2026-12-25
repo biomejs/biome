@@ -22,6 +22,8 @@ pub struct JsModuleSources {
     resolutions: Mutex<FxHashMap<(Utf8PathBuf, String), Utf8PathBuf>>,
     /// Paths of the relative and absolute imports that don't resolve to a file.
     missing_paths: Mutex<FxHashSet<Utf8PathBuf>>,
+    /// Paths of the `package.json` files that affect how imports resolve.
+    manifest_paths: Mutex<FxHashSet<Utf8PathBuf>>,
 }
 
 impl JsModuleSources {
@@ -31,6 +33,7 @@ impl JsModuleSources {
             sources: Default::default(),
             resolutions: Default::default(),
             missing_paths: Default::default(),
+            manifest_paths: Default::default(),
         }
     }
 
@@ -38,13 +41,15 @@ impl JsModuleSources {
         self.fs.working_directory()
     }
 
-    /// Returns the paths of the modules imported so far, including those that failed to load.
+    /// Returns the paths of the modules imported so far, including those that failed to load, and
+    /// of the `package.json` files that affect how they resolve.
     ///
     /// Missing modules are included when they are imported by path. A missing package has no known
     /// path, so it isn't included.
     pub fn imported_paths(&self) -> Vec<Utf8PathBuf> {
         let mut paths: Vec<_> = self.resolutions.lock().values().cloned().collect();
         paths.extend(self.missing_paths.lock().iter().cloned());
+        paths.extend(self.manifest_paths.lock().iter().cloned());
         paths
     }
 
@@ -75,6 +80,14 @@ impl JsModuleSources {
         let key = (base_dir.to_path_buf(), specifier.to_string());
         if let Some(path) = self.resolutions.lock().get(&key) {
             return Ok(path.clone());
+        }
+
+        // The closest `package.json` defines the `#` aliases, and the exports of the package when it
+        // imports itself by name.
+        if !specifier.starts_with(['.', '/'])
+            && let Some(manifest) = self.fs.auto_search_files(base_dir, &["package.json"])
+        {
+            self.manifest_paths.lock().insert(manifest.file_path);
         }
 
         let path = resolve(
