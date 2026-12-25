@@ -1,9 +1,9 @@
 use biome_db::testing::{assert_function_query_was_not_run, assert_function_query_was_run};
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_module_graph::{
-    ModuleDb, ModuleInfo, ModuleInfoKind, SymbolFromModuleInfo, build_import_tree_for_js,
-    css_classes_for_module, is_class_referenced_by_importers, resolve_css_module,
-    transitive_importers_of, traverse_import_tree_for_classes,
+    CssImportNode, ModuleDb, ModuleInfo, ModuleInfoKind, SymbolFromModuleInfo,
+    build_import_tree_for_js, css_classes_for_module, is_class_referenced_by_importers,
+    resolve_css_module, transitive_importers_of, traverse_import_tree_for_classes,
 };
 use biome_service::db::WorkspaceDb;
 use camino::{Utf8Path, Utf8PathBuf};
@@ -504,4 +504,184 @@ fn css_classes_query_reuses_unrelated_edits_and_invalidates_dependency_edits() {
     );
     let events = db.take_salsa_events();
     assert_function_query_was_run(&db, css_classes_for_module, app, &events);
+}
+
+fn css_import_node(path: &str, imports: Vec<CssImportNode>) -> CssImportNode {
+    CssImportNode {
+        path: Utf8PathBuf::from(path),
+        imports,
+    }
+}
+
+fn set_css_source(db: &mut TestModuleDb, fs: &MemoryFileSystem, path: &str, source: &str) {
+    let module = db.module_for_path(Utf8Path::new(path)).unwrap();
+    fs.insert(path.into(), source);
+    let kind = resolve_css_module_kind_for_test(fs, path);
+    salsa::Setter::to(module.set_kind(db), kind);
+}
+
+/// Builds `/leaf.js` imported by `/app.js`, which imports `/styles.css`, which
+/// `@import`s `/other.css`. `/deep.css` and `/unrelated.css` aren't imported.
+fn transitive_css_db(fs: &MemoryFileSystem) -> TestModuleDb {
+    fs.insert("/leaf.js".into(), "export const leaf = true;");
+    fs.insert(
+        "/app.js".into(),
+        "import './styles.css'; import './leaf.js';",
+    );
+    fs.insert("/styles.css".into(), "@import './other.css';\n.styles{}");
+    fs.insert("/other.css".into(), ".other{}");
+    fs.insert("/deep.css".into(), ".deep{}");
+    fs.insert("/unrelated.css".into(), ".unrelated{}");
+
+    let mut db = build_js_test_module_db(fs, &["/leaf.js", "/app.js"], false);
+    for path in ["/styles.css", "/other.css", "/deep.css", "/unrelated.css"] {
+        let kind = resolve_css_module_kind_for_test(fs, path);
+        let module = ModuleInfo::new(&db, Utf8PathBuf::from(path), kind);
+        db.modules.insert(Utf8PathBuf::from(path), module);
+    }
+    db
+}
+
+fn class_names(steps: &[biome_module_graph::CssClassStep]) -> Vec<(&str, Vec<&str>)> {
+    steps
+        .iter()
+        .map(|step| {
+            (
+                step.css_path.as_str(),
+                step.css_classes.values().map(|name| name.text()).collect(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn root_queries_recompute_after_transitive_stylesheet_edits() {
+    let fs = MemoryFileSystem::default();
+    let mut db = transitive_css_db(&fs);
+    let app = db.module_for_path(Utf8Path::new("/app.js")).unwrap();
+
+    let tree = build_import_tree_for_js(&db, app).as_ref().unwrap();
+    assert_eq!(
+        tree.css_imports,
+        [css_import_node(
+            "/styles.css",
+            vec![css_import_node("/other.css", Vec::new())]
+        )]
+    );
+    assert_eq!(
+        class_names(traverse_import_tree_for_classes(&db, app)),
+        [
+            ("/styles.css", vec!["styles"]),
+            ("/other.css", vec!["other"])
+        ]
+    );
+
+    db.clear_salsa_events();
+    assert!(build_import_tree_for_js(&db, app).is_some());
+    assert_eq!(traverse_import_tree_for_classes(&db, app).len(), 2);
+    let events = db.take_salsa_events();
+    assert_function_query_was_not_run(&db, build_import_tree_for_js, app, &events);
+    assert_function_query_was_not_run(&db, traverse_import_tree_for_classes, app, &events);
+
+    set_css_source(&mut db, &fs, "/unrelated.css", ".changed{}");
+    db.clear_salsa_events();
+    assert!(build_import_tree_for_js(&db, app).is_some());
+    assert_eq!(traverse_import_tree_for_classes(&db, app).len(), 2);
+    let events = db.take_salsa_events();
+    assert_function_query_was_not_run(&db, build_import_tree_for_js, app, &events);
+    assert_function_query_was_not_run(&db, traverse_import_tree_for_classes, app, &events);
+
+    set_css_source(
+        &mut db,
+        &fs,
+        "/other.css",
+        "@import './deep.css';\n.changed{}",
+    );
+    db.clear_salsa_events();
+    let tree = build_import_tree_for_js(&db, app).as_ref().unwrap();
+    assert_eq!(
+        tree.css_imports,
+        [css_import_node(
+            "/styles.css",
+            vec![css_import_node(
+                "/other.css",
+                vec![css_import_node("/deep.css", Vec::new())]
+            )]
+        )]
+    );
+    assert_eq!(
+        class_names(traverse_import_tree_for_classes(&db, app)),
+        [
+            ("/styles.css", vec!["styles"]),
+            ("/other.css", vec!["changed"]),
+            ("/deep.css", vec!["deep"]),
+        ]
+    );
+    let events = db.take_salsa_events();
+    assert_function_query_was_run(&db, build_import_tree_for_js, app, &events);
+    assert_function_query_was_run(&db, traverse_import_tree_for_classes, app, &events);
+}
+
+#[test]
+fn inherited_queries_recompute_after_transitive_stylesheet_edits() {
+    let fs = MemoryFileSystem::default();
+    let mut db = transitive_css_db(&fs);
+    let leaf = db.module_for_path(Utf8Path::new("/leaf.js")).unwrap();
+
+    let tree = build_import_tree_for_js(&db, leaf).as_ref().unwrap();
+    assert!(tree.css_imports.is_empty());
+    assert_eq!(tree.parent_components.len(), 1);
+    assert_eq!(
+        tree.parent_components[0].css_imports,
+        [css_import_node(
+            "/styles.css",
+            vec![css_import_node("/other.css", Vec::new())]
+        )]
+    );
+    assert_eq!(traverse_import_tree_for_classes(&db, leaf).len(), 2);
+
+    db.clear_salsa_events();
+    assert!(build_import_tree_for_js(&db, leaf).is_some());
+    assert_eq!(traverse_import_tree_for_classes(&db, leaf).len(), 2);
+    let events = db.take_salsa_events();
+    assert_function_query_was_not_run(&db, build_import_tree_for_js, leaf, &events);
+    assert_function_query_was_not_run(&db, traverse_import_tree_for_classes, leaf, &events);
+
+    set_css_source(&mut db, &fs, "/unrelated.css", ".changed{}");
+    db.clear_salsa_events();
+    assert!(build_import_tree_for_js(&db, leaf).is_some());
+    assert_eq!(traverse_import_tree_for_classes(&db, leaf).len(), 2);
+    let events = db.take_salsa_events();
+    assert_function_query_was_not_run(&db, build_import_tree_for_js, leaf, &events);
+    assert_function_query_was_not_run(&db, traverse_import_tree_for_classes, leaf, &events);
+
+    set_css_source(
+        &mut db,
+        &fs,
+        "/other.css",
+        "@import './deep.css';\n.changed{}",
+    );
+    db.clear_salsa_events();
+    let tree = build_import_tree_for_js(&db, leaf).as_ref().unwrap();
+    assert_eq!(
+        tree.parent_components[0].css_imports,
+        [css_import_node(
+            "/styles.css",
+            vec![css_import_node(
+                "/other.css",
+                vec![css_import_node("/deep.css", Vec::new())]
+            )]
+        )]
+    );
+    assert_eq!(
+        class_names(traverse_import_tree_for_classes(&db, leaf)),
+        [
+            ("/styles.css", vec!["styles"]),
+            ("/other.css", vec!["changed"]),
+            ("/deep.css", vec!["deep"]),
+        ]
+    );
+    let events = db.take_salsa_events();
+    assert_function_query_was_run(&db, build_import_tree_for_js, leaf, &events);
+    assert_function_query_was_run(&db, traverse_import_tree_for_classes, leaf, &events);
 }

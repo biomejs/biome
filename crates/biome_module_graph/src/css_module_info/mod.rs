@@ -17,7 +17,9 @@ pub use tailwind::{
     TailwindUtilityDeclaration, TailwindValueArgument, TailwindValueFunction,
 };
 pub(crate) use tailwind::{TailwindImport, TailwindPosition};
-pub use traverse::{CssClassStep, CssTraversalStep, ImportTreeDisplay, ImportTreeNode};
+pub use traverse::{
+    CssClassStep, CssImportNode, CssTraversalStep, ImportTreeDisplay, ImportTreeNode,
+};
 pub(crate) use visitor::CssModuleVisitor;
 
 /// Represents a CSS class definition.
