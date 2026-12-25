@@ -165,6 +165,7 @@ jiff                         = "1.0.1"
 js-sys                       = "0.3.94"
 json_comments                = "0.2.2"
 libc                         = "0.2.191"
+memchr                       = "2.7.4"
 # mimalloc and libmimalloc-sys are pinned because of bug that causes access violation crashes on windows arm 64.
 # libmimalloc-sys bundles the C allocator, so it must be pinned too: mimalloc 0.1.48 accepts any libmimalloc-sys ^0.1.44.
 # See: https://github.com/biomejs/biome/issues/10270
