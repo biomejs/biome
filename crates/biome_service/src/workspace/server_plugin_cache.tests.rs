@@ -1,10 +1,5 @@
 use super::*;
-use crate::WatcherInstruction;
-use crate::scanner::{ScannerWatcherBridge, WorkspaceWatcherBridge};
-use crate::test_utils::{
-    setup_workspace_and_open_project,
-    setup_workspace_and_open_project_and_get_watcher_instruction_receiver,
-};
+use crate::test_utils::setup_workspace_and_open_project;
 use biome_fs::MemoryFileSystem;
 use biome_plugin_loader::{PluginConfiguration, Plugins};
 
@@ -181,6 +176,10 @@ fn resolves_symbolic_links_inside_a_linked_directory() {
 #[cfg(unix)]
 #[test]
 fn watches_plugin_folders_behind_links_and_in_closed_projects() {
+    use crate::WatcherInstruction;
+    use crate::scanner::{ScannerWatcherBridge, WorkspaceWatcherBridge};
+    use crate::test_utils::setup_workspace_and_open_project_and_get_watcher_instruction_receiver;
+
     let mut fs =
         biome_fs::TemporaryFs::new("watches_plugin_folders_behind_links_and_in_closed_projects");
     fs.create_file("a/plugins/v1/plugin.grit", "language js\n`foo`");
