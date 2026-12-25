@@ -885,4 +885,26 @@ fn infer_type_of_getter_signatures() {
         };
         assert_getter_is_function(&class.members, &collector, label);
     }
+
+    // 4. Static ambient class getter signatures are skipped so they do not
+    // shadow same-name instance properties.
+    {
+        const CODE: &str = "declare class StaticGetterClient { static get user(): UserDelegate; }";
+        let root = parse_ts(CODE);
+        let decl = root
+            .syntax()
+            .descendants()
+            .find_map(JsClassDeclaration::cast)
+            .unwrap();
+        let mut collector = TestTypeCollector::default();
+        let ty = TypeData::from_js_class_declaration(&mut collector, ScopeId::GLOBAL, &decl);
+        let TypeData::Class(class) = ty else {
+            panic!("static getter class: expected class type, got {ty:?}");
+        };
+        assert!(
+            class.members.is_empty(),
+            "static getter signature must be skipped, got {:?}",
+            class.members
+        );
+    }
 }

@@ -2443,6 +2443,16 @@ impl TypeMember {
                 })
             }
             AnyJsClassMember::TsGetterSignatureClassMember(member) => {
+                // `TypeMemberKind` has no static getter variant, so static
+                // getter signatures are skipped rather than recorded as
+                // instance getters.
+                if member
+                    .modifiers()
+                    .into_iter()
+                    .any(|modifier| modifier.as_js_static_modifier().is_some())
+                {
+                    return None;
+                }
                 member.name().ok().and_then(|name| name.name()).map(|name| {
                     let name = text_from_class_member_name(name.clone());
                     let function = Function {

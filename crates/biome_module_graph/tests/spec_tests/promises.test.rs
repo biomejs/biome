@@ -1267,6 +1267,10 @@ fn test_infer_promise_through_interface_and_class_getter_signatures() {
             declare class AmbientClient {
                 get user(): UserDelegate;
             }
+            declare class StaticGetterCollision {
+                static get task(): Promise<void>;
+                task: number;
+            }
             type ObjectTypeClient = {
                 get user(): UserDelegate;
             };
@@ -1274,11 +1278,13 @@ fn test_infer_promise_through_interface_and_class_getter_signatures() {
             declare const prisma: Client;
             declare const ambient: AmbientClient;
             declare const objClient: ObjectTypeClient;
+            declare const collision: StaticGetterCollision;
 
             export const ifaceFindMany = prisma.user.findMany();
             export const ifaceUpdate = prisma.user.update({ id: "1" });
             export const ambientFindMany = ambient.user.findMany();
             export const objTypeFindMany = objClient.user.findMany();
+            export const collisionTask = collision.task;
         "#,
     );
 
@@ -1304,4 +1310,13 @@ fn test_infer_promise_through_interface_and_class_getter_signatures() {
             format_inferred_type(&db, ty)
         );
     }
+
+    let collision_ty = inferred_binding_ty_by_name(&db, module, inferred, "collisionTask")
+        .expect("collisionTask binding type must be inferred");
+    let collision_ty = normalize_type(&db, module, collision_ty);
+    assert!(
+        is_inferred_number(&db, collision_ty),
+        "collisionTask must resolve to instance property number, got {}",
+        format_inferred_type(&db, collision_ty)
+    );
 }
