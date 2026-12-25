@@ -6,7 +6,8 @@ use biome_console::{Markup, MarkupBuf, markup};
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::{
-    AnyTsName, AnyTsType, JsSyntaxKind, JsSyntaxToken, T, TsReferenceType, TsTypeArguments,
+    AnyTsName, AnyTsType, JsSyntaxKind, JsSyntaxToken, T, TsIndexedAccessType, TsReferenceType,
+    TsTypeArguments,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, SyntaxNodeOptionExt, TriviaPiece};
 use biome_rule_options::use_consistent_array_type::{
@@ -123,7 +124,12 @@ impl Rule for UseConsistentArrayType {
                 }
 
                 let array_kind = get_array_kind_by_reference(ty)?;
-                convert_to_array_type(&ty.type_arguments()?, array_kind)
+                let array_type = convert_to_array_type(&ty.type_arguments()?, array_kind)?;
+                Some(if needs_parentheses_as_readonly_array(ty) {
+                    parenthesize_readonly_array(array_type)
+                } else {
+                    array_type
+                })
             }
             _ => None,
         }
@@ -222,6 +228,37 @@ impl Rule for UseConsistentArrayType {
             }
             _ => None,
         }
+    }
+}
+
+/// Returns `true` if `readonly T[]` needs parentheses when it replaces `ty`.
+///
+/// This is `TsTypeOperatorType::needs_parentheses` for a node that isn't in the tree yet.
+fn needs_parentheses_as_readonly_array(ty: &TsReferenceType) -> bool {
+    let Some(parent) = ty.syntax().parent() else {
+        return false;
+    };
+    match parent.kind() {
+        JsSyntaxKind::TS_ARRAY_TYPE
+        | JsSyntaxKind::TS_TYPE_OPERATOR_TYPE
+        | JsSyntaxKind::TS_REST_TUPLE_TYPE_ELEMENT
+        | JsSyntaxKind::TS_OPTIONAL_TUPLE_TYPE_ELEMENT => true,
+        _ => TsIndexedAccessType::cast(parent)
+            .and_then(|indexed_access| indexed_access.object_type().ok())
+            .is_some_and(|object_type| object_type.syntax() == ty.syntax()),
+    }
+}
+
+/// Wraps `ty` in parentheses if it is a `readonly T[]`.
+///
+/// `readonly` applies to the whole array type that follows it, so `readonly T[][]` is a readonly
+/// array of mutable arrays, unlike `(readonly T[])[]`.
+fn parenthesize_readonly_array(ty: AnyTsType) -> AnyTsType {
+    match ty {
+        AnyTsType::TsTypeOperatorType(_) => {
+            make::ts_parenthesized_type(make::token(T!['(']), ty, make::token(T![')'])).into()
+        }
+        _ => ty,
     }
 }
 
@@ -332,7 +369,7 @@ fn transform_array_element_type(param: AnyTsType, array_kind: TsArrayKind) -> Op
 
     element_type.map(|element_type| match array_kind {
         TsArrayKind::GenericArray => AnyTsType::TsArrayType(make::ts_array_type(
-            element_type,
+            parenthesize_readonly_array(element_type),
             make::token(T!['[']),
             make::token(T![']']),
         )),
@@ -344,30 +381,10 @@ fn transform_array_element_type(param: AnyTsType, array_kind: TsArrayKind) -> Op
                 [TriviaPiece::whitespace(1)],
             );
 
-            // Modify `ReadonlyArray<ReadonlyArray<T>>` to `readonly (readonly T[])[]`
-            if let AnyTsType::TsTypeOperatorType(op) = &element_type
-                && let Ok(op) = op.operator_token()
-                && op.text_trimmed() == "readonly"
-            {
-                return AnyTsType::TsTypeOperatorType(make::ts_type_operator_type(
-                    readonly_token,
-                    // wrap ArrayType
-                    AnyTsType::TsArrayType(make::ts_array_type(
-                        AnyTsType::TsParenthesizedType(make::ts_parenthesized_type(
-                            make::token(T!['(']),
-                            element_type,
-                            make::token(T![')']),
-                        )),
-                        make::token(T!['[']),
-                        make::token(T![']']),
-                    )),
-                ));
-            }
-
             AnyTsType::TsTypeOperatorType(make::ts_type_operator_type(
                 readonly_token,
                 AnyTsType::TsArrayType(make::ts_array_type(
-                    element_type,
+                    parenthesize_readonly_array(element_type),
                     make::token(T!['[']),
                     make::token(T![']']),
                 )),
