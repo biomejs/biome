@@ -17467,10 +17467,12 @@ export interface ScanProjectParams {
 	scanKind: ScanKind;
 	verbose?: boolean;
 	/**
-	 * Whether the scan should watch every folder it traverses.
+	 * Whether to watch scanned folders for changes. The CLI enables this
+	 * with `--watch`. The language server enables it for referenced-files,
+	 * project, and type-aware scans.
 	 *
-	 * Referenced-files scans watch only folders containing indexed
-	 * dependencies.
+	 * Watched scans cover every folder they traverse, except that
+	 * referenced-files scans watch only folders containing indexed dependencies.
 	 */
 	watch: boolean;
 }
