@@ -19,3 +19,7 @@ function readMapped(value: Mapped<Source>) {
 
 declare function wrap<T>(value: T): { [K in keyof T]: () => Promise<T[K]> };
 wrap({ count: 1 }).count();
+
+interface FromInterface { run: () => Promise<void> }
+declare const fromInterface: Mapped<FromInterface>;
+fromInterface.run();

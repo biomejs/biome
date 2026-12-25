@@ -477,11 +477,20 @@ impl<'db> MergedType<'db> {
     /// The trailing flag reports whether the operand could hold members that
     /// inference did not model. Class, interface, and namespace member lists
     /// may omit inherited or uncollected keys, so they also set this flag.
+    ///
+    /// A function becomes a call signature, so the merged type stays callable.
     fn into_kind_with_members(self) -> (MergedTypeKind, Vec<TypeMember<'db>>, bool) {
         match self {
             Self::Any => (MergedTypeKind::Any, Vec::new(), false),
             Self::ClassInstance(members) => (MergedTypeKind::ClassInstance, members, true),
-            Self::Function(_) => (MergedTypeKind::Function, Vec::new(), false),
+            Self::Function(function) => (
+                MergedTypeKind::Function,
+                Vec::from([TypeMember {
+                    kind: TypeMemberKind::CallSignature,
+                    ty: TypeData::Function(function),
+                }]),
+                false,
+            ),
             Self::Interface(members) => (MergedTypeKind::Interface, members, true),
             Self::Namespace(members) => (MergedTypeKind::Namespace, members, true),
             Self::Never => (MergedTypeKind::Never, Vec::new(), false),

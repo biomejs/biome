@@ -6,7 +6,9 @@
 //! callers use semantic operations such as generic substitution.
 
 use crate::TypeOperator;
-use crate::interned_types::{InternedTypeInstance, TypeData, TypeDataSlotRebuilder, TypeDb};
+use crate::interned_types::{
+    InternedGenericTypeParameter, InternedTypeInstance, TypeData, TypeDataSlotRebuilder, TypeDb,
+};
 use crate::type_operations::{indexed_access, keyof, mapped_type};
 use crate::type_relation::{
     evaluate_extends, may_refer_to_free_generic, referenced_generic, substitute_all,
@@ -537,7 +539,7 @@ impl<'db> TypeTransform<'db> for TypeSubstituter<'_, 'db> {
 /// The resolver is generic so that resolving each visited type is a direct,
 /// inlinable call. Nested normalizations reborrow the same resolver, so they
 /// use the same `TypeNormalizer<R>` type rather than a new instantiation.
-struct TypeNormalizer<'a, R> {
+struct TypeNormalizer<'a, 'db, R> {
     resolve: &'a mut R,
     /// Remaining conditional instantiations, shared with nested normalizations.
     remaining_instantiations: &'a mut usize,
@@ -545,9 +547,18 @@ struct TypeNormalizer<'a, R> {
     /// constraints and defaults normalized. See
     /// [`TypeData::normalize_nested_types_keeping_generics`].
     keep_generics: bool,
+    /// Type parameters of the mapped types being normalized, innermost last.
+    /// Each mapped type has one entry, which is `None` when its parameter
+    /// isn't a generic, so entries are pushed and popped in pairs.
+    ///
+    /// A conditional in a mapped property type may refer to the mapped key,
+    /// as in `{ [K in keyof T]: T[K] extends () => void ? A : B }`. The key is
+    /// bound, so the conditional is still normalized: [`mapped_type`] replaces
+    /// `T[K]` only where it matches the normalized `T`.
+    mapped_parameters: Vec<Option<InternedGenericTypeParameter<'db>>>,
 }
 
-impl<'db, R> TypeNormalizer<'_, R>
+impl<'db, R> TypeNormalizer<'_, 'db, R>
 where
     R: FnMut(TypeData<'db>) -> TypeData<'db>,
 {
@@ -568,6 +579,7 @@ where
                     resolve: &mut *self.resolve,
                     remaining_instantiations: &mut *self.remaining_instantiations,
                     keep_generics: self.keep_generics,
+                    mapped_parameters: self.mapped_parameters.clone(),
                 },
             )
             .map_or(ty, |ty| ty)
@@ -676,7 +688,7 @@ where
     }
 }
 
-impl<'db, R> TypeTransform<'db> for TypeNormalizer<'_, R>
+impl<'db, R> TypeTransform<'db> for TypeNormalizer<'_, 'db, R>
 where
     R: FnMut(TypeData<'db>) -> TypeData<'db>,
 {
@@ -690,9 +702,22 @@ where
         // large, so normalizing them now could exhaust the budget of the
         // enclosing type.
         if let TypeData::Extends(extends) = ty
-            && may_refer_to_free_generic(db, (self.resolve)(extends.check_type(db)), &[])
+            && may_refer_to_free_generic(
+                db,
+                (self.resolve)(extends.check_type(db)),
+                &self
+                    .mapped_parameters
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect::<Vec<_>>(),
+            )
         {
             return TypeTransformAction::Replace(ty);
+        }
+        if let TypeData::MappedType(mapped) = ty {
+            self.mapped_parameters
+                .push(referenced_generic(db, *mapped.type_parameter(db)));
         }
         if let TypeData::TypeofValue(value) = ty
             && value.ty(db) == TypeData::Unknown
@@ -755,7 +780,8 @@ where
             // A mapped type whose keys are not resolved stays unevaluated so it
             // can still be instantiated by a later substitution.
             TypeData::MappedType(mapped) => {
-                mapped_type(db, mapped).unwrap_or(TypeData::MappedType(mapped))
+                self.mapped_parameters.pop();
+                mapped_type(db, mapped, self.resolve).unwrap_or(TypeData::MappedType(mapped))
             }
             ty => ty,
         }
@@ -811,6 +837,7 @@ impl<'db> TypeData<'db> {
                 resolve: &mut resolve,
                 remaining_instantiations: &mut remaining_instantiations,
                 keep_generics,
+                mapped_parameters: Vec::new(),
             },
         )
     }
