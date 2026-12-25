@@ -17734,7 +17734,7 @@ export interface MdFileSource {
 	variant: MarkdownVariant;
 }
 export type YamlFileSource = {};
-export type EditorFeature = "gotoDefinition";
+export type EditorFeature = "gotoDefinition" | "completion";
 export type JsEmbeddingKind =
 	| "None"
 	| {

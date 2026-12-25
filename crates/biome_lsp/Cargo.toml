@@ -13,6 +13,9 @@ publish              = false
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[features]
+lsp_language_features = []
+
 [dependencies]
 anyhow               = { workspace = true }
 biome_analyze        = { workspace = true }
@@ -46,6 +49,7 @@ url                  = { workspace = true }
 uuid                 = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
+biome_lsp     = { path = ".", features = ["lsp_language_features"] }
 biome_service = { path = "../biome_service", features = ["js_plugin"] }
 tokio         = { workspace = true, features = ["io-util", "macros", "rt", "rt-multi-thread"] }
 tower         = { workspace = true, features = ["timeout"] }
