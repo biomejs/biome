@@ -1,0 +1,53 @@
+---
+source: crates/biome_migrate/tests/spec_tests.rs
+expression: valid.jsonc
+---
+# Input
+```json
+// should not generate diagnostics
+{
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "preset": "all"
+      },
+      "suspicious": {
+        "recommended": false
+      },
+      "nursery": {
+        "noUnusedClasses": "error",
+        "useConsistentBlockLang": {
+          "level": "error",
+          "options": {
+            "blocks": {
+              "preset": { "required": true },
+              "recommended": { "lang": ["ts"] }
+            }
+          }
+        }
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "preset": "recommended",
+      "source": {
+        "recommended": true
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["severity/**"],
+      "linter": {
+        "rules": {
+          "recommended": false,
+          "nursery": "off"
+        }
+      }
+    }
+  ]
+}
+
+```

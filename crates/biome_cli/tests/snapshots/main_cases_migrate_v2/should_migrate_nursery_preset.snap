@@ -1,0 +1,67 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome migrate --write
+```
+
+## `biome.jsonc`
+
+```json
+{
+  "root": false,
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "nursery": {
+        "noUnusedClasses": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["both-options/**"],
+      "linter": {
+        "rules": {
+          "nursery": {}
+        }
+      }
+    },
+    {
+      "includes": ["last-option/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noDanglingUnderscore": "error" // This comment describes noDanglingUnderscore.
+          }
+        }
+      }
+    },
+    {
+      "includes": ["other-group/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "preset": "all"
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+# Emitted Messages
+
+```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Migration results:
+  
+  - biome.jsonc: configuration successfully migrated.
+  
+
+```
