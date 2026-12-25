@@ -231,8 +231,15 @@ const HASHED_LEN: usize = 4;
 
 /// Finds many texts at once.
 ///
-/// It hashes the four bytes at every position of the file and compares the
-/// texts only where the hash is that of the first four bytes of one of them.
+/// This is a simplified form of the [Rabin-Karp algorithm]. It hashes the four
+/// bytes at every position of the file and compares the texts only where the
+/// hash is that of the first four bytes of one of them. Unlike Rabin-Karp, it
+/// doesn't derive each hash from the previous one, and the texts can have
+/// different lengths.
+///
+/// Texts of less than four bytes are searched by their first byte instead.
+///
+/// [Rabin-Karp algorithm]: https://en.wikipedia.org/wiki/Rabin%E2%80%93Karp_algorithm
 #[derive(Debug)]
 struct TextFinder {
     /// A bit for each hash, set if a text starts with four bytes of that hash.
