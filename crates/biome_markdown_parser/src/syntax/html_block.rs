@@ -269,7 +269,19 @@ pub(crate) fn at_html_block_interrupt(p: &mut MarkdownParser) -> bool {
 /// Parse HTML block as raw text until blank line.
 pub(crate) fn parse_html_block(p: &mut MarkdownParser) -> ParsedSyntax {
     let m = p.start();
-    p.emit_line_indent(MAX_BLOCK_PREFIX_INDENT);
+    // `at_html_block` has already limited the indentation to three columns,
+    // expanding tabs to tab stops. `emit_line_indent` counts every tab as four
+    // columns, so it would leave a tab after `> ` unconsumed.
+    if p.is_at_line_start() {
+        let indent_bytes = p
+            .source_after_current()
+            .bytes()
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
+            .count();
+        p.parse_indent_token_list_bytes(indent_bytes);
+    } else {
+        p.parse_indent_token_list(0);
+    }
 
     if !p.at(L_ANGLE) {
         m.abandon(p);
@@ -327,7 +339,8 @@ pub(crate) fn parse_html_block(p: &mut MarkdownParser) -> ParsedSyntax {
 /// Returns the end offset of the content: the position after the last
 /// content line, excluding the newline that terminates it.
 fn advance_until_blank_line(p: &mut MarkdownParser) -> TextSize {
-    let mut end = p.cur_range().start();
+    let start = p.cur_range().start();
+    let mut end = start;
 
     while !p.at(EOF) {
         if p.at(NEWLINE) {
@@ -343,8 +356,10 @@ fn advance_until_blank_line(p: &mut MarkdownParser) -> TextSize {
             continue;
         }
 
-        // For non-newline tokens, check container boundary (handles virtual line start)
-        if at_container_boundary(p) {
+        // For non-newline tokens, check container boundary (handles virtual line start).
+        // The block's first token is content even when indentation before it
+        // was consumed after the container prefixes.
+        if p.cur_range().start() != start && at_container_boundary(p) {
             break;
         }
 
