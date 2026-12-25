@@ -4,8 +4,11 @@ use biome_analyze::context::RuleContext;
 use biome_analyze::{Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
 use biome_console::markup;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsxAttributeName, JsCallExpression, JsxAttribute};
-use biome_rowan::{AstNode, TextRange, declare_node_union};
+use biome_js_semantic::SemanticModel;
+use biome_js_syntax::{
+    AnyJsxAttributeName, JsCallExpression, JsObjectExpression, JsVariableDeclarator, JsxAttribute,
+};
+use biome_rowan::{AstNode, AstSeparatedList, TextRange, declare_node_union};
 use biome_rule_options::no_script_url::NoScriptUrlOptions;
 use biome_string_case::StrOnlyExtension;
 
@@ -121,6 +124,7 @@ impl Rule for NoScriptUrl {
                     ReactCreateElementCall::from_call_expression(call_expression, model)
                 {
                     let ReactCreateElementCall { props, .. } = react_create_element;
+                    let props = props.or_else(|| resolve_variable_props(call_expression, model));
 
                     // Look for href property in the props object
                     if let Some(props) = props {
@@ -179,4 +183,45 @@ impl Rule for NoScriptUrl {
 
         Some(diagnostic)
     }
+}
+
+/// Resolves a props argument passed as a variable to the object literal it
+/// was directly bound to, for example:
+///
+/// ```js
+/// const props = { href: "javascript:void(0)" };
+/// React.createElement("a", props);
+/// ```
+///
+/// Only a direct binding to an object literal is resolved. A reassigned
+/// variable, a destructured binding, and an imported value are left
+/// unresolved, and spread sources inside the literal are not followed.
+fn resolve_variable_props(
+    call_expression: &JsCallExpression,
+    model: &SemanticModel,
+) -> Option<JsObjectExpression> {
+    let arguments = call_expression.arguments().ok()?.args();
+    let props_argument = arguments.iter().nth(1)?.ok()?;
+    let expression = props_argument
+        .as_any_js_expression()?
+        .clone()
+        .omit_parentheses();
+    let identifier = expression.as_js_identifier_expression()?;
+    let binding = model.binding(&identifier.name().ok()?)?;
+    if binding.all_writes().next().is_some() {
+        return None;
+    }
+    let declarator = JsVariableDeclarator::cast(binding.syntax().parent()?)?;
+    declarator
+        .id()
+        .ok()?
+        .as_any_js_binding()?
+        .as_js_identifier_binding()?;
+    declarator
+        .initializer()?
+        .expression()
+        .ok()?
+        .omit_parentheses()
+        .as_js_object_expression()
+        .cloned()
 }
