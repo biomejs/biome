@@ -176,12 +176,12 @@ jobs:
       - name: Install toolchain
         uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
         with:
-          cache-target: release
+          cache-target: release-with-debug
           cache-base: main
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Compile
-        run: cargo build --release --locked -p xtask_coverage
+        run: cargo build --profile=release-with-debug --locked -p xtask_coverage
       - name: Run Test262 suite
         continue-on-error: true
         run: cargo coverage
