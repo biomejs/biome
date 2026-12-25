@@ -895,6 +895,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "noInnerDeclarations",
         TypeId::of::<biome_rule_options::no_inner_declarations::NoInnerDeclarationsOptions>(),
     ));
+    result.push((
+        "nursery",
+        "noInstanceofBuiltins",
+        TypeId::of::<biome_rule_options::no_instanceof_builtins::NoInstanceofBuiltinsOptions>(),
+    ));
     result.push(("a11y", "noInteractiveElementToNoninteractiveRole", TypeId::of::<biome_rule_options::no_interactive_element_to_noninteractive_role::NoInteractiveElementToNoninteractiveRoleOptions>()));
     result.push(("correctness", "noInvalidBuiltinInstantiation", TypeId::of::<biome_rule_options::no_invalid_builtin_instantiation::NoInvalidBuiltinInstantiationOptions>()));
     result.push((

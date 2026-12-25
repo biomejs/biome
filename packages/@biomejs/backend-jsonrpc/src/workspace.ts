@@ -3217,6 +3217,11 @@ export interface Nursery {
 	 */
 	noImpliedEval?: NoImpliedEvalConfiguration;
 	/**
+	 * Disallow unreliable instanceof checks against built-in constructors.
+	 * See https://biomejs.dev/linter/rules/no-instanceof-builtins
+	 */
+	noInstanceofBuiltins?: NoInstanceofBuiltinsConfiguration;
+	/**
 	 * Disallow a request body in fetch() and new Request() when the method is GET or HEAD.
 	 * See https://biomejs.dev/linter/rules/no-invalid-fetch-options
 	 */
@@ -7077,6 +7082,8 @@ export type NoImmediateMutationConfiguration =
 	RulePlainConfiguration | RuleWithNoImmediateMutationOptions;
 export type NoImpliedEvalConfiguration =
 	RulePlainConfiguration | RuleWithNoImpliedEvalOptions;
+export type NoInstanceofBuiltinsConfiguration =
+	RulePlainConfiguration | RuleWithNoInstanceofBuiltinsOptions;
 export type NoInvalidFetchOptionsConfiguration =
 	RulePlainConfiguration | RuleWithNoInvalidFetchOptionsOptions;
 export type NoInvalidFileInputAcceptConfiguration =
@@ -9895,6 +9902,14 @@ export interface RuleWithNoImmediateMutationOptions {
 export interface RuleWithNoImpliedEvalOptions {
 	level: RulePlainConfiguration;
 	options?: NoImpliedEvalOptions;
+}
+export interface RuleWithNoInstanceofBuiltinsOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoInstanceofBuiltinsOptions;
 }
 export interface RuleWithNoInvalidFetchOptionsOptions {
 	level: RulePlainConfiguration;
@@ -14019,6 +14034,24 @@ export interface NoExtendNativeOptions {
 export type NoFloatingPromisesOptions = {};
 export type NoImmediateMutationOptions = {};
 export type NoImpliedEvalOptions = {};
+export interface NoInstanceofBuiltinsOptions {
+	/**
+	 * Constructors to skip. Takes precedence over all other options. Defaults to an empty list.
+	 */
+	exclude?: string[];
+	/**
+	 * Additional global constructors to check. Defaults to an empty list. The rule always skips `Array`.
+	 */
+	include?: string[];
+	/**
+	 * Which built-in constructors to check. Defaults to `"loose"`.
+	 */
+	strategy?: InstanceofBuiltinsStrategy;
+	/**
+	 * Report `instanceof Error` and suggest `Error.isError()` in both strategies. Defaults to `false`.
+	 */
+	useErrorIsError?: boolean;
+}
 export type NoInvalidFetchOptionsOptions = {};
 export type NoInvalidFileInputAcceptOptions = {};
 export type NoInvalidPropertyInitValueOptions = {};
@@ -15856,6 +15889,7 @@ export type AttributeMatcherOperator = "=" | "~=" | "|=" | "^=" | "$=" | "*=";
  * A symbol that joins two compound selectors.
  */
 export type SelectorCombinator = " " | ">" | "+" | "~" | "||";
+export type InstanceofBuiltinsStrategy = "loose" | "strict";
 export interface RestrictedPropertyEntry {
 	/**
 	 * Objects that are allowed when `property` is restricted globally.
@@ -16602,6 +16636,7 @@ export type Category =
 	| "lint/nursery/noImmediateMutation"
 	| "lint/nursery/noImplicitCoercion"
 	| "lint/nursery/noImpliedEval"
+	| "lint/nursery/noInstanceofBuiltins"
 	| "lint/nursery/noInvalidFetchOptions"
 	| "lint/nursery/noInvalidFileInputAccept"
 	| "lint/nursery/noInvalidPropertyInitValue"

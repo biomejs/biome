@@ -1,0 +1,17 @@
+{
+	"linter": {
+		"rules": {
+			"nursery": {
+				"noInstanceofBuiltins": {
+					"level": "error",
+					"options": {
+						"include": [
+							"HTMLElement"
+						],
+						"useErrorIsError": true
+					}
+				}
+			}
+		}
+	}
+}
