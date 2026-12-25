@@ -844,3 +844,80 @@ fn should_index_on_create_and_unload_on_delete() {
         );
     });
 }
+
+#[cfg(feature = "plugins")]
+#[test]
+fn reloads_plugins_outside_of_the_project_when_their_files_change() {
+    use biome_plugin_loader::{PluginConfiguration, Plugins};
+
+    let plugin = |name: &str| format!("language js\n`{name}`");
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert("/shared/plugin.grit".into(), plugin("foo"));
+    let (workspace, project_key, watcher_rx) =
+        setup_workspace_and_open_project_and_get_watcher_instruction_receiver(
+            fs.clone(),
+            "/project",
+        );
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            workspace_directory: Some(BiomePath::new("/project")),
+            configuration: Configuration {
+                plugins: Some(Plugins(vec![PluginConfiguration::Path(
+                    "../shared/plugin.grit".to_string(),
+                )])),
+                ..Default::default()
+            },
+            extended_configurations: Default::default(),
+            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+        })
+        .expect("can update settings");
+    // The project isn't scanned, but its plugins are watched.
+    assert!(watcher_rx.try_iter().any(|instruction| {
+        matches!(
+            instruction,
+            WatcherInstruction::WatchFolders(paths) if paths.contains(Utf8Path::new("/shared"))
+        )
+    }));
+
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, &workspace));
+    let send_event = |kind, path: &str| {
+        let revision = workspace.plugin_revision();
+        Watcher::handle_notify_event(
+            &bridge,
+            NotifyEvent {
+                kind,
+                paths: vec![path.into()],
+                attrs: Default::default(),
+            },
+        );
+        workspace.plugin_revision() != revision
+    };
+    let modified = EventKind::Modify(ModifyKind::Any);
+    assert!(bridge.insert_watched_folder("/shared".into()));
+
+    assert!(!send_event(modified, "/shared/other.grit"));
+    // A change to the folder itself doesn't mean that the files inside it changed.
+    assert!(!send_event(modified, "/shared"));
+
+    fs.insert("/shared/plugin.grit".into(), plugin("bar"));
+    assert!(send_event(modified, "/shared/plugin.grit"));
+    assert!(!workspace.has_plugin_errors(project_key));
+
+    fs.remove("/shared/plugin.grit".into());
+    assert!(send_event(EventKind::Remove(RemoveKind::Folder), "/shared"));
+    assert!(workspace.has_plugin_errors(project_key));
+    // The new folder must be watched again.
+    assert!(bridge.insert_watched_folder("/shared".into()));
+
+    // The file is created too late for the event of its folder.
+    fs.insert("/shared/plugin.grit".into(), plugin("bar"));
+    bridge.reload_plugins(&|path| path == "/shared/plugin.grit");
+    assert!(!workspace.has_plugin_errors(project_key));
+
+    fs.remove("/shared/plugin.grit".into());
+    assert!(send_event(modified, "/shared/plugin.grit"));
+    fs.insert("/shared/plugin.grit".into(), plugin("bar"));
+    assert!(send_event(EventKind::Create(CreateKind::Folder), "/shared"));
+    assert!(!workspace.has_plugin_errors(project_key));
+}

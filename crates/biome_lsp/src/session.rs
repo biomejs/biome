@@ -40,7 +40,7 @@ use parking_lot::RwLock;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
-use std::sync::atomic::{AtomicBool, AtomicI32};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64};
 use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
 use tokio::spawn;
@@ -175,9 +175,11 @@ pub(crate) struct Session {
     /// workspace updates its index. It ends with the session.
     diagnostics_refresh: OnceLock<AbortHandle>,
 
+    /// The last [`WorkspaceServer::plugin_revision`] that this session handled.
+    plugin_revision: AtomicU64,
+
     /// Lock used to synchronize multiple atomic operations to load the configuration file
-    loading_operations:
-        TokioRwLock<FxHashMap<Utf8PathBuf, tokio::sync::broadcast::Sender<ConfigurationStatus>>>,
+    loading_operations: TokioRwLock<FxHashMap<Utf8PathBuf, LoadingOperation>>,
 
     /// Cached configuration status per base path to avoid reloading on every request.
     configuration_status_by_path:
@@ -193,6 +195,14 @@ struct InitializeParams {
     client_capabilities: ClientCapabilities,
     client_information: Option<ClientInformation>,
     root_uri: Option<Uri>,
+}
+
+/// A configuration load that other tasks can wait for.
+struct LoadingOperation {
+    /// Sends the status of the configuration once it's loaded.
+    sender: tokio::sync::broadcast::Sender<ConfigurationStatus>,
+    /// Whether the operation also reloads the nested configurations that are already loaded.
+    is_reload: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -318,6 +328,7 @@ impl Session {
             key,
             client,
             initialize_params: OnceCell::default(),
+            plugin_revision: AtomicU64::new(workspace.plugin_revision()),
             workspace,
             db_state,
             configuration_status: Default::default(),
@@ -437,6 +448,7 @@ impl Session {
                 match *service_data_rx.borrow() {
                     ServiceNotification::IndexUpdated => {
                         spawn(async move {
+                            session.sync_plugin_status().await;
                             session.update_all_diagnostics().await;
                         });
                     }
@@ -681,6 +693,45 @@ impl Session {
             .values()
             .flatten()
             .any(|registered_path| registered_path == &path)
+    }
+
+    /// Loads the configuration again when a change to the files of a plugin breaks the plugin, or
+    /// can fix a configuration whose plugins failed to load.
+    ///
+    /// The workspace reloads the other plugins on its own.
+    async fn sync_plugin_status(self: &Arc<Self>) {
+        let revision = self.workspace.plugin_revision();
+        if self.plugin_revision.swap(revision, Ordering::AcqRel) == revision {
+            return;
+        }
+        if self.projects_with_plugin_errors().is_empty() {
+            return;
+        }
+        self.clear_configuration_cache().await;
+        self.load_workspace_settings(true).await;
+
+        // Opening a file outside of the workspace folders creates a project that isn't part of the
+        // workspace settings.
+        for (path, project_key) in self.projects_with_plugin_errors() {
+            let path = path.as_path().to_path_buf();
+            let hint = self
+                .resolve_configuration_path(Some(&path))
+                .unwrap_or(ConfigurationPathHint::FromLsp(path));
+            let status = self.load_biome_configuration_file(hint, true).await;
+            self.set_configuration_status(project_key, status);
+        }
+    }
+
+    fn projects_with_plugin_errors(&self) -> Vec<(BiomePath, ProjectKey)> {
+        self.projects
+            .pin()
+            .iter()
+            .filter(|(_, project_key)| {
+                self.configuration_status(**project_key).is_plugin_error()
+                    || self.workspace.has_plugin_errors(**project_key)
+            })
+            .map(|(path, project_key)| (path.clone(), *project_key))
+            .collect()
     }
 
     /// Stops retaining a removed project after it has been closed.
@@ -1476,41 +1527,43 @@ impl Session {
                 return *status;
             }
         }
-        {
-            let operations = self.loading_operations.read().await;
 
-            if let Some(sender) = operations.get(&path_to_index).cloned() {
-                drop(operations); // Release read lock
-
-                // Wait for the ongoing operation to complete
-                let mut receiver = sender.subscribe();
-                match receiver.recv().await {
-                    Ok(status) => {
-                        debug!(
-                            "Reused configuration loading result for path: {:?}",
-                            base_path
+        // An operation that is already running may have read the files before the change that
+        // requested this reload, so its result can't be reused. The result of a reload that starts
+        // later can.
+        let mut is_running_operation_outdated = reload;
+        let tx = loop {
+            let (mut receiver, is_reload) = {
+                let mut operations = self.loading_operations.write().await;
+                match operations.get(&path_to_index) {
+                    Some(operation) => (operation.sender.subscribe(), operation.is_reload),
+                    None => {
+                        // Create a broadcast channel for this operation
+                        let (tx, _rx) = tokio::sync::broadcast::channel(1);
+                        operations.insert(
+                            path_to_index.clone(),
+                            LoadingOperation {
+                                sender: tx.clone(),
+                                is_reload: reload,
+                            },
                         );
-                        return status;
-                    }
-                    Err(_) => {
-                        // The sender was dropped or no more messages, continue to load
-                        debug!(
-                            "Configuration loading broadcast ended for path: {:?}",
-                            base_path
-                        );
+                        break tx;
                     }
                 }
+            };
+
+            // Wait for the ongoing operation to complete
+            match receiver.recv().await {
+                Ok(status) if !is_running_operation_outdated && (is_reload || !reload) => {
+                    debug!(
+                        "Reused configuration loading result for path: {:?}",
+                        base_path
+                    );
+                    return status;
+                }
+                _ => is_running_operation_outdated = false,
             }
-        }
-
-        // Create a broadcast channel for this operation
-        let (tx, _rx) = tokio::sync::broadcast::channel(1);
-
-        // Store the receiver for other tasks to subscribe to
-        {
-            let mut operations = self.loading_operations.write().await;
-            operations.insert(path_to_index.clone(), tx.clone());
-        }
+        };
 
         // Perform the actual loading
         let status = self
@@ -1546,7 +1599,11 @@ impl Session {
                 Err(err) => {
                     error!("Couldn't load the configuration file, reason:\n {err}");
                     self.client.log_message(MessageType::ERROR, &err).await;
-                    return ConfigurationStatus::Error;
+                    return if matches!(err, WorkspaceError::PluginErrors(_)) {
+                        ConfigurationStatus::PluginError
+                    } else {
+                        ConfigurationStatus::Error
+                    };
                 }
             };
         if !loaded_configuration.loaded_location.is_in_project() {
@@ -2147,6 +2204,44 @@ mod tests {
                 "client/registerCapability"
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn reload_does_not_reuse_an_operation_that_is_already_running() {
+        let session = create_test_session();
+        let base_path = Utf8PathBuf::from("/workspace");
+        let (running_operation, _receiver) = tokio::sync::broadcast::channel(1);
+        session.loading_operations.write().await.insert(
+            base_path.clone(),
+            LoadingOperation {
+                sender: running_operation.clone(),
+                is_reload: true,
+            },
+        );
+
+        let load = |reload| {
+            let session = session.clone();
+            let hint = ConfigurationPathHint::FromWorkspace(base_path.clone());
+            spawn(async move { session.load_biome_configuration_file(hint, reload).await })
+        };
+        let first_load = load(false);
+        let reload = load(true);
+        while running_operation.receiver_count() < 3 {
+            tokio::task::yield_now().await;
+        }
+
+        // The status of the running operation differs from the one of an actual load.
+        running_operation
+            .send(ConfigurationStatus::EditorConfigError)
+            .unwrap();
+        session.loading_operations.write().await.remove(&base_path);
+        drop(running_operation);
+
+        assert!(matches!(
+            first_load.await.unwrap(),
+            ConfigurationStatus::EditorConfigError
+        ));
+        assert!(matches!(reload.await.unwrap(), ConfigurationStatus::Loaded));
     }
 
     #[tokio::test]

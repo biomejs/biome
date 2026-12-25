@@ -22,6 +22,10 @@ pub(crate) trait WorkspaceScannerBridge: Send + Sync + RefUnwindSafe {
     /// Returns the project path for the project with the given `project_key`.
     fn get_project_path(&self, project_key: ProjectKey) -> Option<Utf8PathBuf>;
 
+    /// Loads the plugins that depend on a file matched by `is_changed` again, and returns the
+    /// errors of those that failed to load.
+    fn reload_plugins(&self, is_changed: &dyn Fn(&Utf8Path) -> bool) -> Vec<Diagnostic>;
+
     /// Returns the VCS ignore files that must be watched for the given project.
     fn get_vcs_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath>;
 
@@ -199,6 +203,10 @@ pub trait WorkspaceWatcherBridge {
 
     /// Reloads ignore matchers, unloads disk-backed entries under `path`, and rescans it.
     fn refresh_ignore_files(&self, path: &Utf8Path) -> Result<Vec<Diagnostic>, WorkspaceError>;
+
+    /// Loads the plugins that depend on a file matched by `is_changed` again, and returns the
+    /// errors of those that failed to load.
+    fn reload_plugins(&self, is_changed: &dyn Fn(&Utf8Path) -> bool) -> Vec<Diagnostic>;
 
     /// Returns whether `path` is an exact VCS ignore file watched by a project.
     fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool;
@@ -417,6 +425,11 @@ where
             return Ok(vec![]);
         };
         self.refresh_project_ignore_files(project_key, path)
+    }
+
+    #[inline]
+    fn reload_plugins(&self, is_changed: &dyn Fn(&Utf8Path) -> bool) -> Vec<Diagnostic> {
+        self.workspace.reload_plugins(is_changed)
     }
 
     fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool {

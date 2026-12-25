@@ -1099,7 +1099,8 @@ fn parse_package_name(specifier: &str) -> Result<&str, ResolveError> {
     Ok(package_name)
 }
 
-fn strip_query_and_fragment(specifier: &str) -> &str {
+/// Removes the query string and the fragment from an import `specifier`, such as `?raw`.
+pub fn strip_query_and_fragment(specifier: &str) -> &str {
     let index = specifier
         .as_bytes()
         .iter()
