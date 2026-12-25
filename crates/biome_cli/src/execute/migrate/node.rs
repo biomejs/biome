@@ -8,12 +8,15 @@ use crate::{CliDiagnostic, diagnostics::MigrationDiagnostic};
 /// A default export that is a promise, or any object with a `then` method, is awaited.
 /// Cyclic references are replaced with `null`.
 pub(crate) fn load_config(specifier: &str) -> Result<Resolution, CliDiagnostic> {
+    // The scripts read `specifier` from `process.argv` because interpolating it
+    // would let a quote in the specifier end the string literal.
     let content_output = Command::new("node")
         .env("NODE_NO_WARNINGS", "1")
         .arg("--eval")
         .arg(format!(
-            "{STRINGIFY_FUNCTION} import('{specifier}').then((c) => c.default).then((c) => console.log(stringify(c)))"
+            "{STRINGIFY_FUNCTION} import(process.argv[1]).then((c) => c.default).then((c) => console.log(stringify(c)))"
         ))
+        .args(["--", specifier])
         .output();
     match content_output {
         Err(_) => {
@@ -25,9 +28,8 @@ pub(crate) fn load_config(specifier: &str) -> Result<Resolution, CliDiagnostic> 
             let path_output = Command::new("node")
                 .env("NODE_NO_WARNINGS", "1")
                 .arg("--print")
-                .arg(format!(
-                    "require.resolve('{specifier}')"
-                ))
+                .arg("require.resolve(process.argv[1])")
+                .args(["--", specifier])
                 .output();
             let resolved_path = path_output.ok().map_or(String::new(), |path_output| String::from_utf8_lossy(&path_output.stdout).trim().to_string());
             if !output.stderr.is_empty() {
@@ -36,8 +38,9 @@ pub(crate) fn load_config(specifier: &str) -> Result<Resolution, CliDiagnostic> 
                     .env("NODE_NO_WARNINGS", "1")
                     .arg("--eval")
                     .arg(format!(
-                        "{STRINGIFY_FUNCTION} {PROMISED_DEFAULT_FUNCTION} Promise.resolve(promisedDefault(require('{specifier}'))).then((c) => console.log(stringify(c)))"
+                        "{STRINGIFY_FUNCTION} {PROMISED_DEFAULT_FUNCTION} Promise.resolve(promisedDefault(require(process.argv[1]))).then((c) => console.log(stringify(c)))"
                     ))
+                    .args(["--", specifier])
                     .output();
                 if let Ok(output2) = output2
                     && output2.stderr.is_empty() {
