@@ -4,7 +4,7 @@ use crate::green::trivia::GreenTrivia;
 use crate::{
     TextSize,
     arc::{ThinArc, ThinArcBorrow},
-    green::{GreenElementFlags, RawSyntaxKind},
+    green::{GreenArena, GreenElementFlags, RawSyntaxKind, arena::duplicate},
 };
 
 #[derive(PartialEq, Eq, Hash)]
@@ -195,6 +195,23 @@ impl GreenToken {
         trailing: GreenTrivia,
         flags: GreenElementFlags,
     ) -> Self {
+        // SAFETY: there's no arena.
+        unsafe { Self::with_trivia_and_flags_in(kind, text, leading, trailing, flags, None) }
+    }
+
+    /// Creates a token, in `arena` if there is one.
+    ///
+    /// # Safety
+    /// As [GreenArena::alloc], if there is an arena.
+    #[inline]
+    pub(crate) unsafe fn with_trivia_and_flags_in(
+        kind: RawSyntaxKind,
+        text: &str,
+        leading: GreenTrivia,
+        trailing: GreenTrivia,
+        flags: GreenElementFlags,
+        arena: Option<&GreenArena>,
+    ) -> Self {
         let head = GreenTokenHead {
             kind,
             flags,
@@ -203,8 +220,30 @@ impl GreenToken {
             #[cfg(feature = "countme")]
             _c: countme::Count::new(),
         };
-        let ptr = ThinArc::from_header_and_slice(head, text.as_bytes());
+        // SAFETY: the caller upholds the requirements of the arena.
+        let ptr = unsafe { ThinArc::from_header_and_slice_in(head, text.as_bytes(), arena) };
+        if let Some(arena) = arena {
+            let tag = arena.tag();
+            let head = &ptr.header;
+            // SAFETY: the caller upholds the requirements of the arena, and the token never
+            // drops its trivia or its count, as it's in the arena.
+            unsafe {
+                for trivia in [&head.leading, &head.trailing] {
+                    if trivia.count_field().is_some_and(|count| count != tag) {
+                        arena.adopt_foreign_trivia(duplicate(trivia));
+                    }
+                }
+                #[cfg(feature = "countme")]
+                arena.adopt_count(duplicate(&head._c));
+            }
+        }
         Self { ptr }
+    }
+
+    /// The count field of the token, see [ThinArc::count_field].
+    #[inline]
+    pub(crate) fn count_field(&self) -> usize {
+        self.ptr.count_field()
     }
 
     /// Borrows the token without incrementing its reference count.

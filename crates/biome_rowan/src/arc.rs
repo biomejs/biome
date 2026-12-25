@@ -1,4 +1,7 @@
-//! Vendored and stripped down version of triomphe
+//! Vendored and stripped down version of triomphe, with support for elements allocated in a
+//! [GreenArena]: their count field holds [ARENA_TAG] and the address of the arena, and cloning or
+//! dropping them counts references to the arena instead.
+use crate::green::{ARENA_TAG, GreenArena, release_tagged, retain_tagged};
 use std::{
     alloc::{self, Layout},
     cmp::Ordering,
@@ -77,6 +80,16 @@ impl<T: ?Sized> Arc<T> {
 impl<T: ?Sized> Clone for Arc<T> {
     #[inline]
     fn clone(&self) -> Self {
+        let count = self.inner().count.load(Relaxed);
+        if count & ARENA_TAG != 0 {
+            // SAFETY: `count` is the count field of this live element.
+            unsafe { retain_tagged(count) };
+            return Self {
+                p: self.p,
+                phantom: PhantomData,
+            };
+        }
+
         // Using a relaxed ordering is alright here, as knowledge of the
         // original reference prevents other threads from erroneously deleting
         // the object.
@@ -121,33 +134,16 @@ impl<T: ?Sized> Deref for Arc<T> {
     }
 }
 
-#[expect(dead_code)]
-impl<T: ?Sized> Arc<T> {
-    /// Provides mutable access to the contents _if_ the `Arc` is uniquely owned.
-    #[inline]
-    pub(crate) fn get_mut(this: &mut Self) -> Option<&mut T> {
-        if this.is_unique() {
-            unsafe {
-                // See make_mut() for documentation of the threadsafety here.
-                Some(&mut (*this.ptr()).data)
-            }
-        } else {
-            None
-        }
-    }
-
-    /// Whether or not the `Arc` is uniquely owned (is the refcount 1?).
-    pub(crate) fn is_unique(&self) -> bool {
-        // See the extensive discussion in [1] for why this needs to be Acquire.
-        //
-        // [1] https://github.com/servo/servo/issues/21186
-        self.inner().count.load(Acquire) == 1
-    }
-}
-
 impl<T: ?Sized> Drop for Arc<T> {
     #[inline]
     fn drop(&mut self) {
+        let count = self.inner().count.load(Relaxed);
+        if count & ARENA_TAG != 0 {
+            // SAFETY: `count` is the count field of this live element, whose handle is dropped.
+            unsafe { release_tagged(count) };
+            return;
+        }
+
         // Because `fetch_sub` is already atomic, we do not need to synchronize
         // with other threads unless we are going to delete the object.
         if self.inner().count.fetch_sub(1, Release) != 1 {
@@ -307,6 +303,14 @@ impl<H, T> ThinArc<H, T> {
         }
     }
 
+    /// Returns the count field of the element: its reference count, or [ARENA_TAG] and the
+    /// address of its arena.
+    #[inline]
+    pub(crate) fn count_field(&self) -> usize {
+        // SAFETY: the handle keeps the element alive.
+        unsafe { (*self.ptr.as_ptr()).count.load(Relaxed) }
+    }
+
     /// Converts the `ThinArc` into a pointer to its allocation. The reference
     /// count isn't modified, so the reference leaks unless the pointer is
     /// passed to [Self::from_raw].
@@ -331,10 +335,18 @@ impl<H, T> ThinArc<H, T> {
         }
     }
 
-    /// Allocates a `ThinArc` for `num_items` items and writes its reference
-    /// count and length. The header and the items are left uninitialized.
+    /// Allocates a `ThinArc` for `num_items` items, in `arena` if there is one
+    /// and on its own otherwise, and writes its count field and length. The
+    /// header and the items are left uninitialized.
+    ///
+    /// # Safety
+    ///
+    /// As [GreenArena::alloc], if there is an arena.
     #[inline]
-    fn allocate(num_items: usize) -> ptr::NonNull<ArcInner<HeaderSlice<H, [T; 0]>>> {
+    unsafe fn allocate(
+        num_items: usize,
+        arena: Option<&GreenArena>,
+    ) -> ptr::NonNull<ArcInner<HeaderSlice<H, [T; 0]>>> {
         assert_ne!(mem::size_of::<T>(), 0, "Need to think about ZST");
 
         // Offset of the start of the slice in the allocation.
@@ -357,7 +369,11 @@ impl<H, T> ThinArc<H, T> {
         let layout = Layout::from_size_align(size, align).expect("invalid layout");
 
         unsafe {
-            let buffer = alloc::alloc(layout);
+            let (buffer, count) = match arena {
+                // SAFETY: the caller upholds the requirements of the arena.
+                Some(arena) => (arena.alloc(layout).as_ptr(), arena.tag()),
+                None => (alloc::alloc(layout), 1),
+            };
 
             if buffer.is_null() {
                 alloc::handle_alloc_error(layout);
@@ -368,24 +384,17 @@ impl<H, T> ThinArc<H, T> {
                 ptr::addr_of_mut!((*ptr).data.slice) as usize - buffer as usize,
                 slice_offset
             );
-            ptr::write(ptr::addr_of_mut!((*ptr).count), atomic::AtomicUsize::new(1));
+            ptr::write(
+                ptr::addr_of_mut!((*ptr).count),
+                atomic::AtomicUsize::new(count),
+            );
             ptr::write(ptr::addr_of_mut!((*ptr).data.length), num_items);
             ptr::NonNull::new_unchecked(ptr)
         }
     }
 
-    /// Creates a `ThinArc` for a HeaderSlice using the given header struct and
-    /// iterator to generate the slice.
-    #[inline]
-    pub(crate) fn from_header_and_iter<I>(header: H, items: I) -> Self
-    where
-        I: Iterator<Item = T> + ExactSizeIterator,
-    {
-        Self::from_header_and_iter_with(header, items, |_, item| item)
-    }
-
     /// Creates a `ThinArc` whose slice holds `map(header, item)` for each item
-    /// of `items`, in order.
+    /// of `items`, in order. It's allocated in `arena` if there is one.
     ///
     /// `map` can update the header from each item, for example to sum lengths.
     /// The header is stored after the last item has been mapped.
@@ -393,16 +402,26 @@ impl<H, T> ThinArc<H, T> {
     /// # Panics
     ///
     /// Panics if `items` yields more or fewer items than its `len()`. On any
-    /// panic, including one from `map` or the iterator, the allocation and the
-    /// items already written are leaked.
+    /// panic, including one from `map` or the iterator, the items already written
+    /// are leaked, and so is the allocation if it isn't in an arena.
+    ///
+    /// # Safety
+    ///
+    /// As [GreenArena::alloc], if there is an arena.
     #[inline]
-    pub(crate) fn from_header_and_iter_with<I, F>(mut header: H, mut items: I, mut map: F) -> Self
+    pub(crate) unsafe fn from_header_and_iter_with_in<I, F>(
+        mut header: H,
+        mut items: I,
+        mut map: F,
+        arena: Option<&GreenArena>,
+    ) -> Self
     where
         I: ExactSizeIterator,
         F: FnMut(&mut H, I::Item) -> T,
     {
         let num_items = items.len();
-        let ptr = Self::allocate(num_items);
+        // SAFETY: the caller upholds the requirements of the arena.
+        let ptr = unsafe { Self::allocate(num_items, arena) };
 
         unsafe {
             let ptr = ptr.as_ptr();
@@ -427,13 +446,23 @@ impl<H, T> ThinArc<H, T> {
         }
     }
 
-    /// Creates a `ThinArc` whose slice is a copy of `items`.
+    /// Creates a `ThinArc` whose slice is a copy of `items`. It's allocated in
+    /// `arena` if there is one.
+    ///
+    /// # Safety
+    ///
+    /// As [GreenArena::alloc], if there is an arena.
     #[inline]
-    pub(crate) fn from_header_and_slice(header: H, items: &[T]) -> Self
+    pub(crate) unsafe fn from_header_and_slice_in(
+        header: H,
+        items: &[T],
+        arena: Option<&GreenArena>,
+    ) -> Self
     where
         T: Copy,
     {
-        let ptr = Self::allocate(items.len());
+        // SAFETY: the caller upholds the requirements of the arena.
+        let ptr = unsafe { Self::allocate(items.len(), arena) };
 
         unsafe {
             let ptr = ptr.as_ptr();
@@ -619,6 +648,25 @@ impl<H: Hash, T: Hash> Hash for ThinArc<H, T> {
 #[cfg(test)]
 mod tests {
     use super::{ThinArc, ThinArcBorrow};
+
+    impl<H, T> ThinArc<H, T> {
+        fn from_header_and_iter_with<I, F>(header: H, items: I, map: F) -> Self
+        where
+            I: ExactSizeIterator,
+            F: FnMut(&mut H, I::Item) -> T,
+        {
+            // SAFETY: there's no arena.
+            unsafe { Self::from_header_and_iter_with_in(header, items, map, None) }
+        }
+
+        fn from_header_and_slice(header: H, items: &[T]) -> Self
+        where
+            T: Copy,
+        {
+            // SAFETY: there's no arena.
+            unsafe { Self::from_header_and_slice_in(header, items, None) }
+        }
+    }
 
     #[test]
     fn from_header_and_slice_copies_items() {

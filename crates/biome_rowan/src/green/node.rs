@@ -11,7 +11,10 @@ use std::mem;
 use crate::{
     GreenToken, NodeOrToken, TextRange, TextSize,
     arc::{ThinArc, ThinArcBorrow},
-    green::{GreenElement, GreenElementFlags, GreenElementRef, RawSyntaxKind},
+    green::{
+        GreenArena, GreenElement, GreenElementFlags, GreenElementRef, RawSyntaxKind,
+        arena::duplicate,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -372,36 +375,87 @@ impl GreenNode {
         I: IntoIterator<Item = Option<GreenElement>>,
         I::IntoIter: ExactSizeIterator,
     {
-        let data = ThinArc::from_header_and_iter_with(
-            GreenNodeHead {
-                kind,
-                flags: GreenElementFlags::default(),
-                text_len: 0.into(),
-                #[cfg(feature = "countme")]
-                _c: countme::Count::new(),
-            },
-            slots.into_iter(),
-            |head, el| {
-                let rel_offset = head.text_len;
-                match el {
-                    Some(NodeOrToken::Node(node)) => {
-                        let node_ref = node.as_ref();
-                        head.text_len += node_ref.text_len();
-                        head.flags.insert(node_ref.flags());
-                        Slot::Node { rel_offset, node }
+        // SAFETY: there's no arena.
+        unsafe { Self::new_in(kind, slots, None) }
+    }
+
+    /// Creates a node, in `arena` if there is one. The arena takes over the children that aren't
+    /// in it.
+    ///
+    /// # Safety
+    /// As [GreenArena::alloc], if there is an arena.
+    #[inline]
+    pub(crate) unsafe fn new_in<I>(
+        kind: RawSyntaxKind,
+        slots: I,
+        arena: Option<&GreenArena>,
+    ) -> Self
+    where
+        I: IntoIterator<Item = Option<GreenElement>>,
+        I::IntoIter: ExactSizeIterator,
+    {
+        // The arena, and the count field of the elements in it.
+        let arena_and_tag = arena.map(|arena| (arena, arena.tag()));
+
+        let head = GreenNodeHead {
+            kind,
+            flags: GreenElementFlags::default(),
+            text_len: 0.into(),
+            #[cfg(feature = "countme")]
+            _c: countme::Count::new(),
+        };
+        // SAFETY: the caller upholds the requirements of the arena. The node never drops its
+        // children if it's in the arena, so the arena can drop those that aren't.
+        let data = unsafe {
+            ThinArc::from_header_and_iter_with_in(
+                head,
+                slots.into_iter(),
+                |head, el| {
+                    let rel_offset = head.text_len;
+                    match el {
+                        Some(NodeOrToken::Node(node)) => {
+                            let node_ref = node.as_ref();
+                            head.text_len += node_ref.text_len();
+                            head.flags.insert(node_ref.flags());
+                            if let Some((arena, tag)) = arena_and_tag
+                                && node.count_field() != tag
+                            {
+                                arena.adopt_foreign_element(NodeOrToken::Node(duplicate(&node)));
+                            }
+                            Slot::Node { rel_offset, node }
+                        }
+                        Some(NodeOrToken::Token(token)) => {
+                            let token_ref = token.as_ref();
+                            head.text_len += token_ref.text_len();
+                            head.flags.insert(token_ref.flags());
+                            if let Some((arena, tag)) = arena_and_tag
+                                && token.count_field() != tag
+                            {
+                                arena.adopt_foreign_element(NodeOrToken::Token(duplicate(&token)));
+                            }
+                            Slot::Token { rel_offset, token }
+                        }
+                        None => Slot::Empty { rel_offset },
                     }
-                    Some(NodeOrToken::Token(token)) => {
-                        let token_ref = token.as_ref();
-                        head.text_len += token_ref.text_len();
-                        head.flags.insert(token_ref.flags());
-                        Slot::Token { rel_offset, token }
-                    }
-                    None => Slot::Empty { rel_offset },
-                }
-            },
-        );
+                },
+                arena,
+            )
+        };
+
+        #[cfg(feature = "countme")]
+        if let Some(arena) = arena {
+            // SAFETY: the caller upholds the requirements of the arena, and the node never
+            // drops its count, as it's in the arena.
+            unsafe { arena.adopt_count(duplicate(&data.header._c)) };
+        }
 
         Self { ptr: data }
+    }
+
+    /// The count field of the node, see [ThinArc::count_field].
+    #[inline]
+    pub(crate) fn count_field(&self) -> usize {
+        self.ptr.count_field()
     }
 
     /// Borrows the node without incrementing its reference count.
