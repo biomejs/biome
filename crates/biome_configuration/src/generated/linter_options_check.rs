@@ -1881,6 +1881,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "noUnknownMediaFeatureValue",
+        TypeId::of::<
+            biome_rule_options::no_unknown_media_feature_value::NoUnknownMediaFeatureValueOptions,
+        >(),
+    ));
+    result.push((
         "correctness",
         "noUnknownProperty",
         TypeId::of::<biome_rule_options::no_unknown_property::NoUnknownPropertyOptions>(),
