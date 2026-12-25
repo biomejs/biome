@@ -115,7 +115,17 @@ impl ResolverFsProxy for ManifestRecorder<'_> {
             .auto_search_files(search_dir, &["package.json"])
             .ok_or(ResolveError::NotFound)?
             .directory_path;
+
+        // A manifest created in a closer directory takes precedence over the one that was found.
+        self.0.manifest_paths.lock().extend(
+            search_dir
+                .ancestors()
+                .take_while(|closer_directory| *closer_directory != directory)
+                .map(|closer_directory| closer_directory.join("package.json")),
+        );
+
         let manifest = self.read_package_json_in_directory(&directory)?;
+
         Ok((directory, manifest))
     }
 

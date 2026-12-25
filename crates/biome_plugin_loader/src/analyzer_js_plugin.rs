@@ -1759,6 +1759,7 @@ mod tests {
                 "/node_modules/dep/a.js",
                 "/node_modules/dep/package.json",
                 "/package.json",
+                "/src/package.json",
                 "/tsconfig.json",
             ]
         );
