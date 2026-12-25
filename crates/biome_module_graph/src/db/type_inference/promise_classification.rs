@@ -29,7 +29,8 @@ use crate::module_graph::{ModuleInfo, ModuleInfoKind};
 use crate::{JsExport, JsImport, JsModuleInfo, JsOwnExport, ModuleDb, SymbolFromModuleInfo};
 use biome_js_type_info::{
     GlobalTypeId, ImportSymbol, Literal, RawTypeData, RawTypeId, ScopeId, TypeId, TypeMember,
-    TypeReference, TypeReferenceQualifier, TypeResolverLevel, TypeofExpression, global_types,
+    TypeReference, TypeReferenceQualifier, TypeResolverLevel, TypeofContextualNewExpression,
+    TypeofExpression, TypeofNewExpression, global_types,
     interned_types::{
         InternedFunction as InferredFunction, ReturnType, TypeData as InferredTypeData,
         TypeMember as InferredTypeMember, TypeSubstitution, TypeTransformResult,
@@ -703,15 +704,17 @@ fn classify_expression(
                                 },
                             }
                         }
-                        TypeofExpression::New(expression)
-                            if allow_new_instance_members && !state.members.is_empty() =>
-                        {
+                        TypeofExpression::New(TypeofNewExpression { callee, .. })
+                        | TypeofExpression::ContextualNew(TypeofContextualNewExpression {
+                            callee,
+                            ..
+                        }) if allow_new_instance_members && !state.members.is_empty() => {
                             if matches!(state.mode, MemberLookupMode::Constructed { .. }) {
                                 return Indeterminate;
                             }
                             ClassificationState {
                                 module: state.module,
-                                target: ClassificationTarget::Reference(expression.callee.clone()),
+                                target: ClassificationTarget::Reference(callee.clone()),
                                 mode: MemberLookupMode::Constructed { remaining: 0 },
                                 members: state.members,
                                 projection: state.projection,
@@ -732,6 +735,7 @@ fn classify_expression(
                         | TypeofExpression::LogicalAnd(_)
                         | TypeofExpression::LogicalOr(_)
                         | TypeofExpression::New(_)
+                        | TypeofExpression::ContextualNew(_)
                         | TypeofExpression::NullishCoalescing(_)
                         | TypeofExpression::Super(_)
                         | TypeofExpression::Typeof(_)

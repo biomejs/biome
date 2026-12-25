@@ -1555,6 +1555,7 @@ impl<'db> TypeDataSlots<'db> {
             TypeofExpression::New(expression) => {
                 self.slots.push(expression.callee);
                 self.push_call_argument_slots(&expression.arguments);
+                self.slots.extend(expression.contextual_type);
             }
             TypeofExpression::NullishCoalescing(expression) => {
                 self.slots.extend([expression.left, expression.right]);
@@ -2073,6 +2074,7 @@ impl<'db> TypeDataSlotReplacements<'db> {
             TypeofExpression::New(expression) => TypeofExpression::New(TypeofNewExpression {
                 callee: self.take_type()?,
                 arguments: self.rebuild_call_arguments(&expression.arguments)?,
+                contextual_type: self.take_optional_type(expression.contextual_type)?,
             }),
             TypeofExpression::NullishCoalescing(_) => {
                 TypeofExpression::NullishCoalescing(TypeofNullishCoalescingExpression {
@@ -2592,6 +2594,7 @@ pub struct TypeofLogicalOrExpression<'db> {
 pub struct TypeofNewExpression<'db> {
     pub callee: TypeData<'db>,
     pub arguments: Box<[CallArgumentType<'db>]>,
+    pub contextual_type: Option<TypeData<'db>>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq, salsa::SalsaValue)]
@@ -3271,7 +3274,15 @@ fn convert_typeof_expression<'db>(
         raw::TypeofExpression::New(expression) => TypeofExpression::New(TypeofNewExpression {
             callee: resolve_reference(&expression.callee),
             arguments: convert_call_arguments(db, &expression.arguments, resolve_reference),
+            contextual_type: None,
         }),
+        raw::TypeofExpression::ContextualNew(expression) => {
+            TypeofExpression::New(TypeofNewExpression {
+                callee: resolve_reference(&expression.callee),
+                arguments: Box::default(),
+                contextual_type: Some(resolve_reference(&expression.contextual_type)),
+            })
+        }
         raw::TypeofExpression::NullishCoalescing(expression) => {
             TypeofExpression::NullishCoalescing(TypeofNullishCoalescingExpression {
                 left: resolve_reference(&expression.left),
@@ -4098,6 +4109,7 @@ mod tests {
                         CallArgumentType::Spread(s.next()),
                     ]
                     .into(),
+                    contextual_type: Some(s.next()),
                 }),
             )
         });

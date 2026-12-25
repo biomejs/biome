@@ -264,7 +264,12 @@ impl<'db> ResolutionCtx<'db, '_> {
                 } else {
                     self.resolve_call_arguments(&expression.arguments)
                 };
-                self.resolve_new_expression(callee, &arguments)
+                self.resolve_new_expression(callee, &arguments, None)
+            }
+            RawTypeofExpression::ContextualNew(expression) => {
+                let callee = self.resolve(&expression.callee);
+                let contextual_type = self.resolve(&expression.contextual_type);
+                self.resolve_new_expression(callee, &[], Some(contextual_type))
             }
             RawTypeofExpression::NullishCoalescing(expression) => {
                 let left = self.resolve(&expression.left);
@@ -399,7 +404,11 @@ impl<'db> ResolutionCtx<'db, '_> {
             }
             InferredTypeofExpression::New(expression) => {
                 let arguments = self.resolve_inferred_call_arguments(&expression.arguments);
-                self.resolve_new_expression(expression.callee, &arguments)
+                self.resolve_new_expression(
+                    expression.callee,
+                    &arguments,
+                    expression.contextual_type,
+                )
             }
             InferredTypeofExpression::NullishCoalescing(expression) => {
                 self.resolve_nullish_coalescing_expression(expression.left, expression.right)
@@ -1205,6 +1214,7 @@ impl<'db> ResolutionCtx<'db, '_> {
         &mut self,
         callee: InferredTypeData<'db>,
         args: &[ResolvedCallArgument<'db>],
+        contextual_type: Option<InferredTypeData<'db>>,
     ) -> Option<InferredTypeData<'db>> {
         // Namespace members such as `Intl.Collator` refer to global classes by handle.
         let callee = self
@@ -1325,6 +1335,33 @@ impl<'db> ResolutionCtx<'db, '_> {
                 Some(self.instantiate_constructed_type(constructor, constructed_ty))
             })
             .unwrap_or(class_ty);
+        // The assignment supplies type arguments only for the instance this call constructs.
+        if args.is_empty()
+            && explicit_type_parameters.is_empty()
+            && let Some(contextual_type) = contextual_type
+            && (constructor.is_some()
+                || !class
+                    .members(self.db)
+                    .iter()
+                    .any(|member| member.kind.is_constructor()))
+            && let InferredTypeData::InstanceOf(context) =
+                self.resolve_inferred_type(contextual_type)
+            && !context.type_parameters(self.db).is_empty()
+        {
+            let constructed_base = match self.resolve_inferred_type(constructed_ty) {
+                InferredTypeData::InstanceOf(instance) => instance.ty(self.db),
+                _ => constructed_ty,
+            };
+            let constructed_base = self
+                .resolve_inferred_type(constructed_base)
+                .expand_canonical_global(self.db);
+            let context_base = self
+                .resolve_inferred_type(context.ty(self.db))
+                .expand_canonical_global(self.db);
+            if constructed_base == context_base {
+                return Some(InferredTypeData::InstanceOf(context));
+            }
+        }
         // Explicit class arguments replace the arguments of a declared self-instance return.
         // Wrapping that return instead would treat its concrete arguments as generic parameters.
         let constructed_ty = if !explicit_type_parameters.is_empty()
