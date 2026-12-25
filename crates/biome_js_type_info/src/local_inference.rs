@@ -2442,6 +2442,27 @@ impl TypeMember {
                     }
                 })
             }
+            AnyJsClassMember::TsGetterSignatureClassMember(member) => {
+                member.name().ok().and_then(|name| name.name()).map(|name| {
+                    let name = text_from_class_member_name(name.clone());
+                    let function = Function {
+                        is_async: false,
+                        type_parameters: [].into(),
+                        name: Some(name.clone()),
+                        parameters: [].into(),
+                        return_type: ReturnType::Type(getter_return_type(
+                            collector,
+                            scope_id,
+                            member.return_type(),
+                            None,
+                        )),
+                    };
+                    Self {
+                        kind: TypeMemberKind::Getter(name),
+                        ty: collector.reference_to_owned_data(function.into()),
+                    }
+                })
+            }
             AnyJsClassMember::TsInitializedPropertySignatureClassMember(member) => {
                 member.name().ok().and_then(|name| {
                     let ty = collector.reference_to_resolved_expression(
@@ -2708,7 +2729,7 @@ impl TypeMember {
                 let ty = collector.register_and_resolve(function.into()).into();
                 Some(Self {
                     kind: TypeMemberKind::Getter(name.into()),
-                    ty: RawTypeId::Local(collector.optional(ty)).into(),
+                    ty,
                 })
             }
             AnyTsTypeMember::TsIndexSignatureTypeMember(member) => {

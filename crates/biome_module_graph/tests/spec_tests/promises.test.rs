@@ -1246,3 +1246,62 @@ fn test_infer_call_expression_type_substitutes_generic_from_callback_promise_uni
         &fs,
     );
 }
+
+#[test]
+fn test_infer_promise_through_interface_and_class_getter_signatures() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            interface PrismaPromise<T> extends Promise<T> {
+                [Symbol.toStringTag]: "PrismaPromise";
+            }
+            interface UserClient<T> extends PrismaPromise<T> {}
+            interface UserDelegate {
+                findMany(): PrismaPromise<{ id: string }[]>;
+                update(args: { id: string }): UserClient<{ id: string }>;
+            }
+            interface Client {
+                get user(): UserDelegate;
+            }
+            declare class AmbientClient {
+                get user(): UserDelegate;
+            }
+            type ObjectTypeClient = {
+                get user(): UserDelegate;
+            };
+
+            declare const prisma: Client;
+            declare const ambient: AmbientClient;
+            declare const objClient: ObjectTypeClient;
+
+            export const ifaceFindMany = prisma.user.findMany();
+            export const ifaceUpdate = prisma.user.update({ id: "1" });
+            export const ambientFindMany = ambient.user.findMany();
+            export const objTypeFindMany = objClient.user.findMany();
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, module).expect("types must be inferred");
+
+    for name in [
+        "ifaceFindMany",
+        "ifaceUpdate",
+        "ambientFindMany",
+        "objTypeFindMany",
+    ] {
+        let ty = inferred_binding_ty_by_name(&db, module, inferred, name)
+            .expect("Promise binding type must be inferred");
+        let ty = normalize_type(&db, module, ty);
+        assert_eq!(
+            biome_module_graph::is_promise_type(&db, ty),
+            Some(true),
+            "{name} must be a Promise, got {}",
+            format_inferred_type(&db, ty)
+        );
+    }
+}

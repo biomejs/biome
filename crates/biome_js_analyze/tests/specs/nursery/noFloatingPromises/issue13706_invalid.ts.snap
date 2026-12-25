@@ -1,0 +1,112 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue13706_invalid.ts
+---
+# Input
+```ts
+interface PrismaPromise<T> extends Promise<T> {
+  [Symbol.toStringTag]: "PrismaPromise";
+}
+interface UserClient<T> extends PrismaPromise<T> {}
+interface UserDelegate {
+  findMany(): PrismaPromise<{ id: string }[]>;
+  update(args: { id: string }): UserClient<{ id: string }>;
+}
+interface Client {
+  get user(): UserDelegate;
+}
+declare class AmbientClient {
+  get user(): UserDelegate;
+}
+type ObjectTypeClient = {
+  get user(): UserDelegate;
+};
+
+declare const prisma: Client;
+declare const ambient: AmbientClient;
+declare const objClient: ObjectTypeClient;
+
+export function run(): void {
+  prisma.user.findMany();
+  prisma.user.update({ id: "1" });
+  ambient.user.findMany();
+  objClient.user.findMany();
+}
+
+```
+
+# Diagnostics
+```
+issue13706_invalid.ts:24:3 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    23 │ export function run(): void {
+  > 24 │   prisma.user.findMany();
+       │   ^^^^^^^^^^^^^^^^^^^^^^^
+    25 │   prisma.user.update({ id: "1" });
+    26 │   ambient.user.findMany();
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13706_invalid.ts:25:3 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    23 │ export function run(): void {
+    24 │   prisma.user.findMany();
+  > 25 │   prisma.user.update({ id: "1" });
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    26 │   ambient.user.findMany();
+    27 │   objClient.user.findMany();
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13706_invalid.ts:26:3 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    24 │   prisma.user.findMany();
+    25 │   prisma.user.update({ id: "1" });
+  > 26 │   ambient.user.findMany();
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^
+    27 │   objClient.user.findMany();
+    28 │ }
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13706_invalid.ts:27:3 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    25 │   prisma.user.update({ id: "1" });
+    26 │   ambient.user.findMany();
+  > 27 │   objClient.user.findMany();
+       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    28 │ }
+    29 │ 
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

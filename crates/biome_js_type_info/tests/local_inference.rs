@@ -804,3 +804,85 @@ fn infer_type_of_mapped_type_with_parenthesized_keys() {
         "infer_type_of_mapped_type_with_parenthesized_keys",
     );
 }
+
+#[test]
+fn infer_type_of_getter_signatures() {
+    use biome_js_syntax::JsClassDeclaration;
+    use biome_js_type_info::{RawTypeId, TypeMemberKind};
+
+    let assert_getter_is_function =
+        |members: &[biome_js_type_info::TypeMember], collector: &TestTypeCollector, label: &str| {
+            let member = members
+            .iter()
+            .find(|member| matches!(&member.kind, TypeMemberKind::Getter(name) if *name == "user"))
+            .unwrap_or_else(|| panic!("{label}: missing getter member `user`"));
+            let TypeReference::Resolved(RawTypeId::Local(id)) = &member.ty else {
+                panic!(
+                    "{label}: expected local resolved getter type, got {:?}",
+                    member.ty
+                );
+            };
+            let resolved = collector.get_by_id(*id);
+            assert!(
+                matches!(resolved, TypeData::Function(_)),
+                "{label}: getter member type must be Function, not optional union; got {resolved:?}"
+            );
+        };
+
+    // 1. Interface getter signature
+    {
+        const CODE: &str = "interface Client { get user(): UserDelegate; }";
+        let root = parse_ts(CODE);
+        let decl = get_interface_declaration(&root);
+        let mut collector = TestTypeCollector::default();
+        let ty = TypeData::from_ts_interface_declaration(&mut collector, ScopeId::GLOBAL, &decl)
+            .unwrap();
+        let TypeData::Interface(interface) = ty else {
+            panic!("expected interface type, got {ty:?}");
+        };
+        assert_getter_is_function(&interface.members, &collector, "interface");
+    }
+
+    // 2. Object type literal getter signature
+    {
+        const CODE: &str = "type ObjectTypeClient = { get user(): UserDelegate; };";
+        let root = parse_ts(CODE);
+        let decl = root
+            .syntax()
+            .descendants()
+            .find_map(TsTypeAliasDeclaration::cast)
+            .unwrap();
+        let mut collector = TestTypeCollector::default();
+        let ty = TypeData::from_ts_type_alias_declaration(&mut collector, ScopeId::GLOBAL, &decl)
+            .unwrap();
+        let TypeData::Object(object) = ty else {
+            panic!("expected object type, got {ty:?}");
+        };
+        assert_getter_is_function(&object.members, &collector, "object type");
+    }
+
+    // 3. Ambient & abstract class getter signatures
+    for (label, code) in [
+        (
+            "declare class",
+            "declare class AmbientClient { get user(): UserDelegate; }",
+        ),
+        (
+            "abstract class",
+            "abstract class AbstractClient { abstract get user(): UserDelegate; }",
+        ),
+    ] {
+        let root = parse_ts(code);
+        let decl = root
+            .syntax()
+            .descendants()
+            .find_map(JsClassDeclaration::cast)
+            .unwrap();
+        let mut collector = TestTypeCollector::default();
+        let ty = TypeData::from_js_class_declaration(&mut collector, ScopeId::GLOBAL, &decl);
+        let TypeData::Class(class) = ty else {
+            panic!("{label}: expected class type, got {ty:?}");
+        };
+        assert_getter_is_function(&class.members, &collector, label);
+    }
+}
