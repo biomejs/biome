@@ -5,7 +5,6 @@ use crate::commands::get_files_to_process_with_cli_options;
 use crate::runner::execution::{AnalyzerSelectors, Execution, VcsTargeted};
 use crate::runner::impls::commands::traversal::TraversalCommand;
 use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
-use crate::runner::impls::process_file::lint_and_assist::LintAssistProcessFile;
 use biome_configuration::analyzer::AnalyzerSelector;
 use biome_configuration::css::{CssLinterConfiguration, CssParserConfiguration};
 use biome_configuration::graphql::GraphqlLinterConfiguration;
@@ -24,10 +23,7 @@ use biome_module_graph::type_inference::profiling::{
     TypeInferenceProfileSnapshot, TypeInferenceProfilerGuard,
 };
 use biome_service::configuration::ProjectScanComputer;
-use biome_service::workspace::{
-    FeatureKind, FeatureName, FeaturesBuilder, FeaturesSupported, FixFileMode, ScanKind,
-    SupportKind,
-};
+use biome_service::workspace::{FixFileMode, ScanKind};
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
 use std::ffi::OsString;
@@ -96,26 +92,6 @@ struct LintExecution {
 }
 
 impl Execution for LintExecution {
-    fn wanted_features(&self) -> FeatureName {
-        FeaturesBuilder::new().with_linter().build()
-    }
-
-    fn not_requested_features(&self) -> FeatureName {
-        FeaturesBuilder::new()
-            .with_formatter()
-            .with_assist()
-            .with_search()
-            .build()
-    }
-
-    fn can_handle(&self, features: FeaturesSupported) -> bool {
-        features.supports_lint()
-    }
-
-    fn supports_kind(&self, file_features: &FeaturesSupported) -> Option<SupportKind> {
-        Some(file_features.support_kind_for(FeatureKind::Lint))
-    }
-
     fn is_vcs_targeted(&self) -> bool {
         self.vcs_targeted.changed || self.vcs_targeted.staged
     }
@@ -185,8 +161,6 @@ impl Execution for LintExecution {
 }
 
 impl TraversalCommand for LintCommandPayload {
-    type ProcessFile = LintAssistProcessFile;
-
     fn command_name(&self) -> &'static str {
         "lint"
     }

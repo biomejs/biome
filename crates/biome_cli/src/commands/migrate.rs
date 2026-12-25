@@ -9,9 +9,7 @@ use biome_configuration::Configuration;
 use biome_console::{Console, ConsoleExt, MarkupBuf, markup};
 use biome_diagnostics::{Category, category};
 use biome_fs::FileSystem;
-use biome_service::workspace::{
-    FeatureName, FeaturesBuilder, FeaturesSupported, ScanKind, SupportKind,
-};
+use biome_service::workspace::ScanKind;
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
 use std::time::Duration;
@@ -29,24 +27,8 @@ pub(crate) struct MigrateExecution {
 }
 
 impl Execution for MigrateExecution {
-    fn wanted_features(&self) -> FeatureName {
-        FeaturesBuilder::new().build()
-    }
-
-    fn not_requested_features(&self) -> FeatureName {
-        FeaturesBuilder::new().build()
-    }
-
-    fn can_handle(&self, _: FeaturesSupported) -> bool {
-        true
-    }
-
     fn is_vcs_targeted(&self) -> bool {
         false
-    }
-
-    fn supports_kind(&self, _: &FeaturesSupported) -> Option<SupportKind> {
-        None
     }
 
     fn get_stdin_file_path(&self) -> Option<&str> {

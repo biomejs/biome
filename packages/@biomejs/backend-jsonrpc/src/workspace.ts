@@ -17532,6 +17532,118 @@ export interface Duration {
 	nanos: number;
 	secs: number;
 }
+/**
+ * Processes the selected paths in an open, configured project. Diagnostic
+ * filters and limits apply to per-file failures. Writes take effect immediately
+ * and are not rolled back on failure. Do not retry the entire request.
+ */
+export interface TraverseParams {
+	diagnostics: TraversalDiagnosticOptions;
+	/**
+	 * Files and directories resolved against the caller's working directory.
+	 */
+	paths: BiomePath[];
+	plan: TraversalPlan;
+	projectKey: ProjectKey;
+	/**
+	 * Refresh the documents of a persistent workspace after all workers finish.
+	 */
+	synchronizeWorkspace: boolean;
+}
+export interface TraversalDiagnosticOptions {
+	diagnosticLevel: Severity;
+	/**
+	 * Limits diagnostic details across files without reducing the totals.
+	 * CI passes the limit to each file but keeps all diagnostics returned
+	 * for that file. They still count toward the limit for diffs and errors
+	 * reported separately.
+	 */
+	maxDiagnostics: number;
+	verbose: boolean;
+}
+export type TraversalPlan =
+	| { process: TraversalOptions }
+	| { search: { language: SearchLanguage; pattern: PatternId } };
+export interface TraversalOptions {
+	enforceAssist: boolean;
+	fixFileMode?: FixFileMode;
+	mode: TraversalMode;
+	only: AnalyzerSelector[];
+	skip: AnalyzerSelector[];
+	skipParseErrors: boolean;
+	suppressionReason?: string;
+	write: boolean;
+}
+export type SearchLanguage = "css" | "js" | "json";
+export type PatternId = string;
+/**
+ * Which fixes should be applied during the analyzing phase
+ */
+export type FixFileMode =
+	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
+export type TraversalMode = "check" | "ci" | "lint" | "format";
+export type AnalyzerSelector = string;
+export interface TraverseResult {
+	duration: Duration;
+	evaluatedPaths: EvaluatedPath[];
+	/**
+	 * Diagnostic details in arrival order after filtering and limiting.
+	 */
+	messages: TraversalMessage[];
+	/**
+	 * Totals for all processed files, including diagnostics omitted by the limit.
+	 */
+	stats: TraversalStats;
+}
+/**
+ * Records a processed path and whether the command wrote new content to it.
+ */
+export interface EvaluatedPath {
+	/**
+	 * The logical filesystem path that was processed.
+	 */
+	path: BiomePath;
+	/**
+	 * Whether processing wrote new content to the path.
+	 */
+	wasWritten: boolean;
+}
+export type TraversalMessage =
+	| { error: { diagnostic: Diagnostic; useRelativePath: boolean } }
+	| {
+			diagnostics: {
+				diagnostics: Diagnostic[];
+				filePath: string;
+				sourceCode: string;
+			};
+	  }
+	| { diff: { fileName: string; new: string; old: string; severity: Severity } }
+	| {
+			searchMatches: {
+				filePath: string;
+				matches: TextRange[];
+				sourceCode: string;
+			};
+	  };
+export interface TraversalStats {
+	changed: number;
+	/**
+	 * Counts diagnostics skipped during file processing plus those over the
+	 * shared limit, including file diagnostics that CI keeps.
+	 */
+	diagnosticsNotPrinted: number;
+	errors: number;
+	infos: number;
+	matches: number;
+	skipped: number;
+	suggestedFixesSkipped: number;
+	/**
+	 * Errors encountered while traversing paths, also included in `errors`.
+	 */
+	traversalErrors: number;
+	unchanged: number;
+	warnings: number;
+}
 export interface OpenFileParams {
 	content: FileContent;
 	documentFileSource?: DocumentFileSource;
@@ -17980,7 +18092,6 @@ export interface PullDiagnosticsParams {
 	skip?: AnalyzerSelector[];
 }
 export type RuleCategories = RuleCategory[];
-export type AnalyzerSelector = string;
 export type RuleCategory = "syntax" | "lint" | "action" | "transformation";
 export interface PullDiagnosticsResult {
 	diagnostics: Diagnostic[];
@@ -18012,11 +18123,6 @@ export interface ProcessFileParams {
 	suppressionReason?: string;
 	write: boolean;
 }
-/**
- * Which fixes should be applied during the analyzing phase
- */
-export type FixFileMode =
-	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
 export interface ProcessFileResult {
 	appliedFixes: number;
 	diagnostics: Diagnostic[];
@@ -18217,11 +18323,9 @@ export interface ParsePatternParams {
 	defaultLanguage: SearchLanguage;
 	pattern: string;
 }
-export type SearchLanguage = "css" | "js" | "json";
 export interface ParsePatternResult {
 	patternId: PatternId;
 }
-export type PatternId = string;
 export interface SearchPatternParams {
 	path: BiomePath;
 	pattern: PatternId;
@@ -18239,6 +18343,7 @@ export interface Workspace {
 	updateSettings(params: UpdateSettingsParams): Promise<UpdateSettingsResult>;
 	openProject(params: OpenProjectParams): Promise<OpenProjectResult>;
 	scanProject(params: ScanProjectParams): Promise<ScanProjectResult>;
+	traverse(params: TraverseParams): Promise<TraverseResult>;
 	openFile(params: OpenFileParams): Promise<OpenFileResult>;
 	changeFile(params: ChangeFileParams): Promise<ChangeFileResult>;
 	closeFile(params: CloseFileParams): Promise<null>;
@@ -18285,6 +18390,9 @@ export function createWorkspace(transport: Transport): Workspace {
 		},
 		scanProject(params) {
 			return transport.request("biome/scan_project", params);
+		},
+		traverse(params) {
+			return transport.request("biome/traverse", params);
 		},
 		openFile(params) {
 			return transport.request("biome/open_file", params);
