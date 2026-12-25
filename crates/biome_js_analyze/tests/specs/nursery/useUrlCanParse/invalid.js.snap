@@ -1,0 +1,260 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+import { URL as NodeURL } from "url";
+
+function isValid(value) {
+    try {
+        new URL(value);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function isInvalid(path, base) {
+    try { new NodeURL(path, base); return false; } catch (error) { return true; }
+}
+
+let valid;
+try { new URL(value, base); valid = true; } catch { valid = false; }
+try { new URL((unused, value)); valid = false; } catch (error) { valid = true; }
+
+function fromAlias(value) {
+    const url = `https://${value}`;
+    const alias = url;
+    try { new URL(alias); return true; } catch { return false; }
+}
+
+function localSymbol(value) {
+    const Symbol = { iterator: value };
+    try { new URL(Symbol.iterator); return true; } catch { return false; }
+}
+
+try { new URL(["https://example.com"]); ok = true; } catch { ok = false; }
+
+try { /* validate */ new URL(input); valid = true; } catch { valid = false; }
+
+```
+
+# Diagnostics
+```
+invalid.js:6:9 lint/nursery/useUrlCanParse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    4 │ function isValid(value) {
+    5 │     try {
+  > 6 │         new URL(value);
+      │         ^^^^^^^^^^^^^^
+    7 │         return true;
+    8 │     } catch {
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Replace the block with a call to URL.canParse().
+  
+     3  3 │   
+     4  4 │   function isValid(value) {
+     5    │ - ····try·{
+     6    │ - ········new·URL(value);
+     7    │ - ········return·true;
+     8    │ - ····}·catch·{
+     9    │ - ········return·false;
+    10    │ - ····}
+        5 │ + ····return·URL.canParse(value);
+    11  6 │   }
+    12  7 │   
+  
+
+```
+
+```
+invalid.js:14:11 lint/nursery/useUrlCanParse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    13 │ function isInvalid(path, base) {
+  > 14 │     try { new NodeURL(path, base); return false; } catch (error) { return true; }
+       │           ^^^^^^^^^^^^^^^^^^^^^^^
+    15 │ }
+    16 │ 
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Replace the block with a call to URL.canParse().
+  
+    12 12 │   
+    13 13 │   function isInvalid(path, base) {
+    14    │ - ····try·{·new·NodeURL(path,·base);·return·false;·}·catch·(error)·{·return·true;·}
+       14 │ + ····return·!NodeURL.canParse(path,·base);
+    15 15 │   }
+    16 16 │   
+  
+
+```
+
+```
+invalid.js:18:7 lint/nursery/useUrlCanParse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    17 │ let valid;
+  > 18 │ try { new URL(value, base); valid = true; } catch { valid = false; }
+       │       ^^^^^^^^^^^^^^^^^^^^
+    19 │ try { new URL((unused, value)); valid = false; } catch (error) { valid = true; }
+    20 │ 
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Replace the block with a call to URL.canParse().
+  
+    16 16 │   
+    17 17 │   let valid;
+    18    │ - try·{·new·URL(value,·base);·valid·=·true;·}·catch·{·valid·=·false;·}
+       18 │ + valid·=·URL.canParse(value,·base);
+    19 19 │   try { new URL((unused, value)); valid = false; } catch (error) { valid = true; }
+    20 20 │   
+  
+
+```
+
+```
+invalid.js:19:7 lint/nursery/useUrlCanParse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    17 │ let valid;
+    18 │ try { new URL(value, base); valid = true; } catch { valid = false; }
+  > 19 │ try { new URL((unused, value)); valid = false; } catch (error) { valid = true; }
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^
+    20 │ 
+    21 │ function fromAlias(value) {
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Replace the block with a call to URL.canParse().
+  
+    17 17 │   let valid;
+    18 18 │   try { new URL(value, base); valid = true; } catch { valid = false; }
+    19    │ - try·{·new·URL((unused,·value));·valid·=·false;·}·catch·(error)·{·valid·=·true;·}
+       19 │ + valid·=·!URL.canParse((unused,·value));
+    20 20 │   
+    21 21 │   function fromAlias(value) {
+  
+
+```
+
+```
+invalid.js:24:11 lint/nursery/useUrlCanParse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    22 │     const url = `https://${value}`;
+    23 │     const alias = url;
+  > 24 │     try { new URL(alias); return true; } catch { return false; }
+       │           ^^^^^^^^^^^^^^
+    25 │ }
+    26 │ 
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Replace the block with a call to URL.canParse().
+  
+    22 22 │       const url = `https://${value}`;
+    23 23 │       const alias = url;
+    24    │ - ····try·{·new·URL(alias);·return·true;·}·catch·{·return·false;·}
+       24 │ + ····return·URL.canParse(alias);
+    25 25 │   }
+    26 26 │   
+  
+
+```
+
+```
+invalid.js:29:11 lint/nursery/useUrlCanParse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    27 │ function localSymbol(value) {
+    28 │     const Symbol = { iterator: value };
+  > 29 │     try { new URL(Symbol.iterator); return true; } catch { return false; }
+       │           ^^^^^^^^^^^^^^^^^^^^^^^^
+    30 │ }
+    31 │ 
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Replace the block with a call to URL.canParse().
+  
+    27 27 │   function localSymbol(value) {
+    28 28 │       const Symbol = { iterator: value };
+    29    │ - ····try·{·new·URL(Symbol.iterator);·return·true;·}·catch·{·return·false;·}
+       29 │ + ····return·URL.canParse(Symbol.iterator);
+    30 30 │   }
+    31 31 │   
+  
+
+```
+
+```
+invalid.js:32:7 lint/nursery/useUrlCanParse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    30 │ }
+    31 │ 
+  > 32 │ try { new URL(["https://example.com"]); ok = true; } catch { ok = false; }
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    33 │ 
+    34 │ try { /* validate */ new URL(input); valid = true; } catch { valid = false; }
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Replace the block with a call to URL.canParse().
+  
+    30 30 │   }
+    31 31 │   
+    32    │ - try·{·new·URL(["https://example.com"]);·ok·=·true;·}·catch·{·ok·=·false;·}
+       32 │ + ok·=·URL.canParse(["https://example.com"]);
+    33 33 │   
+    34 34 │   try { /* validate */ new URL(input); valid = true; } catch { valid = false; }
+  
+
+```
+
+```
+invalid.js:34:22 lint/nursery/useUrlCanParse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    32 │ try { new URL(["https://example.com"]); ok = true; } catch { ok = false; }
+    33 │ 
+  > 34 │ try { /* validate */ new URL(input); valid = true; } catch { valid = false; }
+       │                      ^^^^^^^^^^^^^^
+    35 │ 
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
