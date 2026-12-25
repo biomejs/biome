@@ -407,14 +407,11 @@ pub(crate) fn parse_any_block_with_indent_code_policy(
         } else if matches!(block_start_dispatch, Some(ZER | DIG))
             && (at_order_list_item(p) || at_order_list_item_textual(p))
         {
-            // After a link reference definition with no intervening blank line,
-            // CommonMark treats the next line as paragraph continuation unless it
-            // begins a paragraph-interrupting block. Ordered lists with a starting
-            // number other than 1 cannot interrupt a paragraph (§5.2), so fall
-            // back to paragraph parsing.
+            // Without a blank line after a link reference definition, use the
+            // same interruption rule as paragraph parsing (CommonMark §5.2).
             if p.state().link_reference_definition_continuation
                 && p.state().list_nesting_depth == 0
-                && !is_ordered_list_starts_with_one(p)
+                && !can_ordered_marker_interrupt_paragraph(p)
             {
                 parse_paragraph(p)
             } else {
@@ -2162,68 +2159,13 @@ fn can_ordered_marker_interrupt_paragraph(p: &mut MarkdownParser) -> bool {
         return true;
     }
 
-    ordered_marker_starts_with_one_after_whitespace(p)
-        && !is_ordered_marker_empty_after_whitespace(p)
-}
-
-/// Like [`is_ordered_list_starts_with_one`], but skips leading whitespace.
-fn ordered_marker_starts_with_one_after_whitespace(p: &mut MarkdownParser) -> bool {
-    if p.at(MD_TEXTUAL_LITERAL) {
-        let trimmed = p.cur_text().trim_start_matches([' ', '\t']);
-        if let Some(rest) = trimmed
-            .strip_prefix("1.")
-            .or_else(|| trimmed.strip_prefix("1)"))
-        {
-            return rest.is_empty() || rest.starts_with([' ', '\t']);
-        }
-    }
-    p.lookahead(|p| {
-        while p.at(MD_TEXTUAL_LITERAL) && p.cur_text().chars().all(|c| c == ' ' || c == '\t') {
-            p.bump(MD_TEXTUAL_LITERAL);
-        }
-        is_ordered_list_starts_with_one(p)
-    })
-}
-
-/// Like [`is_empty_list_item`], but skips leading whitespace.
-fn is_ordered_marker_empty_after_whitespace(p: &mut MarkdownParser) -> bool {
-    p.lookahead(|p| {
-        while p.at(MD_TEXTUAL_LITERAL) && p.cur_text().chars().all(|c| c == ' ' || c == '\t') {
-            p.bump(MD_TEXTUAL_LITERAL);
-        }
-        is_empty_list_item(p)
-    })
+    source_line_starts_with_nonempty_one_ordered_marker(p)
 }
 
 /// Count indentation within the current quote container, including whitespace
 /// already consumed as CST nodes.
 fn physical_line_start_indent(p: &MarkdownParser) -> usize {
     real_line_indent_from_source(p)
-}
-
-/// Check if an ordered list marker starts with the number 1.
-///
-/// Per CommonMark §5.2: "In order to solve of an ambiguity in the spec,
-/// only ordered lists starting with 1 can interrupt paragraphs."
-///
-/// This prevents accidental list creation from wrapped lines like:
-/// "The number of windows is 14. The number of doors is 6."
-pub(crate) fn is_ordered_list_starts_with_one(p: &mut MarkdownParser) -> bool {
-    // Raw ordered list marker token: text is the full marker (e.g. "1.", "10.").
-    if p.at(MD_ORDERED_LIST_MARKER) {
-        let text = p.cur_text();
-        return text == "1." || text == "1)";
-    }
-    // Textual ordered marker (e.g. inside an inline list source span): the
-    // lexer keeps the digits + delimiter inside MD_TEXTUAL_LITERAL. Accept
-    // an exact `1.` / `1)` prefix optionally followed by whitespace or EOL.
-    if p.at(MD_TEXTUAL_LITERAL) {
-        let text = p.cur_text();
-        if let Some(rest) = text.strip_prefix("1.").or_else(|| text.strip_prefix("1)")) {
-            return rest.is_empty() || rest.starts_with([' ', '\t']);
-        }
-    }
-    false
 }
 
 /// Check for a bullet list item at any valid top-level indent (0-3 spaces).
@@ -2378,45 +2320,6 @@ fn can_bullet_interrupt_paragraph(p: &mut MarkdownParser) -> bool {
     result
 }
 
-/// Check if the current list item is empty (no content after marker).
-///
-/// Per CommonMark §5.2: "an empty list item cannot interrupt a paragraph."
-///
-/// Uses lookahead to check if only whitespace/newline follows the marker.
-fn is_empty_list_item(p: &mut MarkdownParser) -> bool {
-    let checkpoint = p.checkpoint();
-
-    // Bump the list marker
-    if p.at(MD_ORDERED_LIST_MARKER) {
-        p.bump(MD_ORDERED_LIST_MARKER);
-    } else if p.at(T![-]) {
-        p.bump(T![-]);
-    } else if p.at(T![*]) {
-        p.bump(T![*]);
-    } else if p.at(T![+]) {
-        p.bump(T![+]);
-    } else {
-        p.rewind(checkpoint);
-        return false;
-    }
-
-    if !marker_followed_by_whitespace_or_eol(p) {
-        p.rewind(checkpoint);
-        return false;
-    }
-
-    // Check what follows the marker
-    if p.at(MD_TEXTUAL_LITERAL) && is_whitespace_only(p.cur_text()) {
-        p.bump(MD_TEXTUAL_LITERAL);
-    }
-
-    // Empty if: EOF or NEWLINE after optional whitespace
-    let is_empty = p.at(T![EOF]) || p.at(NEWLINE);
-
-    p.rewind(checkpoint);
-    is_empty
-}
-
 pub(crate) fn is_whitespace_only(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c == ' ' || c == '\t')
 }
@@ -2565,6 +2468,27 @@ pub(crate) fn try_parse<T, E>(
 mod tests {
     use super::*;
     use crate::MarkdownParserOptions;
+
+    #[test]
+    fn padded_empty_ordered_marker_after_link_reference_stays_in_paragraph() {
+        for source in ["[a]: b\n 1.  \n", "> [a]: b\n>  1.  \n"] {
+            let parsed = crate::parse_markdown(source, MarkdownParserOptions::default());
+            let syntax = parsed.syntax();
+
+            assert!(!parsed.has_errors(), "{source:?}");
+            assert_eq!(syntax.to_string(), source);
+            assert!(
+                syntax.descendants().any(|node| node.kind() == MD_PARAGRAPH),
+                "{source:?}"
+            );
+            assert!(
+                !syntax
+                    .descendants()
+                    .any(|node| node.kind() == MD_ORDERED_LIST_ITEM),
+                "{source:?}"
+            );
+        }
+    }
 
     #[test]
     fn no_progress_recovery_returns_a_bogus_block_after_consuming() {
