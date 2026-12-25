@@ -5398,6 +5398,18 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoGithubActionsWorkflowTopLevelPermissionsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{
+					"$ref": "#/$defs/RuleWithNoGithubActionsWorkflowTopLevelPermissionsOptions"
+				}
+			]
+		},
+		"NoGithubActionsWorkflowTopLevelPermissionsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoGithubActionsWorkflowWildcardPermissionsConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10257,6 +10269,15 @@
 					"description": "Require Promise-like statements to be handled appropriately.\nSee https://biomejs.dev/linter/rules/no-floating-promises",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoFloatingPromisesConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noGithubActionsWorkflowTopLevelPermissions": {
+					"description": "Require permissions for a GitHub Actions workflow to be set per job.\nSee https://biomejs.dev/linter/rules/no-github-actions-workflow-top-level-permissions",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/NoGithubActionsWorkflowTopLevelPermissionsConfiguration"
+						},
 						{ "type": "null" }
 					]
 				},
@@ -15367,6 +15388,17 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoFunctionAssignOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoGithubActionsWorkflowTopLevelPermissionsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": {
+					"$ref": "#/$defs/NoGithubActionsWorkflowTopLevelPermissionsOptions"
+				}
 			},
 			"additionalProperties": false,
 			"required": ["level"]
