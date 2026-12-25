@@ -186,11 +186,11 @@ pub(crate) struct Scanner {
     /// was retargeted, so the aliases derived through its previous target are stale.
     watched_symlink_targets: Mutex<FxHashMap<Utf8PathBuf, Utf8PathBuf>>,
 
-    /// The logical folders watched for the VCS ignore files of each project.
+    /// The logical folders watched for the VCS ignore files and the plugins of each project.
     ///
     /// These folders can be outside the project folder, so they are released separately when the
     /// project is unloaded.
-    vcs_watch_folders: Mutex<FxHashMap<ProjectKey, FxHashSet<Utf8PathBuf>>>,
+    additional_watch_folders: Mutex<FxHashMap<ProjectKey, FxHashSet<Utf8PathBuf>>>,
 
     /// Channel sender for instructions to the [`Watcher`].
     watcher_tx: Sender<WatcherInstruction>,
@@ -226,7 +226,7 @@ impl Scanner {
             watched_folders: Default::default(),
             watch_aliases: Default::default(),
             watched_symlink_targets: Default::default(),
-            vcs_watch_folders: Default::default(),
+            additional_watch_folders: Default::default(),
             watcher_tx,
         }
     }
@@ -934,12 +934,67 @@ impl Scanner {
             .into_iter()
             .filter_map(|path| path.parent().map(Utf8Path::to_path_buf))
             .collect();
-        self.vcs_watch_folders
+        self.watch_additional_folders(workspace.fs(), project_key, folders);
+    }
+
+    /// Watches the folders of `source_paths`, the files that the plugins of a project depend on.
+    ///
+    /// The closest existing parent is watched instead of a missing folder, so that the watcher
+    /// reports when the folder is created.
+    #[cfg(feature = "plugins")]
+    pub(crate) fn watch_plugin_folders(
+        &self,
+        fs: &dyn FileSystem,
+        project_key: ProjectKey,
+        source_paths: &FxHashSet<Utf8PathBuf>,
+    ) {
+        let folders = source_paths
+            .iter()
+            .filter_map(|path| {
+                path.ancestors()
+                    .skip(1)
+                    .find(|folder| fs.path_is_dir(folder))
+            })
+            .map(Utf8Path::to_path_buf)
+            .collect();
+        self.watch_additional_folders(fs, project_key, folders);
+    }
+
+    /// Forgets that the additional folders of a project matched by `is_changed` are watched, so
+    /// that watching them again takes effect.
+    ///
+    /// The operating system can stop watching a folder when the folder is removed or moved, even
+    /// if another folder takes its place.
+    #[cfg(feature = "plugins")]
+    pub(crate) fn forget_additional_watched_folders(
+        &self,
+        project_key: ProjectKey,
+        is_changed: impl Fn(&Utf8Path) -> bool,
+    ) {
+        let additional_folders = self.additional_watch_folders.lock();
+        let Some(folders) = additional_folders.get(&project_key) else {
+            return;
+        };
+        let aliases = self.watch_aliases.lock();
+        for (physical_path, logical_paths) in aliases.iter() {
+            if is_changed(physical_path) && !logical_paths.is_disjoint(folders) {
+                self.watched_folders.pin().remove(physical_path);
+            }
+        }
+    }
+
+    fn watch_additional_folders(
+        &self,
+        fs: &dyn FileSystem,
+        project_key: ProjectKey,
+        folders: FxHashSet<Utf8PathBuf>,
+    ) {
+        self.additional_watch_folders
             .lock()
             .entry(project_key)
             .or_default()
             .extend(folders.iter().cloned());
-        self.watch_folders(workspace.fs(), folders);
+        self.watch_folders(fs, folders);
     }
 
     /// Performs a file system scan and indexes all supported documents that
@@ -1192,28 +1247,28 @@ impl Scanner {
     pub fn unload_project(&self, project_key: ProjectKey, project_path: Utf8PathBuf) {
         self.projects.pin().remove(&project_key);
         self.scan_trackers.pin().remove(&project_key);
-        let vcs_folders = self.release_vcs_watch_folders(project_key, &project_path);
+        let additional_folders = self.release_additional_watch_folders(project_key, &project_path);
         self.unload_folder(project_path);
-        self.remove_exact_watch_aliases(&vcs_folders);
+        self.remove_exact_watch_aliases(&additional_folders);
     }
 
-    /// Returns the VCS watch folders of `project_key` that no other open project uses.
+    /// Returns the additional watch folders of `project_key` that no other open project uses.
     ///
     /// Folders inside `project_path` are excluded, because unloading the project folder removes
     /// them. Folders inside another watched project are kept, because its scan may watch them.
-    fn release_vcs_watch_folders(
+    fn release_additional_watch_folders(
         &self,
         project_key: ProjectKey,
         project_path: &Utf8Path,
     ) -> FxHashSet<Utf8PathBuf> {
-        let mut vcs_watch_folders = self.vcs_watch_folders.lock();
-        let Some(mut folders) = vcs_watch_folders.remove(&project_key) else {
+        let mut additional_watch_folders = self.additional_watch_folders.lock();
+        let Some(mut folders) = additional_watch_folders.remove(&project_key) else {
             return FxHashSet::default();
         };
         let projects = self.projects.pin();
         folders.retain(|folder| {
             !folder.starts_with(project_path)
-                && !vcs_watch_folders
+                && !additional_watch_folders
                     .values()
                     .any(|other_folders| other_folders.contains(folder))
                 && !projects.values().any(|project| {

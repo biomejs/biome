@@ -1270,6 +1270,7 @@ version = "0.7.3"
 dependencies = [
  "biome_analyze",
  "biome_diagnostics",
+ "biome_fs",
  "biome_js_parser",
  "biome_js_semantic",
  "biome_js_syntax",

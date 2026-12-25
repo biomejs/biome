@@ -144,9 +144,17 @@ impl AnalyzerJsPlugin {
         path: &Utf8Path,
         includes: Option<PluginIncludes>,
     ) -> Result<Self, PluginDiagnostic> {
+        Self::load_from_sources(Arc::new(JsModuleSources::new(fs)), path, includes)
+    }
+
+    /// Loads the plugin at `path`, reading its modules from `sources`.
+    pub(crate) fn load_from_sources(
+        sources: Arc<JsModuleSources>,
+        path: &Utf8Path,
+        includes: Option<PluginIncludes>,
+    ) -> Result<Self, PluginDiagnostic> {
         // Load the plugin in the main thread here to catch errors while loading,
         // and to extract the queried kinds.
-        let sources = Arc::new(JsModuleSources::new(fs));
         let plugin = load_plugin(sources.clone(), path)?;
 
         let mut kinds: Vec<RawSyntaxKind> = plugin
@@ -1585,7 +1593,7 @@ mod tests {
     }
 
     #[test]
-    fn workers_see_changes_to_typescript_modules() {
+    fn reloading_sees_changes_to_typescript_modules() {
         let fs = Arc::new(MemoryFileSystem::default());
         let source = r#"import { ast, defineRule, registerDiagnostic } from "@biomejs/runtime/plugin";
             import { suffix } from "./helper.ts";
@@ -1597,7 +1605,7 @@ mod tests {
         fs.insert("/plugin.ts".into(), source);
         fs.insert("/helper.ts".into(), "export const suffix: string = '1';");
         let plugin = AnalyzerJsPlugin::load(fs.clone(), "/plugin.ts".into(), None).unwrap();
-        let evaluate = || {
+        let evaluate = |plugin: &AnalyzerJsPlugin| {
             let source_type = JsFileSource::js_module();
             let parse = biome_js_parser::parse("", source_type, JsParserOptions::default());
             let result = plugin.evaluate(
@@ -1611,10 +1619,13 @@ mod tests {
             PrintDescription(&entry.diagnostic).to_string()
         };
         std::thread::scope(|scope| {
-            assert_eq!(scope.spawn(evaluate).join().unwrap(), "A1");
+            assert_eq!(scope.spawn(|| evaluate(&plugin)).join().unwrap(), "A1");
             fs.insert("/helper.ts".into(), "export const suffix: string = '2';");
             fs.insert("/plugin.ts".into(), source.replace("\"A\"", "\"B\""));
-            assert_eq!(scope.spawn(evaluate).join().unwrap(), "B2");
+            assert_eq!(scope.spawn(|| evaluate(&plugin)).join().unwrap(), "A1");
+
+            let reloaded = AnalyzerJsPlugin::load(fs, "/plugin.ts".into(), None).unwrap();
+            assert_eq!(evaluate(&reloaded), "B2");
         });
     }
 

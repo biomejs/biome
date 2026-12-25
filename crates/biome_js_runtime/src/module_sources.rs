@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
+use biome_fs::normalize_path;
 use biome_resolver::{FsWithResolverProxy, ResolveError, ResolveOptions, resolve};
 use boa_engine::JsResult;
 use camino::{Utf8Path, Utf8PathBuf};
 use parking_lot::Mutex;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::source::read_module_source;
 
@@ -17,6 +18,8 @@ pub struct JsModuleSources {
     sources: Mutex<FxHashMap<Utf8PathBuf, Arc<str>>>,
     /// Maps each base directory and import specifier to the path of the module.
     resolutions: Mutex<FxHashMap<(Utf8PathBuf, String), Utf8PathBuf>>,
+    /// Paths of the relative and absolute imports that don't resolve to a file.
+    missing_paths: Mutex<FxHashSet<Utf8PathBuf>>,
 }
 
 impl JsModuleSources {
@@ -25,11 +28,22 @@ impl JsModuleSources {
             fs,
             sources: Default::default(),
             resolutions: Default::default(),
+            missing_paths: Default::default(),
         }
     }
 
     pub(crate) fn working_directory(&self) -> Option<Utf8PathBuf> {
         self.fs.working_directory()
+    }
+
+    /// Returns the paths of the modules imported so far, including those that failed to load.
+    ///
+    /// Missing modules are included when they are imported by path. A missing package has no known
+    /// path, so it isn't included.
+    pub fn imported_paths(&self) -> Vec<Utf8PathBuf> {
+        let mut paths: Vec<_> = self.resolutions.lock().values().cloned().collect();
+        paths.extend(self.missing_paths.lock().iter().cloned());
+        paths
     }
 
     /// Returns the ECMAScript source of the module at `path`.
@@ -66,7 +80,14 @@ impl JsModuleSources {
             base_dir,
             self.fs.as_ref(),
             &ResolveOptions::default(),
-        )?;
+        )
+        .inspect_err(|_| {
+            if specifier.starts_with(['.', '/']) {
+                self.missing_paths
+                    .lock()
+                    .insert(normalize_path(&base_dir.join(specifier)));
+            }
+        })?;
 
         Ok(self.resolutions.lock().entry(key).or_insert(path).clone())
     }

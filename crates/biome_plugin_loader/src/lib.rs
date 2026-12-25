@@ -28,6 +28,8 @@ use biome_analyze::{AnalyzerPlugin, AnalyzerPluginVec};
 use biome_console::markup;
 use biome_fs::{ManifestName, normalize_path};
 use biome_glob::{CandidatePath, NormalizedGlob};
+#[cfg(feature = "js_plugin")]
+use biome_js_runtime::JsModuleSources;
 use biome_manifest::{BiomeManifest, BiomeManifestError, ManifestEntry, ManifestPresets};
 use biome_resolver::{
     FsWithResolverProxy, ResolveOptions, is_package_name, package_specifier_parts, resolve,
@@ -112,18 +114,43 @@ impl BiomePlugin {
         base_path: &Utf8Path,
         includes: Option<&[NormalizedGlob]>,
     ) -> Result<(Self, Utf8PathBuf), PluginDiagnostic> {
-        Self::load_with_package_specifier(fs, plugin_path, base_path, includes, None)
+        Self::load_with_package_specifier(
+            fs,
+            plugin_path,
+            base_path,
+            includes,
+            None,
+            &mut FxHashSet::default(),
+        )
     }
 
     /// Loads a plugin using the original package specifier after config-relative resolution.
+    ///
+    /// Adds the files to watch for reloading the plugin to `source_paths`. When loading fails, it
+    /// still contains the files found before the failure.
     pub fn load_with_package_specifier(
         fs: Arc<dyn FsWithResolverProxy>,
         plugin_path: &str,
         base_path: &Utf8Path,
         includes: Option<&[NormalizedGlob]>,
         package_specifier: Option<&str>,
+        source_paths: &mut FxHashSet<Utf8PathBuf>,
     ) -> Result<(Self, Utf8PathBuf), PluginDiagnostic> {
-        let resolved = resolve_plugin(fs.as_ref(), plugin_path, base_path, package_specifier)?;
+        if let Ok(path) = resolve_plugin_path(fs.as_ref(), base_path, plugin_path) {
+            if !is_plugin_file_path(&path) && !ManifestName::is_manifest_file(&path) {
+                source_paths.extend(ManifestName::file_names().map(|name| path.join(name)));
+            } else {
+                source_paths.insert(path);
+            }
+        }
+
+        let resolved = resolve_plugin_with_source_paths(
+            fs.as_ref(),
+            plugin_path,
+            base_path,
+            package_specifier,
+            source_paths,
+        )?;
         let includes = includes.map(|globs| PluginIncludes::new(base_path, globs));
         let analyzer_plugins = match resolved.kind {
             ResolvedPluginKind::Grit => {
@@ -132,7 +159,7 @@ impl BiomePlugin {
             }
             #[cfg(feature = "js_plugin")]
             ResolvedPluginKind::JavaScript => {
-                let plugin = AnalyzerJsPlugin::load(fs, &resolved.path, includes)?;
+                let plugin = load_js_plugin(fs, &resolved.path, includes, source_paths)?;
                 vec![Arc::new(Box::new(plugin) as Box<dyn AnalyzerPlugin>)]
             }
             #[cfg(not(feature = "js_plugin"))]
@@ -151,7 +178,7 @@ impl BiomePlugin {
                         ),
                         #[cfg(feature = "js_plugin")]
                         Some(extension) if is_javascript_plugin_extension(extension) => Box::new(
-                            AnalyzerJsPlugin::load(fs.clone(), &rule.path, includes.clone())?
+                            load_js_plugin(fs.clone(), &rule.path, includes.clone(), source_paths)?
                                 .with_name(rule.name),
                         ),
                         #[cfg(not(feature = "js_plugin"))]
@@ -171,6 +198,20 @@ impl BiomePlugin {
     }
 }
 
+/// Loads a JS plugin and adds the modules it imports to `source_paths`, even when loading fails.
+#[cfg(feature = "js_plugin")]
+fn load_js_plugin(
+    fs: Arc<dyn FsWithResolverProxy>,
+    path: &Utf8Path,
+    includes: Option<PluginIncludes>,
+    source_paths: &mut FxHashSet<Utf8PathBuf>,
+) -> Result<AnalyzerJsPlugin, PluginDiagnostic> {
+    let sources = Arc::new(JsModuleSources::new(fs));
+    let result = AnalyzerJsPlugin::load_from_sources(sources.clone(), path, includes);
+    source_paths.extend(sources.imported_paths());
+    result
+}
+
 /// Resolves a plugin and its selected rules without reading, compiling, or executing rule sources.
 ///
 /// Relative paths resolve from `base_path`. `package_specifier` retains the original
@@ -183,6 +224,25 @@ pub fn resolve_plugin(
     plugin_path: &str,
     base_path: &Utf8Path,
     package_specifier: Option<&str>,
+) -> Result<ResolvedPlugin, PluginDiagnostic> {
+    resolve_plugin_with_source_paths(
+        fs,
+        plugin_path,
+        base_path,
+        package_specifier,
+        &mut FxHashSet::default(),
+    )
+}
+
+/// Resolves a plugin like [`resolve_plugin`], and adds the manifests it reads and the files of the
+/// selected rules to `source_paths`. Each path is added before its file is accessed, so a missing
+/// or invalid file is included as well.
+fn resolve_plugin_with_source_paths(
+    fs: &dyn FsWithResolverProxy,
+    plugin_path: &str,
+    base_path: &Utf8Path,
+    package_specifier: Option<&str>,
+    source_paths: &mut FxHashSet<Utf8PathBuf>,
 ) -> Result<ResolvedPlugin, PluginDiagnostic> {
     let package_specifier = package_specifier.or_else(|| {
         configuration::is_package_plugin_specifier(fs, plugin_path, base_path)
@@ -235,6 +295,7 @@ pub fn resolve_plugin(
     } else {
         find_biome_manifest(fs, &plugin_path)?
     };
+    source_paths.insert(manifest_path.clone());
     let manifest = BiomeManifest::load(fs, &manifest_path)?;
     let plugins = manifest.plugins.unwrap_or_default();
     let presets = plugins.presets.unwrap_or_default();
@@ -245,7 +306,7 @@ pub fn resolve_plugin(
         package_name,
         None,
         &mut FxHashSet::default(),
-        0,
+        source_paths,
     )?;
 
     validate_manifest_presets(&presets, &rules, None)?;
@@ -277,6 +338,7 @@ pub fn resolve_plugin(
         .map(|rule_name| {
             debug_assert!(rules.contains_key(rule_name));
             let rule = &rules[rule_name];
+            source_paths.insert(rule.path.clone());
             validate_plugin_file(fs, &rule.path)?;
             let (name, package, exporting_manifest_path) = if let Some(package_name) = package_name
             {
@@ -316,6 +378,12 @@ pub fn resolve_plugin(
     })
 }
 
+/// Returns whether `path` has the extension of a rule file rather than naming a plugin directory.
+fn is_plugin_file_path(path: &Utf8Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension == "grit" || is_javascript_plugin_extension(extension))
+}
+
 fn is_javascript_plugin_extension(extension: &str) -> bool {
     matches!(extension, "js" | "mjs" | "ts" | "mts")
 }
@@ -346,9 +414,9 @@ fn collect_manifest_rules(
     package_name: Option<&str>,
     key_prefix: Option<&str>,
     active_manifests: &mut FxHashSet<Utf8PathBuf>,
-    depth: usize,
+    source_paths: &mut FxHashSet<Utf8PathBuf>,
 ) -> Result<BTreeMap<String, ManifestRule>, PluginDiagnostic> {
-    if depth > MAX_MANIFEST_IMPORT_DEPTH {
+    if active_manifests.len() > MAX_MANIFEST_IMPORT_DEPTH {
         return Err(PluginDiagnostic::invalid_manifest(
             markup!("Biome manifest imports must not exceed "{MAX_MANIFEST_IMPORT_DEPTH}" levels."),
             None,
@@ -379,6 +447,7 @@ fn collect_manifest_rules(
                         })?;
                     validate_rule_selection(selection)?;
                     let imported_manifest = resolve_package_manifest(fs, manifest_dir, package)?;
+                    source_paths.insert(imported_manifest.clone());
                     let imported = BiomeManifest::load(fs, &imported_manifest)?;
                     let imported_plugins = imported.plugins.unwrap_or_default();
                     let imported_presets = imported_plugins.presets.unwrap_or_default();
@@ -389,7 +458,7 @@ fn collect_manifest_rules(
                         Some(package),
                         Some(package),
                         active_manifests,
-                        depth + 1,
+                        source_paths,
                     )?;
                     validate_manifest_presets(&imported_presets, &imported_rules, Some(package))?;
 

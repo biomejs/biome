@@ -120,7 +120,8 @@ use std::panic::RefUnwindSafe;
 use std::rc::Rc;
 use std::sync::Arc;
 #[cfg(test)]
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::watch;
 use tracing::{instrument, warn};
@@ -135,6 +136,17 @@ pub struct WorkspaceServer {
     /// Keeps all loaded plugins in memory, per project.
     #[cfg(feature = "plugins")]
     plugin_caches: Arc<HashMap<Utf8PathBuf, PluginCache>>,
+
+    /// The configured plugins, grouped by project and by the directory of the configuration that
+    /// declares them.
+    ///
+    /// Locked while plugins load, so that concurrent loads can't overwrite newer plugins in
+    /// [`Self::plugin_caches`].
+    #[cfg(feature = "plugins")]
+    configured_plugins: Mutex<FxHashMap<(ProjectKey, Utf8PathBuf), ConfiguredPlugins>>,
+
+    /// Incremented each time a change to the files of a plugin is handled.
+    plugin_revision: AtomicU64,
 
     /// Stores the document (text content + version number) associated with a URL
     documents: HashMap<Utf8PathBuf, Document, FxBuildHasher>,
@@ -577,6 +589,60 @@ fn load_project_git_ignore_patterns(
     Ok(ignores.root_is_empty)
 }
 
+/// The plugins declared by a configuration.
+#[cfg(feature = "plugins")]
+#[derive(Default)]
+struct ConfiguredPlugins {
+    /// The plugins of the settings in use.
+    plugins: Plugins,
+    /// Files that the plugins depend on. They include the plugins of a newer configuration that
+    /// isn't in use because its plugins failed to load.
+    source_paths: FxHashSet<Utf8PathBuf>,
+    /// Whether the last load of [`Self::plugins`] failed.
+    has_errors: bool,
+    /// Whether a newer configuration isn't in use because its plugins failed to load.
+    is_outdated: bool,
+}
+
+#[cfg(feature = "plugins")]
+impl ConfiguredPlugins {
+    fn is_broken(&self) -> bool {
+        self.has_errors || self.is_outdated
+    }
+}
+
+/// Replaces the symbolic links in `path`, including those of its parent directories, with their
+/// targets. Components that don't exist are kept.
+#[cfg(feature = "plugins")]
+fn resolve_symbolic_links(fs: &dyn FsWithResolverProxy, path: &Utf8Path) -> Utf8PathBuf {
+    const MAX_LINKS: usize = 40;
+
+    let mut path = path.to_path_buf();
+    // The limit stops links that point at each other.
+    for _ in 0..MAX_LINKS {
+        // The outermost link comes first, because the target of a link is relative to the real path
+        // of its parent directory.
+        let ancestors: Vec<_> = path.ancestors().collect();
+        let resolved = ancestors.into_iter().rev().find_map(|ancestor| {
+            if !fs.path_is_symlink(ancestor) {
+                return None;
+            }
+            let target = ancestor.parent()?.join(fs.read_link(ancestor).ok()?);
+            let rest = path.strip_prefix(ancestor).ok()?;
+            Some(normalize_path(&if rest.as_str().is_empty() {
+                target
+            } else {
+                target.join(rest)
+            }))
+        });
+        match resolved {
+            Some(resolved) => path = resolved,
+            None => break,
+        }
+    }
+    path
+}
+
 fn resolve_git_dir(fs: &dyn FsWithResolverProxy, directory: &Utf8Path) -> Option<Utf8PathBuf> {
     let dot_git = directory.join(".git");
 
@@ -641,6 +707,9 @@ impl WorkspaceServer {
             project_layout: Default::default(),
             #[cfg(feature = "plugins")]
             plugin_caches: Default::default(),
+            #[cfg(feature = "plugins")]
+            configured_plugins: Default::default(),
+            plugin_revision: AtomicU64::new(0),
             documents: new_views_map(FxBuildHasher),
             search_provider,
             scanner: Scanner::new(watcher_tx),
@@ -699,6 +768,29 @@ impl WorkspaceServer {
     /// no scan of the project started since it opened.
     pub fn scan_progress(&self, project_key: ProjectKey) -> Option<ScanProgress> {
         self.scanner.scan_progress(project_key)
+    }
+
+    /// Returns a number that changes each time the workspace handles a change to the files of a
+    /// plugin, whether the plugin loads or not.
+    pub fn plugin_revision(&self) -> u64 {
+        self.plugin_revision.load(Ordering::Acquire)
+    }
+
+    /// Returns whether plugins of the project failed to load, including those of its nested
+    /// configurations. It stays `true` until the configuration that declares them is in use.
+    pub fn has_plugin_errors(&self, project_key: ProjectKey) -> bool {
+        cfg_select! {
+            feature = "plugins" => {
+                self.configured_plugins
+                    .lock()
+                    .iter()
+                    .any(|((key, _), configured)| *key == project_key && configured.is_broken())
+            }
+            _ => {
+                let _ = project_key;
+                false
+            }
+        }
     }
 
     /// Blocks until no scan of the project runs, or until `timeout` passes.
@@ -2185,13 +2277,15 @@ impl WorkspaceServerWithDb<'_> {
         })
     }
 
+    /// Loads `plugins`, and returns them with the errors and the files that they are made of.
     #[cfg(feature = "plugins")]
     fn load_plugins(
         &self,
         base_path: &Utf8Path,
         plugins: &Plugins,
-    ) -> (PluginCache, Vec<PluginDiagnostic>) {
+    ) -> (PluginCache, Vec<PluginDiagnostic>, FxHashSet<Utf8PathBuf>) {
         let mut diagnostics = Vec::new();
+        let mut source_paths = FxHashSet::default();
         let plugin_cache = PluginCache::default();
 
         for plugin_config in plugins.iter() {
@@ -2203,6 +2297,7 @@ impl WorkspaceServerWithDb<'_> {
                 base_path,
                 includes,
                 plugin_config.resolved_package_specifier(),
+                &mut source_paths,
             ) {
                 Ok((plugin, _)) => {
                     plugin_cache.insert_plugin(plugin_config, plugin);
@@ -2211,7 +2306,66 @@ impl WorkspaceServerWithDb<'_> {
             }
         }
 
-        (plugin_cache, diagnostics)
+        // Watchers report changes to the real path of a file, even if the plugin is configured
+        // through a symbolic link, such as a package of the same monorepo in `node_modules`.
+        let real_paths: Vec<_> = source_paths
+            .iter()
+            .map(|path| resolve_symbolic_links(self.fs.as_ref(), path))
+            .collect();
+        source_paths.extend(real_paths);
+
+        (plugin_cache, diagnostics, source_paths)
+    }
+
+    /// Loads the plugins that depend on a path matched by `is_changed` again, and returns their
+    /// errors.
+    ///
+    /// Plugins that fail to load keep their previous version. A folder matched by `is_changed` is
+    /// watched again even if it was already watched.
+    #[cfg(feature = "plugins")]
+    pub fn reload_plugins(&self, is_changed: impl Fn(&Utf8Path) -> bool) -> Vec<PluginDiagnostic> {
+        let mut is_reloaded = false;
+        let mut diagnostics = Vec::new();
+
+        let mut configured_plugins = self.configured_plugins.lock();
+        for ((project_key, base_path), configured) in configured_plugins.iter_mut() {
+            if !configured.source_paths.iter().any(|path| is_changed(path)) {
+                continue;
+            }
+            is_reloaded = true;
+
+            let (plugin_cache, plugin_diagnostics, source_paths) =
+                self.load_plugins(base_path, &configured.plugins);
+            let has_errors = plugin_diagnostics
+                .iter()
+                .any(|d| d.severity() >= Severity::Error);
+            if has_errors || configured.is_broken() {
+                configured.source_paths.extend(source_paths);
+            } else {
+                configured.source_paths = source_paths;
+            }
+            configured.has_errors = has_errors;
+            if !has_errors {
+                self.plugin_caches
+                    .pin()
+                    .insert(base_path.clone(), plugin_cache);
+            }
+            self.scanner
+                .forget_additional_watched_folders(*project_key, &is_changed);
+            self.scanner.watch_plugin_folders(
+                self.fs.as_ref(),
+                *project_key,
+                &configured.source_paths,
+            );
+            diagnostics.extend(plugin_diagnostics);
+        }
+        drop(configured_plugins);
+
+        if is_reloaded {
+            self.plugin_revision.fetch_add(1, Ordering::Release);
+            let _ = self.notification_tx.send(ServiceNotification::IndexUpdated);
+        }
+        diagnostics
     }
 
     #[cfg(feature = "plugins")]
@@ -3811,12 +3965,33 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         #[cfg(feature = "plugins")]
         {
             let plugin_base_path = workspace_directory.clone().unwrap_or_default();
-            let (plugin_cache, plugin_diagnostics) =
-                self.load_plugins(&plugin_base_path, &settings.as_all_plugins());
+            let plugins = settings.as_all_plugins().into_owned();
+            let mut configured_plugins = self.configured_plugins.lock();
+            let (plugin_cache, plugin_diagnostics, source_paths) =
+                self.load_plugins(&plugin_base_path, &plugins);
 
             let has_errors = plugin_diagnostics
                 .iter()
                 .any(|d| d.severity() >= Severity::Error);
+
+            let configured = configured_plugins
+                .entry((project_key, plugin_base_path.clone()))
+                .or_default();
+            configured.is_outdated = has_errors;
+            if has_errors {
+                // A failure can hide files that the plugins still depend on, such as an import
+                // that comes after a missing one, so the known files are kept.
+                configured.source_paths.extend(source_paths);
+            } else {
+                configured.source_paths = source_paths;
+                configured.plugins = plugins;
+                configured.has_errors = false;
+            }
+            self.scanner.watch_plugin_folders(
+                self.fs.as_ref(),
+                project_key,
+                &configured.source_paths,
+            );
 
             if has_errors {
                 return Err(WorkspaceError::plugin_errors(plugin_diagnostics));
@@ -3915,6 +4090,9 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             self.plugin_caches
                 .pin()
                 .retain(|path, _| !path.starts_with(&project_path));
+            self.configured_plugins
+                .lock()
+                .retain(|(project_key, _), _| *project_key != params.project_key);
         }
         Ok(())
     }
@@ -5364,6 +5542,21 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
         self.project_get_path(project_key)
     }
 
+    fn reload_plugins(&self, is_changed: &dyn Fn(&Utf8Path) -> bool) -> Vec<SerdeDiagnostic> {
+        cfg_select! {
+            feature = "plugins" => {
+                self.reload_plugins(is_changed)
+                    .into_iter()
+                    .map(Into::into)
+                    .collect()
+            }
+            _ => {
+                let _ = is_changed;
+                Vec::new()
+            }
+        }
+    }
+
     #[inline]
     fn get_vcs_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath> {
         self.project_vcs_watch_paths(project_key)
@@ -5726,6 +5919,10 @@ impl WorkspaceScannerBridge for LocalWorkspace {
     #[inline]
     fn get_project_path(&self, project_key: ProjectKey) -> Option<Utf8PathBuf> {
         self.as_workspace().project_get_path(project_key)
+    }
+
+    fn reload_plugins(&self, is_changed: &dyn Fn(&Utf8Path) -> bool) -> Vec<SerdeDiagnostic> {
+        WorkspaceScannerBridge::reload_plugins(&self.as_workspace(), is_changed)
     }
 
     #[inline]
