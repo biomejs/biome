@@ -1724,6 +1724,14 @@ mod tests {
     }
 
     #[test]
+    fn rejects_a_module_that_never_finishes_loading() {
+        let fs = MemoryFileSystem::default();
+        fs.insert("/plugin.js".into(), "await new Promise(() => {});");
+        AnalyzerJsPlugin::load(Arc::new(fs), "/plugin.js".into(), None)
+            .expect_err("the module never settles");
+    }
+
+    #[test]
     fn worker_threads_run_the_loaded_version_after_files_change() {
         let write_plugin = |fs: &MemoryFileSystem, version: &str| {
             fs.insert(

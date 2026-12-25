@@ -119,19 +119,18 @@ impl JsExecContext {
                 ctx,
             )?;
 
-        loop {
-            match promise_result.state() {
-                PromiseState::Pending => {
-                    // Drive the job queue until the promise settles.
-                    let _ = ctx.run_jobs();
-                }
-                PromiseState::Fulfilled(_) => break Ok(module),
-                PromiseState::Rejected(err) => {
-                    let opaque = JsError::from_opaque(err);
-                    break match opaque.try_native(ctx) {
-                        Ok(native) => Err(native.into()),
-                        _ => Err(opaque),
-                    };
+        ctx.run_jobs()?;
+        match promise_result.state() {
+            // Running the jobs empties the queue, so nothing is left that can settle the promise.
+            PromiseState::Pending => Err(JsNativeError::error()
+                .with_message("The module has a top-level `await` that never settles.")
+                .into()),
+            PromiseState::Fulfilled(_) => Ok(module),
+            PromiseState::Rejected(err) => {
+                let opaque = JsError::from_opaque(err);
+                match opaque.try_native(ctx) {
+                    Ok(native) => Err(native.into()),
+                    _ => Err(opaque),
                 }
             }
         }
