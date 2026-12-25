@@ -1732,6 +1732,16 @@ mod tests {
     }
 
     #[test]
+    fn missing_imports_are_tracked_without_their_query() {
+        let fs = MemoryFileSystem::default();
+        fs.insert("/plugin.js".into(), "import './helper.js?v=1#a';");
+        let sources = Arc::new(JsModuleSources::new(Arc::new(fs)));
+        AnalyzerJsPlugin::load_from_sources(sources.clone(), "/plugin.js".into(), None)
+            .expect_err("the import is missing");
+        assert_eq!(sources.imported_paths(), ["/helper.js"]);
+    }
+
+    #[test]
     fn worker_threads_run_the_loaded_version_after_files_change() {
         let write_plugin = |fs: &MemoryFileSystem, version: &str| {
             fs.insert(

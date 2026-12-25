@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use biome_fs::normalize_path;
-use biome_resolver::{FsWithResolverProxy, ResolveError, ResolveOptions, resolve};
+use biome_resolver::{
+    FsWithResolverProxy, ResolveError, ResolveOptions, resolve, strip_query_and_fragment,
+};
 use boa_engine::JsResult;
 use camino::{Utf8Path, Utf8PathBuf};
 use parking_lot::Mutex;
@@ -83,9 +85,8 @@ impl JsModuleSources {
         )
         .inspect_err(|_| {
             if specifier.starts_with(['.', '/']) {
-                self.missing_paths
-                    .lock()
-                    .insert(normalize_path(&base_dir.join(specifier)));
+                let path = base_dir.join(strip_query_and_fragment(specifier));
+                self.missing_paths.lock().insert(normalize_path(&path));
             }
         })?;
 

@@ -137,7 +137,9 @@ impl BiomePlugin {
         source_paths: &mut FxHashSet<Utf8PathBuf>,
     ) -> Result<(Self, Utf8PathBuf), PluginDiagnostic> {
         if let Ok(path) = resolve_plugin_path(fs.as_ref(), base_path, plugin_path) {
-            if !is_plugin_file_path(&path) && !ManifestName::is_manifest_file(&path) {
+            if fs.path_is_dir(&path)
+                || (!is_plugin_file_path(&path) && !ManifestName::is_manifest_file(&path))
+            {
                 source_paths.extend(ManifestName::file_names().map(|name| path.join(name)));
             } else {
                 source_paths.insert(path);
