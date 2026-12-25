@@ -3811,6 +3811,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "useUint8ArrayBase64",
+        TypeId::of::<biome_rule_options::use_uint8_array_base64::UseUint8ArrayBase64Options>(),
+    ));
+    result.push((
+        "nursery",
         "useUnaryMinus",
         TypeId::of::<biome_rule_options::use_unary_minus::UseUnaryMinusOptions>(),
     ));

@@ -4767,6 +4767,11 @@ export interface Nursery {
 	 */
 	useTopLevelRequire?: UseTopLevelRequireConfiguration;
 	/**
+	 * Prefer the built-in Uint8Array methods for Base64 encoding and decoding.
+	 * See https://biomejs.dev/linter/rules/use-uint8-array-base64
+	 */
+	useUint8ArrayBase64?: UseUint8ArrayBase64Configuration;
+	/**
 	 * Enforce the use of the unary minus operator over multiplying or dividing by -1.
 	 * See https://biomejs.dev/linter/rules/use-unary-minus
 	 */
@@ -7700,6 +7705,8 @@ export type UseTopLevelHeadingConfiguration =
 	RulePlainConfiguration | RuleWithUseTopLevelHeadingOptions;
 export type UseTopLevelRequireConfiguration =
 	RulePlainConfiguration | RuleWithUseTopLevelRequireOptions;
+export type UseUint8ArrayBase64Configuration =
+	RulePlainConfiguration | RuleWithUseUint8ArrayBase64Options;
 export type UseUnaryMinusConfiguration =
 	RulePlainConfiguration | RuleWithUseUnaryMinusOptions;
 export type UseValidCharacterComparisonConfiguration =
@@ -11576,6 +11583,14 @@ export interface RuleWithUseTopLevelRequireOptions {
 	level: RulePlainConfiguration;
 	options?: UseTopLevelRequireOptions;
 }
+export interface RuleWithUseUint8ArrayBase64Options {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseUint8ArrayBase64Options;
+}
 export interface RuleWithUseUnaryMinusOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -14856,6 +14871,12 @@ export interface UseTopLevelDescribeOptions {
 }
 export type UseTopLevelHeadingOptions = {};
 export type UseTopLevelRequireOptions = {};
+export interface UseUint8ArrayBase64Options {
+	/**
+	 * Report Base64 decoding with `Buffer.from()`. Defaults to `true`.
+	 */
+	checkBufferDecoding?: boolean;
+}
 export type UseUnaryMinusOptions = {};
 export type UseValidCharacterComparisonOptions = {};
 export type UseValidNamespaceImportsOptions = {};
@@ -16943,6 +16964,7 @@ export type Category =
 	| "lint/nursery/useTopLevelDescribe"
 	| "lint/nursery/useTopLevelHeading"
 	| "lint/nursery/useTopLevelRequire"
+	| "lint/nursery/useUint8ArrayBase64"
 	| "lint/nursery/useUnaryMinus"
 	| "lint/nursery/useUniqueArgumentNames"
 	| "lint/nursery/useUniqueFieldDefinitionNames"
