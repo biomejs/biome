@@ -1,5 +1,10 @@
 use super::*;
-use crate::test_utils::setup_workspace_and_open_project;
+use crate::WatcherInstruction;
+use crate::scanner::{ScannerWatcherBridge, WorkspaceWatcherBridge};
+use crate::test_utils::{
+    setup_workspace_and_open_project,
+    setup_workspace_and_open_project_and_get_watcher_instruction_receiver,
+};
 use biome_fs::MemoryFileSystem;
 use biome_plugin_loader::{PluginConfiguration, Plugins};
 
@@ -170,5 +175,75 @@ fn resolves_symbolic_links_inside_a_linked_directory() {
     assert_eq!(
         resolve_symbolic_links(&fs.create_os(), &root.join("app/tools/plugin.grit")),
         root.join("shared/rules/plugin.grit")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn watches_plugin_folders_behind_links_and_in_closed_projects() {
+    let mut fs =
+        biome_fs::TemporaryFs::new("watches_plugin_folders_behind_links_and_in_closed_projects");
+    fs.create_file("a/plugins/v1/plugin.grit", "language js\n`foo`");
+    // A directory with the extension of a plugin is a package without its manifest.
+    fs.create_file("a/package.js/.keep", "");
+    fs.create_file("b/.keep", "");
+    let root = fs.working_directory.canonicalize_utf8().unwrap();
+    std::os::unix::fs::symlink("v1", root.join("a/plugins/current")).unwrap();
+
+    let (workspace, a, watcher_rx) =
+        setup_workspace_and_open_project_and_get_watcher_instruction_receiver(
+            fs.create_os(),
+            root.join("a").as_str(),
+        );
+    let OpenProjectResult { project_key: b } = workspace
+        .open_project(OpenProjectParams {
+            path: BiomePath::new(root.join("b")),
+            open_uninitialized: true,
+        })
+        .unwrap();
+    let update_settings = |plugin: &str| {
+        workspace.update_settings(UpdateSettingsParams {
+            project_key: b,
+            workspace_directory: Some(BiomePath::new(root.join("b"))),
+            configuration: Configuration {
+                plugins: Some(Plugins(vec![PluginConfiguration::Path(plugin.to_string())])),
+                ..Default::default()
+            },
+            extended_configurations: Default::default(),
+            module_graph_resolution_kind: Default::default(),
+        })
+    };
+    let bridge = ScannerWatcherBridge::new((&workspace.server.scanner, &workspace));
+
+    update_settings("../a/plugins/current/plugin.grit").unwrap();
+    let mut watched_folders = FxHashSet::default();
+    for instruction in watcher_rx.try_iter() {
+        if let WatcherInstruction::WatchFolders(folders) = instruction {
+            watched_folders.extend(folders);
+        }
+    }
+    // The folder of the link reports when the link gets a new target.
+    for folder in ["a/plugins", "a/plugins/v1"] {
+        assert!(watched_folders.contains(&root.join(folder)), "{folder}");
+        bridge.insert_watched_folder(root.join(folder));
+    }
+
+    workspace
+        .close_project(CloseProjectParams { project_key: a })
+        .unwrap();
+    bridge.remove_watch_aliases(&root.join("a"), |folder| {
+        panic!("{folder} is still used by the other project")
+    });
+
+    update_settings("../a/package.js").unwrap_err();
+    assert!(
+        workspace
+            .server
+            .configured_plugins
+            .lock()
+            .values()
+            .any(|configured| configured
+                .source_paths
+                .contains(&root.join("a/package.js/biome-manifest.json")))
     );
 }

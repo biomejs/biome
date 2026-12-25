@@ -898,15 +898,30 @@ impl Scanner {
     }
 
     /// Removes logical aliases under `path` and unwatches unused physical folders.
+    ///
+    /// Additional folders that a project uses outside of its own folder are kept, because `path`
+    /// can be the folder of another project that is closing.
     fn remove_watch_aliases(&self, path: &Utf8Path, mut callback: impl FnMut(&Utf8Path)) {
         let unused_physical_paths = {
+            let additional_folders = self.additional_watch_folders.lock();
+            let projects = self.projects.pin();
+            let is_used_from_outside = |logical_path: &Utf8PathBuf| {
+                additional_folders.iter().any(|(project_key, folders)| {
+                    folders.contains(logical_path)
+                        && !projects
+                            .get(project_key)
+                            .is_some_and(|project| logical_path.starts_with(&project.path))
+                })
+            };
             let mut aliases = self.watch_aliases.lock();
             self.watched_symlink_targets
                 .lock()
                 .retain(|logical_path, _| !logical_path.starts_with(path));
             let mut unused_physical_paths = Vec::new();
             aliases.retain(|physical_path, logical_paths| {
-                logical_paths.retain(|logical_path| !logical_path.starts_with(path));
+                logical_paths.retain(|logical_path| {
+                    !logical_path.starts_with(path) || is_used_from_outside(logical_path)
+                });
                 if logical_paths.is_empty() {
                     unused_physical_paths.push(physical_path.clone());
                     false
@@ -940,7 +955,8 @@ impl Scanner {
     /// Watches the folders of `source_paths`, the files that the plugins of a project depend on.
     ///
     /// The closest existing parent is watched instead of a missing folder, so that the watcher
-    /// reports when the folder is created.
+    /// reports when the folder is created. The parents of symbolic links are watched too, so that
+    /// it reports when a link gets a new target.
     #[cfg(feature = "plugins")]
     pub(crate) fn watch_plugin_folders(
         &self,
@@ -950,11 +966,19 @@ impl Scanner {
     ) {
         let folders = source_paths
             .iter()
-            .filter_map(|path| {
-                path.ancestors()
+            .flat_map(|path| {
+                let folder = path
+                    .ancestors()
                     .skip(1)
-                    .find(|folder| fs.path_is_dir(folder))
+                    .find(|folder| fs.path_is_dir(folder));
+                let link_parents = path
+                    .ancestors()
+                    .filter(|ancestor| fs.path_is_symlink(ancestor))
+                    .filter_map(Utf8Path::parent);
+                folder.into_iter().chain(link_parents)
             })
+            // Some systems report the changes of the whole disk when its root is watched.
+            .filter(|folder| folder.parent().is_some())
             .map(Utf8Path::to_path_buf)
             .collect();
         self.watch_additional_folders(fs, project_key, folders);
