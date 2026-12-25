@@ -2,10 +2,11 @@ use biome_deserialize::{
     Deserializable, DeserializableType, DeserializableValue, DeserializationContext,
 };
 use biome_deserialize_macros::Deserializable;
-use serde::Serialize;
+use biome_serialize::Serializable;
 use std::borrow::Cow;
 
-#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseVueBlockOrderOptions {
@@ -45,7 +46,8 @@ impl biome_deserialize::Merge for UseVueBlockOrderOptions {
 }
 
 /// One position in the configured block order.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum BlockOrderEntry {

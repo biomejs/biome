@@ -6,9 +6,10 @@ use biome_deserialize::{
 use biome_deserialize_macros::Deserializable;
 use biome_diagnostics::Severity;
 use biome_rowan::Text;
-use serde::Serialize;
+use biome_serialize::Serializable;
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseExhaustiveDependenciesOptions {
@@ -70,7 +71,8 @@ impl biome_deserialize::Merge for UseExhaustiveDependenciesOptions {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 #[deserializable(with_validator)]
@@ -190,8 +192,11 @@ impl schemars::JsonSchema for StableHookResult {
     }
 }
 
-impl Serialize for StableHookResult {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+impl Serializable for StableHookResult {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
         match self {
             Self::None => false.serialize(serializer),
             Self::Identity => true.serialize(serializer),
@@ -200,6 +205,8 @@ impl Serialize for StableHookResult {
         }
     }
 }
+
+biome_serialize::impl_serde!(StableHookResult);
 
 impl biome_deserialize::Deserializable for StableHookResult {
     fn deserialize<V: DeserializableValue>(

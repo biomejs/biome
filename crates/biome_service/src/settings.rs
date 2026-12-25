@@ -724,7 +724,8 @@ impl Settings {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum ModuleGraphResolutionKind {
@@ -787,21 +788,20 @@ pub enum EditorFeature {
     GotoDefinition = 1 << 0,
 }
 
-#[derive(
-    Default,
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    serde::Serialize,
-    serde::Deserialize,
-)]
+#[derive(Default, Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorFeatures(BitFlags<EditorFeature>);
+
+impl biome_serialize::Serializable for EditorFeatures {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
+        self.0.bits().serialize(serializer)
+    }
+}
+
+biome_serialize::impl_serde!(EditorFeatures);
 
 impl EditorFeatures {
     pub fn contains(&self, feature: EditorFeature) -> bool {

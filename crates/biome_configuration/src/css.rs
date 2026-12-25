@@ -3,15 +3,19 @@ use biome_deserialize_macros::{Deserializable, Merge};
 use biome_formatter::{
     DelimiterSpacing, IndentStyle, IndentWidth, LineEnding, LineWidth, QuoteStyle, TrailingNewline,
 };
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 /// Options applied to CSS and languages that extend it.
 ///
 /// Language-specific settings take precedence over corresponding global settings. Global settings
 /// apply when their language-specific counterparts are omitted, unless stated otherwise.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -43,7 +47,10 @@ pub type CssModulesEnabled = Bool<false>;
 pub type CssTailwindDirectivesEnabled = Bool<false>;
 
 /// Options that change how the CSS parser behaves.
-#[derive(Clone, Default, Debug, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Default, Debug, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -78,7 +85,10 @@ pub struct CssParserConfiguration {
 pub type CssFormatterEnabled = Bool<true>;
 
 /// Options that change how the CSS formatter behaves.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -172,7 +182,10 @@ impl CssFormatterConfiguration {
 pub type CssLinterEnabled = Bool<true>;
 
 /// Options that change how the CSS linter behaves.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -195,7 +208,10 @@ impl CssLinterConfiguration {
 pub type CssAssistEnabled = Bool<true>;
 
 /// Options that change how CSS assist behaves.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

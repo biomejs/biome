@@ -1,3 +1,4 @@
+use biome_serialize::Serializable;
 use biome_string_case::StrLikeExtension;
 
 pub mod restricted_regex;
@@ -25,8 +26,9 @@ pub fn is_redundant_alt(alt: &str) -> bool {
     biome_deserialize_macros::Merge,
     Eq,
     PartialEq,
-    serde::Serialize,
+    Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct EmptyRuleOptions {}

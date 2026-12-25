@@ -1,3 +1,4 @@
+use biome_serialize::Serializable;
 use std::{ops::Deref, str::FromStr};
 
 use biome_deserialize::{DeserializableValue, DeserializationContext, DeserializationDiagnostic};
@@ -21,7 +22,8 @@ use biome_rowan::{TextRange, TextSize};
 ///   and regular string escape characters `\f`, `\n`, `\r`, `\t`, `\v`
 ///
 /// A restricted regular expression is implicitly delimited by the anchors `^` and `$`.
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, Serializable)]
+#[serializable(serde)]
 #[serde(try_from = "String", into = "String")]
 pub struct RestrictedRegex(regex::Regex);
 

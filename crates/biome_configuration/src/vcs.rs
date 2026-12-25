@@ -3,9 +3,10 @@ use biome_deserialize::{
     DeserializableValidator, DeserializationContext, DeserializationDiagnostic,
 };
 use biome_deserialize_macros::{Deserializable, Merge};
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::str::FromStr;
 
 // NOTE: when adding a new ignore file, update [DocumentFileSource::try_from_path]
@@ -16,7 +17,10 @@ pub type VcsUseIgnoreFile = Bool<false>;
 pub type VcsEnabled = Bool<false>;
 
 /// Configures how Biome integrates with a version control system.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, Deserializable, Default, Merge)]
+#[derive(
+    Clone, Debug, Deserialize, Eq, PartialEq, Serializable, Deserializable, Default, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[deserializable(with_validator)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -116,8 +120,9 @@ impl DeserializableValidator for VcsConfiguration {
 }
 
 #[derive(
-    Clone, Copy, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize,
+    Clone, Copy, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum VcsClientKind {

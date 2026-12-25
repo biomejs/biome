@@ -1,5 +1,6 @@
 use biome_console::fmt::Formatter;
 use biome_deserialize::{Deserializable, DeserializableValue, DeserializationContext, Merge};
+use biome_serialize::Serializable;
 use std::{
     fmt,
     str::{FromStr, ParseBoolError},
@@ -8,7 +9,8 @@ use std::{
 /// A `bool` type wrapper with a configurable default value (`true` or `false`)
 ///
 /// The const generic indicates the default bool value of this wrapper type
-#[derive(Clone, Copy, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Eq, PartialEq, Serializable, serde::Deserialize)]
+#[serializable(serde)]
 pub struct Bool<const D: bool>(pub bool);
 
 impl<const D: bool> Merge for Bool<D> {

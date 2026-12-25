@@ -13,16 +13,17 @@ use biome_deserialize::{
 };
 use biome_deserialize_macros::{Deserializable, Merge};
 use biome_diagnostics::Severity;
+use biome_serialize::Serializable;
 use biome_string_case::Case;
 use rustc_hash::FxHashSet;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
-use serde::Serialize;
 use std::fmt::{Debug, Display, Formatter};
 use std::ops::Deref;
 use std::str::FromStr;
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleConfiguration<T: Default + Merge> {
     Plain(RulePlainConfiguration),
@@ -126,7 +127,8 @@ where
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleFixConfiguration<T: Default + Merge> {
     Plain(RulePlainConfiguration),
@@ -280,9 +282,10 @@ impl From<RuleAssistPlainConfiguration> for Severity {
     Ord,
     PartialEq,
     PartialOrd,
-    serde::Serialize,
+    Serializable,
     Merge,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum RulePlainConfiguration {
@@ -299,7 +302,8 @@ pub enum RulePlainConfiguration {
     Error,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleAssistConfiguration<T: Default> {
     Plain(RuleAssistPlainConfiguration),
@@ -392,18 +396,9 @@ where
 }
 
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Deserializable,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    serde::Serialize,
+    Clone, Copy, Debug, Default, Deserializable, Eq, Hash, Ord, PartialEq, PartialOrd, Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum RuleAssistPlainConfiguration {
@@ -428,7 +423,8 @@ impl Merge for RuleAssistPlainConfiguration {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleAssistWithOptions<T: Default> {
     /// The severity of the emitted diagnostics by the rule
@@ -469,7 +465,8 @@ where
     }
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleWithOptions<T: Default + Merge> {
     /// The severity of the emitted diagnostics by the rule
@@ -514,7 +511,8 @@ where
     }
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleWithFixOptions<T: Default + Merge> {
     /// The severity of the emitted diagnostics by the rule
@@ -685,15 +683,20 @@ impl FromStr for AnalyzerSelector {
     }
 }
 
-impl serde::Serialize for AnalyzerSelector {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+impl Serializable for AnalyzerSelector {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
         match self {
             Self::Rule(rule) => rule.serialize(serializer),
             Self::Domain(domain) => domain.serialize(serializer),
-            Self::Plugin => serializer.serialize_str(PLUGIN_GROUP),
+            Self::Plugin => PLUGIN_GROUP.serialize(serializer),
         }
     }
 }
+
+biome_serialize::impl_serde!(AnalyzerSelector);
 
 impl<'de> serde::Deserialize<'de> for AnalyzerSelector {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -953,16 +956,19 @@ impl FromStr for RuleSelector {
     }
 }
 
-impl serde::Serialize for RuleSelector {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+impl Serializable for RuleSelector {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
         match self {
-            Self::Group(group) => serializer.serialize_str(group),
-            Self::Rule(group, rule_name) => {
-                serializer.serialize_str(&format!("{group}/{rule_name}"))
-            }
+            Self::Group(group) => group.serialize(serializer),
+            Self::Rule(group, rule_name) => format!("{group}/{rule_name}").serialize(serializer),
         }
     }
 }
+
+biome_serialize::impl_serde!(RuleSelector);
 
 impl<'de> serde::Deserialize<'de> for RuleSelector {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -1026,11 +1032,16 @@ impl FromStr for DomainSelector {
     }
 }
 
-impl serde::Serialize for DomainSelector {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&format!("{self}"))
+impl Serializable for DomainSelector {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
+        self.0.serialize(serializer)
     }
 }
+
+biome_serialize::impl_serde!(DomainSelector);
 
 impl<'de> serde::Deserialize<'de> for DomainSelector {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -1081,7 +1092,8 @@ pub trait RuleGroupExt: Default + Merge + Debug + From<GroupPlainConfiguration> 
     fn set_recommended(&mut self, value: Option<bool>);
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum SeverityOrGroup<G> {
     Plain(GroupPlainConfiguration),
@@ -1139,9 +1151,10 @@ where
     Ord,
     PartialEq,
     PartialOrd,
-    serde::Serialize,
+    Serializable,
     Merge,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum GroupPlainConfiguration {

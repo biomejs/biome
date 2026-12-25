@@ -7,9 +7,10 @@ use biome_formatter::{
 use biome_html_formatter::context::{
     IndentScriptAndStyle, SelfCloseVoidElements, WhitespaceSensitivity,
 };
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 pub type ExperimentalFullSupportEnabled = Bool<false>;
 
@@ -20,7 +21,10 @@ pub type ExperimentalFullSupportEnabled = Bool<false>;
 ///
 /// Language-specific settings take precedence over corresponding global settings. Global settings
 /// apply when their language-specific counterparts are omitted, unless stated otherwise.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -69,7 +73,10 @@ pub type HtmlParseInterpolation = Bool<false>;
 pub type HtmlParseVue = Bool<false>;
 
 /// Options that change how the HTML parser behaves.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -88,7 +95,10 @@ pub struct HtmlParserConfiguration {
 }
 
 /// Options that change how the HTML formatter behaves.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -226,7 +236,10 @@ pub struct HtmlFormatterConfiguration {
 }
 
 /// Options that change how the HTML linter behaves.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -241,7 +254,10 @@ pub struct HtmlLinterConfiguration {
 }
 
 /// Options that change how HTML assist behaves.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

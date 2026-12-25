@@ -18,18 +18,20 @@ use biome_formatter::{
 use biome_js_formatter::context::trailing_commas::TrailingCommas;
 #[cfg(feature = "plugins")]
 use biome_plugin_loader::Plugins;
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::Serialize;
 
 /// Configures settings for files selected by each override. When multiple overrides configure the
 /// same single-value setting, the last matching override takes precedence.
-#[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Overrides(pub Vec<OverridePattern>);
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct OverridePattern {
@@ -630,7 +632,8 @@ impl OverridePattern {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(untagged)]
 pub enum OverrideGlobs {
     Globs(Box<[biome_glob::NormalizedGlob]>),
@@ -672,7 +675,8 @@ impl schemars::JsonSchema for OverrideGlobs {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -795,7 +799,8 @@ pub struct OverrideFormatterConfiguration {
     pub trailing_newline: Option<TrailingNewline>,
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -816,7 +821,8 @@ pub struct OverrideLinterConfiguration {
     pub domains: Option<RuleDomains>,
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OverrideFilesConfiguration {
@@ -825,7 +831,8 @@ pub struct OverrideFilesConfiguration {
     pub max_size: Option<MaxSize>,
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

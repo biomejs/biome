@@ -1,6 +1,7 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
-#[derive(Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize, Default)]
+use biome_serialize::Serializable;
+#[derive(Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serializable, Default)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoUnknownAtRulesOptions {

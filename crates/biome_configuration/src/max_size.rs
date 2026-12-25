@@ -1,5 +1,6 @@
 use biome_deserialize::{Deserializable, DeserializableValue, DeserializationContext};
 use biome_deserialize_macros::Merge;
+use biome_serialize::Serializable;
 use std::{
     fmt,
     num::{NonZeroU64, ParseIntError},
@@ -11,7 +12,8 @@ pub const DEFAULT_FILE_SIZE_LIMIT: NonZeroU64 =
     // SAFETY: This constant is initialized with a non-zero value
     NonZeroU64::new(1024 * 1024).unwrap();
 
-#[derive(Clone, Copy, Eq, Merge, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Eq, Merge, PartialEq, Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct MaxSize(pub NonZeroU64);
 

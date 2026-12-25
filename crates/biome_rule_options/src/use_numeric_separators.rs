@@ -1,8 +1,9 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
+use biome_serialize::Serializable;
 use std::num::NonZeroU8;
 
-#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NumericLiteralSeparatorOptions {
@@ -35,7 +36,8 @@ pub struct ResolvedOptions {
     pub group_length: NonZeroU8,
 }
 
-#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseNumericSeparatorsOptions {

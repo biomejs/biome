@@ -5,14 +5,15 @@
 //! a simplified derivative of the HTTP protocol
 
 use anyhow::{Context, Error, bail, ensure};
+use biome_serialize::{Serializable, json::serialize_to_json_bytes};
 use biome_service::{
     TransportError,
     workspace::{TransportRequest, WorkspaceTransport},
 };
 use papaya::HashMap;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{
-    Value, from_slice, from_str, to_vec,
+    Value, from_slice, from_str,
     value::{RawValue, to_raw_value},
 };
 use std::{
@@ -88,17 +89,15 @@ type PendingChannel = Mutex<Option<oneshot::Sender<JsonRpcResult>>>;
 /// - the `write_task` pulls outgoing messages from the "write channel" and
 ///   writes them to the "write half" of the socket
 /// - the `read_task` reads incoming messages from the "read half" of the
-/// - the `read_task` reads incoming messages from the "read half" of the
 ///   socket, then looks up a request with an ID corresponding to the received
 ///   message in the "pending requests" map. If a pending request is found, it's
 ///   fulfilled with the content of the message that was just received
 ///
 /// In addition to these, a new "foreground task" is created for each request.
-/// Each foreground task creates a oneshot channel and stores it in the pending
-/// requests map using the request ID as a key, then serialize the content of
-/// the request and send it over the write channel. Finally, the task blocks
-/// the current thread until a response is received over the oneshot channel
-/// from the read task, the read task stops, or the request times out
+/// Only successfully encoded requests enter the pending map. The foreground
+/// task registers its oneshot channel before sending the bytes so the read
+/// task can route even an immediate response. It blocks until a response
+/// arrives, the read task stops, or the request times out.
 pub struct SocketTransport {
     runtime: Runtime,
     write_send: Sender<(Vec<u8>, bool)>,
@@ -165,7 +164,7 @@ impl RefUnwindSafe for SocketTransport {}
 impl WorkspaceTransport for SocketTransport {
     fn request<P, R>(&self, request: TransportRequest<P>) -> Result<R, TransportError>
     where
-        P: Serialize,
+        P: Serializable,
         R: DeserializeOwned,
     {
         // Once the read task has stopped, no response can arrive anymore, so
@@ -177,10 +176,6 @@ impl WorkspaceTransport for SocketTransport {
         let (send, recv) = oneshot::channel();
 
         let id = request.id;
-        self.pending_requests
-            .pin()
-            .insert(id, Mutex::new(Some(send)));
-
         let is_shutdown = request.method == "biome/shutdown";
 
         let request = JsonRpcRequest {
@@ -190,13 +185,16 @@ impl WorkspaceTransport for SocketTransport {
             params: request.params,
         };
 
-        let request = to_vec(&request).map_err(|err| {
+        let request = serialize_to_json_bytes(&request).map_err(|err| {
             TransportError::SerdeError(format!(
                 "failed to serialize {} into byte buffer: {err}",
                 type_name::<P>()
             ))
         })?;
 
+        self.pending_requests
+            .pin()
+            .insert(id, Mutex::new(Some(send)));
         let mut connection_closed = self.connection_closed.clone();
         let exchange = async move {
             self.write_send
@@ -433,7 +431,7 @@ where
     Ok(())
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serializable)]
 struct JsonRpcRequest<P> {
     jsonrpc: Cow<'static, str>,
     id: u64,
@@ -507,10 +505,10 @@ mod tests {
     use biome_fs::{BiomePath, MemoryFileSystem};
     use biome_service::projects::ProjectKey;
     use biome_service::workspace::{
-        FileExistsParams, ScanKind, ScanProjectParams, WorkspaceClient,
+        FileContent, FileExistsParams, OpenFileParams, ScanKind, ScanProjectParams, WorkspaceClient,
     };
     use biome_service::{Workspace, WorkspaceError};
-    use serde_json::json;
+    use serde_json::{json, to_vec};
     use tokio::io::{duplex, split};
 
     /// Answers the requests read from `stream` with `responses`, in order,
@@ -573,6 +571,58 @@ mod tests {
                 "data": "PendingWrite",
             }
         })
+    }
+
+    #[test]
+    fn open_file_wire_format() {
+        let request = JsonRpcRequest {
+            jsonrpc: Cow::Borrowed("2.0"),
+            id: 2,
+            method: Cow::Borrowed("biome/open_file"),
+            params: OpenFileParams {
+                project_key: from_str("7").unwrap(),
+                path: BiomePath::new("file.ts"),
+                content: FileContent::from_client("const n = 1;\n"),
+                document_file_source: None,
+                persist_node_cache: false,
+                inline_config: None,
+                editor_features: None,
+            },
+        };
+        let bytes = serialize_to_json_bytes(&request).unwrap();
+        assert_eq!(
+            bytes,
+            br#"{"jsonrpc":"2.0","id":2,"method":"biome/open_file","params":{"projectKey":7,"path":"file.ts","content":{"type":"fromClient","content":"const n = 1;\n","version":0},"documentFileSource":null,"persistNodeCache":false}}"#
+        );
+        let parsed = biome_json_parser::parse_json(
+            from_utf8(&bytes).unwrap(),
+            biome_json_parser::JsonParserOptions::default(),
+        );
+        assert!(parsed.diagnostics().is_empty());
+    }
+
+    #[test]
+    fn failed_encoding_leaves_no_pending_request() {
+        #[derive(Serializable)]
+        struct Params {
+            threshold: f64,
+        }
+
+        let (client, _server) = duplex(4096);
+        let (read, write) = split(client);
+        let transport = SocketTransport::open(Runtime::new().unwrap(), read, write);
+        let result = transport.request::<_, ()>(TransportRequest {
+            id: 1,
+            method: "test",
+            params: Params {
+                threshold: f64::NAN,
+            },
+        });
+
+        assert!(
+            matches!(result, Err(TransportError::SerdeError(message)) if message.contains("params.threshold"))
+        );
+        assert!(transport.pending_requests.pin().is_empty());
     }
 
     #[test]
@@ -645,6 +695,15 @@ mod tests {
             let (read, mut write) = split(server);
             let mut read = BufReader::new(read);
             let initialize: Value = from_slice(&read_message(&mut read).await.unwrap()).unwrap();
+            assert_eq!(initialize, json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "capabilities": {},
+                    "clientInfo": {"name": "biome_service", "version": biome_configuration::VERSION}
+                }
+            }));
             let response = json!({ "jsonrpc": "2.0", "id": initialize["id"], "result": {} });
             write_message(&mut write, to_vec(&response).unwrap())
                 .await
@@ -652,6 +711,7 @@ mod tests {
 
             sleep(Duration::from_millis(100)).await;
             let request: Value = from_slice(&read_message(&mut read).await.ok()?).unwrap();
+            assert_eq!(request.get("params"), Some(&Value::Null));
             request["method"].as_str().map(str::to_string)
         });
 

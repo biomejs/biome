@@ -8,7 +8,10 @@ use std::borrow::Cow;
 ///
 /// Defaults to the latest stable ECMAScript standard.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Eq, PartialEq, Hash, biome_serialize::Serializable, serde::Deserialize,
+)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub enum LanguageVersion {
     ES2022,
@@ -34,8 +37,17 @@ impl Default for LanguageVersion {
 /// Changes the parsing semantic.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema,))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub enum ModuleKind {
     /// An ECMAScript [Script](https://tc39.es/ecma262/multipage/ecmascript-language-scripts-and-modules.html#sec-scripts)
@@ -57,8 +69,17 @@ impl ModuleKind {
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Copy, Clone, Eq, PartialEq, Hash, Default, serde::Serialize, serde::Deserialize,
+    Debug,
+    Copy,
+    Clone,
+    Eq,
+    PartialEq,
+    Hash,
+    Default,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub enum LanguageVariant {
     /// Standard JavaScript or TypeScript syntax without any extensions
@@ -86,8 +107,17 @@ impl LanguageVariant {
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Copy, Clone, Eq, PartialEq, Default, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Copy,
+    Clone,
+    Eq,
+    PartialEq,
+    Default,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all_fields = "snake_case")]
 #[serde(rename_all = "camelCase")]
 pub enum Language {
     #[default]
@@ -117,8 +147,17 @@ impl Language {
 }
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum SvelteFileKind {
     /// A `.svelte` component document where JavaScript is extracted from `<script>` blocks.
     ///
@@ -139,8 +178,17 @@ pub enum SvelteFileKind {
 /// bindings and references from the snippet participate in the host document.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum SvelteEmbeddingKind {
     /// JavaScript content from a `<script>` block or a Svelte source module, parsed as a
     /// JavaScript or TypeScript module.
@@ -184,8 +232,17 @@ pub enum SvelteEmbeddingKind {
 /// JavaScript, so each construct is a separate snippet with its own root.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum MdxEmbeddingKind {
     /// Top-level `import` and `export` statements, parsed as a module that
     /// may only contain imports and exports. This is where the bindings of
@@ -201,8 +258,17 @@ pub enum MdxEmbeddingKind {
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase", rename_all_fields = "snake_case")]
 pub enum JsEmbeddingKind {
     Astro {
         /// Whether the script is inside Astro frontmatter
@@ -460,8 +526,17 @@ impl JsEmbeddingKind {
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "snake_case")]
 pub struct JsFileSource {
     language: Language,
     variant: LanguageVariant,
@@ -936,6 +1011,38 @@ impl From<Language> for JsFileSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typescript_source_wire_format() {
+        for source in [
+            JsFileSource::ts(),
+            JsFileSource::d_ts(),
+            JsFileSource::astro(),
+        ] {
+            let bytes = biome_serialize::json::serialize_to_json_bytes(&source).unwrap();
+            assert_eq!(
+                serde_json::from_slice::<JsFileSource>(&bytes).unwrap(),
+                source
+            );
+        }
+    }
+
+    #[test]
+    fn embedded_source_wire_format() {
+        let kind = JsEmbeddingKind::Astro {
+            frontmatter: false,
+            is_class_attribute: true,
+        };
+        let bytes = biome_serialize::json::serialize_to_json_bytes(&kind).unwrap();
+        assert_eq!(
+            bytes,
+            br#"{"Astro":{"frontmatter":false,"is_class_attribute":true}}"#
+        );
+        assert_eq!(
+            serde_json::from_slice::<JsEmbeddingKind>(&bytes).unwrap(),
+            kind
+        );
+    }
 
     #[test]
     fn class_attribute_context_follows_embedding_kind() {

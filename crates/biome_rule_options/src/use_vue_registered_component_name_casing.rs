@@ -1,7 +1,8 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
+use biome_serialize::Serializable;
 
-#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseVueRegisteredComponentNameCasingOptions {
@@ -11,7 +12,8 @@ pub struct UseVueRegisteredComponentNameCasingOptions {
     pub casing: Option<RegisteredComponentNameCasing>,
 }
 
-#[derive(Clone, Copy, Default, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Default, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde, rename_all = "PascalCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum RegisteredComponentNameCasing {
     /// Component names must be in PascalCase, e.g. `TodoItem`.

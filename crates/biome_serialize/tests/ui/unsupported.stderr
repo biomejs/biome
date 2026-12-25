@@ -1,0 +1,29 @@
+error: Unsupported serialization attribute
+ --> tests/ui/unsupported.rs:5:13
+  |
+5 |     #[serde(serialize_with = "convert")]
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: Cannot internally tag a tuple
+  --> tests/ui/unsupported.rs:12:9
+   |
+12 |     Pair(u32, u32),
+   |         ^^^^^^^^^^
+
+error: Unsupported serialization attribute
+  --> tests/ui/unsupported.rs:17:13
+   |
+17 |     #[serde(untagged)]
+   |             ^^^^^^^^
+
+error: unexpected token in attribute
+  --> tests/ui/unsupported.rs:23:25
+   |
+23 |     #[serializable(skip = false)]
+   |                         ^
+
+error: unexpected token in attribute
+  --> tests/ui/unsupported.rs:28:18
+   |
+28 | #[serde(untagged = false)]
+   |                  ^

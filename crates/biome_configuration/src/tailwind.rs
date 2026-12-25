@@ -1,10 +1,14 @@
 use biome_analyze::options::TailwindOptions;
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
+use biome_serialize::Serializable;
+use serde::Deserialize;
 
 /// Tells Biome where your code lists Tailwind CSS classes, so the Tailwind
 /// lint rules know which strings to check.
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct TailwindConfiguration {

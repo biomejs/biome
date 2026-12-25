@@ -4,8 +4,17 @@ use camino::Utf8Path;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "snake_case")]
 pub struct HtmlFileSource {
     variant: HtmlVariant,
     /// Marks HTML embedded inside another language. This affects the formatting.
@@ -15,8 +24,17 @@ pub struct HtmlFileSource {
 /// The language that embeds an HTML source.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum HtmlEmbeddingKind {
     #[default]
     None,
@@ -34,8 +52,17 @@ impl HtmlEmbeddingKind {
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum HtmlTextExpressions {
     #[default]
     None,
@@ -44,7 +71,10 @@ pub enum HtmlTextExpressions {
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Eq, PartialEq, Hash, biome_serialize::Serializable, serde::Deserialize,
+)]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum HtmlVariant {
     Standard(HtmlTextExpressions),
     /// Use this variant to parse an Astro file

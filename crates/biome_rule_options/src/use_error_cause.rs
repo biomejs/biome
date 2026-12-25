@@ -1,8 +1,9 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
+use biome_serialize::Serializable;
 
 /// Options for the `useErrorCause` rule.
-#[derive(Clone, Debug, Deserializable, Eq, PartialEq, Serialize, Merge)]
+#[derive(Clone, Debug, Deserializable, Eq, PartialEq, Serializable, Merge)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseErrorCauseOptions {

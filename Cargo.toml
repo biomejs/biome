@@ -106,6 +106,8 @@ biome_rule_options           = { path = "./crates/biome_rule_options", version =
 biome_ruledoc                = { path = "./crates/biome_ruledoc" }
 biome_ruledoc_utils          = { path = "./crates/biome_ruledoc_utils" }
 biome_semantic               = { path = "./crates/biome_semantic" }
+biome_serialize              = { path = "./crates/biome_serialize", version = "0.7.3" }
+biome_serialize_macros       = { path = "./crates/biome_serialize_macros", version = "0.7.3" }
 biome_service                = { path = "./crates/biome_service" }
 biome_string_case            = { path = "./crates/biome_string_case", version = "0.7.3" }
 biome_suppression            = { path = "./crates/biome_suppression", version = "0.7.3" }
@@ -161,6 +163,7 @@ ignore                       = "0.4.34"
 indexmap                     = { version = "2.14.2" }
 indicatif                    = "0.18.6"
 insta                        = "1.49.0"
+itoa                         = "1.0.18"
 jiff                         = "1.0.1"
 js-sys                       = "0.3.94"
 json_comments                = "0.2.2"
@@ -240,6 +243,8 @@ windows                      = "0.62.2"
 yastl                        = "0.1.2"
 parking_lot                  = { version = "0.13.0" }
 xtask_glue                   = { path = "xtask/glue" }
+
+zmij = "1.0.2"
 
 [workspace.lints.clippy]
 # https://rust-lang.github.io/rust-clippy/rust-1.88.0/index.html

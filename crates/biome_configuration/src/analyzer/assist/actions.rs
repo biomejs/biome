@@ -9,7 +9,6 @@ use biome_diagnostics::{Category, Severity};
 use rustc_hash::FxHashSet;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
-use serde::Serialize;
 #[derive(
     Clone,
     Copy,
@@ -22,8 +21,9 @@ use serde::Serialize;
     PartialEq,
     PartialOrd,
     serde :: Deserialize,
-    serde :: Serialize,
+    biome_serialize :: Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum RuleGroup {
@@ -62,8 +62,9 @@ impl std::fmt::Display for RuleGroup {
     PartialEq,
     PartialOrd,
     serde :: Deserialize,
-    serde :: Serialize,
+    biome_serialize :: Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum ActionName {
@@ -143,7 +144,10 @@ impl std::fmt::Display for ActionName {
         fmt.write_str(self.as_str())
     }
 }
-#[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, biome_serialize :: Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Actions {

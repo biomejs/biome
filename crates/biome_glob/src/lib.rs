@@ -159,7 +159,11 @@ pub mod editorconfig;
     derive(biome_deserialize_macros::Deserializable)
 )]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, biome_serialize::Serializable)
+)]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "serde", serde(try_from = "String", into = "String"))]
 pub struct NormalizedGlob(Glob);
 impl NormalizedGlob {
@@ -211,7 +215,11 @@ impl AsRef<Glob> for NormalizedGlob {
 /// `!!` negation. Does not support `?`, character classes, nested brace alternatives, partial
 /// globstars, or consecutive globstars.
 #[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, biome_serialize::Serializable)
+)]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "serde", serde(try_from = "String", into = "String"))]
 pub struct Glob {
     kind: GlobKind,

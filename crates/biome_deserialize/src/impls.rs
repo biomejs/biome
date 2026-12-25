@@ -59,6 +59,18 @@ impl std::fmt::Display for TextNumber {
         write!(f, "{}", self.text())
     }
 }
+#[cfg(feature = "serialize")]
+impl biome_serialize::Serializable for TextNumber {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
+        serializer.emit(biome_serialize::Event::Number(
+            biome_serialize::Number::Text(self.text()),
+        ))
+    }
+}
+
 impl Deserializable for TextNumber {
     fn deserialize<V: DeserializableValue>(
         ctx: &mut dyn DeserializationContext<State = V::State>,

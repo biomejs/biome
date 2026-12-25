@@ -1598,8 +1598,17 @@ pub(crate) struct ScanContext<'app, W: WorkspaceScannerBridge> {
 // right after the kind that it narrows, so that a comparison such as
 // `kind >= ScanKind::ReferencedFiles` also holds for the targeted kind.
 #[derive(
-    Debug, Clone, Default, Eq, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Eq,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum ScanKind {

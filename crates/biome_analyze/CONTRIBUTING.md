@@ -805,31 +805,29 @@ and do not need to be handled by the rule itself.
 
 ##### Implementing JSON deserialization/serialization support
 
-> [!WARNING]
-> Although we use `serde`s attribute syntax, we do not actually use the `serde` crate for (de)serialization of `biome.json`.
->
-> We instead provide a ***`serde`-inspired*** implementation in `biome_deserialize` and `biome_deserialize_macros` that [differs in some aspects](../biome_deserialize/README.md), like being fault-tolerant.
+Rule options and their nested types must implement `biome_deserialize::Deserializable` and `biome_serialize::Serializable`.
+The CLI sends configurations to the workspace using `Serializable`. It must write a form that
+`Deserializable` reads back as the same value, without running configuration file validators.
+Use `#[serializable(serde)]` to forward Serde consumers to the same implementation.
+Don't derive `serde::Serialize` or `serde::Deserialize` separately.
 
-The compiler should warn you that `MyRuleOptions` does not implement some required types.
-We currently require implementing `biome_deserialize`'s `Deserializable` trait and _serde_'s `Serialize` trait.
-Don't implement _serde_'s `Deserialize` trait: configurations that clients send to the workspace are read with `Deserializable` too, without running validators.
-`Serialize` must write a form that `Deserializable` reads back as the same value.
-
-Also, we use other `serde` macros to adjust the JSON configuration:
+Both Biome derives understand common `serde` attributes. Biome's [fault-tolerant deserializer](../biome_deserialize/README.md) also supports validation and diagnostics.
+For example:
 - `rename_all = "camelCase"`: it renames all fields in camel-case, so they are in line with the naming style of the `biome.json`.
 - `deny_unknown_fields`: it raises an error if the configuration contains extraneous fields.
 - `default`: it uses the `Default` value when the field is missing from `biome.json`. This macro makes the field optional.
 
 Because we use `schemars` to generate a JSON schema for `biome.json`, our options type must support the `schemars::JsonSchema` trait as well.
 
-You can simply use the derive macros provided by `serde`, `biome_deserialize` and `schemars` to generate the necessary implementations automatically:
+Use the derive macros on the options and each nested type:
 
 ```rust
-// crates/biome_rule_options/lib/use_my_rule.rs
+// crates/biome_rule_options/src/use_my_rule.rs
 use biome_deserialize_macros::Deserializable;
-use serde::Serialize;
+use biome_serialize::Serializable;
 
-#[derive(Debug, Default, Clone, Serialize, Deserializable)]
+#[derive(Debug, Default, Clone, Serializable, Deserializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseMyRuleOptions {
@@ -840,8 +838,10 @@ pub struct UseMyRuleOptions {
     extra_behaviors: Option<Box<[Behavior]>>,
 }
 
-#[derive(Debug, Default, Clone)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(Debug, Default, Clone, Serializable, Deserializable)]
+#[serializable(serde)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub enum Behavior {
     #[default]
     A,

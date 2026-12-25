@@ -1,7 +1,8 @@
 use biome_deserialize_macros::Deserializable;
-use serde::Serialize;
+use biome_serialize::Serializable;
 
-#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoVueRestrictedVOnOptions {
@@ -31,7 +32,8 @@ impl biome_deserialize::Merge for NoVueRestrictedVOnOptions {
     }
 }
 
-#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct RestrictedVOnListener {

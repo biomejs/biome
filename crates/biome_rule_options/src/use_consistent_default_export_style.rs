@@ -1,8 +1,9 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
+use biome_serialize::Serializable;
 
 /// Configures the required declaration style for default-exported functions and classes.
-#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseConsistentDefaultExportStyleOptions {
@@ -29,7 +30,8 @@ impl UseConsistentDefaultExportStyleOptions {
 }
 
 /// Where a default-exported function or class is declared.
-#[derive(Clone, Copy, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum DefaultExportStyle {

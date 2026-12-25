@@ -82,9 +82,10 @@ pub struct JsonFormatOptions {
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Deserializable, Merge, PartialEq)]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 pub enum TrailingCommas {
     #[default]
     /// Removes trailing commas.

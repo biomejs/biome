@@ -4,16 +4,20 @@ use biome_formatter::{
     AttributePosition, BracketSameLine, BracketSpacing, DelimiterSpacing, Expand, IndentStyle,
     IndentWidth, LineEnding, LineWidth, TrailingNewline,
 };
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 pub type FormatterEnabled = Bool<true>;
 pub type UseEditorconfigEnabled = Bool<false>;
 pub type FormatWithErrorsEnabled = Bool<false>;
 
 /// Configures formatting for selected files.
-#[derive(Clone, Deserializable, Debug, Default, Deserialize, Eq, PartialEq, Merge, Serialize)]
+#[derive(
+    Clone, Deserializable, Debug, Default, Deserialize, Eq, PartialEq, Merge, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

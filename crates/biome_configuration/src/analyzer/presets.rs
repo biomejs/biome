@@ -5,7 +5,8 @@ use biome_deserialize::{
 };
 use biome_deserialize_macros::Merge;
 use biome_rowan::Text;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use biome_serialize::Serializable;
+use serde::{Deserialize, Deserializer};
 use std::str::FromStr;
 
 /// A preset configuration for enabling a set of rules.
@@ -17,19 +18,21 @@ pub enum PresetConfig {
     None,
 }
 
-impl Serialize for PresetConfig {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
+impl Serializable for PresetConfig {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
         let s = match self {
             Self::FromAnalyzer(RulePreset::Recommended) => "recommended",
             Self::All => "all",
             Self::None => "none",
         };
-        serializer.serialize_str(s)
+        s.serialize(serializer)
     }
 }
+
+biome_serialize::impl_serde!(PresetConfig);
 
 impl<'de> Deserialize<'de> for PresetConfig {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>

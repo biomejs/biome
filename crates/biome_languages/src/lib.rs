@@ -48,8 +48,17 @@ pub const IGNORE_FILE_NAME: &str = ".ignore";
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum DocumentFileSource {
     #[cfg(feature = "lang_js")]
     Js(JsFileSource),

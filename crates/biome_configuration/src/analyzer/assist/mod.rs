@@ -3,12 +3,13 @@ mod actions;
 pub use crate::analyzer::assist::actions::*;
 use crate::bool::Bool;
 use biome_deserialize_macros::{Deserializable, Merge};
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::Serialize;
 
 pub type AssistEnabled = Bool<true>;
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serializable, Deserializable, Merge)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

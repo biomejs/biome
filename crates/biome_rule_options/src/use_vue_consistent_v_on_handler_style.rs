@@ -1,7 +1,8 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
+use biome_serialize::Serializable;
 
-#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseVueConsistentVOnHandlerStyleOptions {
@@ -12,7 +13,8 @@ pub struct UseVueConsistentVOnHandlerStyleOptions {
 }
 
 /// A style of event handler in a `v-on` directive.
-#[derive(Clone, Copy, Default, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Default, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum VueVOnHandlerStyle {

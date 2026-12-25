@@ -17,8 +17,8 @@ use crate::workspace::{
 use crate::{TransportError, Workspace, WorkspaceError};
 use biome_formatter::rowan::Printed;
 use biome_resolver::FsWithResolverProxy;
+use biome_serialize::Serializable;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::json;
 use std::{
     panic::RefUnwindSafe,
     sync::atomic::{AtomicU64, Ordering},
@@ -37,7 +37,7 @@ pub struct WorkspaceClient<T> {
 pub trait WorkspaceTransport {
     fn request<P, R>(&self, request: TransportRequest<P>) -> Result<R, TransportError>
     where
-        P: Serialize,
+        P: Serializable,
         R: DeserializeOwned;
 }
 
@@ -46,6 +46,21 @@ pub struct TransportRequest<P> {
     pub id: u64,
     pub method: &'static str,
     pub params: P,
+}
+
+#[derive(Serializable)]
+struct InitializeParams {
+    capabilities: ClientCapabilities,
+    client_info: ClientInfo,
+}
+
+#[derive(Serializable)]
+struct ClientCapabilities {}
+
+#[derive(Serializable)]
+struct ClientInfo {
+    name: &'static str,
+    version: &'static str,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Default, Deserialize, Serialize)]
@@ -74,13 +89,13 @@ where
         // own RPC protocol implementation
         let value: InitializeResult = client.request(
             "initialize",
-            json!({
-                "capabilities": {},
-                "clientInfo": {
-                    "name": env!("CARGO_PKG_NAME"),
-                    "version": biome_configuration::VERSION
+            InitializeParams {
+                capabilities: ClientCapabilities {},
+                client_info: ClientInfo {
+                    name: env!("CARGO_PKG_NAME"),
+                    version: biome_configuration::VERSION,
                 },
-            }),
+            },
         )?;
 
         client.server_info = value.server_info;
@@ -97,7 +112,7 @@ where
     /// resent request applies to the content of the document at that time.
     fn request<P, R>(&self, method: &'static str, params: P) -> Result<R, WorkspaceError>
     where
-        P: Serialize,
+        P: Serializable,
         R: DeserializeOwned,
     {
         loop {
@@ -113,7 +128,7 @@ where
     /// Sends a request once and waits for its response.
     fn request_once<P, R>(&self, method: &'static str, params: P) -> Result<R, WorkspaceError>
     where
-        P: Serialize,
+        P: Serializable,
         R: DeserializeOwned,
     {
         let id = self.request_id.fetch_add(1, Ordering::Relaxed);

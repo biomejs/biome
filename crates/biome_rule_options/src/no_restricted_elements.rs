@@ -1,10 +1,11 @@
 use biome_deserialize_macros::Deserializable;
+use biome_serialize::Serializable;
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
-use serde::Serialize;
 use std::ops::{Deref, DerefMut};
 
-#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoRestrictedElementsOptions {
@@ -23,8 +24,9 @@ impl biome_deserialize::Merge for NoRestrictedElementsOptions {
 }
 
 #[derive(
-    Clone, Debug, Default, biome_deserialize_macros::Deserializable, Eq, PartialEq, Serialize,
+    Clone, Debug, Default, biome_deserialize_macros::Deserializable, Eq, PartialEq, Serializable,
 )]
+#[serializable(serde)]
 pub struct CustomRestrictedElements(CustomRestrictedElementsBaseType);
 
 impl Deref for CustomRestrictedElements {

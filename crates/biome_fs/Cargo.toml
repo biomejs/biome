@@ -15,7 +15,7 @@ publish              = true
 
 [features]
 schema = ["dep:schemars", "biome_diagnostics/schema", "serde"]
-serde  = ["camino/serde1"]
+serde  = ["dep:biome_serialize", "camino/serde1"]
 
 [[bench]]
 harness = false
@@ -23,6 +23,7 @@ name    = "biome_path"
 
 [dependencies]
 biome_diagnostics = { workspace = true, features = ["std"] }
+biome_serialize   = { workspace = true, features = ["serde"], optional = true }
 camino            = { workspace = true }
 crossbeam         = { workspace = true }
 directories       = { workspace = true }

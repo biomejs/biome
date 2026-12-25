@@ -1,10 +1,11 @@
 mod formatter;
 use crate::bool::Bool;
 use biome_deserialize_macros::{Deserializable, Merge};
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
 pub use formatter::*;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::str::FromStr;
 
 pub type ExperimentalEmbeddedSnippetsEnabled = Bool<false>;
@@ -15,7 +16,10 @@ pub type ExperimentalPnpmCatalogsEnabled = Bool<false>;
 ///
 /// Language-specific settings take precedence over corresponding global settings. Global settings
 /// apply when their language-specific counterparts are omitted, unless stated otherwise.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -72,7 +76,10 @@ pub struct JsConfiguration {
 }
 
 /// Resolver options specific to JavaScript files
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -109,7 +116,10 @@ pub type UnsafeParameterDecoratorsEnabled = Bool<false>;
 pub type JsxEverywhere = Bool<true>;
 
 /// Options that change how the JavaScript parser behaves.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -132,8 +142,9 @@ pub struct JsParserConfiguration {
 
 /// How Biome's analyzer accounts for imports used by JSX.
 #[derive(
-    Clone, Copy, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize,
+    Clone, Copy, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -169,7 +180,10 @@ impl FromStr for JsxRuntime {
 pub type JsLinterEnabled = Bool<true>;
 
 /// Linter options specific to the JavaScript linter
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -186,7 +200,10 @@ pub struct JsLinterConfiguration {
 pub type JsAssistEnabled = Bool<true>;
 
 /// Assist options specific to the JavaScript assist
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

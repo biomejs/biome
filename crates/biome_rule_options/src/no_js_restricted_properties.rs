@@ -3,10 +3,11 @@ use biome_deserialize::{
     DeserializableValidator, DeserializationContext, DeserializationDiagnostic, TextRange,
 };
 use biome_deserialize_macros::Deserializable;
+use biome_serialize::Serializable;
 use biome_unicode_table::is_js_ident;
-use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoJsRestrictedPropertiesOptions {
@@ -32,7 +33,8 @@ impl biome_deserialize::Merge for NoJsRestrictedPropertiesOptions {
     }
 }
 
-#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 #[deserializable(with_validator)]

@@ -1,15 +1,19 @@
 use crate::bool::Bool;
 use biome_deserialize_macros::{Deserializable, Merge};
 use biome_formatter::{IndentStyle, IndentWidth, LineEnding, LineWidth, TrailingNewline};
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 /// Options applied to GritQL files.
 ///
 /// Language-specific settings take precedence over corresponding global settings. Global settings
 /// apply when their language-specific counterparts are omitted, unless stated otherwise.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -36,7 +40,10 @@ pub struct GritConfiguration {
 pub type GritFormatterEnabled = Bool<true>;
 
 /// Options that change how the GritQL formatter behaves.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -103,7 +110,10 @@ pub struct GritFormatterConfiguration {
 pub type GritLinterEnabled = Bool<true>;
 
 /// Options that change how the GritQL linter behaves.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -120,7 +130,10 @@ pub struct GritLinterConfiguration {
 pub type GritAssistEnabled = Bool<true>;
 
 /// Options that change how GritQL assist behaves.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

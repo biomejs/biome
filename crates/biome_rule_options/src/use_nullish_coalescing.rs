@@ -2,10 +2,11 @@ use biome_deserialize::{
     Deserializable, DeserializableType, DeserializableValue, DeserializationContext,
 };
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
+use biome_serialize::Serializable;
 
 /// Options for the `useNullishCoalescing` rule.
-#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseNullishCoalescingOptions {
@@ -88,7 +89,8 @@ impl UseNullishCoalescingOptions {
 /// Selects which primitive types suppress `useNullishCoalescing` diagnostics.
 ///
 /// `true` ignores every primitive; the object form selects individual kinds.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(untagged)]
 pub enum IgnorePrimitives {
     /// When `true`, ignore all primitive types (string, number, boolean, bigint).
@@ -185,7 +187,8 @@ impl schemars::JsonSchema for IgnorePrimitives {
 }
 
 /// Options for ignoring specific primitive types in `||` expressions.
-#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct IgnorePrimitivesOptions {

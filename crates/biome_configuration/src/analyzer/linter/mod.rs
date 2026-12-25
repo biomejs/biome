@@ -8,16 +8,17 @@ use biome_deserialize::{
 };
 use biome_deserialize_macros::{Deserializable, Merge};
 use biome_diagnostics::{DiagnosticTags, Severity};
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
 pub use rules::*;
 use rustc_hash::FxHashMap;
-use serde::Serialize;
 use std::ops::Deref;
 
 pub type LinterEnabled = Bool<true>;
 
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serializable, Deserializable, Merge)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -73,7 +74,8 @@ impl DeserializableValidator for LinterConfiguration {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserializable, Eq, PartialEq, Serialize, Merge)]
+#[derive(Clone, Copy, Debug, Deserializable, Eq, PartialEq, Serializable, Merge)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum RuleDomainValue {
@@ -85,7 +87,8 @@ pub enum RuleDomainValue {
     Recommended,
 }
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize, Merge)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable, Merge)]
+#[serializable(serde)]
 pub struct RuleDomains(pub FxHashMap<RuleDomain, RuleDomainValue>);
 
 impl Deref for RuleDomains {

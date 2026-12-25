@@ -116,7 +116,8 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SupportsFeatureParams {
@@ -589,7 +590,10 @@ impl SupportKind {
 
 #[repr(u8)]
 #[bitflags]
-#[derive(Debug, Copy, Clone, Hash, serde::Serialize, serde::Deserialize, Eq, PartialEq)]
+#[derive(
+    Debug, Copy, Clone, Hash, biome_serialize::Serializable, serde::Deserialize, Eq, PartialEq,
+)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[expect(clippy::use_self)] // false positive
@@ -650,7 +654,8 @@ impl FeatureKind {
     }
 }
 
-#[derive(Copy, Clone, Hash, serde::Serialize, serde::Deserialize, Eq, PartialEq)]
+#[derive(Copy, Clone, Hash, biome_serialize::Serializable, serde::Deserialize, Eq, PartialEq)]
+#[serializable(serde)]
 #[serde(
     from = "smallvec::SmallVec<[FeatureKind; 6]>",
     into = "smallvec::SmallVec<[FeatureKind; 6]>",
@@ -791,7 +796,8 @@ impl FeaturesBuilder {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateSettingsParams {
@@ -822,7 +828,8 @@ pub struct ProjectFeaturesParams {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ProjectFeaturesResult {}
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct OpenFileParams {
@@ -853,7 +860,8 @@ pub struct OpenFileResult {
     diagnostics: Vec<Diagnostic>,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", tag = "type")]
 pub enum FileContent {
@@ -882,7 +890,8 @@ impl FileContent {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetSyntaxTreeParams {
@@ -898,7 +907,8 @@ pub struct GetSyntaxTreeResult {
     pub ast: String,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetControlFlowGraphParams {
@@ -907,7 +917,8 @@ pub struct GetControlFlowGraphParams {
     pub cursor: TextSize,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetTypeInfoParams {
@@ -915,7 +926,8 @@ pub struct GetTypeInfoParams {
     pub path: BiomePath,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetRegisteredTypesParams {
@@ -923,7 +935,8 @@ pub struct GetRegisteredTypesParams {
     pub path: BiomePath,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetSemanticModelParams {
@@ -931,12 +944,14 @@ pub struct GetSemanticModelParams {
     pub path: BiomePath,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetModuleGraphParams {}
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetFormatterIRParams {
@@ -944,7 +959,8 @@ pub struct GetFormatterIRParams {
     pub path: BiomePath,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetFileContentParams {
@@ -952,7 +968,8 @@ pub struct GetFileContentParams {
     pub path: BiomePath,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckFileSizeParams {
@@ -974,7 +991,8 @@ impl CheckFileSizeResult {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ChangeFileParams {
@@ -1000,14 +1018,16 @@ pub struct ChangeFileResult {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct CloseFileParams {
     pub project_key: ProjectKey,
     pub path: BiomePath,
 }
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateModuleGraphParams {
@@ -1017,7 +1037,8 @@ pub struct UpdateModuleGraphParams {
     pub update_kind: UpdateKind,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum UpdateKind {
@@ -1025,7 +1046,8 @@ pub enum UpdateKind {
     Remove,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PullDiagnosticsParams {
@@ -1081,7 +1103,8 @@ pub struct PullDiagnosticsResult {
     pub skipped_diagnostics: u64,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ProcessFileParams {
@@ -1122,7 +1145,8 @@ pub struct ProcessFileResult {
     pub skipped_suggested_fixes: u32,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PullActionsParams {
@@ -1150,7 +1174,8 @@ fn default_true() -> bool {
     true
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PullDiagnosticsAndActionsParams {
@@ -1195,7 +1220,8 @@ pub struct CodeAction {
     pub offset: Option<TextSize>,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct FormatFileParams {
@@ -1205,7 +1231,8 @@ pub struct FormatFileParams {
     pub inline_config: Option<Box<Configuration>>,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct FormatRangeParams {
@@ -1216,7 +1243,8 @@ pub struct FormatRangeParams {
     pub inline_config: Option<Box<Configuration>>,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct FormatOnTypeParams {
@@ -1227,7 +1255,8 @@ pub struct FormatOnTypeParams {
     pub inline_config: Option<Box<Configuration>>,
 }
 
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, biome_serialize::Serializable, serde::Deserialize, PartialEq)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 /// Which fixes should be applied during the analyzing phase
@@ -1240,7 +1269,8 @@ pub enum FixFileMode {
     ApplySuppressions,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct FixFileParams {
@@ -1287,7 +1317,8 @@ pub struct FixAction {
     pub range: TextRange,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct RenameParams {
@@ -1307,7 +1338,8 @@ pub struct RenameResult {
     pub indels: TextEdit,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GoToDefinitionParams {
@@ -1404,7 +1436,8 @@ pub struct ServerInfo {
     pub version: Option<String>,
 }
 
-#[derive(Copy, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Copy, Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct RageParams {}
@@ -1446,7 +1479,8 @@ impl RageEntry {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ParsePatternParams {
@@ -1461,7 +1495,8 @@ pub struct ParsePatternResult {
     pub pattern_id: PatternId,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPatternParams {
@@ -1478,14 +1513,16 @@ pub struct SearchResults {
     pub matches: Vec<TextRange>,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DropPatternParams {
     pub pattern: PatternId,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, biome_serialize::Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PatternId(String);
@@ -1514,7 +1551,8 @@ impl From<&str> for PatternId {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PathIsIgnoredParams {
@@ -1534,7 +1572,8 @@ pub struct PathIsIgnoredParams {
 
 /// Selects which paths an ignore check matches against the `files.includes` patterns and the
 /// version control ignore files.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum IgnoreKind {
@@ -1554,7 +1593,8 @@ pub enum IgnoreKind {
     Ancestors,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct OpenProjectParams {
@@ -1574,7 +1614,8 @@ pub struct OpenProjectResult {
     pub project_key: ProjectKey,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ScanProjectParams {
@@ -1595,14 +1636,16 @@ pub struct ScanProjectParams {
     pub verbose: bool,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct CloseProjectParams {
     pub project_key: ProjectKey,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct FileExistsParams {

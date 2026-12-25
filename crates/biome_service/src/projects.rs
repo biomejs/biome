@@ -5,7 +5,7 @@ use crate::workspace::{FeatureName, FeaturesSupported, FileFeaturesResult, Ignor
 use biome_fs::{BiomePath, ConfigName, FileSystem};
 use biome_languages::DocumentFileSource;
 use camino::{Utf8Path, Utf8PathBuf};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -489,7 +489,8 @@ impl From<Utf8PathBuf> for NestedPath {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, biome_serialize::Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[repr(transparent)]
 pub struct ProjectKey(NonZeroUsize);

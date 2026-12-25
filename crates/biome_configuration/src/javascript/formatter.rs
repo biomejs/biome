@@ -8,15 +8,19 @@ use biome_js_formatter::context::{
     ArrowParentheses, OperatorLinebreak, QuoteProperties, Semicolons,
     trailing_commas::TrailingCommas,
 };
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 pub type JsFormatterEnabled = Bool<true>;
 pub type BracketSameLineEnabled = Bool<false>;
 
 /// Formatting options specific to JavaScript and languages that extend it.
-#[derive(Clone, Default, Debug, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Default, Debug, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

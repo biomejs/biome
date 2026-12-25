@@ -307,9 +307,10 @@ impl FormatOptions for HtmlFormatOptions {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserializable, Merge)]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum WhitespaceSensitivity {
     /// Treats whitespace as significant for elements that browsers display inline by default.
@@ -370,9 +371,10 @@ impl WhitespaceSensitivity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserializable, Merge)]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct IndentScriptAndStyle(bool);
 
@@ -519,9 +521,10 @@ impl CstFormatContext for HtmlFormatContext {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserializable, Merge)]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum SelfCloseVoidElements {
     /// Removes the slash, for example `<img src="image.png">`.

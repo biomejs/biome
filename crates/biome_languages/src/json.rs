@@ -11,8 +11,17 @@ use std::sync::LazyLock;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub struct JsonFileSource {
     allow_trailing_commas: bool,
@@ -23,8 +32,17 @@ pub struct JsonFileSource {
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Copy, Default, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub enum JsonSourceKind {
     #[default]
@@ -48,8 +66,17 @@ impl JsonSourceKind {
 /// It represents the extension of the file
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub enum JsonFileVariant {
     #[default]

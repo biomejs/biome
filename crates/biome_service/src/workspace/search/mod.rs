@@ -11,7 +11,8 @@ use biome_rowan::TextRange;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-#[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Default, Clone, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum SearchLanguage {

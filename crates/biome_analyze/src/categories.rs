@@ -6,9 +6,10 @@ use std::str::FromStr;
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum RuleCategory {
     /// This rule checks the syntax according to the language specification
@@ -377,32 +378,29 @@ impl FromStr for RuleCategories {
 }
 
 #[cfg(feature = "serde")]
-impl serde::Serialize for RuleCategories {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let mut flags = Vec::new();
-
-        if self.0.contains(Categories::Syntax) {
-            flags.push(RuleCategory::Syntax);
-        }
-
-        if self.0.contains(Categories::Lint) {
-            flags.push(RuleCategory::Lint);
-        }
-
-        if self.0.contains(Categories::Assist) {
-            flags.push(RuleCategory::Action);
-        }
-
-        if self.0.contains(Categories::Transformation) {
-            flags.push(RuleCategory::Transformation);
-        }
-
-        serializer.collect_seq(flags)
+impl biome_serialize::Serializable for RuleCategories {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
+        serializer.serialize_array(Some(self.0.len()), |array| {
+            for category in [
+                RuleCategory::Syntax,
+                RuleCategory::Lint,
+                RuleCategory::Action,
+                RuleCategory::Transformation,
+            ] {
+                if self.contains(category) {
+                    array.element(&category)?;
+                }
+            }
+            Ok(())
+        })
     }
 }
+
+#[cfg(feature = "serde")]
+biome_serialize::impl_serde!(RuleCategories);
 
 #[cfg(feature = "serde")]
 impl<'de> serde::Deserialize<'de> for RuleCategories {

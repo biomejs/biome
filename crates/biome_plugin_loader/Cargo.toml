@@ -40,6 +40,7 @@ biome_manifest           = { workspace = true }
 biome_parser             = { workspace = true }
 biome_resolver           = { workspace = true }
 biome_rowan              = { workspace = true }
+biome_serialize          = { workspace = true, features = ["serde"] }
 biome_text_edit          = { workspace = true }
 biome_text_size          = { workspace = true }
 boa_engine               = { workspace = true, optional = true }

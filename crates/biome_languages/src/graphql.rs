@@ -4,8 +4,17 @@ use camino::Utf8Path;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphqlFileSource {
     variant: GraphqlVariant,
@@ -14,8 +23,17 @@ pub struct GraphqlFileSource {
 /// The style of GraphQL contained in the file.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 enum GraphqlVariant {
     #[default]

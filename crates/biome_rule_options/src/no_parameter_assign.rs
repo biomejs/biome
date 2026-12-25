@@ -1,6 +1,7 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
-#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+use biome_serialize::Serializable;
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoParameterAssignOptions {
@@ -9,7 +10,8 @@ pub struct NoParameterAssignOptions {
     pub property_assignment: Option<PropertyAssignmentMode>,
 }
 
-#[derive(Copy, Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Copy, Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 /// Specifies whether property assignments on function parameters are allowed or denied.

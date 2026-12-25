@@ -55,7 +55,11 @@
 
 /// Am Editorconfig glob pattern.
 #[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, biome_serialize::Serializable)
+)]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "serde", serde(try_from = "String", into = "String"))]
 pub struct EditorconfigGlob {
     glob: globset::GlobMatcher,

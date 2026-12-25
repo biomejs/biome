@@ -1,6 +1,7 @@
 use biome_deserialize_macros::Deserializable;
-use serde::Serialize;
-#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
+use biome_serialize::Serializable;
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde, rename_all = "snake_case")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct NoLeakedRenderOptions {}
 

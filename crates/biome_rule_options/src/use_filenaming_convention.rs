@@ -2,12 +2,13 @@ use crate::restricted_regex::RestrictedRegex;
 use biome_console::markup;
 use biome_deserialize::{DeserializationContext, TextRange};
 use biome_deserialize_macros::{Deserializable, Merge};
+use biome_serialize::Serializable;
 use biome_string_case::{Case, Cases};
-use serde::Serialize;
 use smallvec::SmallVec;
 use std::str::FromStr;
 
-#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseFilenamingConventionOptions {
@@ -46,7 +47,8 @@ impl UseFilenamingConventionOptions {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserializable, Eq, Hash, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Deserializable, Eq, Hash, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(
     from = "SmallVec<[FilenameCase; 5]>",
     into = "SmallVec<[FilenameCase; 5]>"
@@ -139,7 +141,8 @@ impl biome_deserialize::Merge for FilenameCases {
 }
 
 /// Supported cases for file names.
-#[derive(Clone, Copy, Debug, Deserializable, Eq, Hash, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Deserializable, Eq, Hash, PartialEq, Serializable)]
+#[serializable(serde, rename_all = "PascalCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum FilenameCase {
     /// camelCase

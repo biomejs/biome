@@ -18,11 +18,12 @@ use biome_js_syntax::{
     JsStaticMemberExpression, JsSyntaxKind, JsVariableDeclarator, inner_string_text,
 };
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxNode, SyntaxNodeCast, SyntaxToken, TokenText};
+use biome_serialize::Serializable;
 use biome_string_case::comparable_token::ComparableToken;
 use rustc_hash::FxHashMap;
-use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoRestrictedImportsOptions {
@@ -45,7 +46,8 @@ impl biome_deserialize::Merge for NoRestrictedImportsOptions {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Paths {
@@ -83,8 +85,9 @@ impl Deserializable for Paths {
 }
 
 #[derive(
-    Clone, Debug, Default, biome_deserialize_macros::Deserializable, Eq, PartialEq, Serialize,
+    Clone, Debug, Default, biome_deserialize_macros::Deserializable, Eq, PartialEq, Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct PathOptions {
@@ -156,7 +159,8 @@ fn default_message(import_source: &str, imported_name: &str, cause: Cause) -> St
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Patterns {
@@ -182,8 +186,9 @@ impl Deserializable for Patterns {
 }
 
 #[derive(
-    Clone, Debug, Default, biome_deserialize_macros::Deserializable, Eq, PartialEq, Serialize,
+    Clone, Debug, Default, biome_deserialize_macros::Deserializable, Eq, PartialEq, Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct PatternOptions {

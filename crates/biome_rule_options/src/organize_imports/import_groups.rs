@@ -3,11 +3,13 @@ use biome_deserialize::{Deserializable, DeserializationContext, DeserializationD
 use biome_deserialize_macros::Deserializable;
 use biome_glob::{CandidatePath, Glob};
 use biome_resolver::{is_builtin_bun_module, is_builtin_node_module};
+use biome_serialize::Serializable;
 use biome_string_case::comparable_token::ComparableToken;
 
 use super::import_source::{ImportSource, ImportSourceKind};
 
-#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ImportGroups(Box<[ImportGroup]>);
 impl ImportGroups {
@@ -103,8 +105,11 @@ impl ImportGroup {
         }
     }
 }
-impl serde::Serialize for ImportGroup {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+impl Serializable for ImportGroup {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
         match self {
             Self::BlankLine => BLANK_LINE.serialize(serializer),
             Self::Matcher(matcher) => matcher.serialize(serializer),
@@ -112,6 +117,8 @@ impl serde::Serialize for ImportGroup {
         }
     }
 }
+
+biome_serialize::impl_serde!(ImportGroup);
 impl Deserializable for ImportGroup {
     fn deserialize<V: biome_deserialize::DeserializableValue>(
         ctx: &mut dyn DeserializationContext<State = V::State>,
@@ -141,7 +148,8 @@ impl Deserializable for ImportGroup {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum GroupMatcher {
@@ -199,7 +207,8 @@ impl Deserializable for GroupMatcher {
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq, Deserializable, serde::Serialize)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Deserializable, Serializable)]
+#[serializable(serde, rename_all = "snake_case")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ImportMatcher {
     kind: Option<NegatableImportKindMatcher>,
@@ -229,7 +238,8 @@ impl ImportMatcher {
 /// Kind matcher for [`ImportMatcher::kind`].
 ///
 /// Accepts a plain kind (e.g. `"bare"`) or a negated kind (e.g. `"!bare"`).
-#[derive(Clone, Copy, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(try_from = "String", into = "String")]
 pub struct NegatableImportKindMatcher {
     is_negated: bool,
@@ -318,7 +328,8 @@ impl schemars::JsonSchema for NegatableImportKindMatcher {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserializable, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde, rename_all = "PascalCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum ImportKindMatcher {
     #[serde(rename = "bare")]
@@ -353,7 +364,8 @@ impl std::str::FromStr for ImportKindMatcher {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum SourcesMatcher {
@@ -383,7 +395,8 @@ impl SourcesMatcher {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum SourceMatcher {
@@ -449,7 +462,8 @@ impl biome_deserialize::Deserializable for SourceMatcher {
     }
 }
 
-#[derive(Clone, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[serde(try_from = "String", into = "String")]
 pub struct NegatablePredefinedSourceMatcher {
     is_negated: bool,
@@ -534,7 +548,8 @@ impl schemars::JsonSchema for NegatablePredefinedSourceMatcher {
     }
 }
 
-#[derive(Clone, Debug, Deserializable, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde, rename_all = "PascalCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum PredefinedSourceMatcher {
     #[serde(rename = ":ALIAS:")]
@@ -617,7 +632,8 @@ impl std::str::FromStr for PredefinedSourceMatcher {
 }
 
 /// Glob to match against import sources.
-#[derive(Clone, Debug, Deserializable, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ImportSourceGlob(Glob);
 impl ImportSourceGlob {

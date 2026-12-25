@@ -5,7 +5,7 @@ use biome_deserialize::{
 };
 use biome_deserialize_macros::Merge;
 use biome_diagnostics::Severity;
-use serde::Serialize;
+use biome_serialize::Serializable;
 
 /// The text that stands for [Extends::ExtendsRoot] in a configuration.
 const EXTENDS_ROOT: &str = "//";
@@ -41,14 +41,19 @@ impl Default for Extends {
     }
 }
 
-impl Serialize for Extends {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+impl Serializable for Extends {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
         match self {
             Self::List(list) => list.serialize(serializer),
             Self::ExtendsRoot => EXTENDS_ROOT.serialize(serializer),
         }
     }
 }
+
+biome_serialize::impl_serde!(Extends);
 
 impl Deserializable for Extends {
     fn deserialize<V: DeserializableValue>(

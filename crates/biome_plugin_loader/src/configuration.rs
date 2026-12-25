@@ -8,15 +8,19 @@ use biome_resolver::{
     FsWithResolverProxy, ResolveError, is_relative_specifier, package_specifier_parts,
     resolve_package_root,
 };
+use biome_serialize::Serializable;
 use camino::Utf8Path;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{
     hash::{Hash, Hasher},
     ops::{Deref, DerefMut},
     str::FromStr,
 };
 
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Plugins(pub Vec<PluginConfiguration>);
@@ -233,7 +237,8 @@ impl DerefMut for Plugins {
 ///   ]
 /// }
 /// ```
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum PluginConfiguration {
@@ -321,7 +326,8 @@ impl Deserializable for PluginConfiguration {
 }
 
 /// Plugin reference with additional options.
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PluginWithOptions {
@@ -363,8 +369,9 @@ pub struct PluginWithOptions {
 }
 
 #[derive(
-    Clone, Copy, Debug, Default, Deserialize, Deserializable, Eq, Hash, PartialEq, Serialize,
+    Clone, Copy, Debug, Default, Deserialize, Deserializable, Eq, Hash, PartialEq, Serializable,
 )]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum PluginResolvePath {

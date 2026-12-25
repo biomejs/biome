@@ -85,6 +85,7 @@ use biome_diagnostics::Severity;
 use biome_formatter::IndentStyle;
 #[cfg(feature = "lang_js")]
 use biome_formatter::QuoteStyle;
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
 use camino::Utf8PathBuf;
@@ -112,7 +113,7 @@ pub use overrides::{
     OverrideGlobs, OverrideLinterConfiguration, OverridePattern, Overrides,
 };
 use regex::Regex;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::cmp::Ordering;
 use std::fmt::Debug;
 use std::iter::FusedIterator;
@@ -143,7 +144,8 @@ pub const VERSION: &str = match option_env!("BIOME_VERSION") {
 pub type RootEnabled = Bool<true>;
 
 /// The configuration contained in `biome.json` or `biome.jsonc`.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serializable, Deserializable, Merge)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "schema", schemars(extend("allowTrailingCommas" = true)))] // mute VSCode warning
@@ -522,7 +524,8 @@ impl Configuration {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Merge)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Merge)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[serde(deny_unknown_fields, default, rename_all = "camelCase")]
 pub struct Schema(String);
@@ -660,7 +663,8 @@ impl Display for Version<'_> {
 pub type FilesIgnoreUnknownEnabled = Bool<false>;
 
 /// The file handling configuration.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Merge)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Merge)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

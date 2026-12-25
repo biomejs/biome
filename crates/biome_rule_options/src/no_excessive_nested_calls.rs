@@ -1,9 +1,10 @@
+use biome_serialize::Serializable;
 use std::num::NonZeroU8;
 
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoExcessiveNestedCallsOptions {

@@ -95,6 +95,13 @@ fn run_valid_configurations(input: &'static str, _: &str, _: &str, _: &str) {
         && !has_errors
     {
         let json = serde_json::to_string(configuration).unwrap();
+        let bytes = biome_serialize::json::serialize_to_json_bytes(configuration).unwrap();
+        assert_eq!(json.as_bytes(), bytes);
+        let parsed = biome_json_parser::parse_json(
+            std::str::from_utf8(&bytes).unwrap(),
+            JsonParserOptions::default(),
+        );
+        assert!(parsed.diagnostics().is_empty());
         assert_eq!(
             &serde_json::from_str::<Configuration>(&json).unwrap(),
             configuration
@@ -141,6 +148,10 @@ fn configurations_survive_serde() {
         let configuration: Configuration =
             serde_json::from_str(source).unwrap_or_else(|err| panic!("{err}\n{source}"));
         assert_eq!(serde_json::to_string(&configuration).unwrap(), source);
+        let bytes = biome_serialize::json::serialize_to_json_bytes(&configuration).unwrap();
+        assert_eq!(bytes, source.as_bytes());
+        let round_trip: Configuration = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(round_trip, configuration);
     }
 }
 

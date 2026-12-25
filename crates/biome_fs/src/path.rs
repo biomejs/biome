@@ -367,14 +367,17 @@ impl AsRef<Utf8Path> for BiomePath {
 }
 
 #[cfg(feature = "serde")]
-impl serde::Serialize for BiomePath {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_str(self.path.as_str())
+impl biome_serialize::Serializable for BiomePath {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
+        self.path.as_str().serialize(serializer)
     }
 }
+
+#[cfg(feature = "serde")]
+biome_serialize::impl_serde!(BiomePath);
 
 impl std::fmt::Display for BiomePath {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {

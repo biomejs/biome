@@ -45,6 +45,7 @@ biome_console                = { workspace = true, features = ["serde"] }
 biome_diagnostics_categories = { workspace = true, features = ["serde"] }
 biome_diagnostics_macros     = { workspace = true }
 biome_rowan                  = { workspace = true }
+biome_serialize              = { workspace = true, features = ["serde"] }
 biome_text_edit              = { workspace = true, features = ["serde"] }
 biome_text_size              = { workspace = true, features = ["serde"] }
 bpaf                         = { workspace = true, optional = true }

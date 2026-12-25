@@ -25,7 +25,13 @@ deserialize = ["dep:biome_deserialize", "dep:biome_deserialize_macros"]
 diagnostics = ["dep:biome_console", "dep:biome_diagnostics"]
 rowan       = ["dep:biome_diagnostics", "dep:biome_rowan", "dep:biome_suppression"]
 schema      = ["dep:schemars", "biome_text_size/schema", "serde"]
-serde       = ["dep:serde", "biome_deserialize?/serde", "biome_rowan?/serde", "biome_text_size/serde"]
+serde       = [
+  "dep:biome_serialize",
+  "dep:serde",
+  "biome_deserialize?/serde",
+  "biome_rowan?/serde",
+  "biome_text_size/serde"
+]
 
 [dependencies]
 biome_console            = { workspace = true, optional = true }
@@ -33,6 +39,7 @@ biome_deserialize        = { workspace = true, optional = true }
 biome_deserialize_macros = { workspace = true, optional = true }
 biome_diagnostics        = { workspace = true, optional = true }
 biome_rowan              = { workspace = true, optional = true }
+biome_serialize          = { workspace = true, features = ["serde"], optional = true }
 biome_string_case        = { workspace = true }
 biome_suppression        = { workspace = true, optional = true }
 biome_text_size          = { workspace = true }

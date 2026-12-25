@@ -15,11 +15,12 @@ publish              = true
 development = ["biome_deserialize", "biome_deserialize_macros"]
 
 [features]
-camino   = ["dep:camino"]
-indexmap = ["dep:indexmap"]
-serde    = ["dep:serde", "dep:serde_json"]
-smallvec = ["dep:smallvec"]
-yaml     = [
+camino    = ["dep:camino"]
+indexmap  = ["dep:indexmap"]
+serde     = ["dep:serde", "dep:serde_json"]
+serialize = ["dep:biome_serialize"]
+smallvec  = ["dep:smallvec"]
+yaml      = [
   "dep:biome_unicode_table",
   "dep:biome_yaml_parser",
   "dep:biome_yaml_syntax",
@@ -31,6 +32,7 @@ biome_diagnostics   = { workspace = true }
 biome_json_parser   = { workspace = true }
 biome_json_syntax   = { workspace = true }
 biome_rowan         = { workspace = true }
+biome_serialize     = { workspace = true, optional = true }
 biome_unicode_table = { workspace = true, optional = true }
 biome_yaml_parser   = { workspace = true, optional = true }
 biome_yaml_syntax   = { workspace = true, optional = true }
@@ -43,7 +45,7 @@ smallvec            = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Enables the optional data formats, so that their tests run
-biome_deserialize        = { path = ".", features = ["serde", "yaml"] }
+biome_deserialize        = { path = ".", features = ["serde", "serialize", "yaml"] }
 biome_deserialize_macros = { path = "../biome_deserialize_macros" }
 trybuild                 = { workspace = true }
 

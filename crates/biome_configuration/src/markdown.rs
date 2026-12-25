@@ -2,12 +2,16 @@ use crate::bool::Bool;
 use biome_deserialize_macros::{Deserializable, Merge};
 use biome_formatter::{IndentStyle, IndentWidth, LineEnding, LineWidth, TrailingNewline};
 use biome_markdown_formatter::context::ProseWrap;
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 /// Options applied to Markdown files
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -56,7 +60,10 @@ pub type MarkdownFormatEmbeds = Bool<true>;
 pub type MarkdownAnalyzeEmbeds = Bool<false>;
 
 /// Options that change how the Markdown parser behaves
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -103,7 +110,10 @@ pub struct MarkdownParserConfiguration {
 }
 
 /// Options that change how the Markdown formatter behaves
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -191,7 +201,10 @@ pub struct MarkdownFormatterConfiguration {
 }
 
 /// Options that change how the Markdown linter behaves
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

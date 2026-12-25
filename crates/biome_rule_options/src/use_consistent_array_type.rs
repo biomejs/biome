@@ -1,7 +1,8 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::Serialize;
+use biome_serialize::Serializable;
 use std::str::FromStr;
-#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseConsistentArrayTypeOptions {
@@ -9,7 +10,8 @@ pub struct UseConsistentArrayTypeOptions {
     pub syntax: Option<ConsistentArrayType>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serializable)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum ConsistentArrayType {

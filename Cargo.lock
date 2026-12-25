@@ -164,6 +164,7 @@ dependencies = [
  "biome_deserialize_macros",
  "biome_diagnostics",
  "biome_rowan",
+ "biome_serialize",
  "biome_string_case",
  "biome_suppression",
  "biome_text_edit",
@@ -278,6 +279,7 @@ dependencies = [
  "biome_resolver",
  "biome_rowan",
  "biome_rule_options",
+ "biome_serialize",
  "biome_service",
  "biome_text_edit",
  "biome_yaml_analyze",
@@ -337,6 +339,7 @@ dependencies = [
  "biome_resolver",
  "biome_rowan",
  "biome_rule_options",
+ "biome_serialize",
  "biome_string_case",
  "biome_yaml_syntax",
  "bpaf",
@@ -565,6 +568,7 @@ dependencies = [
  "biome_json_parser",
  "biome_json_syntax",
  "biome_rowan",
+ "biome_serialize",
  "biome_unicode_table",
  "biome_yaml_parser",
  "biome_yaml_syntax",
@@ -597,6 +601,7 @@ dependencies = [
  "biome_diagnostics_categories",
  "biome_diagnostics_macros",
  "biome_rowan",
+ "biome_serialize",
  "biome_text_edit",
  "biome_text_size",
  "bpaf",
@@ -677,6 +682,7 @@ dependencies = [
  "biome_js_parser",
  "biome_js_syntax",
  "biome_rowan",
+ "biome_serialize",
  "biome_string_case",
  "biome_suppression",
  "biome_text_size",
@@ -718,6 +724,7 @@ name = "biome_fs"
 version = "0.7.3"
 dependencies = [
  "biome_diagnostics",
+ "biome_serialize",
  "camino",
  "codspeed-divan-compat",
  "crossbeam",
@@ -740,6 +747,7 @@ version = "0.7.3"
 dependencies = [
  "biome_deserialize",
  "biome_deserialize_macros",
+ "biome_serialize",
  "biome_text_size",
  "globset",
  "schemars",
@@ -1026,6 +1034,7 @@ dependencies = [
  "biome_languages",
  "biome_parser",
  "biome_rowan",
+ "biome_serialize",
  "biome_service",
  "biome_string_case",
  "biome_suppression",
@@ -1208,6 +1217,7 @@ dependencies = [
  "biome_languages",
  "biome_parser",
  "biome_rowan",
+ "biome_serialize",
  "biome_service",
  "biome_string_case",
  "biome_suppression",
@@ -1432,6 +1442,7 @@ dependencies = [
  "biome_languages",
  "biome_parser",
  "biome_rowan",
+ "biome_serialize",
  "biome_service",
  "biome_suppression",
  "biome_test_utils",
@@ -1503,6 +1514,7 @@ dependencies = [
  "biome_fs",
  "biome_parser",
  "biome_rowan",
+ "biome_serialize",
  "biome_string_case",
  "camino",
  "directories",
@@ -1640,6 +1652,7 @@ dependencies = [
  "biome_markdown_syntax",
  "biome_parser",
  "biome_rowan",
+ "biome_serialize",
  "biome_service",
  "biome_suppression",
  "biome_unicode_table",
@@ -1864,6 +1877,7 @@ dependencies = [
  "biome_parser",
  "biome_resolver",
  "biome_rowan",
+ "biome_serialize",
  "biome_text_edit",
  "biome_text_size",
  "boa_engine",
@@ -1965,6 +1979,7 @@ dependencies = [
  "biome_json_parser",
  "biome_resolver",
  "biome_rowan",
+ "biome_serialize",
  "biome_string_case",
  "biome_unicode_table",
  "camino",
@@ -2044,6 +2059,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "biome_serialize"
+version = "0.7.3"
+dependencies = [
+ "biome_json_parser",
+ "biome_rowan",
+ "biome_serialize",
+ "biome_serialize_macros",
+ "camino",
+ "indexmap",
+ "itoa",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "trybuild",
+ "zmij",
+]
+
+[[package]]
+name = "biome_serialize_macros"
+version = "0.7.3"
+dependencies = [
+ "biome_string_case",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "biome_service"
 version = "0.0.0"
 dependencies = [
@@ -2100,6 +2143,7 @@ dependencies = [
  "biome_project_layout",
  "biome_resolver",
  "biome_rowan",
+ "biome_serialize",
  "biome_service",
  "biome_string_case",
  "biome_text_edit",

@@ -125,9 +125,10 @@ pub struct RuleMetadata {
     derive(
         biome_deserialize_macros::Deserializable,
         serde::Deserialize,
-        serde::Serialize
+        biome_serialize::Serializable
     )
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 /// Used to identify the kind of code action emitted by a rule
@@ -737,10 +738,11 @@ impl RuleSourceKind {
     feature = "serde",
     derive(
         serde::Deserialize,
-        serde::Serialize,
+        biome_serialize::Serializable,
         biome_deserialize_macros::Deserializable
     )
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum RuleDomain {

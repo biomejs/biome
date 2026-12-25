@@ -210,6 +210,7 @@ biome_plugin_loader      = { workspace = true, optional = true }
 biome_project_layout     = { workspace = true }
 biome_resolver           = { workspace = true }
 biome_rowan              = { workspace = true, features = ["serde"] }
+biome_serialize          = { workspace = true, features = ["camino", "indexmap", "serde", "smallvec"] }
 biome_string_case        = { workspace = true }
 biome_text_edit          = { workspace = true }
 biome_unicode_table      = { workspace = true }

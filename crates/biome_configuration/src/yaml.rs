@@ -3,12 +3,16 @@ use biome_deserialize_macros::{Deserializable, Merge};
 use biome_formatter::{
     BracketSpacing, IndentWidth, LineEnding, LineWidth, QuoteStyle, TrailingNewline,
 };
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 /// Options applied to Yaml files
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -32,7 +36,10 @@ pub type YamlAssistEnabled = Bool<true>;
 pub type YamlParseInterpolation = Bool<false>;
 
 /// Options that change how the Yaml formatter behaves
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -106,7 +113,10 @@ pub struct YamlFormatterConfiguration {
 }
 
 /// Options that change how the Yaml linter behaves
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(
+    Clone, Debug, Default, Deserialize, Eq, PartialEq, Serializable, Deserializable, Merge,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

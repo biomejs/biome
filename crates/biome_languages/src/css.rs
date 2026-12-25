@@ -4,8 +4,17 @@ use camino::Utf8Path;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum CssEmbeddingKind {
     /// styled-components or Emotion embedded CSS
     Styled,
@@ -40,8 +49,17 @@ impl CssEmbeddingKind {
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum EmbeddingHtmlKind {
     #[default]
     None,
@@ -64,8 +82,17 @@ pub enum EmbeddingHtmlKind {
 /// How the CSS is applied inside a snippet
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde, rename_all = "PascalCase")]
 pub enum EmbeddingStyleApplicability {
     /// The styles will be applied to the current component
     Local,
@@ -88,8 +115,17 @@ impl EmbeddingStyleApplicability {
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub struct CssFileSource {
     language: CssFileLanguage,
@@ -103,8 +139,17 @@ pub struct CssFileSource {
 /// The language of the stylesheet.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub enum CssFileLanguage {
     #[default]
@@ -130,8 +175,17 @@ impl CssFileLanguage {
 /// It also supports Tailwind CSS syntax additions, when the parser option is enabled.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(
-    Debug, Clone, Default, Copy, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    Copy,
+    Eq,
+    PartialEq,
+    Hash,
+    biome_serialize::Serializable,
+    serde::Deserialize,
 )]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 pub enum CssVariant {
     #[default]

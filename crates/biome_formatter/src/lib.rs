@@ -116,9 +116,10 @@ pub use token_case::{FormatTextCaseExt, TextCase};
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum IndentStyle {
     /// Uses tabs for indentation.
@@ -168,9 +169,10 @@ impl Display for IndentStyle {
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Default)]
 pub enum LineEnding {
@@ -326,9 +328,10 @@ impl std::fmt::Display for LineEnding {
 #[cfg_attr(feature = "deserialize", derive(Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize),
+    derive(biome_serialize::Serializable),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 pub struct IndentWidth(u8);
 
 #[cfg(feature = "schema")]
@@ -447,9 +450,10 @@ impl Debug for IndentWidth {
 #[cfg_attr(feature = "deserialize", derive(Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize),
+    derive(biome_serialize::Serializable),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 pub struct LineWidth(u16);
 
 #[cfg(feature = "schema")]
@@ -653,9 +657,10 @@ impl From<LineWidth> for u16 {
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum QuoteStyle {
     #[default]
@@ -739,9 +744,10 @@ impl From<QuoteStyle> for Quote {
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct BracketSpacing(bool);
 
@@ -801,9 +807,10 @@ impl FromStr for BracketSpacing {
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct DelimiterSpacing(bool);
 
@@ -853,9 +860,10 @@ impl FromStr for DelimiterSpacing {
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum AttributePosition {
     /// Places attributes automatically and wraps them when needed.
@@ -896,9 +904,10 @@ impl FromStr for AttributePosition {
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct BracketSameLine(bool);
 
@@ -938,9 +947,10 @@ impl FromStr for BracketSameLine {
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct TrailingNewline(bool);
 
@@ -986,9 +996,10 @@ impl FromStr for TrailingNewline {
 #[cfg_attr(feature = "deserialize", derive(Deserializable, Merge))]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Deserialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Expand {
     /// Objects are expanded when the first property has a leading newline. Arrays remain on one

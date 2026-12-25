@@ -5,15 +5,19 @@ use biome_formatter::{
     TrailingNewline,
 };
 use biome_json_formatter::context::TrailingCommas;
+use biome_serialize::Serializable;
 #[cfg(feature = "cli")]
 use bpaf::Bpaf;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 /// Options applied to JSON, JSONC, and recognized JSON-based configuration files.
 ///
 /// Language-specific settings take precedence over corresponding global settings. Global settings
 /// apply when their language-specific counterparts are omitted, unless stated otherwise.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde, rename_all = "snake_case")]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
@@ -46,7 +50,10 @@ pub type JsonAllowCommentsEnabled = Bool<false>;
 pub type JsonAllowTrailingCommasEnabled = Bool<false>;
 
 /// Options that change how the JSON parser behaves.
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -74,7 +81,10 @@ pub struct JsonParserConfiguration {
 
 pub type JsonFormatterEnabled = Bool<true>;
 
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -189,7 +199,10 @@ impl JsonFormatterConfiguration {
 pub type JsonLinterEnabled = Bool<true>;
 
 /// Linter options specific to the JSON linter
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
@@ -205,7 +218,10 @@ pub struct JsonLinterConfiguration {
 
 pub type JsonAssistEnabled = Bool<true>;
 /// Assist options specific to the JSON linter
-#[derive(Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serialize)]
+#[derive(
+    Clone, Debug, Default, Deserializable, Deserialize, Eq, Merge, PartialEq, Serializable,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]

@@ -16,7 +16,7 @@ publish              = true
 
 [features]
 schema = ["dep:schemars", "biome_console/schema", "serde"]
-serde  = ["dep:biome_deserialize", "dep:biome_deserialize_macros", "dep:serde"]
+serde  = ["dep:biome_deserialize", "dep:biome_deserialize_macros", "dep:biome_serialize", "dep:serde"]
 
 [dependencies]
 biome_analyze_macros     = { workspace = true }
@@ -25,6 +25,7 @@ biome_deserialize        = { workspace = true, optional = true }
 biome_deserialize_macros = { workspace = true, optional = true }
 biome_diagnostics        = { workspace = true }
 biome_rowan              = { workspace = true }
+biome_serialize          = { workspace = true, features = ["serde"], optional = true }
 biome_string_case        = { workspace = true }
 biome_suppression        = { workspace = true }
 biome_text_edit          = { workspace = true }
