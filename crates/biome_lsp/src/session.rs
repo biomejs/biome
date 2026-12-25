@@ -704,19 +704,34 @@ impl Session {
         if self.plugin_revision.swap(revision, Ordering::AcqRel) == revision {
             return;
         }
-        let is_affected = self
-            .projects
-            .pin()
-            .values()
-            .chain(self.detached_projects.pin().iter())
-            .any(|project_key| {
-                self.configuration_status(*project_key).is_plugin_error()
-                    || self.workspace.has_plugin_errors(*project_key)
-            });
-        if is_affected {
-            self.clear_configuration_cache().await;
-            self.load_workspace_settings(true).await;
+        if self.projects_with_plugin_errors().is_empty() {
+            return;
         }
+        self.clear_configuration_cache().await;
+        self.load_workspace_settings(true).await;
+
+        // Opening a file outside of the workspace folders creates a project that isn't part of the
+        // workspace settings.
+        for (path, project_key) in self.projects_with_plugin_errors() {
+            let path = path.as_path().to_path_buf();
+            let hint = self
+                .resolve_configuration_path(Some(&path))
+                .unwrap_or(ConfigurationPathHint::FromLsp(path));
+            let status = self.load_biome_configuration_file(hint, true).await;
+            self.set_configuration_status(project_key, status);
+        }
+    }
+
+    fn projects_with_plugin_errors(&self) -> Vec<(BiomePath, ProjectKey)> {
+        self.projects
+            .pin()
+            .iter()
+            .filter(|(_, project_key)| {
+                self.configuration_status(**project_key).is_plugin_error()
+                    || self.workspace.has_plugin_errors(**project_key)
+            })
+            .map(|(path, project_key)| (path.clone(), *project_key))
+            .collect()
     }
 
     /// Stops retaining a removed project after it has been closed.

@@ -3606,6 +3606,86 @@ async fn reloads_js_plugin_when_its_files_change() -> Result<()> {
 }
 
 #[tokio::test]
+async fn recovers_from_plugin_errors_outside_of_the_workspace_folders() -> Result<()> {
+    let uri = |name: &str| Uri::from_str(&format!("{}/{name}", external_root())).unwrap();
+    fn external_root() -> &'static str {
+        if cfg!(windows) {
+            "file:///z%3A/external"
+        } else {
+            "file:///external"
+        }
+    }
+    let plugin_path = to_utf8_file_path_buf(uri("plugin.grit"));
+    let write_plugin = |fs: &MemoryFileSystem, message: &str| {
+        fs.insert(
+            plugin_path.clone(),
+            format!(
+                "language js\n`foo()` as $call where {{ register_diagnostic(span=$call, message=\"{message}\") }}"
+            ),
+        );
+    };
+
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(to_utf8_file_path_buf(uri!("biome.json")), "{}");
+    fs.insert(
+        to_utf8_file_path_buf(uri("biome.json")),
+        r#"{ "plugins": ["./plugin.grit"], "linter": { "rules": { "recommended": false } } }"#,
+    );
+    write_plugin(&fs, "one");
+
+    let factory = ServerFactory::new_with_fs(fs.clone());
+    let (service, client) = factory.create().into_inner();
+    let (stream, sink) = client.split();
+    let mut server = Server::new(service);
+    let (sender, mut receiver) = channel(CHANNEL_BUFFER_SIZE);
+    let reader = tokio::spawn(client_handler(stream, sink, sender));
+
+    server.initialize().await?;
+    server.initialized().await?;
+    server.load_configuration().await?;
+    server
+        .open_named_document("foo();", uri("file.js"), "javascript")
+        .await?;
+
+    let published_messages = |messages: &'static [&'static str]| {
+        move |notification: &ServerNotification| {
+            matches!(
+                notification,
+                ServerNotification::PublishDiagnostics(params)
+                    if params.diagnostics.iter().map(|d| d.message.as_str()).eq(messages.iter().copied())
+            )
+        }
+    };
+    let workspace = factory.workspace();
+    let db_state = factory.db_state();
+    let reload = || {
+        workspace
+            .with_client(&db_state, ClientId::new(0))
+            .reload_plugins(|path| path == plugin_path);
+    };
+
+    wait_for_notification(&mut receiver, published_messages(&["one"]))
+        .await
+        .context("expected the diagnostic of the initial plugin")?;
+
+    fs.insert(plugin_path.clone(), "language js\n`");
+    reload();
+    wait_for_notification(&mut receiver, published_messages(&[]))
+        .await
+        .context("expected no diagnostics while the plugin is broken")?;
+
+    write_plugin(&fs, "two");
+    reload();
+    wait_for_notification(&mut receiver, published_messages(&["two"]))
+        .await
+        .context("expected the diagnostic of the fixed plugin")?;
+
+    server.shutdown().await?;
+    reader.abort();
+    Ok(())
+}
+
+#[tokio::test]
 async fn pull_diagnostics_for_css_files() -> Result<()> {
     let fs = MemoryFileSystem::default();
     let config = r#"{
