@@ -3207,6 +3207,11 @@ export interface Nursery {
 	 */
 	noFloatingPromises?: NoFloatingPromisesConfiguration;
 	/**
+	 * Disallow wildcard permissions in a GitHub Actions workflow.
+	 * See https://biomejs.dev/linter/rules/no-github-actions-workflow-wildcard-permissions
+	 */
+	noGithubActionsWorkflowWildcardPermissions?: NoGithubActionsWorkflowWildcardPermissionsConfiguration;
+	/**
 	 * Disallow changing a value right after it is created.
 	 * See https://biomejs.dev/linter/rules/no-immediate-mutation
 	 */
@@ -7073,6 +7078,9 @@ export type NoExtendNativeConfiguration =
 	RulePlainConfiguration | RuleWithNoExtendNativeOptions;
 export type NoFloatingPromisesConfiguration =
 	RulePlainConfiguration | RuleWithNoFloatingPromisesOptions;
+export type NoGithubActionsWorkflowWildcardPermissionsConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions;
 export type NoImmediateMutationConfiguration =
 	RulePlainConfiguration | RuleWithNoImmediateMutationOptions;
 export type NoImpliedEvalConfiguration =
@@ -9883,6 +9891,10 @@ export interface RuleWithNoFloatingPromisesOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoFloatingPromisesOptions;
+}
+export interface RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions {
+	level: RulePlainConfiguration;
+	options?: NoGithubActionsWorkflowWildcardPermissionsOptions;
 }
 export interface RuleWithNoImmediateMutationOptions {
 	/**
@@ -14017,6 +14029,7 @@ export interface NoExtendNativeOptions {
 	ignore?: string[];
 }
 export type NoFloatingPromisesOptions = {};
+export type NoGithubActionsWorkflowWildcardPermissionsOptions = {};
 export type NoImmediateMutationOptions = {};
 export type NoImpliedEvalOptions = {};
 export type NoInvalidFetchOptionsOptions = {};
@@ -16599,6 +16612,7 @@ export type Category =
 	| "lint/nursery/noExpectToHaveBeenCalledOnce"
 	| "lint/nursery/noExtendNative"
 	| "lint/nursery/noFloatingPromises"
+	| "lint/nursery/noGithubActionsWorkflowWildcardPermissions"
 	| "lint/nursery/noImmediateMutation"
 	| "lint/nursery/noImplicitCoercion"
 	| "lint/nursery/noImpliedEval"

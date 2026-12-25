@@ -5398,6 +5398,18 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoGithubActionsWorkflowWildcardPermissionsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{
+					"$ref": "#/$defs/RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions"
+				}
+			]
+		},
+		"NoGithubActionsWorkflowWildcardPermissionsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoGlobalAssignConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10245,6 +10257,15 @@
 					"description": "Require Promise-like statements to be handled appropriately.\nSee https://biomejs.dev/linter/rules/no-floating-promises",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoFloatingPromisesConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noGithubActionsWorkflowWildcardPermissions": {
+					"description": "Disallow wildcard permissions in a GitHub Actions workflow.\nSee https://biomejs.dev/linter/rules/no-github-actions-workflow-wildcard-permissions",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/NoGithubActionsWorkflowWildcardPermissionsConfiguration"
+						},
 						{ "type": "null" }
 					]
 				},
@@ -15346,6 +15367,17 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoFunctionAssignOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": {
+					"$ref": "#/$defs/NoGithubActionsWorkflowWildcardPermissionsOptions"
+				}
 			},
 			"additionalProperties": false,
 			"required": ["level"]
