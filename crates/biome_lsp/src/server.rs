@@ -449,6 +449,10 @@ impl LanguageServer for LSPServer {
                 || file_path.ends_with(".ignore")
                 || self.session.is_vcs_watch_path(&file_path);
             if is_watched_file {
+                if self.session.is_force_ignored_watched_file(&file_path) {
+                    continue;
+                }
+
                 info!(
                     path = %file_path,
                     "Received watched file change notification"

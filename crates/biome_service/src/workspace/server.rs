@@ -3149,6 +3149,22 @@ impl WorkspaceServerWithDb<'_> {
         project_db.is_force_ignored(project_key, path)
     }
 
+    /// Returns whether `path` is inside a folder of the project that is force-ignored with `!!`.
+    ///
+    /// The scanner doesn't enter those folders, so the files inside them can't change the
+    /// settings of the project.
+    pub fn is_in_force_ignored_folder(&self, project_key: ProjectKey, path: &Utf8Path) -> bool {
+        retry_on_pending_write(|| {
+            let Some(project_path) = self.project_get_path(project_key) else {
+                return false;
+            };
+            path.ancestors()
+                .skip(1)
+                .take_while(|folder| *folder != project_path && folder.starts_with(&project_path))
+                .any(|folder| self.project_is_force_ignored(project_key, folder))
+        })
+    }
+
     fn project_get_file_features(
         &self,
         db: &WorkspaceDb,
