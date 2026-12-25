@@ -4071,6 +4071,18 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         }
 
         self.remove_project(params.project_key);
+
+        // The plugins are removed before their folders are unwatched, and under the lock, so that a
+        // concurrent reload can't restore either.
+        #[cfg(feature = "plugins")]
+        {
+            let mut configured_plugins = self.configured_plugins.lock();
+            configured_plugins.retain(|(project_key, _), _| *project_key != params.project_key);
+            self.plugin_caches
+                .pin()
+                .retain(|path, _| !path.starts_with(&project_path));
+        }
+
         self.scanner
             .unload_project(params.project_key, project_path.clone().to_path_buf());
 
@@ -4085,15 +4097,6 @@ impl Workspace for WorkspaceServerWithDb<'_> {
 
         self.db_unload_path(&project_path);
         self.project_layout.unload_folder(&project_path);
-        #[cfg(feature = "plugins")]
-        {
-            self.plugin_caches
-                .pin()
-                .retain(|path, _| !path.starts_with(&project_path));
-            self.configured_plugins
-                .lock()
-                .retain(|(project_key, _), _| *project_key != params.project_key);
-        }
         Ok(())
     }
 
