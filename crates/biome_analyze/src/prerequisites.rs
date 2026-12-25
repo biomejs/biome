@@ -19,6 +19,10 @@
 
 use crate::{QueryKey, Queryable, RegistryVisitor, Rule};
 use biome_rowan::{Language, SyntaxKindSet};
+use biome_unicode_table::{
+    Dispatch::{DIG, DOL, IDT, ZER},
+    lookup_byte,
+};
 use rustc_hash::FxHashMap;
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -268,7 +272,8 @@ impl TextFinder {
             let text = match text {
                 RequiredText::Word(word) => {
                     assert!(
-                        word.bytes().all(|byte| is_word_byte(byte) || byte == b'$'),
+                        word.bytes()
+                            .all(|byte| is_word_byte(byte) || lookup_byte(byte) == DOL),
                         "{word:?} isn't a word"
                     );
                     assert!(word.len() >= HASHED_LEN, "{word:?} is too short");
@@ -404,7 +409,11 @@ fn hash_at(source: &[u8], position: usize) -> u16 {
 ///
 /// `$` isn't one of these bytes: `${` ends a chunk of a template literal.
 fn is_word_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_'
+    matches!(lookup_byte(byte), IDT | DIG | ZER)
+}
+
+fn is_digit(byte: u8) -> bool {
+    matches!(lookup_byte(byte), DIG | ZER)
 }
 
 fn is_word_at(source: &[u8], position: usize, word: &str) -> bool {
@@ -437,8 +446,8 @@ fn can_start_word(source: &[u8], position: usize) -> bool {
     // The preceding characters are part of the word, unless they can end
     // another token. A lexer may split a number from the letters after it, and
     // the exponent of `1.e5` follows a dot.
-    joined[0].is_ascii_digit()
-        || matches!(rest, [.., digit, b'.'] if digit.is_ascii_digit())
+    is_digit(joined[0])
+        || matches!(rest, [.., digit, b'.'] if is_digit(*digit))
         // An invalid escape sequence outside of a string ends where it stops
         // being valid: `\uthen` is an error token followed by an identifier.
         || rest.ends_with(b"\\")
