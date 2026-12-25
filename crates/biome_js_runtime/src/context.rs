@@ -1,18 +1,16 @@
-use crate::JsModuleLoader;
 use crate::ast::JsAstNode;
 use crate::kind_set::{JsNodeKindSet, JsTokenKindSet};
 use crate::mutation::JsMutation;
 use crate::plugin_api::JsPluginApi;
 use crate::rule_context::create_rule_context;
 use crate::semantic::register_semantic;
-use crate::source::read_module_source;
 use crate::token::JsAstToken;
 use crate::trivia::JsTriviaPiece;
+use crate::{JsModuleLoader, JsModuleSources};
 use biome_analyze::{PluginDiagnosticEntry, ServiceBag};
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{AnyJsRoot, JsLanguage, JsSyntaxElement, JsSyntaxKind, JsSyntaxNode};
 use biome_languages::JsFileSource;
-use biome_resolver::FsWithResolverProxy;
 use biome_rowan::AstNode;
 use boa_engine::builtins::promise::PromiseState;
 use boa_engine::object::builtins::{JsArray, JsFunction};
@@ -28,7 +26,7 @@ use boa_engine::context::time::StdClock as Clock;
 
 pub struct JsExecContext {
     ctx: Context,
-    fs: Arc<dyn FsWithResolverProxy>,
+    sources: Arc<JsModuleSources>,
     api: JsPluginApi,
 }
 
@@ -56,8 +54,9 @@ pub struct JsPluginRule {
 }
 
 impl JsExecContext {
-    pub fn new(fs: Arc<dyn FsWithResolverProxy>) -> JsResult<Self> {
-        let module_loader = Rc::new(JsModuleLoader::new(fs.clone()));
+    /// Creates a context that loads every module from `sources`.
+    pub fn new(sources: Arc<JsModuleSources>) -> JsResult<Self> {
+        let module_loader = Rc::new(JsModuleLoader::new(sources.clone()));
         let api = JsPluginApi::new();
         let mut ctx = Context::builder()
             .clock(Rc::new(Clock::default()))
@@ -77,7 +76,7 @@ impl JsExecContext {
             api.create_module(&mut ctx),
         );
 
-        Ok(Self { ctx, fs, api })
+        Ok(Self { ctx, sources, api })
     }
 
     #[inline]
@@ -88,7 +87,7 @@ impl JsExecContext {
     pub fn import_module(&mut self, path: impl AsRef<Utf8Path>) -> JsResult<Module> {
         let ctx = &mut self.ctx;
         let path = path.as_ref();
-        let source = read_module_source(&self.fs, path)?;
+        let source = self.sources.read(path)?;
         let source = Source::from_bytes(source.as_bytes()).with_path(path.as_std_path());
         let module = Module::parse(source, None, ctx)?;
 

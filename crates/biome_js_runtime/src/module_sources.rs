@@ -1,0 +1,73 @@
+use std::sync::Arc;
+
+use biome_resolver::{FsWithResolverProxy, ResolveError, ResolveOptions, resolve};
+use boa_engine::JsResult;
+use camino::{Utf8Path, Utf8PathBuf};
+use parking_lot::Mutex;
+use rustc_hash::FxHashMap;
+
+use crate::source::read_module_source;
+
+/// Caches the resolved paths and sources of a plugin's modules.
+///
+/// Each thread evaluates the plugin in its own [`JsExecContext`](crate::JsExecContext). Sharing
+/// this cache makes them all run the same code, even if the files change in between.
+pub struct JsModuleSources {
+    fs: Arc<dyn FsWithResolverProxy>,
+    sources: Mutex<FxHashMap<Utf8PathBuf, Arc<str>>>,
+    /// Maps each base directory and import specifier to the path of the module.
+    resolutions: Mutex<FxHashMap<(Utf8PathBuf, String), Utf8PathBuf>>,
+}
+
+impl JsModuleSources {
+    pub fn new(fs: Arc<dyn FsWithResolverProxy>) -> Self {
+        Self {
+            fs,
+            sources: Default::default(),
+            resolutions: Default::default(),
+        }
+    }
+
+    pub(crate) fn working_directory(&self) -> Option<Utf8PathBuf> {
+        self.fs.working_directory()
+    }
+
+    /// Returns the ECMAScript source of the module at `path`.
+    pub(crate) fn read(&self, path: &Utf8Path) -> JsResult<Arc<str>> {
+        if let Some(source) = self.sources.lock().get(path) {
+            return Ok(source.clone());
+        }
+
+        let source = read_module_source(&self.fs, path)?;
+
+        // Another thread may have read the module in the meantime. Its version wins, so that
+        // every context gets the same one.
+        Ok(self
+            .sources
+            .lock()
+            .entry(path.to_path_buf())
+            .or_insert_with(|| source.into())
+            .clone())
+    }
+
+    /// Resolves the import `specifier` of a module located in `base_dir`.
+    pub(crate) fn resolve(
+        &self,
+        specifier: &str,
+        base_dir: &Utf8Path,
+    ) -> Result<Utf8PathBuf, ResolveError> {
+        let key = (base_dir.to_path_buf(), specifier.to_string());
+        if let Some(path) = self.resolutions.lock().get(&key) {
+            return Ok(path.clone());
+        }
+
+        let path = resolve(
+            specifier,
+            base_dir,
+            self.fs.as_ref(),
+            &ResolveOptions::default(),
+        )?;
+
+        Ok(self.resolutions.lock().entry(key).or_insert(path).clone())
+    }
+}

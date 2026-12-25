@@ -1281,6 +1281,7 @@ dependencies = [
  "biome_text_size",
  "boa_engine",
  "camino",
+ "parking_lot 0.13.0",
  "rustc-hash 2.1.3",
 ]
 

@@ -25,6 +25,7 @@ biome_rowan        = { workspace = true }
 biome_text_size    = { workspace = true }
 boa_engine         = { workspace = true }
 camino             = { workspace = true }
+parking_lot        = { workspace = true }
 rustc-hash         = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
