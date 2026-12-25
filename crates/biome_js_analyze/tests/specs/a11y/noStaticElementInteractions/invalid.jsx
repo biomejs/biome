@@ -70,4 +70,12 @@
 	<div role="structure" onClick={() => {}} />
 	<div role="widget" onClick={() => {}} />
 	<div role="window" onClick={() => { }} />
+	<div popover={false} onClick={() => {}} />
+	<div popover={null} onClick={() => {}} />
+	<div popover={(false)} onClick={() => {}} />
+	<div popover={(null)} onClick={() => {}} />
+	<div popover={(undefined)} onClick={() => {}} />
+	<div popover onClick={() => {}} />
+	<div popover={true} onClick={() => {}} />
+	<div popover={(true)} onClick={() => {}} />
 </>;

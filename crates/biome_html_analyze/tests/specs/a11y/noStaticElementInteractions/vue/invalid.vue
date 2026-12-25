@@ -71,4 +71,9 @@
 <div role="structure" @click="() => {}"></div>
 <div role="widget" @click="() => {}"></div>
 <div role="window" @click="() => {}"></div>
+<div :popover="null" @click="() => {}"></div>
+<div :popover="undefined" @click="() => {}"></div>
+<div :popover="(null)" @click="() => {}"></div>
+<div v-bind:popover="(( undefined ))" @click="() => {}"></div>
+<div :popover="(/* comment */ null)" @click="() => {}"></div>
 </template>

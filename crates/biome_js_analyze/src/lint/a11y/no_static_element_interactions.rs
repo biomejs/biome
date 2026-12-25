@@ -5,6 +5,8 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::jsx_ext::AnyJsxElement;
+use biome_js_syntax::static_value::StaticValue;
+use biome_languages::JsFileSource;
 use biome_rowan::AstNode;
 use biome_rule_options::no_static_element_interactions::NoStaticElementInteractionsOptions;
 
@@ -50,6 +52,13 @@ declare_lint_rule! {
     /// <TestComponent onClick={doFoo} />
     /// ```
     ///
+    /// Elements with a `popover` attribute are allowed.
+    /// ```jsx
+    /// <div popover="auto" onClick={(event) => event.currentTarget.hidePopover()}>
+    ///     Popover content
+    /// </div>
+    /// ```
+    ///
     pub NoStaticElementInteractions {
         version: "1.9.0",
         name: "noStaticElementInteractions",
@@ -85,6 +94,14 @@ impl Rule for NoStaticElementInteractions {
             return None;
         }
 
+        let is_astro_template = ctx
+            .source_type::<JsFileSource>()
+            .as_embedding_kind()
+            .is_astro_template();
+        if has_popover_attribute(node, is_astro_template) {
+            return None;
+        }
+
         if has_event_handler(EVENT_HANDLER_TYPES, node) {
             return Some(());
         }
@@ -105,6 +122,39 @@ impl Rule for NoStaticElementInteractions {
                 "Static elements should not be interactive. To add interactivity such as a mouse or key event listener to a static element, give the element an appropriate role value."
             }
         ))
+    }
+}
+
+fn has_popover_attribute(element: &AnyJsxElement, is_astro_template: bool) -> bool {
+    if element.has_shorthand_attribute("popover") {
+        return true;
+    }
+
+    let Some(attribute) = element.find_attribute_by_name("popover") else {
+        return false;
+    };
+
+    let Some(initializer) = attribute.initializer() else {
+        return is_astro_template;
+    };
+
+    let Some(expression) = initializer
+        .value()
+        .ok()
+        .and_then(|value| value.as_jsx_expression_attribute_value().cloned())
+        .and_then(|value| value.expression().ok())
+    else {
+        return true;
+    };
+
+    // React treats `popover` as a non-boolean string attribute and drops boolean values
+    // (including bare `popover`), `null`, and `undefined` from output. Without JSX
+    // runtime detection, this rule treats all boolean forms as omitted in JSX.
+    // Astro templates are the exception: bare `popover` and `true` render an active attribute.
+    match expression.omit_parentheses().as_static_value() {
+        Some(StaticValue::Null(_) | StaticValue::Undefined(_)) => false,
+        Some(StaticValue::Boolean(token)) => is_astro_template && token.text_trimmed() == "true",
+        _ => true,
     }
 }
 
