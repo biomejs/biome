@@ -1110,7 +1110,7 @@ impl Rule for NoGlobalEval {
 
 Use `Prerequisites::AnyOf` if one of the listed items is enough, and `Prerequisites::AllOf` if the file must have all of them. For a single item, use `AnyOf`. `run` must still check everything itself, because prerequisites aren't applied to embedded snippets, to trees that a code fix has changed, or to other languages.
 
-A wrong prerequisite hides diagnostics, so declare one only if **every** signal of the rule depends on it, whatever the options are. A prerequisite isn't valid if the rule compares names without regard to case, resolves escape sequences, or reports something because it is missing. The test in `crates/biome_js_analyze/tests/prerequisites.rs` checks that prerequisites don't change the results of any test file.
+A wrong prerequisite hides diagnostics, so declare one only if **every** signal of the rule depends on it, whatever the options are. A prerequisite isn't valid if the rule compares names without regard to case, resolves escape sequences, or reports something because it is missing. The test in `crates/biome_js_analyze/tests/prerequisites.rs` compares the results of the analyzer and parser test files with and without prerequisites.
 
 #### Custom Syntax Tree Visitors
 

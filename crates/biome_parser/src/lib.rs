@@ -984,8 +984,8 @@ impl NodeParse {
     /// Returns a set that contains the kind of every node of the tree, or
     /// `None` if the parser didn't record it.
     ///
-    /// A kind that isn't in the set doesn't occur in the tree. A kind that is
-    /// in the set usually does, but isn't guaranteed to.
+    /// A kind that isn't in the set doesn't occur in the tree, but the set can
+    /// contain kinds that don't occur either.
     pub fn node_kinds<L: Language>(&self) -> Option<SyntaxKindSet<L>> {
         self.node_kinds?.into_kinds()
     }
