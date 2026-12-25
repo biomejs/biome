@@ -1253,6 +1253,21 @@ fn migrate_eslint_rule(
                 }
             }
         }
+        eslint_eslint::Rule::UnicornPreferUint8ArrayHex(conf) => {
+            if migrate_eslint_any_rule(rules, &name, conf.severity(), opts, results)
+                && let eslint_eslint::RuleConf::Option(severity, options) = conf
+                && options.check_buffer_decoding.is_some()
+                && let Some(SeverityOrGroup::Group(group)) = &mut rules.nursery
+            {
+                group.use_uint8_array_hex = Some(biome_config::RuleFixConfiguration::WithOptions(
+                    biome_config::RuleWithFixOptions {
+                        level: severity.into(),
+                        fix: None,
+                        options,
+                    },
+                ));
+            }
+        }
         eslint_eslint::Rule::UnicornConsistentJsonFileRead(conf) => {
             if migrate_eslint_any_rule(rules, &name, conf.severity(), opts, results)
                 // A severity-only configuration uses the same default as Biome, so it needs no options.
