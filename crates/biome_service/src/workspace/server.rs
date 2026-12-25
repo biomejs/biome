@@ -611,19 +611,20 @@ impl ConfiguredPlugins {
     }
 }
 
-/// Replaces the symbolic links in `path`, including those of its parent directories, with their
-/// targets. Components that don't exist are kept.
+/// Follows the symbolic links in `path`, including those of its parent directories, and returns the
+/// path after each of them. The last one is the real path. Components that don't exist are kept.
 #[cfg(feature = "plugins")]
-fn resolve_symbolic_links(fs: &dyn FsWithResolverProxy, path: &Utf8Path) -> Utf8PathBuf {
+fn follow_symbolic_links(
+    fs: &dyn FsWithResolverProxy,
+    path: &Utf8Path,
+) -> impl Iterator<Item = Utf8PathBuf> {
     const MAX_LINKS: usize = 40;
 
-    let mut path = path.to_path_buf();
-    // The limit stops links that point at each other.
-    for _ in 0..MAX_LINKS {
+    let follow_link = |path: &Utf8Path| {
         // The outermost link comes first, because the target of a link is relative to the real path
         // of its parent directory.
         let ancestors: Vec<_> = path.ancestors().collect();
-        let resolved = ancestors.into_iter().rev().find_map(|ancestor| {
+        ancestors.into_iter().rev().find_map(|ancestor| {
             if !fs.path_is_symlink(ancestor) {
                 return None;
             }
@@ -634,13 +635,10 @@ fn resolve_symbolic_links(fs: &dyn FsWithResolverProxy, path: &Utf8Path) -> Utf8
             } else {
                 target.join(rest)
             }))
-        });
-        match resolved {
-            Some(resolved) => path = resolved,
-            None => break,
-        }
-    }
-    path
+        })
+    };
+    // The limit stops links that point at each other.
+    std::iter::successors(follow_link(path), move |path| follow_link(path)).take(MAX_LINKS)
 }
 
 fn resolve_git_dir(fs: &dyn FsWithResolverProxy, directory: &Utf8Path) -> Option<Utf8PathBuf> {
@@ -2307,12 +2305,13 @@ impl WorkspaceServerWithDb<'_> {
         }
 
         // Watchers report changes to the real path of a file, even if the plugin is configured
-        // through a symbolic link, such as a package of the same monorepo in `node_modules`.
-        let real_paths: Vec<_> = source_paths
+        // through a symbolic link, such as a package of the same monorepo in `node_modules`. When a
+        // link leads to another one, the paths in between report changes to the latter.
+        let linked_paths: Vec<_> = source_paths
             .iter()
-            .map(|path| resolve_symbolic_links(self.fs.as_ref(), path))
+            .flat_map(|path| follow_symbolic_links(self.fs.as_ref(), path))
             .collect();
-        source_paths.extend(real_paths);
+        source_paths.extend(linked_paths);
 
         (plugin_cache, diagnostics, source_paths)
     }

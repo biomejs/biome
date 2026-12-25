@@ -155,8 +155,8 @@ fn fixed_plugin_of_a_nested_configuration_stays_reported_until_the_configuration
 
 #[cfg(unix)]
 #[test]
-fn resolves_symbolic_links_inside_a_linked_directory() {
-    let mut fs = biome_fs::TemporaryFs::new("resolves_symbolic_links_inside_a_linked_directory");
+fn follows_symbolic_links_inside_a_linked_directory() {
+    let mut fs = biome_fs::TemporaryFs::new("follows_symbolic_links_inside_a_linked_directory");
     fs.create_file("shared/rules/plugin.grit", "");
     fs.create_file("shared/tools/.keep", "");
     fs.create_file("app/.keep", "");
@@ -167,9 +167,14 @@ fn resolves_symbolic_links_inside_a_linked_directory() {
     link("../rules/plugin.grit", "shared/tools/plugin.grit");
     link("../shared/tools", "app/tools");
 
+    let paths: Vec<_> =
+        follow_symbolic_links(&fs.create_os(), &root.join("app/tools/plugin.grit")).collect();
     assert_eq!(
-        resolve_symbolic_links(&fs.create_os(), &root.join("app/tools/plugin.grit")),
-        root.join("shared/rules/plugin.grit")
+        paths,
+        [
+            root.join("shared/tools/plugin.grit"),
+            root.join("shared/rules/plugin.grit")
+        ]
     );
 }
 
