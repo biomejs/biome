@@ -1650,8 +1650,8 @@ impl Advices for ExtendsDepthSpecifier {
 /// Use this type to determine what kind of [ScanKind] needs to be used based
 /// on the current configuration
 pub struct ProjectScanComputer<'a> {
-    project_domain_enabled: bool,
-    types_domain_enabled: bool,
+    project_domain: RuleDomainValue,
+    types_domain: RuleDomainValue,
     requires_project_scan: bool,
     requires_types: bool,
     /// Whether a rule that reads the files that the configuration references
@@ -1679,8 +1679,8 @@ impl<'a> ProjectScanComputer<'a> {
         }
         Self {
             enabled_rules,
-            project_domain_enabled: false,
-            types_domain_enabled: false,
+            project_domain: RuleDomainValue::None,
+            types_domain: RuleDomainValue::None,
             requires_project_scan: false,
             requires_types: false,
             requires_referenced_files: false,
@@ -1714,12 +1714,16 @@ impl<'a> ProjectScanComputer<'a> {
             .into_iter()
             .chain(override_domains)
         {
-            self.project_domain_enabled |= domains
-                .get(&RuleDomain::Project)
-                .is_some_and(|value| *value != RuleDomainValue::None);
-            self.types_domain_enabled |= domains
-                .get(&RuleDomain::Types)
-                .is_some_and(|value| *value != RuleDomainValue::None);
+            for (domain, level) in [
+                (RuleDomain::Project, &mut self.project_domain),
+                (RuleDomain::Types, &mut self.types_domain),
+            ] {
+                if let Some(value) = domains.get(&domain)
+                    && (*value == RuleDomainValue::All || *level == RuleDomainValue::None)
+                {
+                    *level = *value;
+                }
+            }
         }
 
         #[cfg(feature = "lang_graphql")]
@@ -1785,10 +1789,21 @@ impl<'a> ProjectScanComputer<'a> {
             // run even when the configuration doesn't enable it.
             self.requires_referenced_files |= domains.contains(&RuleDomain::Tailwind);
             let enabled = self.enabled_rules.contains(&filter);
-            self.requires_project_scan |=
-                (enabled || self.project_domain_enabled) && domains.contains(&RuleDomain::Project);
-            self.requires_types |=
-                (enabled || self.types_domain_enabled) && domains.contains(&RuleDomain::Types);
+            let domain_enables = |level| {
+                if self.skip.is_empty() {
+                    return level != RuleDomainValue::None;
+                }
+                group_name != "nursery"
+                    && match level {
+                        RuleDomainValue::All => true,
+                        RuleDomainValue::Recommended => metadata.recommended,
+                        RuleDomainValue::None => false,
+                    }
+            };
+            self.requires_project_scan |= domains.contains(&RuleDomain::Project)
+                && (enabled || domain_enables(self.project_domain));
+            self.requires_types |= domains.contains(&RuleDomain::Types)
+                && (enabled || domain_enables(self.types_domain));
         }
     }
 }
@@ -2146,6 +2161,33 @@ mod tests {
                     )
                     .compute(),
                 ScanKind::NoScanner
+            );
+        }
+    }
+
+    #[test]
+    fn skipping_the_last_group_enabled_by_a_domain_avoids_a_project_scan() {
+        let correctness = RuleSelector::Group("correctness").into();
+        let suspicious = RuleSelector::Group("suspicious").into();
+        for (level, skipped) in [
+            (RuleDomainValue::Recommended, vec![correctness]),
+            (RuleDomainValue::All, vec![correctness, suspicious]),
+        ] {
+            let mut domains = FxHashMap::default();
+            domains.insert(RuleDomain::Project, level);
+            let configuration = Configuration {
+                linter: Some(LinterConfiguration {
+                    domains: Some(RuleDomains(domains)),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+
+            assert_eq!(
+                ProjectScanComputer::new(&configuration)
+                    .with_rule_selectors(&skipped, &[])
+                    .compute(),
+                ScanKind::ReferencedFiles
             );
         }
     }
