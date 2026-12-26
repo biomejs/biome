@@ -1,0 +1,69 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: comments.ts
+---
+# Input
+```ts
+type Foo // a comment
+  = { a: string };
+
+export const foo: Foo = { a: "x" };
+
+type Bar = /* a comment */ { a: string };
+
+```
+
+# Diagnostics
+```
+comments.ts:1:1 lint/style/useConsistentTypeDefinitions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use of the type detected.
+  
+  > 1 │ type Foo // a comment
+      │ ^^^^^^^^^^^^^^^^^^^^^
+  > 2 │   = { a: string };
+      │   ^^^^^^^^^^^^^^^^
+    3 │ 
+    4 │ export const foo: Foo = { a: "x" };
+  
+  i The codebase should use a consistent coding style for the definition of types. This improves the readability and consistency.
+  
+  i Unsafe fix: Use interface.
+  
+    1   │ - type·Foo·//·a·comment
+    2   │ - ··=·{·a:·string·};
+      1 │ + interface·Foo·//·a·comment
+      2 │ + ··{
+      3 │ + ····a:·string·
+      4 │ + }
+    3 5 │   
+    4 6 │   export const foo: Foo = { a: "x" };
+  
+
+```
+
+```
+comments.ts:6:1 lint/style/useConsistentTypeDefinitions  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use of the type detected.
+  
+    4 │ export const foo: Foo = { a: "x" };
+    5 │ 
+  > 6 │ type Bar = /* a comment */ { a: string };
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ 
+  
+  i The codebase should use a consistent coding style for the definition of types. This improves the readability and consistency.
+  
+  i Unsafe fix: Use interface.
+  
+    4 4 │   export const foo: Foo = { a: "x" };
+    5 5 │   
+    6   │ - type·Bar·=·/*·a·comment·*/·{·a:·string·};
+      6 │ + interface·Bar·/*·a·comment·*/·{
+      7 │ + ····a:·string·
+      8 │ + }
+    7 9 │   
+  
+
+```

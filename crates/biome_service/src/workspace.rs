@@ -55,6 +55,7 @@ mod client;
 pub(crate) mod document;
 pub mod search;
 mod server;
+mod traversal;
 pub(crate) mod views;
 
 use biome_analyze::{ActionCategory, RuleCategories};
@@ -99,6 +100,10 @@ pub use client::{TransportRequest, WorkspaceClient, WorkspaceTransport};
 pub use search::grit::GritSearchQuery;
 pub use search::{NoopQueryProvider, SearchLanguage, SearchQuery};
 pub use server::OpenFileReason;
+pub use traversal::{
+    EvaluatedPath, TraversalDiagnosticOptions, TraversalMessage, TraversalMode, TraversalOptions,
+    TraversalPlan, TraversalStats, TraverseParams, TraverseResult,
+};
 pub use views::ClientId;
 
 /// Notification regarding a workspace's service data.
@@ -1665,6 +1670,12 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// registers file watchers to make sure the cache remains up-to-date.
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError>;
 
+    /// Walks the requested paths in an open, configured project and processes eligible files.
+    ///
+    /// The result includes per-file failures. Writes take effect as files finish and are
+    /// not rolled back if the traversal fails. Do not retry the whole request after an error.
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError>;
+
     /// Updates the global settings for the given project.
     ///
     /// TODO: This method should not be used in combination with
@@ -1903,14 +1914,20 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
 /// thread, a local cancellation) is a different problem, so it is re-raised
 /// instead of being hidden behind a retry.
 pub(crate) fn retry_on_pending_write<T>(op: impl Fn() -> T) -> T {
+    retry_on_cancellation(false, op)
+}
+
+fn retry_on_cancellation<T>(retry_propagated_panic: bool, op: impl Fn() -> T) -> T {
     loop {
         match salsa::Cancelled::catch(std::panic::AssertUnwindSafe(&op)) {
             Ok(result) => return result,
-            // The interrupting update finishes quickly, so retry shortly
-            // after.
-            Err(salsa::Cancelled::PendingWrite) => std::thread::sleep(Duration::from_millis(1)),
+            Err(salsa::Cancelled::PendingWrite) => {}
+            // Daemon requests also retry a query abandoned by another worker.
+            // That worker reports its own failure.
+            Err(salsa::Cancelled::PropagatedPanic) if retry_propagated_panic => {}
             Err(other) => std::panic::resume_unwind(Box::new(other)),
         }
+        std::thread::sleep(Duration::from_millis(1));
     }
 }
 
@@ -1922,12 +1939,23 @@ pub(crate) fn retry_on_pending_write<T>(op: impl Fn() -> T) -> T {
 /// handlers that answer with `ContentModified` so the editor re-sends the
 /// request — should call the inner workspace directly instead.
 /// Project scans are delegated without retry because a scanner epoch queues
-/// setter-based writes until the traversal completes.
-pub struct RetryingWorkspace<W>(W);
+/// setter-based writes until the traversal completes. A command traversal
+/// can write files, so only its individual workspace calls are retried.
+pub struct RetryingWorkspace<W> {
+    inner: W,
+    retry_propagated_panic: bool,
+}
 
 impl<W: Workspace> RetryingWorkspace<W> {
     pub fn new(inner: W) -> Self {
-        Self(inner)
+        Self {
+            inner,
+            retry_propagated_panic: false,
+        }
+    }
+
+    fn retry<T>(&self, op: impl Fn() -> T) -> T {
+        retry_on_cancellation(self.retry_propagated_panic, op)
     }
 }
 
@@ -1935,7 +1963,7 @@ macro_rules! retrying_workspace_methods {
     ($(fn $name:ident($params:ident: $params_ty:ty) -> $return_ty:ty;)*) => {
         $(
             fn $name(&self, $params: $params_ty) -> $return_ty {
-                retry_on_pending_write(|| self.0.$name($params.clone()))
+                self.retry(|| self.inner.$name($params.clone()))
             }
         )*
     };
@@ -1943,7 +1971,11 @@ macro_rules! retrying_workspace_methods {
 
 impl<W: Workspace> Workspace for RetryingWorkspace<W> {
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
-        self.0.scan_project(params)
+        self.inner.scan_project(params)
+    }
+
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
+        self.inner.traverse(params)
     }
 
     retrying_workspace_methods! {
@@ -1985,11 +2017,11 @@ impl<W: Workspace> Workspace for RetryingWorkspace<W> {
     // These two never touch the workspace database, so there is nothing to
     // retry.
     fn fs(&self) -> &dyn FsWithResolverProxy {
-        self.0.fs()
+        self.inner.fs()
     }
 
     fn server_info(&self) -> Option<&ServerInfo> {
-        self.0.server_info()
+        self.inner.server_info()
     }
 }
 

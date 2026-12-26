@@ -71,7 +71,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoExcessiveNestedCalls {
-        version: "next",
+        version: "2.6.12",
         name: "noExcessiveNestedCalls",
         language: "js",
         sources: &[RuleSource::EslintUnicorn("max-nested-calls").inspired()],

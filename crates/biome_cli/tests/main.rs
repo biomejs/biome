@@ -10,7 +10,7 @@ use snap_test::{CliRunResult, TestArgs, assert_cli_snapshot};
 use biome_cli::{CliDiagnostic, CliSession, Watcher, biome_command};
 use biome_console::{BufferConsole, Console, ConsoleExt, markup};
 use biome_flags::MemoryEnvironment;
-use biome_fs::{MemoryFileSystem, OsFileSystem};
+use biome_fs::MemoryFileSystem;
 use biome_resolver::FsWithResolverProxy;
 use biome_service::App;
 use bpaf::ParseFailure;
@@ -348,7 +348,7 @@ pub(crate) fn run_cli(
 /// Create an [App] instance using the provided [FileSystem] and [Console]
 /// instance, and using an in-process "remote" instance of the workspace
 pub(crate) fn run_cli_with_dyn_fs(
-    fs: Box<dyn FsWithResolverProxy>,
+    fs: Box<impl FsWithResolverProxy + 'static>,
     console: &mut dyn Console,
     args: TestArgs,
 ) -> CliRunResult {
@@ -372,20 +372,12 @@ pub(crate) fn run_cli_with_environment(
     (fs, result)
 }
 
-fn run_cli_with_session_options(
-    fs: Box<dyn FsWithResolverProxy>,
-    console: &mut dyn Console,
-    args: TestArgs,
-    environment: MemoryEnvironment,
-) -> CliRunResult {
+fn socket_transport(fs: Arc<dyn FsWithResolverProxy>) -> biome_cli::SocketTransport {
     use biome_cli::SocketTransport;
     use biome_lsp::ServerFactory;
-    use biome_service::{WorkspaceRef, workspace};
     use tokio::io::{duplex, split};
 
-    let factory = ServerFactory::new_cli_test_with_fs(Arc::new(OsFileSystem::new(
-        fs.working_directory().unwrap_or_default(),
-    )));
+    let factory = ServerFactory::new_cli_test_with_fs(fs);
     let connection = factory.create();
 
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -398,9 +390,120 @@ fn run_cli_with_session_options(
     runtime.spawn(connection.accept(stdin, stdout));
 
     let (client_read, client_write) = split(client);
-    let transport = SocketTransport::open(runtime, client_read, client_write);
+    SocketTransport::open(runtime, client_read, client_write)
+}
 
-    let workspace = workspace::client(transport, fs).unwrap();
+#[test]
+fn format_traverses_and_writes_on_the_server_in_one_request() {
+    use biome_service::workspace::{TransportRequest, WorkspaceTransport};
+    use biome_service::{TransportError, WorkspaceRef, workspace};
+    use std::sync::Mutex;
+
+    struct RecordingTransport {
+        socket: biome_cli::SocketTransport,
+        methods: Arc<Mutex<Vec<&'static str>>>,
+    }
+
+    impl WorkspaceTransport for RecordingTransport {
+        fn request<P, R>(&self, request: TransportRequest<P>) -> Result<R, TransportError>
+        where
+            P: serde::Serialize,
+            R: serde::de::DeserializeOwned,
+        {
+            self.methods.lock().unwrap().push(request.method);
+            self.socket.request(request)
+        }
+    }
+
+    let fs = MemoryFileSystem::default();
+    fs.insert("src/a.js".into(), UNFORMATTED);
+    fs.insert("src/sub/b.js".into(), UNFORMATTED);
+    fs.insert("other.js".into(), "other( )");
+    let files = fs.files.clone();
+    let methods = Arc::new(Mutex::new(Vec::new()));
+    let transport = RecordingTransport {
+        socket: socket_transport(Arc::new(fs)),
+        methods: methods.clone(),
+    };
+    let workspace = workspace::client(transport, Box::new(MemoryFileSystem::default())).unwrap();
+    let mut console = BufferConsole::default();
+    let session = CliSession {
+        app: App::new(&mut console, WorkspaceRef::Owned(workspace)),
+        watcher_factory: None,
+        environment: Arc::new(MemoryEnvironment::default()),
+    };
+    let result = run_cli_session(
+        session,
+        TestArgs::from(&["format", "--use-server", "--write", "src"]),
+    );
+
+    let methods = methods.lock().unwrap();
+    let traversal = methods
+        .splitn(2, |&method| method == "biome/scan_project")
+        .nth(1)
+        .unwrap();
+    assert_eq!(traversal, ["biome/traverse"]);
+    assert!(result.is_ok(), "{result:?}");
+    let fs = MemoryFileSystem::from_files(files);
+    for path in ["src/a.js", "src/sub/b.js"] {
+        snap_test::assert_file_contents(&fs, path.as_ref(), FORMATTED);
+    }
+    snap_test::assert_file_contents(&fs, "other.js".as_ref(), "other( )");
+    assert_cli_snapshot(snap_test::SnapshotPayload::new(
+        module_path!(),
+        "format_traverses_and_writes_on_the_server_in_one_request",
+        fs,
+        console,
+        result,
+    ));
+}
+
+// The rootless memory fixtures contain standalone inputs, including configuration
+// files outside the project. Walking the empty path as a project would index all
+// of them as nested configurations. Project tests provide a working directory.
+struct RootlessTransport(biome_cli::SocketTransport);
+
+impl biome_service::workspace::WorkspaceTransport for RootlessTransport {
+    fn request<P, R>(
+        &self,
+        request: biome_service::workspace::TransportRequest<P>,
+    ) -> Result<R, biome_service::TransportError>
+    where
+        P: serde::Serialize,
+        R: serde::de::DeserializeOwned,
+    {
+        use biome_service::workspace::{ScanKind, ScanProjectParams, TransportRequest};
+
+        if request.method == "biome/scan_project" {
+            let mut params: ScanProjectParams =
+                serde_json::from_value(serde_json::to_value(request.params).unwrap()).unwrap();
+            params.scan_kind = ScanKind::NoScanner;
+            return self.0.request(TransportRequest {
+                id: request.id,
+                method: request.method,
+                params,
+            });
+        }
+        self.0.request(request)
+    }
+}
+
+fn run_cli_with_session_options<F: FsWithResolverProxy + 'static>(
+    fs: Box<F>,
+    console: &mut dyn Console,
+    args: TestArgs,
+    environment: MemoryEnvironment,
+) -> CliRunResult {
+    use biome_service::{WorkspaceRef, workspace};
+
+    let fs = Arc::<F>::from(fs);
+    let transport = socket_transport(fs.clone());
+    let workspace = if fs.working_directory().is_some() {
+        workspace::client(transport, Box::new(fs))
+    } else {
+        workspace::client(RootlessTransport(transport), Box::new(fs))
+    }
+    .unwrap();
     let app = App::new(console, WorkspaceRef::Owned(workspace));
 
     let session = CliSession {

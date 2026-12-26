@@ -2972,6 +2972,11 @@ export interface Nursery {
 	 */
 	noArrayReduce?: NoArrayReduceConfiguration;
 	/**
+	 * Prefer toReversed() over reverse().
+	 * See https://biomejs.dev/linter/rules/no-array-reverse
+	 */
+	noArrayReverse?: NoArrayReverseConfiguration;
+	/**
 	 * Disallow sorting an array only to read its smallest or largest value.
 	 * See https://biomejs.dev/linter/rules/no-array-sort-for-min-max
 	 */
@@ -3132,6 +3137,11 @@ export interface Nursery {
 	 */
 	noDuplicateIfBranches?: NoDuplicateIfBranchesConfiguration;
 	/**
+	 * Disallow using the same operand on both sides of && or ||.
+	 * See https://biomejs.dev/linter/rules/no-duplicate-logical-operands
+	 */
+	noDuplicateLogicalOperands?: NoDuplicateLogicalOperandsConfiguration;
+	/**
 	 * Disallow two keys with the same name inside YAML maps.
 	 * See https://biomejs.dev/linter/rules/no-duplicate-map-keys
 	 */
@@ -3281,6 +3291,16 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/no-misleading-return-type
 	 */
 	noMisleadingReturnType?: NoMisleadingReturnTypeConfiguration;
+	/**
+	 * Require a getter's return type to be accepted by the setter of the same property.
+	 * See https://biomejs.dev/linter/rules/no-mismatched-accessor-types
+	 */
+	noMismatchedAccessorTypes?: NoMismatchedAccessorTypesConfiguration;
+	/**
+	 * Use an empty value of the same type as the other branch when spreading a conditional expression into an array.
+	 * See https://biomejs.dev/linter/rules/no-mismatched-array-spread-fallback
+	 */
+	noMismatchedArraySpreadFallback?: NoMismatchedArraySpreadFallbackConfiguration;
 	/**
 	 * Disallow checking a map for one key and then using a different key.
 	 * See https://biomejs.dev/linter/rules/no-mismatched-map-key
@@ -4427,6 +4447,11 @@ export interface Nursery {
 	 */
 	useFlatMathMinMax?: UseFlatMathMinMaxConfiguration;
 	/**
+	 * Require an explicit, valid method attribute on every \<form> element.
+	 * See https://biomejs.dev/linter/rules/use-form-method
+	 */
+	useFormMethod?: UseFormMethodConfiguration;
+	/**
 	 * Require a name for the jobs of GitHub Actions workflows.
 	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name
 	 */
@@ -4677,6 +4702,11 @@ export interface Nursery {
 	 */
 	useSvelteStoreInitialValue?: UseSvelteStoreInitialValueConfiguration;
 	/**
+	 * Require a non-empty viewBox attribute on \<svg> elements.
+	 * See https://biomejs.dev/linter/rules/use-svg-view-box
+	 */
+	useSvgViewBox?: UseSvgViewBoxConfiguration;
+	/**
 	 * Enforce using fewer Tailwind utilities instead of multiple utilities that are functionally the same.
 	 * See https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes
 	 */
@@ -4846,6 +4876,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/use-vue-emits-validator-return
 	 */
 	useVueEmitsValidatorReturn?: UseVueEmitsValidatorReturnConfiguration;
+	/**
+	 * Require Vue components to declare which properties parent components can access.
+	 * See https://biomejs.dev/linter/rules/use-vue-expose
+	 */
+	useVueExpose?: UseVueExposeConfiguration;
 	/**
 	 * Require specific variable names for the results of defineProps(), defineEmits(), defineSlots(), useSlots() and useAttrs().
 	 * See https://biomejs.dev/linter/rules/use-vue-macro-variable-name
@@ -6944,6 +6979,8 @@ export type NoArrayMethodsOnArgumentsConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayMethodsOnArgumentsOptions;
 export type NoArrayReduceConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayReduceOptions;
+export type NoArrayReverseConfiguration =
+	RulePlainConfiguration | RuleWithNoArrayReverseOptions;
 export type NoArraySortForMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithNoArraySortForMinMaxOptions;
 export type NoAstroComponentDefaultExportConfiguration =
@@ -7008,6 +7045,8 @@ export type NoDuplicateExportsConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateExportsOptions;
 export type NoDuplicateIfBranchesConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateIfBranchesOptions;
+export type NoDuplicateLogicalOperandsConfiguration =
+	RulePlainConfiguration | RuleWithNoDuplicateLogicalOperandsOptions;
 export type NoDuplicateMapKeysConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateMapKeysOptions;
 export type NoDuplicateTypeConstituentsConfiguration =
@@ -7068,6 +7107,10 @@ export type NoMisleadingLineBreaksConfiguration =
 	RulePlainConfiguration | RuleWithNoMisleadingLineBreaksOptions;
 export type NoMisleadingReturnTypeConfiguration =
 	RulePlainConfiguration | RuleWithNoMisleadingReturnTypeOptions;
+export type NoMismatchedAccessorTypesConfiguration =
+	RulePlainConfiguration | RuleWithNoMismatchedAccessorTypesOptions;
+export type NoMismatchedArraySpreadFallbackConfiguration =
+	RulePlainConfiguration | RuleWithNoMismatchedArraySpreadFallbackOptions;
 export type NoMismatchedMapKeyConfiguration =
 	RulePlainConfiguration | RuleWithNoMismatchedMapKeyOptions;
 export type NoMisplacedListElementsConfiguration =
@@ -7527,6 +7570,8 @@ export type UseFencedCodeLanguageConfiguration =
 	RulePlainConfiguration | RuleWithUseFencedCodeLanguageOptions;
 export type UseFlatMathMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithUseFlatMathMinMaxOptions;
+export type UseFormMethodConfiguration =
+	RulePlainConfiguration | RuleWithUseFormMethodOptions;
 export type UseGithubActionsWorkflowJobNameConfiguration =
 	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowJobNameOptions;
 export type UseGithubActionsWorkflowNameConfiguration =
@@ -7627,6 +7672,8 @@ export type UseSvelteShorthandDirectiveConfiguration =
 	RulePlainConfiguration | RuleWithUseSvelteShorthandDirectiveOptions;
 export type UseSvelteStoreInitialValueConfiguration =
 	RulePlainConfiguration | RuleWithUseSvelteStoreInitialValueOptions;
+export type UseSvgViewBoxConfiguration =
+	RulePlainConfiguration | RuleWithUseSvgViewBoxOptions;
 export type UseTailwindShorthandClassesConfiguration =
 	RulePlainConfiguration | RuleWithUseTailwindShorthandClassesOptions;
 export type UseTailwindSortedClassesConfiguration =
@@ -7698,6 +7745,8 @@ export type UseVueEmitValidatorConfiguration =
 	RulePlainConfiguration | RuleWithUseVueEmitValidatorOptions;
 export type UseVueEmitsValidatorReturnConfiguration =
 	RulePlainConfiguration | RuleWithUseVueEmitsValidatorReturnOptions;
+export type UseVueExposeConfiguration =
+	RulePlainConfiguration | RuleWithUseVueExposeOptions;
 export type UseVueMacroVariableNameConfiguration =
 	RulePlainConfiguration | RuleWithUseVueMacroVariableNameOptions;
 export type UseVueMatchingComponentFileNameConfiguration =
@@ -9583,6 +9632,14 @@ export interface RuleWithNoArrayReduceOptions {
 	level: RulePlainConfiguration;
 	options?: NoArrayReduceOptions;
 }
+export interface RuleWithNoArrayReverseOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoArrayReverseOptions;
+}
 export interface RuleWithNoArraySortForMinMaxOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -9755,6 +9812,14 @@ export interface RuleWithNoDuplicateIfBranchesOptions {
 	level: RulePlainConfiguration;
 	options?: NoDuplicateIfBranchesOptions;
 }
+export interface RuleWithNoDuplicateLogicalOperandsOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoDuplicateLogicalOperandsOptions;
+}
 export interface RuleWithNoDuplicateMapKeysOptions {
 	level: RulePlainConfiguration;
 	options?: NoDuplicateMapKeysOptions;
@@ -9906,6 +9971,18 @@ export interface RuleWithNoMisleadingLineBreaksOptions {
 export interface RuleWithNoMisleadingReturnTypeOptions {
 	level: RulePlainConfiguration;
 	options?: NoMisleadingReturnTypeOptions;
+}
+export interface RuleWithNoMismatchedAccessorTypesOptions {
+	level: RulePlainConfiguration;
+	options?: NoMismatchedAccessorTypesOptions;
+}
+export interface RuleWithNoMismatchedArraySpreadFallbackOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoMismatchedArraySpreadFallbackOptions;
 }
 export interface RuleWithNoMismatchedMapKeyOptions {
 	level: RulePlainConfiguration;
@@ -11143,6 +11220,10 @@ export interface RuleWithUseFlatMathMinMaxOptions {
 	level: RulePlainConfiguration;
 	options?: UseFlatMathMinMaxOptions;
 }
+export interface RuleWithUseFormMethodOptions {
+	level: RulePlainConfiguration;
+	options?: UseFormMethodOptions;
+}
 export interface RuleWithUseGithubActionsWorkflowJobNameOptions {
 	level: RulePlainConfiguration;
 	options?: UseGithubActionsWorkflowJobNameOptions;
@@ -11415,6 +11496,10 @@ export interface RuleWithUseSvelteStoreInitialValueOptions {
 	level: RulePlainConfiguration;
 	options?: UseSvelteStoreInitialValueOptions;
 }
+export interface RuleWithUseSvgViewBoxOptions {
+	level: RulePlainConfiguration;
+	options?: UseSvgViewBoxOptions;
+}
 export interface RuleWithUseTailwindShorthandClassesOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -11622,6 +11707,10 @@ export interface RuleWithUseVueEmitValidatorOptions {
 export interface RuleWithUseVueEmitsValidatorReturnOptions {
 	level: RulePlainConfiguration;
 	options?: UseVueEmitsValidatorReturnOptions;
+}
+export interface RuleWithUseVueExposeOptions {
+	level: RulePlainConfiguration;
+	options?: UseVueExposeOptions;
 }
 export interface RuleWithUseVueMacroVariableNameOptions {
 	/**
@@ -13732,6 +13821,13 @@ export type NoArgumentsCallerOrCalleeOptions = {};
 export type NoArrayDeleteOptions = {};
 export type NoArrayMethodsOnArgumentsOptions = {};
 export type NoArrayReduceOptions = {};
+export interface NoArrayReverseOptions {
+	/**
+	 * Allow `reverse()` calls whose return value isn't used, such as `array.reverse();`.
+	 * Enabled by default.
+	 */
+	allowExpressionStatement?: boolean;
+}
 export type NoArraySortForMinMaxOptions = {};
 export type NoAstroComponentDefaultExportOptions = {};
 export type NoAstroConflictingSetDirectivesOptions = {};
@@ -13777,6 +13873,7 @@ export interface NoDrizzleDbObjectInsideTransactionOptions {
 }
 export type NoDuplicateExportsOptions = {};
 export type NoDuplicateIfBranchesOptions = {};
+export type NoDuplicateLogicalOperandsOptions = {};
 export type NoDuplicateMapKeysOptions = {};
 export interface NoDuplicateTypeConstituentsOptions {
 	/**
@@ -13964,6 +14061,8 @@ export interface NoMapSpreadOptions {
 export type NoMeaninglessVoidOperatorOptions = {};
 export type NoMisleadingLineBreaksOptions = {};
 export type NoMisleadingReturnTypeOptions = {};
+export type NoMismatchedAccessorTypesOptions = {};
+export type NoMismatchedArraySpreadFallbackOptions = {};
 export type NoMismatchedMapKeyOptions = {};
 export type NoMisplacedListElementsOptions = {};
 export type NoMissingScssInterpolationOptions = {};
@@ -14568,6 +14667,7 @@ export interface UseFencedCodeLanguageOptions {
 	languageOnly?: boolean;
 }
 export type UseFlatMathMinMaxOptions = {};
+export type UseFormMethodOptions = {};
 export type UseGithubActionsWorkflowJobNameOptions = {};
 export type UseGithubActionsWorkflowNameOptions = {};
 export type UseGithubActionsWorkflowStepNameOptions = {};
@@ -14609,11 +14709,11 @@ export type UseNextScriptForGoogleAnalyticsOptions = {};
  */
 export interface UseNullishCoalescingOptions {
 	/**
-	 * Whether to ignore `||` and `||=` binary operations used inside a `Boolean()` call (default: `false`).
+	 * Whether to ignore `||` and `||=` whose value is passed to the global `Boolean()` function (default: `false`).
 	 */
 	ignoreBooleanCoercion?: boolean;
 	/**
-	 * Ignore `||` expressions in conditional test positions (default: `true`).
+	 * Ignore `||` and `||=` whose value decides the test of an `if`, `while`, `do-while`, `for`, or ternary expression (default: `true`).
 	 */
 	ignoreConditionalTests?: boolean;
 	/**
@@ -14725,6 +14825,7 @@ export type UseSvelteReactiveClassesOptions = {};
 export type UseSvelteRequireEachKeyOptions = {};
 export type UseSvelteShorthandDirectiveOptions = {};
 export type UseSvelteStoreInitialValueOptions = {};
+export type UseSvgViewBoxOptions = {};
 export type UseTailwindShorthandClassesOptions = {};
 export type UseTailwindSortedClassesOptions = {};
 export type UseTailwindStaticClassStringsOptions = {};
@@ -14864,6 +14965,7 @@ export type UseVueDefineOptionsOptions = {};
 export type UseVueDefinePropsDestructuringOptions = {};
 export type UseVueEmitValidatorOptions = {};
 export type UseVueEmitsValidatorReturnOptions = {};
+export type UseVueExposeOptions = {};
 export interface UseVueMacroVariableNameOptions {
 	/**
 	 * The required name of the variable that stores the result of `defineEmits()`.
@@ -16440,6 +16542,7 @@ export type Category =
 	| "lint/nursery/noArrayDelete"
 	| "lint/nursery/noArrayMethodsOnArguments"
 	| "lint/nursery/noArrayReduce"
+	| "lint/nursery/noArrayReverse"
 	| "lint/nursery/noArraySortForMinMax"
 	| "lint/nursery/noAstroComponentDefaultExport"
 	| "lint/nursery/noAstroConflictingSetDirectives"
@@ -16478,6 +16581,7 @@ export type Category =
 	| "lint/nursery/noDuplicateExports"
 	| "lint/nursery/noDuplicateFieldDefinitionNames"
 	| "lint/nursery/noDuplicateIfBranches"
+	| "lint/nursery/noDuplicateLogicalOperands"
 	| "lint/nursery/noDuplicateMapKeys"
 	| "lint/nursery/noDuplicateSelectors"
 	| "lint/nursery/noDuplicateTypeConstituents"
@@ -16514,6 +16618,8 @@ export type Category =
 	| "lint/nursery/noMeaninglessVoidOperator"
 	| "lint/nursery/noMisleadingLineBreaks"
 	| "lint/nursery/noMisleadingReturnType"
+	| "lint/nursery/noMismatchedAccessorTypes"
+	| "lint/nursery/noMismatchedArraySpreadFallback"
 	| "lint/nursery/noMismatchedMapKey"
 	| "lint/nursery/noMisplacedListElements"
 	| "lint/nursery/noMissingGenericFamilyKeyword"
@@ -16766,6 +16872,7 @@ export type Category =
 	| "lint/nursery/useFencedCodeLanguage"
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
+	| "lint/nursery/useFormMethod"
 	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowJobName"
 	| "lint/nursery/useGithubActionsWorkflowStepName"
@@ -16823,6 +16930,7 @@ export type Category =
 	| "lint/nursery/useSvelteRequireEachKey"
 	| "lint/nursery/useSvelteShorthandDirective"
 	| "lint/nursery/useSvelteStoreInitialValue"
+	| "lint/nursery/useSvgViewBox"
 	| "lint/nursery/useTailwindShorthandClasses"
 	| "lint/nursery/useTailwindSortedClasses"
 	| "lint/nursery/useTailwindStaticClassStrings"
@@ -16863,6 +16971,7 @@ export type Category =
 	| "lint/nursery/useVueDefinePropsDestructuring"
 	| "lint/nursery/useVueEmitValidator"
 	| "lint/nursery/useVueEmitsValidatorReturn"
+	| "lint/nursery/useVueExpose"
 	| "lint/nursery/useVueMacroVariableName"
 	| "lint/nursery/useVueMatchingComponentFileName"
 	| "lint/nursery/useVueNextTickPromise"
@@ -17423,6 +17532,118 @@ export interface Duration {
 	nanos: number;
 	secs: number;
 }
+/**
+ * Processes the selected paths in an open, configured project. Diagnostic
+ * filters and limits apply to per-file failures. Writes take effect immediately
+ * and are not rolled back on failure. Do not retry the entire request.
+ */
+export interface TraverseParams {
+	diagnostics: TraversalDiagnosticOptions;
+	/**
+	 * Files and directories resolved against the caller's working directory.
+	 */
+	paths: BiomePath[];
+	plan: TraversalPlan;
+	projectKey: ProjectKey;
+	/**
+	 * Refresh the documents of a persistent workspace after all workers finish.
+	 */
+	synchronizeWorkspace: boolean;
+}
+export interface TraversalDiagnosticOptions {
+	diagnosticLevel: Severity;
+	/**
+	 * Limits diagnostic details across files without reducing the totals.
+	 * CI passes the limit to each file but keeps all diagnostics returned
+	 * for that file. They still count toward the limit for diffs and errors
+	 * reported separately.
+	 */
+	maxDiagnostics: number;
+	verbose: boolean;
+}
+export type TraversalPlan =
+	| { process: TraversalOptions }
+	| { search: { language: SearchLanguage; pattern: PatternId } };
+export interface TraversalOptions {
+	enforceAssist: boolean;
+	fixFileMode?: FixFileMode;
+	mode: TraversalMode;
+	only: AnalyzerSelector[];
+	skip: AnalyzerSelector[];
+	skipParseErrors: boolean;
+	suppressionReason?: string;
+	write: boolean;
+}
+export type SearchLanguage = "css" | "js" | "json";
+export type PatternId = string;
+/**
+ * Which fixes should be applied during the analyzing phase
+ */
+export type FixFileMode =
+	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
+export type TraversalMode = "check" | "ci" | "lint" | "format";
+export type AnalyzerSelector = string;
+export interface TraverseResult {
+	duration: Duration;
+	evaluatedPaths: EvaluatedPath[];
+	/**
+	 * Diagnostic details in arrival order after filtering and limiting.
+	 */
+	messages: TraversalMessage[];
+	/**
+	 * Totals for all processed files, including diagnostics omitted by the limit.
+	 */
+	stats: TraversalStats;
+}
+/**
+ * Records a processed path and whether the command wrote new content to it.
+ */
+export interface EvaluatedPath {
+	/**
+	 * The logical filesystem path that was processed.
+	 */
+	path: BiomePath;
+	/**
+	 * Whether processing wrote new content to the path.
+	 */
+	wasWritten: boolean;
+}
+export type TraversalMessage =
+	| { error: { diagnostic: Diagnostic; useRelativePath: boolean } }
+	| {
+			diagnostics: {
+				diagnostics: Diagnostic[];
+				filePath: string;
+				sourceCode: string;
+			};
+	  }
+	| { diff: { fileName: string; new: string; old: string; severity: Severity } }
+	| {
+			searchMatches: {
+				filePath: string;
+				matches: TextRange[];
+				sourceCode: string;
+			};
+	  };
+export interface TraversalStats {
+	changed: number;
+	/**
+	 * Counts diagnostics skipped during file processing plus those over the
+	 * shared limit, including file diagnostics that CI keeps.
+	 */
+	diagnosticsNotPrinted: number;
+	errors: number;
+	infos: number;
+	matches: number;
+	skipped: number;
+	suggestedFixesSkipped: number;
+	/**
+	 * Errors encountered while traversing paths, also included in `errors`.
+	 */
+	traversalErrors: number;
+	unchanged: number;
+	warnings: number;
+}
 export interface OpenFileParams {
 	content: FileContent;
 	documentFileSource?: DocumentFileSource;
@@ -17871,7 +18092,6 @@ export interface PullDiagnosticsParams {
 	skip?: AnalyzerSelector[];
 }
 export type RuleCategories = RuleCategory[];
-export type AnalyzerSelector = string;
 export type RuleCategory = "syntax" | "lint" | "action" | "transformation";
 export interface PullDiagnosticsResult {
 	diagnostics: Diagnostic[];
@@ -17903,11 +18123,6 @@ export interface ProcessFileParams {
 	suppressionReason?: string;
 	write: boolean;
 }
-/**
- * Which fixes should be applied during the analyzing phase
- */
-export type FixFileMode =
-	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
 export interface ProcessFileResult {
 	appliedFixes: number;
 	diagnostics: Diagnostic[];
@@ -18108,11 +18323,9 @@ export interface ParsePatternParams {
 	defaultLanguage: SearchLanguage;
 	pattern: string;
 }
-export type SearchLanguage = "css" | "js" | "json";
 export interface ParsePatternResult {
 	patternId: PatternId;
 }
-export type PatternId = string;
 export interface SearchPatternParams {
 	path: BiomePath;
 	pattern: PatternId;
@@ -18130,6 +18343,7 @@ export interface Workspace {
 	updateSettings(params: UpdateSettingsParams): Promise<UpdateSettingsResult>;
 	openProject(params: OpenProjectParams): Promise<OpenProjectResult>;
 	scanProject(params: ScanProjectParams): Promise<ScanProjectResult>;
+	traverse(params: TraverseParams): Promise<TraverseResult>;
 	openFile(params: OpenFileParams): Promise<OpenFileResult>;
 	changeFile(params: ChangeFileParams): Promise<ChangeFileResult>;
 	closeFile(params: CloseFileParams): Promise<null>;
@@ -18176,6 +18390,9 @@ export function createWorkspace(transport: Transport): Workspace {
 		},
 		scanProject(params) {
 			return transport.request("biome/scan_project", params);
+		},
+		traverse(params) {
+			return transport.request("biome/traverse", params);
 		},
 		openFile(params) {
 			return transport.request("biome/open_file", params);

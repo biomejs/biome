@@ -942,7 +942,8 @@ impl<'a> RuleFilter<'a> {
     pub fn match_rule_name(self, group_name: &str, rule_name: &str) -> bool {
         match self {
             RuleFilter::Group(group) => group == group_name,
-            RuleFilter::Rule(group, rule) => group == group_name && rule == rule_name,
+            // Rule names differ more often than group names. The order of these comparisons is important for performance.
+            RuleFilter::Rule(group, rule) => rule == rule_name && group == group_name,
         }
     }
 }

@@ -65,7 +65,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoMisleadingLineBreaks {
-        version: "next",
+        version: "2.6.12",
         name: "noMisleadingLineBreaks",
         language: "js",
         sources: &[RuleSource::Eslint("no-unexpected-multiline").same()],

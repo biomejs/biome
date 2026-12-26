@@ -980,6 +980,7 @@ impl ServerFactory {
         workspace_method!(builder, update_settings);
         workspace_method!(builder, open_project);
         workspace_method!(builder, scan_project);
+        workspace_method!(builder, traverse);
         workspace_method!(builder, close_project);
         workspace_method!(builder, open_file);
         workspace_method!(builder, file_exists);

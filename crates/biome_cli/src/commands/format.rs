@@ -4,7 +4,6 @@ use crate::commands::get_files_to_process_with_cli_options;
 use crate::runner::execution::{AnalyzerSelectors, Execution, VcsTargeted};
 use crate::runner::impls::commands::traversal::{LoadEditorConfig, TraversalCommand};
 use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
-use crate::runner::impls::process_file::format::FormatProcessFile;
 use biome_configuration::css::{CssFormatterConfiguration, CssParserConfiguration};
 use biome_configuration::graphql::GraphqlFormatterConfiguration;
 use biome_configuration::html::HtmlFormatterConfiguration;
@@ -18,9 +17,7 @@ use biome_console::{Console, MarkupBuf};
 use biome_deserialize::Merge;
 use biome_diagnostics::{Category, category};
 use biome_fs::FileSystem;
-use biome_service::workspace::{
-    FeatureKind, FeatureName, FeaturesBuilder, FeaturesSupported, ScanKind, SupportKind,
-};
+use biome_service::workspace::ScanKind;
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
 use std::ffi::OsString;
@@ -59,28 +56,8 @@ struct FormatExecution {
 }
 
 impl Execution for FormatExecution {
-    fn wanted_features(&self) -> FeatureName {
-        FeaturesBuilder::new().with_formatter().build()
-    }
-
-    fn not_requested_features(&self) -> FeatureName {
-        FeaturesBuilder::new()
-            .with_linter()
-            .with_assist()
-            .with_search()
-            .build()
-    }
-
-    fn can_handle(&self, features: FeaturesSupported) -> bool {
-        features.supports_format()
-    }
-
     fn is_vcs_targeted(&self) -> bool {
         self.vcs_targeted.changed || self.vcs_targeted.staged
-    }
-
-    fn supports_kind(&self, file_features: &FeaturesSupported) -> Option<SupportKind> {
-        Some(file_features.support_kind_for(FeatureKind::Format))
     }
 
     fn get_stdin_file_path(&self) -> Option<&str> {
@@ -126,8 +103,6 @@ impl LoadEditorConfig for FormatCommandPayload {
 }
 
 impl TraversalCommand for FormatCommandPayload {
-    type ProcessFile = FormatProcessFile;
-
     fn command_name(&self) -> &'static str {
         "format"
     }

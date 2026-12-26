@@ -1,0 +1,35 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome format --use-server --write src
+```
+
+## `other.js`
+
+```js
+other( )
+```
+
+## `src/a.js`
+
+```js
+statement();
+
+```
+
+## `src/sub/b.js`
+
+```js
+statement();
+
+```
+
+# Emitted Messages
+
+```block
+Formatted 2 files in <TIME>. Fixed 2 files.
+```

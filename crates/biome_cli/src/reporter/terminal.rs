@@ -2,12 +2,12 @@ use crate::reporter::{
     DiagnosticsPayload, EvaluatedPathsDiagnostic, FixedPathsDiagnostic, Reporter, ReporterVisitor,
     ReporterWriter, TraversalSummary,
 };
-use crate::runner::crawler::EvaluatedPath;
 use crate::runner::execution::Execution;
 use biome_console::fmt::Formatter;
 use biome_console::{fmt, markup};
 use biome_diagnostics::PrintDiagnostic;
 use biome_diagnostics::advice::ListAdvice;
+use biome_service::workspace::EvaluatedPath;
 use camino::{Utf8Path, Utf8PathBuf};
 use std::io;
 use std::time::Duration;

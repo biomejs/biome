@@ -51,7 +51,7 @@ declare_lint_rule! {
     /// });
     /// ```
     pub UsePlaywrightWebFirstAssertions {
-        version: "next",
+        version: "2.6.12",
         name: "usePlaywrightWebFirstAssertions",
         language: "js",
         recommended: false,

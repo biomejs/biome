@@ -10,16 +10,16 @@
   "dependencies": {
     "@biomejs/js-api": "workspace:*",
     "@biomejs/wasm-nodejs": "workspace:*",
-    "@opentui/core": "^0.9.17",
-    "@opentui/react": "^0.9.17",
-    "prettier": "^3.10.2",
+    "@opentui/core": "^0.9.18",
+    "@opentui/react": "^0.9.18",
+    "prettier": "^3.10.3",
     "prettier-plugin-astro": "^0.14.1",
     "prettier-plugin-svelte": "^4.2.0",
     "react": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "typescript": "5.9.3"
   },
   "license": "MIT OR Apache-2.0"

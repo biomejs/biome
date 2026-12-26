@@ -1,24 +1,16 @@
 use crate::CliDiagnostic;
 use crate::cli_options::CliOptions;
-use crate::runner::crawler::CrawlerContext;
-use crate::runner::diagnostics::{ResultExt, SearchDiagnostic};
 use crate::runner::execution::{AnalyzerSelectors, Execution};
 use crate::runner::impls::commands::traversal::TraversalCommand;
 use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
-use crate::runner::process_file::{
-    FileStatus, Message, ProcessFile, ProcessStdinFilePayload, WorkspaceFile, document_file_source,
-};
 use biome_configuration::vcs::VcsConfiguration;
 use biome_configuration::{Configuration, FilesConfiguration};
 use biome_console::{Console, MarkupBuf};
 use biome_deserialize::Merge;
-use biome_diagnostics::Severity;
-use biome_diagnostics::{Category, DiagnosticExt, SharedSourceCode, category};
+use biome_diagnostics::{Category, category};
 use biome_fs::FileSystem;
-use biome_languages::DocumentFileSource;
 use biome_service::workspace::{
-    DropPatternParams, FeatureKind, FeatureName, FeaturesBuilder, FeaturesSupported,
-    ParsePatternParams, PatternId, ScanKind, SearchLanguage, SupportKind,
+    DropPatternParams, ParsePatternParams, PatternId, ScanKind, SearchLanguage, TraversalPlan,
 };
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
@@ -51,18 +43,6 @@ struct SearchExecution {
 }
 
 impl Execution for SearchExecution {
-    fn wanted_features(&self) -> FeatureName {
-        FeaturesBuilder::new().with_search().build()
-    }
-
-    fn not_requested_features(&self) -> FeatureName {
-        FeaturesBuilder::new().with_all().without_search().build()
-    }
-
-    fn can_handle(&self, features: FeaturesSupported) -> bool {
-        features.supports_search()
-    }
-
     fn on_post_crawl(&self, workspace: &dyn Workspace) -> Result<(), WorkspaceError> {
         workspace.drop_pattern(DropPatternParams {
             pattern: self.pattern.clone(),
@@ -71,10 +51,6 @@ impl Execution for SearchExecution {
 
     fn is_vcs_targeted(&self) -> bool {
         false
-    }
-
-    fn supports_kind(&self, file_features: &FeaturesSupported) -> Option<SupportKind> {
-        Some(file_features.support_kind_for(FeatureKind::Search))
     }
 
     fn get_stdin_file_path(&self) -> Option<&str> {
@@ -97,12 +73,11 @@ impl Execution for SearchExecution {
         AnalyzerSelectors::default()
     }
 
-    fn search_language(&self) -> Option<SearchLanguage> {
-        self.language.clone()
-    }
-
-    fn search_pattern(&self) -> Option<&PatternId> {
-        Some(&self.pattern)
+    fn traversal_plan(&self) -> TraversalPlan {
+        TraversalPlan::Search {
+            pattern: self.pattern.clone(),
+            language: self.language.clone().unwrap_or_default(),
+        }
     }
 
     fn summary_phrase(&self, files: usize, duration: &Duration) -> MarkupBuf {
@@ -110,83 +85,7 @@ impl Execution for SearchExecution {
     }
 }
 
-pub(crate) struct SearchProcessFile;
-
-impl SearchProcessFile {
-    fn is_file_compatible_with_pattern(
-        file_source: &DocumentFileSource,
-        pattern_language: &SearchLanguage,
-    ) -> bool {
-        match pattern_language {
-            SearchLanguage::Js => {
-                matches!(file_source, DocumentFileSource::Js(_))
-            }
-            SearchLanguage::Css => {
-                matches!(file_source, DocumentFileSource::Css(_))
-            }
-            SearchLanguage::Json => {
-                matches!(file_source, DocumentFileSource::Json(_))
-            }
-        }
-    }
-}
-
-impl ProcessFile for SearchProcessFile {
-    fn process_file<Ctx>(
-        ctx: &Ctx,
-        workspace_file: &mut WorkspaceFile,
-        _features_supported: &FeaturesSupported,
-        _max_diagnostics: u32,
-        _diagnostic_level: Severity,
-    ) -> Result<FileStatus, Message>
-    where
-        Ctx: CrawlerContext,
-    {
-        let execution = ctx.execution();
-        let file_source = document_file_source(ctx.fs(), &workspace_file.path);
-        let pattern_language = execution.search_language().unwrap_or(SearchLanguage::Js);
-        // SAFETY: search_pattern is implemented in this file
-        let pattern = execution.search_pattern().unwrap();
-
-        // Ignore files that don't match the pattern's target language
-        if !Self::is_file_compatible_with_pattern(&file_source, &pattern_language) {
-            return Ok(FileStatus::Ignored);
-        }
-
-        let result = workspace_file
-            .guard()
-            .search_pattern(pattern)
-            .with_file_path_and_code(workspace_file.path.to_string(), category!("search"))?;
-
-        let input = workspace_file.input()?;
-        let file_name = workspace_file.path.to_string();
-        let matches_len = result.matches.len();
-
-        let search_results = Message::Diagnostics {
-            file_path: file_name,
-            source_code: SharedSourceCode::new(input),
-            diagnostics: result
-                .matches
-                .into_iter()
-                .map(|mat| SearchDiagnostic.with_file_span(mat))
-                .collect(),
-            skipped_diagnostics: 0,
-            errors: 0,
-            warnings: 0,
-            infos: 0,
-        };
-
-        Ok(FileStatus::SearchResult(matches_len, search_results))
-    }
-
-    fn process_std_in(_payload: ProcessStdinFilePayload) -> Result<(), CliDiagnostic> {
-        Ok(())
-    }
-}
-
 impl TraversalCommand for SearchCommandPayload {
-    type ProcessFile = SearchProcessFile;
-
     fn command_name(&self) -> &'static str {
         "search"
     }

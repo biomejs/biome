@@ -81,12 +81,8 @@ impl<SC> CommandRunner for CustomExecutionCmdImpl<SC>
 where
     SC: CustomExecutionCmd,
 {
-    type CrawlerOutput = ();
     type Collector = ();
-    type Crawler = ();
     type Finalizer = ();
-    type Handler = ();
-    type ProcessFile = ();
 
     fn command_name(&self) -> &'static str {
         self.deref().command_name()
@@ -104,7 +100,7 @@ where
         self.deref().minimal_scan_kind()
     }
 
-    fn collector(&self, _: &dyn FileSystem, _: &dyn Execution, _: &CliOptions) -> Self::Collector {}
+    fn collector(&self, _: &dyn FileSystem) -> Self::Collector {}
 
     fn merge_configuration(
         &mut self,
