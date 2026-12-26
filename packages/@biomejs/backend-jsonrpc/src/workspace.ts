@@ -3707,6 +3707,11 @@ export interface Nursery {
 	 */
 	noUnnecessaryStringTrim?: NoUnnecessaryStringTrimConfiguration;
 	/**
+	 * Disallow type parameters used only once in a function, method, or class signature.
+	 * See https://biomejs.dev/linter/rules/no-unnecessary-type-parameters
+	 */
+	noUnnecessaryTypeParameters?: NoUnnecessaryTypeParametersConfiguration;
+	/**
 	 * Disallow complex expressions as the value that a for...of loop goes through.
 	 * See https://biomejs.dev/linter/rules/no-unreadable-for-of-expression
 	 */
@@ -7274,6 +7279,8 @@ export type NoUnmodifiedLoopConditionConfiguration =
 	RulePlainConfiguration | RuleWithNoUnmodifiedLoopConditionOptions;
 export type NoUnnecessaryStringTrimConfiguration =
 	RulePlainConfiguration | RuleWithNoUnnecessaryStringTrimOptions;
+export type NoUnnecessaryTypeParametersConfiguration =
+	RulePlainConfiguration | RuleWithNoUnnecessaryTypeParametersOptions;
 export type NoUnreadableForOfExpressionConfiguration =
 	RulePlainConfiguration | RuleWithNoUnreadableForOfExpressionOptions;
 export type NoUnreadableIifeConfiguration =
@@ -10407,6 +10414,10 @@ export interface RuleWithNoUnnecessaryStringTrimOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoUnnecessaryStringTrimOptions;
+}
+export interface RuleWithNoUnnecessaryTypeParametersOptions {
+	level: RulePlainConfiguration;
+	options?: NoUnnecessaryTypeParametersOptions;
 }
 export interface RuleWithNoUnreadableForOfExpressionOptions {
 	level: RulePlainConfiguration;
@@ -14245,6 +14256,7 @@ export interface NoUnknownAtRuleDescriptorOptions {
 }
 export type NoUnmodifiedLoopConditionOptions = {};
 export type NoUnnecessaryStringTrimOptions = {};
+export type NoUnnecessaryTypeParametersOptions = {};
 export type NoUnreadableForOfExpressionOptions = {};
 export type NoUnreadableIifeOptions = {};
 export type NoUnresolvedDefaultImportOptions = {};
@@ -16715,6 +16727,7 @@ export type Category =
 	| "lint/nursery/noUnknownAtRuleDescriptor"
 	| "lint/nursery/noUnmodifiedLoopCondition"
 	| "lint/nursery/noUnnecessaryStringTrim"
+	| "lint/nursery/noUnnecessaryTypeParameters"
 	| "lint/nursery/noUnreadableForOfExpression"
 	| "lint/nursery/noUnreadableIife"
 	| "lint/nursery/noUnresolvedDefaultImport"

@@ -1,0 +1,669 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+function second<A, B>(a: A, b: B): B {
+    return b;
+}
+
+function parse<T>(text: string): T {
+    return JSON.parse(text) as T;
+}
+
+function log<T extends string>(value: T): void {
+    const local: T = value;
+    console.log(local);
+}
+
+function printProperty<T, K extends keyof T>(obj: T, key: K) {
+    console.log(obj[key]);
+}
+
+const discard = <T,>(item: T) => null;
+const consume = function<T>(item: T): void {};
+const logger = { log<T>(value: T): void {} };
+
+declare function take<T, U>(input: T, other: U): void;
+declare function array<T>(items: T[]): void;
+declare function tuple<T>(items: [T, number]): void;
+declare function readonlyArray<T>(): readonly T[];
+declare function readonlyTuple<T>(): readonly [T];
+declare function values<T>(items: ReadonlyArray<T>): number;
+declare function test<T>(value: unknown): value is T;
+
+type Callback = <T>(value: T) => void;
+type Factory = new <T>() => T;
+type Shadowed = <T>(cb: <T>(x: T) => T) => T;
+
+interface Service {
+    <T>(value: T): void;
+    read<T>(): T;
+}
+
+class Box<T> {
+    value!: T;
+}
+
+declare class Collection<T> {
+    add(value: T): void;
+    get<U>(): U;
+}
+
+class Printer {
+    print<T>(value: T): void {}
+}
+
+declare function consumeAny<T extends any>(input: T): void;
+declare function defaults<T, U = T>(value: U): U;
+const Generic = class<T> { value!: T };
+declare function singleKey<T>(): { [K in "value"]: T };
+function withDefault<T>(value: T, count = 1): void {}
+
+```
+
+# Diagnostics
+```
+invalid.ts:3:17 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter A is used only once in this signature.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ function second<A, B>(a: A, b: B): B {
+      │                 ^
+    4 │     return b;
+    5 │ }
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing A.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:7:16 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    5 │ }
+    6 │ 
+  > 7 │ function parse<T>(text: string): T {
+      │                ^
+    8 │     return JSON.parse(text) as T;
+    9 │ }
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:11:14 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+     9 │ }
+    10 │ 
+  > 11 │ function log<T extends string>(value: T): void {
+       │              ^
+    12 │     const local: T = value;
+    13 │     console.log(local);
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using the constraint directly and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:16:27 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter K is used only once in this signature.
+  
+    14 │ }
+    15 │ 
+  > 16 │ function printProperty<T, K extends keyof T>(obj: T, key: K) {
+       │                           ^
+    17 │     console.log(obj[key]);
+    18 │ }
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using the constraint directly and removing K.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:20:18 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    18 │ }
+    19 │ 
+  > 20 │ const discard = <T,>(item: T) => null;
+       │                  ^
+    21 │ const consume = function<T>(item: T): void {};
+    22 │ const logger = { log<T>(value: T): void {} };
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:21:26 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    20 │ const discard = <T,>(item: T) => null;
+  > 21 │ const consume = function<T>(item: T): void {};
+       │                          ^
+    22 │ const logger = { log<T>(value: T): void {} };
+    23 │ 
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:22:22 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    20 │ const discard = <T,>(item: T) => null;
+    21 │ const consume = function<T>(item: T): void {};
+  > 22 │ const logger = { log<T>(value: T): void {} };
+       │                      ^
+    23 │ 
+    24 │ declare function take<T, U>(input: T, other: U): void;
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:24:23 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    22 │ const logger = { log<T>(value: T): void {} };
+    23 │ 
+  > 24 │ declare function take<T, U>(input: T, other: U): void;
+       │                       ^
+    25 │ declare function array<T>(items: T[]): void;
+    26 │ declare function tuple<T>(items: [T, number]): void;
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:24:26 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter U is used only once in this signature.
+  
+    22 │ const logger = { log<T>(value: T): void {} };
+    23 │ 
+  > 24 │ declare function take<T, U>(input: T, other: U): void;
+       │                          ^
+    25 │ declare function array<T>(items: T[]): void;
+    26 │ declare function tuple<T>(items: [T, number]): void;
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing U.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:25:24 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    24 │ declare function take<T, U>(input: T, other: U): void;
+  > 25 │ declare function array<T>(items: T[]): void;
+       │                        ^
+    26 │ declare function tuple<T>(items: [T, number]): void;
+    27 │ declare function readonlyArray<T>(): readonly T[];
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:26:24 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    24 │ declare function take<T, U>(input: T, other: U): void;
+    25 │ declare function array<T>(items: T[]): void;
+  > 26 │ declare function tuple<T>(items: [T, number]): void;
+       │                        ^
+    27 │ declare function readonlyArray<T>(): readonly T[];
+    28 │ declare function readonlyTuple<T>(): readonly [T];
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:27:32 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    25 │ declare function array<T>(items: T[]): void;
+    26 │ declare function tuple<T>(items: [T, number]): void;
+  > 27 │ declare function readonlyArray<T>(): readonly T[];
+       │                                ^
+    28 │ declare function readonlyTuple<T>(): readonly [T];
+    29 │ declare function values<T>(items: ReadonlyArray<T>): number;
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:28:32 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    26 │ declare function tuple<T>(items: [T, number]): void;
+    27 │ declare function readonlyArray<T>(): readonly T[];
+  > 28 │ declare function readonlyTuple<T>(): readonly [T];
+       │                                ^
+    29 │ declare function values<T>(items: ReadonlyArray<T>): number;
+    30 │ declare function test<T>(value: unknown): value is T;
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:29:25 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    27 │ declare function readonlyArray<T>(): readonly T[];
+    28 │ declare function readonlyTuple<T>(): readonly [T];
+  > 29 │ declare function values<T>(items: ReadonlyArray<T>): number;
+       │                         ^
+    30 │ declare function test<T>(value: unknown): value is T;
+    31 │ 
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:30:23 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    28 │ declare function readonlyTuple<T>(): readonly [T];
+    29 │ declare function values<T>(items: ReadonlyArray<T>): number;
+  > 30 │ declare function test<T>(value: unknown): value is T;
+       │                       ^
+    31 │ 
+    32 │ type Callback = <T>(value: T) => void;
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:32:18 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    30 │ declare function test<T>(value: unknown): value is T;
+    31 │ 
+  > 32 │ type Callback = <T>(value: T) => void;
+       │                  ^
+    33 │ type Factory = new <T>() => T;
+    34 │ type Shadowed = <T>(cb: <T>(x: T) => T) => T;
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:33:21 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    32 │ type Callback = <T>(value: T) => void;
+  > 33 │ type Factory = new <T>() => T;
+       │                     ^
+    34 │ type Shadowed = <T>(cb: <T>(x: T) => T) => T;
+    35 │ 
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:34:18 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    32 │ type Callback = <T>(value: T) => void;
+    33 │ type Factory = new <T>() => T;
+  > 34 │ type Shadowed = <T>(cb: <T>(x: T) => T) => T;
+       │                  ^
+    35 │ 
+    36 │ interface Service {
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:37:6 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    36 │ interface Service {
+  > 37 │     <T>(value: T): void;
+       │      ^
+    38 │     read<T>(): T;
+    39 │ }
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:38:10 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    36 │ interface Service {
+    37 │     <T>(value: T): void;
+  > 38 │     read<T>(): T;
+       │          ^
+    39 │ }
+    40 │ 
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:41:11 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    39 │ }
+    40 │ 
+  > 41 │ class Box<T> {
+       │           ^
+    42 │     value!: T;
+    43 │ }
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:45:26 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    43 │ }
+    44 │ 
+  > 45 │ declare class Collection<T> {
+       │                          ^
+    46 │     add(value: T): void;
+    47 │     get<U>(): U;
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:47:9 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter U is used only once in this signature.
+  
+    45 │ declare class Collection<T> {
+    46 │     add(value: T): void;
+  > 47 │     get<U>(): U;
+       │         ^
+    48 │ }
+    49 │ 
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing U.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:51:11 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    50 │ class Printer {
+  > 51 │     print<T>(value: T): void {}
+       │           ^
+    52 │ }
+    53 │ 
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:54:29 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    52 │ }
+    53 │ 
+  > 54 │ declare function consumeAny<T extends any>(input: T): void;
+       │                             ^
+    55 │ declare function defaults<T, U = T>(value: U): U;
+    56 │ const Generic = class<T> { value!: T };
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:55:27 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    54 │ declare function consumeAny<T extends any>(input: T): void;
+  > 55 │ declare function defaults<T, U = T>(value: U): U;
+       │                           ^
+    56 │ const Generic = class<T> { value!: T };
+    57 │ declare function singleKey<T>(): { [K in "value"]: T };
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:56:23 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    54 │ declare function consumeAny<T extends any>(input: T): void;
+    55 │ declare function defaults<T, U = T>(value: U): U;
+  > 56 │ const Generic = class<T> { value!: T };
+       │                       ^
+    57 │ declare function singleKey<T>(): { [K in "value"]: T };
+    58 │ function withDefault<T>(value: T, count = 1): void {}
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:57:28 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    55 │ declare function defaults<T, U = T>(value: U): U;
+    56 │ const Generic = class<T> { value!: T };
+  > 57 │ declare function singleKey<T>(): { [K in "value"]: T };
+       │                            ^
+    58 │ function withDefault<T>(value: T, count = 1): void {}
+    59 │ 
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:58:22 lint/nursery/noUnnecessaryTypeParameters ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The type parameter T is used only once in this signature.
+  
+    56 │ const Generic = class<T> { value!: T };
+    57 │ declare function singleKey<T>(): { [K in "value"]: T };
+  > 58 │ function withDefault<T>(value: T, count = 1): void {}
+       │                      ^
+    59 │ 
+  
+  i A type parameter makes the signature harder to read when it doesn't connect two types.
+  
+  i Consider using unknown instead and removing T.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

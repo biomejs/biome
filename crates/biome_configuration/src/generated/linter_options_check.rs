@@ -1929,6 +1929,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     result.push(("nursery", "noUnnecessaryStringTrim", TypeId::of::<biome_rule_options::no_unnecessary_string_trim::NoUnnecessaryStringTrimOptions>()));
     result.push(("complexity", "noUnnecessaryTemplateExpression", TypeId::of::<biome_rule_options::no_unnecessary_template_expression::NoUnnecessaryTemplateExpressionOptions>()));
     result.push((
+        "nursery",
+        "noUnnecessaryTypeParameters",
+        TypeId::of::<
+            biome_rule_options::no_unnecessary_type_parameters::NoUnnecessaryTypeParametersOptions,
+        >(),
+    ));
+    result.push((
         "correctness",
         "noUnreachable",
         TypeId::of::<biome_rule_options::no_unreachable::NoUnreachableOptions>(),

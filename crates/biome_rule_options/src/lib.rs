@@ -412,6 +412,7 @@ pub mod no_unmodified_loop_condition;
 pub mod no_unnecessary_conditions;
 pub mod no_unnecessary_string_trim;
 pub mod no_unnecessary_template_expression;
+pub mod no_unnecessary_type_parameters;
 pub mod no_unreachable;
 pub mod no_unreachable_super;
 pub mod no_unreadable_for_of_expression;

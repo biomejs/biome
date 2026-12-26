@@ -8106,6 +8106,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoUnnecessaryTypeParametersConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnnecessaryTypeParametersOptions" }
+			]
+		},
+		"NoUnnecessaryTypeParametersOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoUnreachableConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10949,6 +10959,13 @@
 					"description": "Disallow trim() before startsWith() or endsWith() when only one side of the string matters.\nSee https://biomejs.dev/linter/rules/no-unnecessary-string-trim",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoUnnecessaryStringTrimConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noUnnecessaryTypeParameters": {
+					"description": "Disallow type parameters used only once in a function, method, or class signature.\nSee https://biomejs.dev/linter/rules/no-unnecessary-type-parameters",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnnecessaryTypeParametersConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -17868,6 +17885,15 @@
 				},
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUnnecessaryTemplateExpressionOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnnecessaryTypeParametersOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnnecessaryTypeParametersOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
