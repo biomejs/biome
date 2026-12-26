@@ -1,5 +1,9 @@
 # @biomejs/wasm-nodejs
 
+## 2.6.13
+
+No changes in this release.
+
 ## 2.6.12
 
 No changes in this release.
