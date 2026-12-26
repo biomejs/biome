@@ -36,6 +36,54 @@ const boolean = !Boolean(b0 && b1);
 // Test case for issue #11289 - should preserve parentheses
 const result = Boolean(foo ? bar : baz) ? "X" : "Y";
 
+// Should preserve parentheses when the argument binds less tightly than the parent operator
+if (Boolean(a || b) && c) {}
+if (c && Boolean(a || b)) {}
+if (Boolean(a ?? b) || c) {}
+if (Boolean(a ?? b) && c) {}
+if (Boolean(a ? b : c) || d) {}
+if (Boolean(a = b) || c) {}
+if (c || Boolean((x) => x)) {}
+
+// Should not add parentheses when they are not needed
+if (Boolean(a && b) || c) {}
+if (Boolean(a || b) || c) {}
+if (Boolean(a === b) && c) {}
+if (Boolean((a || b)) && c) {}
+if (Boolean(a) && c) {}
+
+// Should preserve parentheses for every argument that binds less tightly than `!`
+if (!Boolean(a in b)) {}
+if (!Boolean(a instanceof B)) {}
+if (!Boolean((x) => x)) {}
+
+// Should preserve parentheses around an arrow function used as a conditional test
+const arrow = Boolean((x) => x) ? 1 : 2;
+
+// Should not add parentheses to a conditional test or a negation when they are not needed
+const test = Boolean(a ?? b) ? 1 : 2;
+if (!Boolean(typeof a)) {}
+
+// Should not comment out the closing parenthesis
+if (
+  Boolean(
+    a || b // comment
+  ) && c
+) {}
+if (
+  c && Boolean(a || b // comment
+  )
+) {}
+if (
+  !Boolean(
+    a || b // comment
+  )
+) {}
+const commented = Boolean(
+  a ? b : c // comment
+) ? 1 : 2;
+if (Boolean(a || b /* comment */) && c) {}
+
 ```
 
 # Diagnostics
@@ -277,6 +325,7 @@ invalid.js:31:16 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━
   > 31 │ const result = Boolean(foo ? bar : baz) ? "X" : "Y";
        │                ^^^^^^^^^^^^^^^^^^^^^^^^
     32 │ 
+    33 │ // Should preserve parentheses when the argument binds less tightly than the parent operator
   
   i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
   
@@ -284,5 +333,516 @@ invalid.js:31:16 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━
   
     31 │ const·result·=·Boolean(foo·?·bar·:·baz)·?·"X"·:·"Y";
        │                -------                              
+
+```
+
+```
+invalid.js:34:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    33 │ // Should preserve parentheses when the argument binds less tightly than the parent operator
+  > 34 │ if (Boolean(a || b) && c) {}
+       │     ^^^^^^^^^^^^^^^
+    35 │ if (c && Boolean(a || b)) {}
+    36 │ if (Boolean(a ?? b) || c) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    34 │ if·(Boolean(a·||·b)·&&·c)·{}
+       │     -------                 
+
+```
+
+```
+invalid.js:35:10 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    33 │ // Should preserve parentheses when the argument binds less tightly than the parent operator
+    34 │ if (Boolean(a || b) && c) {}
+  > 35 │ if (c && Boolean(a || b)) {}
+       │          ^^^^^^^^^^^^^^^
+    36 │ if (Boolean(a ?? b) || c) {}
+    37 │ if (Boolean(a ?? b) && c) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    35 │ if·(c·&&·Boolean(a·||·b))·{}
+       │          -------            
+
+```
+
+```
+invalid.js:36:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    34 │ if (Boolean(a || b) && c) {}
+    35 │ if (c && Boolean(a || b)) {}
+  > 36 │ if (Boolean(a ?? b) || c) {}
+       │     ^^^^^^^^^^^^^^^
+    37 │ if (Boolean(a ?? b) && c) {}
+    38 │ if (Boolean(a ? b : c) || d) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    36 │ if·(Boolean(a·??·b)·||·c)·{}
+       │     -------                 
+
+```
+
+```
+invalid.js:37:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    35 │ if (c && Boolean(a || b)) {}
+    36 │ if (Boolean(a ?? b) || c) {}
+  > 37 │ if (Boolean(a ?? b) && c) {}
+       │     ^^^^^^^^^^^^^^^
+    38 │ if (Boolean(a ? b : c) || d) {}
+    39 │ if (Boolean(a = b) || c) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    37 │ if·(Boolean(a·??·b)·&&·c)·{}
+       │     -------                 
+
+```
+
+```
+invalid.js:38:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    36 │ if (Boolean(a ?? b) || c) {}
+    37 │ if (Boolean(a ?? b) && c) {}
+  > 38 │ if (Boolean(a ? b : c) || d) {}
+       │     ^^^^^^^^^^^^^^^^^^
+    39 │ if (Boolean(a = b) || c) {}
+    40 │ if (c || Boolean((x) => x)) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    38 │ if·(Boolean(a·?·b·:·c)·||·d)·{}
+       │     -------                    
+
+```
+
+```
+invalid.js:39:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    37 │ if (Boolean(a ?? b) && c) {}
+    38 │ if (Boolean(a ? b : c) || d) {}
+  > 39 │ if (Boolean(a = b) || c) {}
+       │     ^^^^^^^^^^^^^^
+    40 │ if (c || Boolean((x) => x)) {}
+    41 │ 
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    39 │ if·(Boolean(a·=·b)·||·c)·{}
+       │     -------                
+
+```
+
+```
+invalid.js:40:10 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    38 │ if (Boolean(a ? b : c) || d) {}
+    39 │ if (Boolean(a = b) || c) {}
+  > 40 │ if (c || Boolean((x) => x)) {}
+       │          ^^^^^^^^^^^^^^^^^
+    41 │ 
+    42 │ // Should not add parentheses when they are not needed
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    40 │ if·(c·||·Boolean((x)·=>·x))·{}
+       │          -------              
+
+```
+
+```
+invalid.js:43:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    42 │ // Should not add parentheses when they are not needed
+  > 43 │ if (Boolean(a && b) || c) {}
+       │     ^^^^^^^^^^^^^^^
+    44 │ if (Boolean(a || b) || c) {}
+    45 │ if (Boolean(a === b) && c) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    43 │ if·(Boolean(a·&&·b)·||·c)·{}
+       │     --------      -         
+
+```
+
+```
+invalid.js:44:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    42 │ // Should not add parentheses when they are not needed
+    43 │ if (Boolean(a && b) || c) {}
+  > 44 │ if (Boolean(a || b) || c) {}
+       │     ^^^^^^^^^^^^^^^
+    45 │ if (Boolean(a === b) && c) {}
+    46 │ if (Boolean((a || b)) && c) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    44 │ if·(Boolean(a·||·b)·||·c)·{}
+       │     --------      -         
+
+```
+
+```
+invalid.js:45:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    43 │ if (Boolean(a && b) || c) {}
+    44 │ if (Boolean(a || b) || c) {}
+  > 45 │ if (Boolean(a === b) && c) {}
+       │     ^^^^^^^^^^^^^^^^
+    46 │ if (Boolean((a || b)) && c) {}
+    47 │ if (Boolean(a) && c) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    45 │ if·(Boolean(a·===·b)·&&·c)·{}
+       │     --------       -         
+
+```
+
+```
+invalid.js:46:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    44 │ if (Boolean(a || b) || c) {}
+    45 │ if (Boolean(a === b) && c) {}
+  > 46 │ if (Boolean((a || b)) && c) {}
+       │     ^^^^^^^^^^^^^^^^^
+    47 │ if (Boolean(a) && c) {}
+    48 │ 
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    46 │ if·(Boolean((a·||·b))·&&·c)·{}
+       │     --------       -          
+
+```
+
+```
+invalid.js:47:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    45 │ if (Boolean(a === b) && c) {}
+    46 │ if (Boolean((a || b)) && c) {}
+  > 47 │ if (Boolean(a) && c) {}
+       │     ^^^^^^^^^^
+    48 │ 
+    49 │ // Should preserve parentheses for every argument that binds less tightly than `!`
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    47 │ if·(Boolean(a)·&&·c)·{}
+       │     -------- -         
+
+```
+
+```
+invalid.js:50:6 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    49 │ // Should preserve parentheses for every argument that binds less tightly than `!`
+  > 50 │ if (!Boolean(a in b)) {}
+       │      ^^^^^^^^^^^^^^^
+    51 │ if (!Boolean(a instanceof B)) {}
+    52 │ if (!Boolean((x) => x)) {}
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    50 │ if·(!Boolean(a·in·b))·{}
+       │      -------            
+
+```
+
+```
+invalid.js:51:6 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    49 │ // Should preserve parentheses for every argument that binds less tightly than `!`
+    50 │ if (!Boolean(a in b)) {}
+  > 51 │ if (!Boolean(a instanceof B)) {}
+       │      ^^^^^^^^^^^^^^^^^^^^^^^
+    52 │ if (!Boolean((x) => x)) {}
+    53 │ 
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    51 │ if·(!Boolean(a·instanceof·B))·{}
+       │      -------                    
+
+```
+
+```
+invalid.js:52:6 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    50 │ if (!Boolean(a in b)) {}
+    51 │ if (!Boolean(a instanceof B)) {}
+  > 52 │ if (!Boolean((x) => x)) {}
+       │      ^^^^^^^^^^^^^^^^^
+    53 │ 
+    54 │ // Should preserve parentheses around an arrow function used as a conditional test
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    52 │ if·(!Boolean((x)·=>·x))·{}
+       │      -------              
+
+```
+
+```
+invalid.js:55:15 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    54 │ // Should preserve parentheses around an arrow function used as a conditional test
+  > 55 │ const arrow = Boolean((x) => x) ? 1 : 2;
+       │               ^^^^^^^^^^^^^^^^^
+    56 │ 
+    57 │ // Should not add parentheses to a conditional test or a negation when they are not needed
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    55 │ const·arrow·=·Boolean((x)·=>·x)·?·1·:·2;
+       │               -------                   
+
+```
+
+```
+invalid.js:58:14 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    57 │ // Should not add parentheses to a conditional test or a negation when they are not needed
+  > 58 │ const test = Boolean(a ?? b) ? 1 : 2;
+       │              ^^^^^^^^^^^^^^^
+    59 │ if (!Boolean(typeof a)) {}
+    60 │ 
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    58 │ const·test·=·Boolean(a·??·b)·?·1·:·2;
+       │              --------      -         
+
+```
+
+```
+invalid.js:59:6 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    57 │ // Should not add parentheses to a conditional test or a negation when they are not needed
+    58 │ const test = Boolean(a ?? b) ? 1 : 2;
+  > 59 │ if (!Boolean(typeof a)) {}
+       │      ^^^^^^^^^^^^^^^^^
+    60 │ 
+    61 │ // Should not comment out the closing parenthesis
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    59 │ if·(!Boolean(typeof·a))·{}
+       │      --------        -    
+
+```
+
+```
+invalid.js:63:3 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    61 │ // Should not comment out the closing parenthesis
+    62 │ if (
+  > 63 │   Boolean(
+       │   ^^^^^^^^
+  > 64 │     a || b // comment
+  > 65 │   ) && c
+       │   ^
+    66 │ ) {}
+    67 │ if (
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    61 61 │   // Should not comment out the closing parenthesis
+    62 62 │   if (
+    63    │ - ··Boolean(
+       63 │ + ··(
+    64 64 │       a || b // comment
+    65    │ - ··)·&&·c
+       65 │ + )·&&·c
+    66 66 │   ) {}
+    67 67 │   if (
+  
+
+```
+
+```
+invalid.js:68:8 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    66 │ ) {}
+    67 │ if (
+  > 68 │   c && Boolean(a || b // comment
+       │        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 69 │   )
+       │   ^
+    70 │ ) {}
+    71 │ if (
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    66 66 │   ) {}
+    67 67 │   if (
+    68    │ - ··c·&&·Boolean(a·||·b·//·comment
+    69    │ - ··)
+       68 │ + ··c·&&·(a·||·b·//·comment
+       69 │ + )
+    70 70 │   ) {}
+    71 71 │   if (
+  
+
+```
+
+```
+invalid.js:72:4 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    70 │ ) {}
+    71 │ if (
+  > 72 │   !Boolean(
+       │    ^^^^^^^^
+  > 73 │     a || b // comment
+  > 74 │   )
+       │   ^
+    75 │ ) {}
+    76 │ const commented = Boolean(
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    70 70 │   ) {}
+    71 71 │   if (
+    72    │ - ··!Boolean(
+       72 │ + ··!(
+    73 73 │       a || b // comment
+    74    │ - ··)
+       74 │ + )
+    75 75 │   ) {}
+    76 76 │   const commented = Boolean(
+  
+
+```
+
+```
+invalid.js:76:19 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    74 │   )
+    75 │ ) {}
+  > 76 │ const commented = Boolean(
+       │                   ^^^^^^^^
+  > 77 │   a ? b : c // comment
+  > 78 │ ) ? 1 : 2;
+       │ ^
+    79 │ if (Boolean(a || b /* comment */) && c) {}
+    80 │ 
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    76 │ const·commented·=·Boolean(
+       │                   ------- 
+
+```
+
+```
+invalid.js:79:5 lint/complexity/noExtraBooleanCast  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Avoid redundant `Boolean` call
+  
+    77 │   a ? b : c // comment
+    78 │ ) ? 1 : 2;
+  > 79 │ if (Boolean(a || b /* comment */) && c) {}
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    80 │ 
+  
+  i It is not necessary to use `Boolean` call when a value will already be coerced to a boolean.
+  
+  i Safe fix: Remove redundant `Boolean` call
+  
+    79 │ if·(Boolean(a·||·b·/*·comment·*/)·&&·c)·{}
+       │     -------                               
 
 ```
