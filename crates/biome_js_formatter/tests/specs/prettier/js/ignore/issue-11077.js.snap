@@ -35,7 +35,7 @@ function HelloWorld(x) {
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,12 +1,15 @@
+@@ -1,8 +1,10 @@
  function HelloWorld(x) {
 -  // prettier-ignore
 -  // eslint-disable-next-line
@@ -50,11 +50,6 @@ function HelloWorld(x) {
  }
  
  function HelloWorld(x) {
-   // prettier-ignore
-+
-   (
-     // eslint-disable-next-line
-     x.a |
 ```
 
 # Output
@@ -71,7 +66,6 @@ function HelloWorld(x) {
 
 function HelloWorld(x) {
   // prettier-ignore
-
   (
     // eslint-disable-next-line
     x.a |

@@ -1,0 +1,402 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```cjs
+// SCRIPT
+class C { static { await + 1 } }
+class D { static { await`x` } }
+function f() { await ++x }
+function g() { await --x }
+async function h() { await + 1 }
+
+```
+
+
+## AST
+
+```
+JsScript {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    statements: JsStatementList [
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@0..16 "class" [Comments("// SCRIPT"), Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@16..18 "C" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: missing (optional),
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@18..20 "{" [] [Whitespace(" ")],
+            members: JsClassMemberList [
+                JsStaticInitializationBlockClassMember {
+                    static_token: STATIC_KW@20..27 "static" [] [Whitespace(" ")],
+                    l_curly_token: L_CURLY@27..29 "{" [] [Whitespace(" ")],
+                    statements: JsStatementList [
+                        JsExpressionStatement {
+                            expression: JsBogusExpression {
+                                items: [
+                                    AWAIT_KW@29..35 "await" [] [Whitespace(" ")],
+                                    JsUnaryExpression {
+                                        operator_token: PLUS@35..37 "+" [] [Whitespace(" ")],
+                                        argument: JsNumberLiteralExpression {
+                                            value_token: JS_NUMBER_LITERAL@37..39 "1" [] [Whitespace(" ")],
+                                        },
+                                    },
+                                ],
+                            },
+                            semicolon_token: missing (optional),
+                        },
+                    ],
+                    r_curly_token: R_CURLY@39..41 "}" [] [Whitespace(" ")],
+                },
+            ],
+            r_curly_token: R_CURLY@41..42 "}" [] [],
+        },
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@42..49 "class" [Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@49..51 "D" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: missing (optional),
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@51..53 "{" [] [Whitespace(" ")],
+            members: JsClassMemberList [
+                JsStaticInitializationBlockClassMember {
+                    static_token: STATIC_KW@53..60 "static" [] [Whitespace(" ")],
+                    l_curly_token: L_CURLY@60..62 "{" [] [Whitespace(" ")],
+                    statements: JsStatementList [
+                        JsExpressionStatement {
+                            expression: JsBogusExpression {
+                                items: [
+                                    AWAIT_KW@62..67 "await" [] [],
+                                    JsTemplateExpression {
+                                        tag: missing (optional),
+                                        type_arguments: missing (optional),
+                                        l_tick_token: BACKTICK@67..68 "`" [] [],
+                                        elements: JsTemplateElementList [
+                                            JsTemplateChunkElement {
+                                                template_chunk_token: TEMPLATE_CHUNK@68..69 "x" [] [],
+                                            },
+                                        ],
+                                        r_tick_token: BACKTICK@69..71 "`" [] [Whitespace(" ")],
+                                    },
+                                ],
+                            },
+                            semicolon_token: missing (optional),
+                        },
+                    ],
+                    r_curly_token: R_CURLY@71..73 "}" [] [Whitespace(" ")],
+                },
+            ],
+            r_curly_token: R_CURLY@73..74 "}" [] [],
+        },
+        JsFunctionDeclaration {
+            async_token: missing (optional),
+            function_token: FUNCTION_KW@74..84 "function" [Newline("\n")] [Whitespace(" ")],
+            star_token: missing (optional),
+            id: JsIdentifierBinding {
+                name_token: IDENT@84..85 "f" [] [],
+            },
+            type_parameters: missing (optional),
+            parameters: JsParameters {
+                l_paren_token: L_PAREN@85..86 "(" [] [],
+                items: JsParameterList [],
+                r_paren_token: R_PAREN@86..88 ")" [] [Whitespace(" ")],
+            },
+            return_type_annotation: missing (optional),
+            body: JsFunctionBody {
+                l_curly_token: L_CURLY@88..90 "{" [] [Whitespace(" ")],
+                directives: JsDirectiveList [],
+                statements: JsStatementList [
+                    JsExpressionStatement {
+                        expression: JsBogusExpression {
+                            items: [
+                                AWAIT_KW@90..96 "await" [] [Whitespace(" ")],
+                                JsPreUpdateExpression {
+                                    operator_token: PLUS2@96..98 "++" [] [],
+                                    operand: JsIdentifierAssignment {
+                                        name_token: IDENT@98..100 "x" [] [Whitespace(" ")],
+                                    },
+                                },
+                            ],
+                        },
+                        semicolon_token: missing (optional),
+                    },
+                ],
+                r_curly_token: R_CURLY@100..101 "}" [] [],
+            },
+        },
+        JsFunctionDeclaration {
+            async_token: missing (optional),
+            function_token: FUNCTION_KW@101..111 "function" [Newline("\n")] [Whitespace(" ")],
+            star_token: missing (optional),
+            id: JsIdentifierBinding {
+                name_token: IDENT@111..112 "g" [] [],
+            },
+            type_parameters: missing (optional),
+            parameters: JsParameters {
+                l_paren_token: L_PAREN@112..113 "(" [] [],
+                items: JsParameterList [],
+                r_paren_token: R_PAREN@113..115 ")" [] [Whitespace(" ")],
+            },
+            return_type_annotation: missing (optional),
+            body: JsFunctionBody {
+                l_curly_token: L_CURLY@115..117 "{" [] [Whitespace(" ")],
+                directives: JsDirectiveList [],
+                statements: JsStatementList [
+                    JsExpressionStatement {
+                        expression: JsBogusExpression {
+                            items: [
+                                AWAIT_KW@117..123 "await" [] [Whitespace(" ")],
+                                JsPreUpdateExpression {
+                                    operator_token: MINUS2@123..125 "--" [] [],
+                                    operand: JsIdentifierAssignment {
+                                        name_token: IDENT@125..127 "x" [] [Whitespace(" ")],
+                                    },
+                                },
+                            ],
+                        },
+                        semicolon_token: missing (optional),
+                    },
+                ],
+                r_curly_token: R_CURLY@127..128 "}" [] [],
+            },
+        },
+        JsFunctionDeclaration {
+            async_token: ASYNC_KW@128..135 "async" [Newline("\n")] [Whitespace(" ")],
+            function_token: FUNCTION_KW@135..144 "function" [] [Whitespace(" ")],
+            star_token: missing (optional),
+            id: JsIdentifierBinding {
+                name_token: IDENT@144..145 "h" [] [],
+            },
+            type_parameters: missing (optional),
+            parameters: JsParameters {
+                l_paren_token: L_PAREN@145..146 "(" [] [],
+                items: JsParameterList [],
+                r_paren_token: R_PAREN@146..148 ")" [] [Whitespace(" ")],
+            },
+            return_type_annotation: missing (optional),
+            body: JsFunctionBody {
+                l_curly_token: L_CURLY@148..150 "{" [] [Whitespace(" ")],
+                directives: JsDirectiveList [],
+                statements: JsStatementList [
+                    JsExpressionStatement {
+                        expression: JsAwaitExpression {
+                            await_token: AWAIT_KW@150..156 "await" [] [Whitespace(" ")],
+                            argument: JsUnaryExpression {
+                                operator_token: PLUS@156..158 "+" [] [Whitespace(" ")],
+                                argument: JsNumberLiteralExpression {
+                                    value_token: JS_NUMBER_LITERAL@158..160 "1" [] [Whitespace(" ")],
+                                },
+                            },
+                        },
+                        semicolon_token: missing (optional),
+                    },
+                ],
+                r_curly_token: R_CURLY@160..161 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@161..162 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SCRIPT@0..162
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_STATEMENT_LIST@0..161
+    0: JS_CLASS_DECLARATION@0..42
+      0: JS_DECORATOR_LIST@0..0
+      1: (empty)
+      2: CLASS_KW@0..16 "class" [Comments("// SCRIPT"), Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@16..18
+        0: IDENT@16..18 "C" [] [Whitespace(" ")]
+      4: (empty)
+      5: (empty)
+      6: (empty)
+      7: L_CURLY@18..20 "{" [] [Whitespace(" ")]
+      8: JS_CLASS_MEMBER_LIST@20..41
+        0: JS_STATIC_INITIALIZATION_BLOCK_CLASS_MEMBER@20..41
+          0: STATIC_KW@20..27 "static" [] [Whitespace(" ")]
+          1: L_CURLY@27..29 "{" [] [Whitespace(" ")]
+          2: JS_STATEMENT_LIST@29..39
+            0: JS_EXPRESSION_STATEMENT@29..39
+              0: JS_BOGUS_EXPRESSION@29..39
+                0: AWAIT_KW@29..35 "await" [] [Whitespace(" ")]
+                1: JS_UNARY_EXPRESSION@35..39
+                  0: PLUS@35..37 "+" [] [Whitespace(" ")]
+                  1: JS_NUMBER_LITERAL_EXPRESSION@37..39
+                    0: JS_NUMBER_LITERAL@37..39 "1" [] [Whitespace(" ")]
+              1: (empty)
+          3: R_CURLY@39..41 "}" [] [Whitespace(" ")]
+      9: R_CURLY@41..42 "}" [] []
+    1: JS_CLASS_DECLARATION@42..74
+      0: JS_DECORATOR_LIST@42..42
+      1: (empty)
+      2: CLASS_KW@42..49 "class" [Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@49..51
+        0: IDENT@49..51 "D" [] [Whitespace(" ")]
+      4: (empty)
+      5: (empty)
+      6: (empty)
+      7: L_CURLY@51..53 "{" [] [Whitespace(" ")]
+      8: JS_CLASS_MEMBER_LIST@53..73
+        0: JS_STATIC_INITIALIZATION_BLOCK_CLASS_MEMBER@53..73
+          0: STATIC_KW@53..60 "static" [] [Whitespace(" ")]
+          1: L_CURLY@60..62 "{" [] [Whitespace(" ")]
+          2: JS_STATEMENT_LIST@62..71
+            0: JS_EXPRESSION_STATEMENT@62..71
+              0: JS_BOGUS_EXPRESSION@62..71
+                0: AWAIT_KW@62..67 "await" [] []
+                1: JS_TEMPLATE_EXPRESSION@67..71
+                  0: (empty)
+                  1: (empty)
+                  2: BACKTICK@67..68 "`" [] []
+                  3: JS_TEMPLATE_ELEMENT_LIST@68..69
+                    0: JS_TEMPLATE_CHUNK_ELEMENT@68..69
+                      0: TEMPLATE_CHUNK@68..69 "x" [] []
+                  4: BACKTICK@69..71 "`" [] [Whitespace(" ")]
+              1: (empty)
+          3: R_CURLY@71..73 "}" [] [Whitespace(" ")]
+      9: R_CURLY@73..74 "}" [] []
+    2: JS_FUNCTION_DECLARATION@74..101
+      0: (empty)
+      1: FUNCTION_KW@74..84 "function" [Newline("\n")] [Whitespace(" ")]
+      2: (empty)
+      3: JS_IDENTIFIER_BINDING@84..85
+        0: IDENT@84..85 "f" [] []
+      4: (empty)
+      5: JS_PARAMETERS@85..88
+        0: L_PAREN@85..86 "(" [] []
+        1: JS_PARAMETER_LIST@86..86
+        2: R_PAREN@86..88 ")" [] [Whitespace(" ")]
+      6: (empty)
+      7: JS_FUNCTION_BODY@88..101
+        0: L_CURLY@88..90 "{" [] [Whitespace(" ")]
+        1: JS_DIRECTIVE_LIST@90..90
+        2: JS_STATEMENT_LIST@90..100
+          0: JS_EXPRESSION_STATEMENT@90..100
+            0: JS_BOGUS_EXPRESSION@90..100
+              0: AWAIT_KW@90..96 "await" [] [Whitespace(" ")]
+              1: JS_PRE_UPDATE_EXPRESSION@96..100
+                0: PLUS2@96..98 "++" [] []
+                1: JS_IDENTIFIER_ASSIGNMENT@98..100
+                  0: IDENT@98..100 "x" [] [Whitespace(" ")]
+            1: (empty)
+        3: R_CURLY@100..101 "}" [] []
+    3: JS_FUNCTION_DECLARATION@101..128
+      0: (empty)
+      1: FUNCTION_KW@101..111 "function" [Newline("\n")] [Whitespace(" ")]
+      2: (empty)
+      3: JS_IDENTIFIER_BINDING@111..112
+        0: IDENT@111..112 "g" [] []
+      4: (empty)
+      5: JS_PARAMETERS@112..115
+        0: L_PAREN@112..113 "(" [] []
+        1: JS_PARAMETER_LIST@113..113
+        2: R_PAREN@113..115 ")" [] [Whitespace(" ")]
+      6: (empty)
+      7: JS_FUNCTION_BODY@115..128
+        0: L_CURLY@115..117 "{" [] [Whitespace(" ")]
+        1: JS_DIRECTIVE_LIST@117..117
+        2: JS_STATEMENT_LIST@117..127
+          0: JS_EXPRESSION_STATEMENT@117..127
+            0: JS_BOGUS_EXPRESSION@117..127
+              0: AWAIT_KW@117..123 "await" [] [Whitespace(" ")]
+              1: JS_PRE_UPDATE_EXPRESSION@123..127
+                0: MINUS2@123..125 "--" [] []
+                1: JS_IDENTIFIER_ASSIGNMENT@125..127
+                  0: IDENT@125..127 "x" [] [Whitespace(" ")]
+            1: (empty)
+        3: R_CURLY@127..128 "}" [] []
+    4: JS_FUNCTION_DECLARATION@128..161
+      0: ASYNC_KW@128..135 "async" [Newline("\n")] [Whitespace(" ")]
+      1: FUNCTION_KW@135..144 "function" [] [Whitespace(" ")]
+      2: (empty)
+      3: JS_IDENTIFIER_BINDING@144..145
+        0: IDENT@144..145 "h" [] []
+      4: (empty)
+      5: JS_PARAMETERS@145..148
+        0: L_PAREN@145..146 "(" [] []
+        1: JS_PARAMETER_LIST@146..146
+        2: R_PAREN@146..148 ")" [] [Whitespace(" ")]
+      6: (empty)
+      7: JS_FUNCTION_BODY@148..161
+        0: L_CURLY@148..150 "{" [] [Whitespace(" ")]
+        1: JS_DIRECTIVE_LIST@150..150
+        2: JS_STATEMENT_LIST@150..160
+          0: JS_EXPRESSION_STATEMENT@150..160
+            0: JS_AWAIT_EXPRESSION@150..160
+              0: AWAIT_KW@150..156 "await" [] [Whitespace(" ")]
+              1: JS_UNARY_EXPRESSION@156..160
+                0: PLUS@156..158 "+" [] [Whitespace(" ")]
+                1: JS_NUMBER_LITERAL_EXPRESSION@158..160
+                  0: JS_NUMBER_LITERAL@158..160 "1" [] [Whitespace(" ")]
+            1: (empty)
+        3: R_CURLY@160..161 "}" [] []
+  4: EOF@161..162 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+await_identifier_lookahead_script.cjs:2:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    1 │ // SCRIPT
+  > 2 │ class C { static { await + 1 } }
+      │                    ^^^^^
+    3 │ class D { static { await`x` } }
+    4 │ function f() { await ++x }
+  
+await_identifier_lookahead_script.cjs:3:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    1 │ // SCRIPT
+    2 │ class C { static { await + 1 } }
+  > 3 │ class D { static { await`x` } }
+      │                    ^^^^^
+    4 │ function f() { await ++x }
+    5 │ function g() { await --x }
+  
+await_identifier_lookahead_script.cjs:4:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    2 │ class C { static { await + 1 } }
+    3 │ class D { static { await`x` } }
+  > 4 │ function f() { await ++x }
+      │                ^^^^^
+    5 │ function g() { await --x }
+    6 │ async function h() { await + 1 }
+  
+await_identifier_lookahead_script.cjs:5:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    3 │ class D { static { await`x` } }
+    4 │ function f() { await ++x }
+  > 5 │ function g() { await --x }
+      │                ^^^^^
+    6 │ async function h() { await + 1 }
+    7 │ 
+  
+```

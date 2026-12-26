@@ -15,10 +15,7 @@ impl FormatJsUnaryExpression {
             && argument
                 .parent()
                 .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_UNARY_EXPRESSION)
-            && f.comments()
-                .leading_comments(argument)
-                .iter()
-                .any(|comment| comment.kind().is_line())
+            && f.comments().has_comments(argument)
             && !f.comments().is_suppressed(argument)
     }
 }

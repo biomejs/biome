@@ -44,7 +44,8 @@ const c =
 	/* leading */
 	3;
 
-const d: string = 4; // 1 // 2
+const d: string = 4; // 1
+// 2
 
 const e: string =
 	// 1

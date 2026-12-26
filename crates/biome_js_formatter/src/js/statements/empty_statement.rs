@@ -12,14 +12,18 @@ impl FormatNodeRule<JsEmptyStatement> for FormatJsEmptyStatement {
         let JsEmptyStatementFields { semicolon_token } = node.as_fields();
         let parent_kind = node.syntax().parent().kind();
 
-        let leading_comments_with_break = f
-            .context()
-            .comments()
-            .leading_comments(node.syntax())
+        let comments = f.context().comments();
+        let leading_comments = comments.leading_comments(node.syntax());
+        let leading_comments_with_break = leading_comments
             .iter()
             .any(|comment| comment.lines_before() > 0 || comment.kind().is_line());
 
-        if leading_comments_with_break {
+        if leading_comments
+            .first()
+            .is_some_and(|comment| comment.lines_before() > 1)
+        {
+            write!(f, [empty_line()])?;
+        } else if leading_comments_with_break {
             write!(f, [hard_line_break()])?;
         }
         write!(f, [format_leading_comments(node.syntax())])?;

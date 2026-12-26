@@ -1,0 +1,79 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/no-semi/comment_before_asi_guard.js
+---
+
+# Input
+
+```js
+x; /* c */ [1].map(x)
+x
+/* a */ ;/* c */ [1]
+y; // c
+[1].map(y)
+z;
+// a
+/* c */ [1];
+z;
+/* a */
+[1];
+function f() {
+  x; /* c */ (a || b).c()
+}
+/* start */ ;[1]
+x
+/* a */ /* b */ ;[1]
+x
+/* a */ // b
+;[1]
+c
+
+/* e */ ;
+d
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "semicolons": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```js
+x
+/* c */ ;[1].map(x)
+x
+/* a */ /* c */ ;[1]
+y // c
+;[1].map(y)
+z
+// a
+/* c */ ;[1]
+z
+/* a */
+;[1]
+function f() {
+	x
+	/* c */ ;(a || b).c()
+}
+/* start */ ;[1]
+x
+/* a */ /* b */ ;[1]
+x
+/* a */ // b
+;[1]
+c
+
+/* e */ d
+
+```

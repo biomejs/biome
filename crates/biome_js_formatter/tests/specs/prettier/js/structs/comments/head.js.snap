@@ -51,8 +51,8 @@ struct S25 /* comment */
 +{
 +}
 +struct;
-+S13; /* comment */
-+{
++S13;
++/* comment */ {
  }
 -struct S13 /* comment */ {}
 -struct S14 {
@@ -85,8 +85,8 @@ struct S25 /* comment */
  }
 -struct S23 /* comment */ {
 +struct;
-+S23; /* comment */
-+{
++S23;
++/* comment */ {
    property;
  }
 -struct S24 {
@@ -118,8 +118,8 @@ S12;
 {
 }
 struct;
-S13; /* comment */
-{
+S13;
+/* comment */ {
 }
 struct;
 S14;
@@ -142,8 +142,8 @@ S22;
   property;
 }
 struct;
-S23; /* comment */
-{
+S23;
+/* comment */ {
   property;
 }
 struct;

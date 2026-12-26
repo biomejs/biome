@@ -159,6 +159,13 @@ typeof (
   a || // first
   b /* trailing */
 );
+!(// first
+/* second */ a || b);
+!(a || b /* first */ /* second */);
+!(a || b /* first */ // second
+);
+const x = !(a || b /* first */);
+call(!(/* first */ a + b), other);
 
 ```
 
@@ -176,10 +183,10 @@ typeof (
 	a || b
 );
 
-!(/* leading */ (a && b));
-!((a || b) /* trailing */);
+!(/* leading */ a && b);
+!(a || b /* trailing */);
 !(
-	(a || b) // trailing
+	a || b // trailing
 );
 !(
 	// leading
@@ -263,16 +270,14 @@ delete (
 );
 
 !(
-	(a || b)
+	a || b
 	// trailing own line
 );
 
 !(
 	/* leading */
-	(
-		a || // first
-		b
-	) /* trailing */
+	a || // first
+	b /* trailing */
 );
 
 !(
@@ -285,10 +290,8 @@ delete (
 );
 
 !(
-	(
-		a || // first
-		b
-	) /* block */ // line
+	a || // first
+	b /* block */ // line
 );
 
 !(
@@ -304,13 +307,11 @@ second" ||
 );
 
 !(
-	a ||
-	[1] // trailing
+	a || [1] // trailing
 );
 
 !(
-	a ||
-	{ value: 1 } // trailing
+	a || { value: 1 } // trailing
 );
 
 !(a   ||
@@ -348,13 +349,11 @@ typeof (
 );
 
 !(
-	(
-		firstLongOperand ||
-		secondLongOperand ||
-		thirdLongOperand ||
-		fourthLongOperand ||
-		fifthLongOperand
-	) // trailing
+	firstLongOperand ||
+	secondLongOperand ||
+	thirdLongOperand ||
+	fourthLongOperand ||
+	fifthLongOperand // trailing
 );
 
 !(
@@ -364,18 +363,24 @@ typeof (
 );
 
 !(
-	(
-		a || // first
-		b
-	) /* multiline
+	a || // first
+	b /* multiline
        trailing */
 );
 
 !(
-	(
-		a || // first
-		b
-	) /* trailing */
+	a || // first
+	b /* trailing */
 );
+!(
+	// first
+	/* second */ a || b
+);
+!(a || b /* first */ /* second */);
+!(
+	a || b /* first */ // second
+);
+const x = !(a || b /* first */);
+call(!(/* first */ a + b), other);
 
 ```

@@ -6,7 +6,7 @@ use biome_formatter::{
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsExpression, AnyJsForInitializer, JsForStatement, JsSequenceExpression,
-    JsSequenceExpressionFields, JsSyntaxKind,
+    JsSequenceExpressionFields, JsSyntaxKind, JsUnaryExpression,
 };
 use biome_rowan::{AstNode, SyntaxResult, TextRange, TextSize};
 
@@ -106,6 +106,8 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
 
         if self.continued.is_some() {
             write!(f, [format_inner])
+        } else if node.parent::<JsUnaryExpression>().is_some() {
+            write!(f, [group(&soft_block_indent(&format_inner))])
         } else {
             write!(f, [group(&format_inner)])
         }

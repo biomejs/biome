@@ -48,7 +48,7 @@ lbl: for (;;) {
 ```diff
 --- Prettier
 +++ Biome
-@@ -20,15 +20,15 @@
+@@ -20,9 +20,10 @@
  lbl: for (;;) {
    if (condition) {
      // prettier-ignore
@@ -60,12 +60,6 @@ lbl: for (;;) {
      (possibleArray || []).sort();
    }
    if (condition) {
-     // prettier-ignore
-     break                   lbl;
--
-     // breaking comment
-     (possibleArray || []).sort();
-   }
 ```
 
 # Output
@@ -102,6 +96,7 @@ lbl: for (;;) {
   if (condition) {
     // prettier-ignore
     break                   lbl;
+
     // breaking comment
     (possibleArray || []).sort();
   }

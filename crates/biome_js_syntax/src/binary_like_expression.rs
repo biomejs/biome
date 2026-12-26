@@ -6,9 +6,10 @@
 
 use crate::{
     AnyJsExpression, AnyJsInProperty, JsArrowFunctionExpression, JsBinaryExpression,
-    JsBinaryOperator, JsDoWhileStatement, JsIfStatement, JsInExpression, JsInstanceofExpression,
-    JsLogicalExpression, JsLogicalOperator, JsPrivateName, JsSwitchStatement, JsSyntaxKind,
-    JsSyntaxNode, JsSyntaxToken, JsWhileStatement, OperatorPrecedence,
+    JsBinaryOperator, JsCallArgumentList, JsCallExpression, JsDoWhileStatement, JsIfStatement,
+    JsInExpression, JsInstanceofExpression, JsLogicalExpression, JsLogicalOperator, JsPrivateName,
+    JsSwitchStatement, JsSyntaxKind, JsSyntaxNode, JsSyntaxToken, JsWhileStatement,
+    OperatorPrecedence,
 };
 
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult, declare_node_union};
@@ -122,6 +123,26 @@ impl AnyJsBinaryLikeExpression {
         }
     }
 
+    /// Returns `true` if every right operand of this logical chain, including the operands it
+    /// flattens with, is one that [Self::should_inline_logical_expression] accepts.
+    pub fn is_inline_logical_expression(&self) -> bool {
+        let mut current = self.clone();
+        loop {
+            if !current.should_inline_logical_expression() {
+                return false;
+            }
+            let left = current
+                .left()
+                .ok()
+                .and_then(AnyJsBinaryLikeLeftExpression::into_expression)
+                .and_then(|left| Self::cast(left.into_syntax()));
+            match left {
+                Some(left) if current.can_flatten().unwrap_or(false) => current = left,
+                _ => return true,
+            }
+        }
+    }
+
     /// This function checks whether the chain of logical/binary expressions **should not** be indented
     ///
     /// There are some cases where the indentation is done by the parent, so if the parent is already doing
@@ -129,7 +150,9 @@ impl AnyJsBinaryLikeExpression {
     /// [Prettier applies]: <https://github.com/prettier/prettier/blob/b0201e01ef99db799eb3716f15b7dfedb0a2e62b/src/language-js/print/binaryish.js#L122-L125>
     pub fn should_not_indent_if_parent_indents(&self, parent: Option<JsSyntaxNode>) -> bool {
         parent.is_some_and(|parent| match parent.kind() {
-            JsSyntaxKind::JS_RETURN_STATEMENT | JsSyntaxKind::JS_THROW_STATEMENT => true,
+            JsSyntaxKind::JS_RETURN_STATEMENT
+            | JsSyntaxKind::JS_THROW_STATEMENT
+            | JsSyntaxKind::JS_YIELD_ARGUMENT => true,
             JsSyntaxKind::JSX_EXPRESSION_ATTRIBUTE_VALUE => true,
             JsSyntaxKind::JS_TEMPLATE_ELEMENT => true,
             JsSyntaxKind::JS_FOR_STATEMENT => true,
@@ -137,6 +160,21 @@ impl AnyJsBinaryLikeExpression {
                 JsArrowFunctionExpression::unwrap_cast(parent)
                     .body()
                     .is_ok_and(|body| body.syntax() == self.syntax())
+            }
+            // `Boolean(a && b)`
+            JsSyntaxKind::JS_CALL_ARGUMENT_LIST => {
+                JsCallArgumentList::unwrap_cast(parent.clone()).len() == 1
+                    && parent
+                        .grand_parent()
+                        .and_then(JsCallExpression::cast)
+                        .is_some_and(|call| {
+                            call.optional_chain_token().is_none()
+                                && call.callee().is_ok_and(|callee| {
+                                    callee
+                                        .as_js_reference_identifier()
+                                        .is_some_and(|name| name.has_name("Boolean"))
+                                })
+                        })
             }
             JsSyntaxKind::JS_CONDITIONAL_EXPRESSION => {
                 parent.parent().is_some_and(|grand_parent| {
@@ -184,6 +222,14 @@ pub(crate) fn should_flatten(
         }
         // `a << 3 << 4` -> `(a << 3) << 4`
         (OperatorPrecedence::Shift, OperatorPrecedence::Shift) => false,
+        // `a < b > c` -> `(a < b) > c`
+        (OperatorPrecedence::Relational, OperatorPrecedence::Relational) => !matches!(
+            (parent_operator, operator),
+            (
+                BinaryLikeOperator::Binary(JsBinaryOperator::GreaterThan),
+                BinaryLikeOperator::Binary(JsBinaryOperator::LessThan)
+            )
+        ),
         _ => true,
     }
 }

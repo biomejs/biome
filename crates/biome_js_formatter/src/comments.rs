@@ -14,11 +14,12 @@ use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::{
     AnyJsClass, AnyJsName, AnyJsRoot, AnyJsStatement, JsArrayHole, JsArrowFunctionExpression,
     JsAssignmentExpression, JsBlockStatement, JsCallArguments, JsCatchClause, JsEmptyStatement,
-    JsFinallyClause, JsForStatement, JsFormalParameter, JsFunctionBody, JsIdentifierExpression,
-    JsIfStatement, JsLanguage, JsNamedImportSpecifiers, JsParameters, JsSequenceExpression,
-    JsSyntaxKind, JsSyntaxNode, JsTemplateExpression, JsVariableDeclarator, JsWhileStatement,
-    JsxElement, JsxFragment, JsxText, TsConstructSignatureTypeMember, TsFunctionType,
-    TsInterfaceDeclaration, TsMappedType, TsReturnTypeAnnotation, TsTypeAnnotation,
+    JsExpressionStatement, JsFinallyClause, JsForStatement, JsFormalParameter, JsFunctionBody,
+    JsIdentifierExpression, JsIfStatement, JsLanguage, JsLogicalExpression, JsLogicalOperator,
+    JsNamedImportSpecifiers, JsParameters, JsSequenceExpression, JsSyntaxKind, JsSyntaxNode,
+    JsTemplateExpression, JsVariableDeclarator, JsWhileStatement, JsYieldArgument, JsxElement,
+    JsxFragment, JsxText, TsConstructSignatureTypeMember, TsFunctionType, TsInterfaceDeclaration,
+    TsMappedType, TsReturnTypeAnnotation, TsTypeAnnotation,
 };
 use biome_rowan::{AstNode, Direction, SyntaxNodeOptionExt, SyntaxTriviaPieceComments, TextLen};
 use biome_suppression::{SuppressionKind, parse_suppression_comment};
@@ -107,11 +108,16 @@ impl CommentStyle for JsCommentStyle {
     ) -> CommentPlacement<Self::Language> {
         match comment.text_position() {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_comment_before_semicolon)
+                .or_else(handle_statement_list_comment)
+                .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
                 .or_else(handle_parenthesized_trailing_comment)
+                .or_else(handle_yield_argument_comment)
                 .or_else(handle_typecast_comment)
                 .or_else(handle_last_binary_operand_comment)
+                .or_else(handle_binary_operator_comment)
                 .or_else(handle_function_comment)
                 .or_else(handle_conditional_comment)
                 .or_else(handle_if_statement_comment)
@@ -134,9 +140,12 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_import_named_clause_comments)
                 .or_else(handle_array_expression),
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_comment_before_semicolon)
+                .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
                 .or_else(handle_parenthesized_trailing_comment)
+                .or_else(handle_yield_argument_comment)
                 .or_else(handle_member_expression_comment)
                 .or_else(handle_function_comment)
                 .or_else(handle_if_statement_comment)
@@ -156,9 +165,13 @@ impl CommentStyle for JsCommentStyle {
                 .or_else(handle_class_method_comment)
                 .or_else(handle_import_named_clause_comments),
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
+                .or_else(handle_comment_before_semicolon)
+                .or_else(handle_statement_list_comment)
+                .or_else(handle_nullish_type_cast_comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
                 .or_else(handle_parenthesized_trailing_comment)
+                .or_else(handle_yield_argument_comment)
                 .or_else(handle_if_statement_comment)
                 .or_else(handle_while_comment)
                 .or_else(handle_for_comment)
@@ -226,6 +239,198 @@ fn handle_jsx_closing_tag_comment(
     }
 
     CommentPlacement::Default(comment)
+}
+
+/// Places a comment between two statements of a list. A comment followed by a statement on the
+/// same line leads that statement. A comment after an empty statement trails the closest preceding
+/// statement that isn't empty, unless other comments sit between them.
+///
+/// ```javascript
+/// a; /* leads b */ b;
+/// c; // trails c
+/// ; // trails c
+/// ```
+fn handle_statement_list_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let Some(preceding) = comment.preceding_node() else {
+        return CommentPlacement::Default(comment);
+    };
+    let Some(list) = preceding.parent().filter(|parent| {
+        matches!(
+            parent.kind(),
+            JsSyntaxKind::JS_STATEMENT_LIST | JsSyntaxKind::JS_MODULE_ITEM_LIST
+        )
+    }) else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let following_empty = comment
+        .following_node()
+        .is_some_and(|following| JsEmptyStatement::can_cast(following.kind()));
+
+    match comment.text_position() {
+        CommentTextPosition::SameLine if !following_empty => match comment.following_node() {
+            Some(following) if following.parent().as_ref() == Some(&list) => {
+                CommentPlacement::leading(following.clone(), comment)
+            }
+            _ => CommentPlacement::Default(comment),
+        },
+        CommentTextPosition::SameLine | CommentTextPosition::EndOfLine
+            if following_empty || JsEmptyStatement::can_cast(preceding.kind()) =>
+        {
+            match statement_before_empty_statements(preceding) {
+                Some(statement) => CommentPlacement::trailing(statement, comment),
+                None => CommentPlacement::Default(comment),
+            }
+        }
+        _ => CommentPlacement::Default(comment),
+    }
+}
+
+/// Makes the comments on their own line before a statement's `;`, or before an empty statement,
+/// leading comments of the next statement if it is an expression statement:
+///
+/// ```javascript
+/// a
+/// /* leads b */ ;b
+/// ```
+fn handle_comment_before_semicolon(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let (statement, semicolon) = match comment.following_node() {
+        Some(following) if JsEmptyStatement::can_cast(following.kind()) => {
+            let Some(semicolon) = following.first_token() else {
+                return CommentPlacement::Default(comment);
+            };
+            (following.clone(), semicolon)
+        }
+        None => {
+            let enclosing = comment.enclosing_node();
+            let Some(semicolon) = comment
+                .following_token()
+                .filter(|token| token.kind() == JsSyntaxKind::SEMICOLON)
+                .filter(|token| enclosing.last_token().as_ref() == Some(*token))
+            else {
+                return CommentPlacement::Default(comment);
+            };
+            // A suppressed statement prints the comment as part of its source text.
+            let is_suppressed = enclosing.first_token().is_some_and(|token| {
+                token
+                    .leading_trivia()
+                    .pieces()
+                    .filter_map(|piece| piece.as_comments())
+                    .any(|comment| JsCommentStyle::is_suppression(comment.text()))
+            });
+            if is_suppressed {
+                return CommentPlacement::Default(comment);
+            }
+            (enclosing.clone(), semicolon.clone())
+        }
+        Some(_) => return CommentPlacement::Default(comment),
+    };
+
+    // All comments in front of the `;` move together, and only if they start their line.
+    let trivia = semicolon.leading_trivia();
+    let starts_line = trivia
+        .pieces()
+        .take_while(|piece| !piece.is_comments())
+        .any(|piece| piece.is_newline())
+        || (comment.preceding_node().is_none() && JsEmptyStatement::can_cast(statement.kind()));
+    if !starts_line
+        || !trivia
+            .text_range()
+            .contains_range(comment.piece().text_range())
+    {
+        return CommentPlacement::Default(comment);
+    }
+
+    if !matches!(
+        statement.parent().kind(),
+        Some(JsSyntaxKind::JS_STATEMENT_LIST | JsSyntaxKind::JS_MODULE_ITEM_LIST)
+    ) {
+        return CommentPlacement::Default(comment);
+    }
+
+    let next = statement.siblings(Direction::Next).skip(1).find(|sibling| {
+        !JsEmptyStatement::can_cast(sibling.kind())
+            || sibling
+                .first_token()
+                .is_some_and(|token| token.has_leading_comments())
+    });
+    // Only expression statements keep the empty line before the `;` of the previous statement.
+    match next {
+        Some(next) if JsExpressionStatement::can_cast(next.kind()) => {
+            CommentPlacement::leading(next, comment)
+        }
+        _ => CommentPlacement::Default(comment),
+    }
+}
+
+/// Returns `statement`, or the closest statement before it if it's an empty statement, as long as
+/// no comment precedes the skipped empty statements.
+fn statement_before_empty_statements(statement: &JsSyntaxNode) -> Option<JsSyntaxNode> {
+    let mut current = statement.clone();
+    while JsEmptyStatement::can_cast(current.kind()) {
+        if current
+            .first_token()
+            .is_some_and(|token| token.has_leading_comments())
+        {
+            return None;
+        }
+        current = current.prev_sibling()?;
+    }
+    Some(current)
+}
+
+/// Makes a type cast comment before a `??` chain in a conditional a leading comment of the
+/// chain's first operand, so that it stays inside the parentheses that the conditional adds around `??`:
+/// `a ? b : (/** @type {A} */ (c) ?? d)`.
+fn handle_nullish_type_cast_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    if !(is_type_comment(comment.piece()) || follows_type_comment(&comment))
+        || comment.enclosing_node().kind() != JsSyntaxKind::JS_CONDITIONAL_EXPRESSION
+    {
+        return CommentPlacement::Default(comment);
+    }
+
+    let Some(mut chain) = comment.following_node().and_then(as_nullish_coalescing) else {
+        return CommentPlacement::Default(comment);
+    };
+    let leftmost = loop {
+        let Ok(left) = chain.left() else {
+            return CommentPlacement::Default(comment);
+        };
+        match as_nullish_coalescing(left.syntax()) {
+            Some(logical) => chain = logical,
+            None => break left.into_syntax(),
+        }
+    };
+
+    CommentPlacement::leading(leftmost, comment)
+}
+
+/// Returns `true` if a type cast comment precedes `comment` in the same gap before the following
+/// node, so that the comments after a cast move with it.
+fn follows_type_comment(comment: &DecoratedComment<JsLanguage>) -> bool {
+    let Some(first_token) = comment.following_node().and_then(JsSyntaxNode::first_token) else {
+        return false;
+    };
+    let start = comment.piece().text_range().start();
+    first_token
+        .prev_token()
+        .iter()
+        .flat_map(|token| token.trailing_trivia().pieces())
+        .chain(first_token.leading_trivia().pieces())
+        .filter_map(|piece| piece.as_comments())
+        .take_while(|piece| piece.text_range().start() < start)
+        .any(|piece| is_type_comment(&piece))
+}
+
+fn as_nullish_coalescing(node: &JsSyntaxNode) -> Option<JsLogicalExpression> {
+    JsLogicalExpression::cast_ref(node)
+        .filter(|logical| logical.operator() == Ok(JsLogicalOperator::NullishCoalescing))
 }
 
 /// Force end of line type cast comments to remain leading comments of the next node, if any
@@ -511,6 +716,21 @@ fn handle_parenthesized_trailing_comment(
             CommentPlacement::trailing(last_operand.into_syntax(), comment)
         }
         _ => CommentPlacement::Default(comment),
+    }
+}
+
+/// Makes comments after `yield` leading comments of its argument, so that the space after `yield`
+/// precedes them.
+fn handle_yield_argument_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    match comment
+        .following_node()
+        .and_then(JsYieldArgument::cast_ref)
+        .and_then(|argument| argument.expression().ok())
+    {
+        Some(expression) => CommentPlacement::leading(expression.into_syntax(), comment),
+        None => CommentPlacement::Default(comment),
     }
 }
 
@@ -960,17 +1180,17 @@ fn handle_conditional_comment(
         }
     };
 
-    // Make end of line comments that come after the operator leading comments of the consequent / alternate.
+    // Make end of line comments that come after an operator at the start of a line leading comments
+    // of the consequent / alternate. After an operator on the line of the preceding operand, they
+    // trail that operand.
     // ```javascript
-    // a
-    //   // becomes leading of consequent
-    //   ? { x: 5 } :
-    //   {};
-    //
     // a
     //   ? { x: 5 }
     //   : // becomes leading of alternate
     // 	{};
+    //
+    // a ? // remains trailing of `a`
+    //   { x: 5 } : {};
     //
     // a // remains trailing, because it directly follows the node
     //   ? { x: 5 }
@@ -980,11 +1200,48 @@ fn handle_conditional_comment(
     let is_after_operator = conditional.colon_token().as_ref() == Ok(&token)
         || conditional.question_mark_token().as_ref() == Ok(&token);
 
-    if is_after_operator {
+    if is_after_operator && token.has_leading_newline() {
         return CommentPlacement::leading(following.clone(), comment);
     }
 
     CommentPlacement::Default(comment)
+}
+
+/// Makes a comment after a binary operator a leading comment of the right operand when a line
+/// comment precedes the operator. Both comments then print before the operand at its indentation:
+///
+/// ```javascript
+/// a = b + // 1
+///   // 2
+///   c;
+/// ```
+fn handle_binary_operator_comment(
+    comment: DecoratedComment<JsLanguage>,
+) -> CommentPlacement<JsLanguage> {
+    let (Some(binary), Some(following)) = (
+        AnyJsBinaryLikeExpression::cast_ref(comment.enclosing_node()),
+        comment.following_node(),
+    ) else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let Ok(operator) = binary.operator_token() else {
+        return CommentPlacement::Default(comment);
+    };
+
+    let follows_line_comment = operator.prev_token().is_some_and(|token| {
+        token
+            .trailing_trivia()
+            .pieces()
+            .filter_map(|piece| piece.as_comments())
+            .any(|comment| JsCommentStyle::get_comment_kind(&comment).is_line())
+    });
+
+    if follows_line_comment && comment.piece().as_piece().token() == operator {
+        CommentPlacement::leading(following.clone(), comment)
+    } else {
+        CommentPlacement::Default(comment)
+    }
 }
 
 fn handle_last_binary_operand_comment(
@@ -1423,6 +1680,14 @@ fn handle_variable_declarator_comment(
                 {
                     return CommentPlacement::leading(initializer.into_syntax(), comment);
                 }
+                // Moves a block comment before `=` after it: `let a /* c */ = 1` becomes `let a = /* c */ 1`.
+                Some(initializer)
+                    if initializer.syntax() == following && !comment.kind().is_line() =>
+                {
+                    if let Ok(expression) = initializer.expression() {
+                        return CommentPlacement::leading(expression.into_syntax(), comment);
+                    }
+                }
                 _ => {
                     // fall through
                 }
@@ -1435,9 +1700,19 @@ fn handle_variable_declarator_comment(
                 parent_kind,
                 Some(JsSyntaxKind::JS_VARIABLE_DECLARATOR | JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER)
             ) {
-                let not_complex =
-                    matches!(parent_kind, Some(JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER))
-                        || !is_complex_value(following);
+                // When a line comment ends the line before `=`, a comment after `=` leads a
+                // complex class property value, so that it prints on its own line before the value.
+                let not_complex = !is_complex_value(following)
+                    || (parent_kind == Some(JsSyntaxKind::JS_PROPERTY_CLASS_MEMBER)
+                        && !enclosing
+                            .first_token()
+                            .and_then(|eq| eq.prev_token())
+                            .is_some_and(|token| {
+                                token
+                                    .trailing_trivia()
+                                    .pieces()
+                                    .any(|piece| piece.text().starts_with("//"))
+                            }));
 
                 // Keep trailing comments with the id for variable declarators. Necessary because the value is wrapped
                 // inside of an initializer clause.

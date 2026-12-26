@@ -33,26 +33,15 @@ function a() {
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,18 +1,16 @@
- function a() {
--  return;
--
--  // 11
-+  return; // 11
-   [];
--
--  return;
- 
--  // 21
-+  return; // 21
+@@ -10,9 +10,11 @@
    foo;
  
    // prettier-ignore
 -  return;
 +  return
- 
-+  ;
 +
++  ;
+ 
    [];
  
 -  return; /* comment */
@@ -64,10 +53,14 @@ function a() {
 
 ```js
 function a() {
-  return; // 11
+  return;
+
+  // 11
   [];
 
-  return; // 21
+  return;
+
+  // 21
   foo;
 
   // prettier-ignore
