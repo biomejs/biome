@@ -1650,6 +1650,7 @@ impl Advices for ExtendsDepthSpecifier {
 /// Use this type to determine what kind of [ScanKind] needs to be used based
 /// on the current configuration
 pub struct ProjectScanComputer<'a> {
+    disabled_rules: FxHashSet<RuleFilter<'a>>,
     project_domain: RuleDomainValue,
     types_domain: RuleDomainValue,
     requires_project_scan: bool,
@@ -1679,6 +1680,7 @@ impl<'a> ProjectScanComputer<'a> {
         }
         Self {
             enabled_rules,
+            disabled_rules: FxHashSet::default(),
             project_domain: RuleDomainValue::None,
             types_domain: RuleDomainValue::None,
             requires_project_scan: false,
@@ -1724,6 +1726,19 @@ impl<'a> ProjectScanComputer<'a> {
                     *level = *value;
                 }
             }
+        }
+
+        if !self.skip.is_empty()
+            && self.only.is_empty()
+            && (self.project_domain != RuleDomainValue::None
+                || self.types_domain != RuleDomainValue::None)
+            && let Some(rules) = self
+                .configuration
+                .linter
+                .as_ref()
+                .and_then(|linter| linter.rules.as_ref())
+        {
+            self.disabled_rules = rules.as_disabled_rules();
         }
 
         #[cfg(feature = "lang_graphql")]
@@ -1794,6 +1809,7 @@ impl<'a> ProjectScanComputer<'a> {
                     return level != RuleDomainValue::None;
                 }
                 group_name != "nursery"
+                    && !self.disabled_rules.contains(&filter)
                     && match level {
                         RuleDomainValue::All => true,
                         RuleDomainValue::Recommended => metadata.recommended,
@@ -2190,6 +2206,29 @@ mod tests {
                 ScanKind::ReferencedFiles
             );
         }
+    }
+
+    #[test]
+    fn skipped_groups_and_explicitly_disabled_rules_do_not_require_types() {
+        let configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
+            r#"{"linter":{"domains":{"types":"all"},"rules":{"style":{"useConsistentEnumValueType":"off"}}}}"#,
+            Default::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap();
+        assert_eq!(
+            ProjectScanComputer::new(&configuration)
+                .with_rule_selectors(
+                    &[
+                        RuleSelector::Group("complexity").into(),
+                        RuleSelector::Group("suspicious").into(),
+                    ],
+                    &[],
+                )
+                .compute(),
+            ScanKind::ReferencedFiles
+        );
     }
 
     #[test]
