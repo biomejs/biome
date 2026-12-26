@@ -1,4 +1,5 @@
 use crate::cli_options::{CliOptions, CliReporter, CliReporterKind};
+use crate::reporter::SortedPaths;
 use crate::reporter::checkstyle::CheckstyleReporter;
 use crate::reporter::github::{GithubReporter, GithubReporterVisitor};
 use crate::reporter::gitlab::{GitLabReporter, GitLabReporterVisitor};
@@ -19,7 +20,6 @@ use biome_diagnostics::{PrintDiagnostic, Resource};
 use biome_fs::{FileSystem, OpenOptions};
 use biome_json_formatter::context::JsonFormatOptions;
 use biome_rowan::AstNode;
-use biome_service::workspace::EvaluatedPath;
 use std::cmp::Ordering;
 
 pub(crate) struct DefaultFinalizer;
@@ -40,7 +40,7 @@ impl Finalizer for DefaultFinalizer {
 
         let TraversalOutput {
             mut summary,
-            evaluated_paths,
+            mut evaluated_paths,
             mut diagnostics,
             traversal_errors,
         } = result;
@@ -71,6 +71,12 @@ impl Finalizer for DefaultFinalizer {
             max_diagnostics: cli_options.max_diagnostics,
         };
 
+        let evaluated_paths = SortedPaths::new(Box::new(move || {
+            evaluated_paths
+                .sort_unstable_by(|left, right| left.path().cmp_processing_priority(right.path()));
+            evaluated_paths
+        }));
+
         let mut file_reporter_writer = FileReporterWriter::default();
 
         if !cli_options.cli_reporter.is_empty() {
@@ -80,7 +86,7 @@ impl Finalizer for DefaultFinalizer {
                     cli_options,
                     diagnostics_payload: &diagnostics_payload,
                     summary,
-                    evaluated_paths: evaluated_paths.clone(),
+                    evaluated_paths: &evaluated_paths,
                     file_reporter_writer: &mut file_reporter_writer,
                     console,
                     fs,
@@ -100,7 +106,7 @@ impl Finalizer for DefaultFinalizer {
                         cli_options,
                         diagnostics_payload: &diagnostics_payload,
                         summary,
-                        evaluated_paths: evaluated_paths.clone(),
+                        evaluated_paths: &evaluated_paths,
                         file_reporter_writer: &mut file_reporter_writer,
                         console,
                         fs,
@@ -115,7 +121,7 @@ impl Finalizer for DefaultFinalizer {
                 execution,
                 verbose: cli_options.verbose,
                 working_directory: fs.working_directory().clone(),
-                evaluated_paths: evaluated_paths.clone(),
+                evaluated_paths: &evaluated_paths,
             };
             reporter.write(
                 &mut console_reporter_writer,
@@ -176,7 +182,7 @@ struct PrintToReporter<'a> {
     cli_options: &'a CliOptions,
     diagnostics_payload: &'a DiagnosticsPayload,
     summary: TraversalSummary,
-    evaluated_paths: Vec<EvaluatedPath>,
+    evaluated_paths: &'a SortedPaths,
     file_reporter_writer: &'a mut FileReporterWriter,
     console: &'a mut dyn Console,
     fs: &'a dyn FileSystem,
@@ -205,7 +211,7 @@ fn print_to_reporter(params: PrintToReporter) -> Result<(), CliDiagnostic> {
                 execution,
                 verbose: cli_options.verbose,
                 working_directory: fs.working_directory().clone(),
-                evaluated_paths: evaluated_paths.clone(),
+                evaluated_paths,
             };
             if cli_reporter.is_file_report() {
                 reporter.write(
@@ -230,7 +236,7 @@ fn print_to_reporter(params: PrintToReporter) -> Result<(), CliDiagnostic> {
                 execution,
                 verbose: cli_options.verbose,
                 working_directory: fs.working_directory().clone(),
-                evaluated_paths: evaluated_paths.clone(),
+                evaluated_paths,
             };
             if cli_reporter.is_file_report() {
                 reporter.write(file_reporter_writer, &mut SummaryReporterVisitor)?;
