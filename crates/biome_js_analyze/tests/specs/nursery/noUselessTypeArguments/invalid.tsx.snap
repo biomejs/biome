@@ -1,0 +1,127 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.tsx
+---
+# Input
+```tsx
+// should generate diagnostics
+function Button<T = string>() {
+    return <button />;
+}
+const first = <Button<string>></Button>;
+const second = <Button<string> />;
+
+function App() {
+    type Button = <T = number>() => any;
+    return <Button<string> />;
+}
+
+declare const Component: {
+    <T, U = string>(): any;
+    new<T = number, U = boolean>(): any;
+};
+const mixed = <Component<number, string> />;
+
+```
+
+# Diagnostics
+```
+invalid.tsx:5:23 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    3 │     return <button />;
+    4 │ }
+  > 5 │ const first = <Button<string>></Button>;
+      │                       ^^^^^^
+    6 │ const second = <Button<string> />;
+    7 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    5 │ const·first·=·<Button<string>></Button>;
+      │                      --------           
+
+```
+
+```
+invalid.tsx:6:24 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    4 │ }
+    5 │ const first = <Button<string>></Button>;
+  > 6 │ const second = <Button<string> />;
+      │                        ^^^^^^
+    7 │ 
+    8 │ function App() {
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+     4  4 │   }
+     5  5 │   const first = <Button<string>></Button>;
+     6    │ - const·second·=·<Button<string>·/>;
+        6 │ + const·second·=·<Button·/>;
+     7  7 │   
+     8  8 │   function App() {
+  
+
+```
+
+```
+invalid.tsx:10:20 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+     8 │ function App() {
+     9 │     type Button = <T = number>() => any;
+  > 10 │     return <Button<string> />;
+       │                    ^^^^^^
+    11 │ }
+    12 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+     8  8 │   function App() {
+     9  9 │       type Button = <T = number>() => any;
+    10    │ - ····return·<Button<string>·/>;
+       10 │ + ····return·<Button·/>;
+    11 11 │   }
+    12 12 │   
+  
+
+```
+
+```
+invalid.tsx:17:34 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    15 │     new<T = number, U = boolean>(): any;
+    16 │ };
+  > 17 │ const mixed = <Component<number, string> />;
+       │                                  ^^^^^^
+    18 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    17 │ const·mixed·=·<Component<number,·string>·/>;
+       │                                --------     
+
+```

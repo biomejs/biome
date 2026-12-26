@@ -2252,6 +2252,12 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "noUselessTypeArguments",
+        TypeId::of::<biome_rule_options::no_useless_type_arguments::NoUselessTypeArgumentsOptions>(
+        ),
+    ));
+    result.push((
+        "nursery",
         "noUselessTypeAssertion",
         TypeId::of::<biome_rule_options::no_useless_type_assertion::NoUselessTypeAssertionOptions>(
         ),
