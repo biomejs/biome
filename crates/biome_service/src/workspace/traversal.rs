@@ -313,6 +313,18 @@ impl<'a, P: ProcessFile> Traversal<'a, P> {
         Ok(features_supported)
     }
 
+    // The project scan has finished by now, so the ignore settings are complete.
+    fn is_ignored_broken_symlink(&self, diagnostic: &Error) -> bool {
+        if diagnostic.category() != Some(category!("fs/dereferencedSymlink")) {
+            return false;
+        }
+        let Some(Resource::File(path)) = diagnostic.location().resource else {
+            return false;
+        };
+        let path_kind = PathKind::Directory { is_symlink: true };
+        !self.can_handle_with_kind(&BiomePath::new(path), path_kind, false)
+    }
+
     fn missing_handler(&self, path: &BiomePath, err: WorkspaceError) {
         self.push_diagnostic(
             err.with_category(category!("fs/missingHandler"))
@@ -341,6 +353,9 @@ impl<P: ProcessFile> TraversalContext for Traversal<'_, P> {
     }
 
     fn push_diagnostic(&self, diagnostic: Error) {
+        if self.is_ignored_broken_symlink(&diagnostic) {
+            return;
+        }
         let is_traversal_error = diagnostic.severity() >= Severity::Error;
         // The CLI prints paths rejected before interning as supplied by the
         // filesystem. Missing-handler diagnostics always use the caller's base.
