@@ -21,7 +21,7 @@ export defer { a, b } as ns from "x";
 +export
 +defer;
 +{
-+  a, b;
++  (a, b);
 +}
 +as;
 +ns;
@@ -35,7 +35,7 @@ export defer { a, b } as ns from "x";
 export
 defer;
 {
-  a, b;
+  (a, b);
 }
 as;
 ns;
