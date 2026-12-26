@@ -1,5 +1,15 @@
 # @biomejs/biome
 
+## 2.6.13
+
+### Patch Changes
+
+- [#13260](https://github.com/biomejs/biome/pull/13260) [`fe18712`](https://github.com/biomejs/biome/commit/fe187124fb362f8e52a74609199a9f3b736f55ec) Thanks [@pkallos](https://github.com/pkallos)! - Fixed [`useNullishCoalescing`](https://biomejs.dev/linter/rules/use-nullish-coalescing/) to recognize the checks it reports through optional chaining, bracket access, parentheses, and type assertions, such as `a?.b != null ? a.b : c`, to skip subjects that contain a call, and to withhold fixes that would drop comments or break the code.
+
+- [#13861](https://github.com/biomejs/biome/pull/13861) [`21aa8d2`](https://github.com/biomejs/biome/commit/21aa8d232fdd2a8682686554a1b68e7fe98a7c4f) Thanks [@lm1sz](https://github.com/lm1sz)! - Fixed [#13741](https://github.com/biomejs/biome/issues/13741). The [`useConsistentTypeDefinitions`](https://biomejs.dev/linter/rules/use-consistent-type-definitions/) fix now preserves comments when converting type aliases to interfaces and keeps the opening brace outside line comments.
+
+- [#13857](https://github.com/biomejs/biome/pull/13857) [`5eebad4`](https://github.com/biomejs/biome/commit/5eebad4749150890a4b73a7d4e4c7c9becfd85bc) Thanks [@dyc3](https://github.com/dyc3)! - Fixed `biome migrate eslint` and `biome migrate stylelint` failing to load `extends` entries that contain a single quote. Biome now passes these entries to Node.js as data instead of evaluating them as JavaScript.
+
 ## 2.6.12
 
 ### Patch Changes
