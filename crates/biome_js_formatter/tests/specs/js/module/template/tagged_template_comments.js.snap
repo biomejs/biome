@@ -1,0 +1,96 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/template/tagged_template_comments.js
+---
+
+# Input
+
+```js
+foo /* a */ `x`;
+
+foo /* a */
+`x`;
+
+foo /* a */ /* b */ `x`;
+
+foo /* a */
+/* b */ `x`;
+
+foo // a
+`x`;
+
+foo
+// a
+// b
+`x`;
+
+foo
+
+// a
+
+`x`;
+
+styled.div /* a */ `
+  color: red;
+`;
+
+x = foo /* a */ `x`.y;
+
+call(
+  foo
+  // a
+  `x`,
+);
+
+call(foo
+/* a */ `x`);
+
+const x = foo
+/* a */ `x`;
+
+```
+
+
+# Formatted
+
+```js
+foo /* a */ `x`;
+
+foo /* a */
+`x`;
+
+foo /* a */ /* b */ `x`;
+
+foo /* a */
+/* b */ `x`;
+
+foo // a
+`x`;
+
+foo
+// a
+// b
+`x`;
+
+foo
+// a
+
+`x`;
+
+styled.div /* a */ `
+  color: red;
+`;
+
+x = foo /* a */ `x`.y;
+
+call(
+	foo
+	// a
+	`x`,
+);
+
+call(foo /* a */ `x`);
+
+const x = foo /* a */ `x`;
+
+```
