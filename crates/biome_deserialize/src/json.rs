@@ -5,7 +5,8 @@ use crate::{
 };
 use biome_diagnostics::{DiagnosticExt, Error};
 use biome_json_parser::{JsonParserOptions, parse_json};
-use biome_json_syntax::{AnyJsonValue, JsonMemberName, JsonRoot, T};
+pub use biome_json_syntax::AnyJsonValue;
+use biome_json_syntax::{JsonMemberName, JsonRoot, T};
 use biome_rowan::{AstNode, AstSeparatedList, Text, TokenText};
 
 #[cfg(feature = "serde")]
@@ -90,7 +91,7 @@ pub fn deserialize_from_json_ast_with_context<Output: Deserializable>(
     parse
         .value()
         .ok()
-        .and_then(|value| Output::deserialize(ctx, &value, ""))
+        .and_then(|value| Output::deserialize_json_root(ctx, &value))
 }
 
 impl DeserializableValue for AnyJsonValue {
@@ -446,6 +447,7 @@ mod tests {
     }
 
     #[derive(Debug, Default, Deserializable, Eq, PartialEq)]
+    #[deserializable(json_root)]
     struct ContextConfiguration {
         values: Vec<u8>,
     }
@@ -453,6 +455,24 @@ mod tests {
     #[derive(Debug, Default, Deserializable, Eq, PartialEq)]
     struct ContextSetConfiguration {
         values: BTreeSet<u8>,
+    }
+
+    #[test]
+    fn json_root_can_also_be_read_as_a_nested_value() {
+        #[derive(Debug, Default, Deserializable)]
+        struct Wrapper {
+            config: ContextConfiguration,
+        }
+
+        let root = deserialize_from_str::<ContextConfiguration>(r#"{ "values": [1, 2] }"#);
+        let result = deserialize_from_str::<Wrapper>(r#"{ "config": { "values": [1, 2] } }"#);
+
+        assert!(!root.has_errors());
+        assert!(!result.has_errors());
+        assert_eq!(
+            result.into_deserialized().unwrap().config,
+            root.into_deserialized().unwrap()
+        );
     }
 
     #[test]
