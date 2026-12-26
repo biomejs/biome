@@ -1,0 +1,316 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```js
+a?.b = 1;
+a?.[b] = 1;
+a?.b.c = 1;
+a?.b++;
+--a?.[b];
+a.b = 1;
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        JsExpressionStatement {
+            expression: JsAssignmentExpression {
+                left: JsBogusAssignment {
+                    items: [
+                        JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@0..1 "a" [] [],
+                            },
+                        },
+                        QUESTIONDOT@1..3 "?." [] [],
+                        JsName {
+                            value_token: IDENT@3..5 "b" [] [Whitespace(" ")],
+                        },
+                    ],
+                },
+                operator_token: EQ@5..7 "=" [] [Whitespace(" ")],
+                right: JsNumberLiteralExpression {
+                    value_token: JS_NUMBER_LITERAL@7..8 "1" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@8..9 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsAssignmentExpression {
+                left: JsBogusAssignment {
+                    items: [
+                        JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@9..11 "a" [Newline("\n")] [],
+                            },
+                        },
+                        QUESTIONDOT@11..13 "?." [] [],
+                        L_BRACK@13..14 "[" [] [],
+                        JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@14..15 "b" [] [],
+                            },
+                        },
+                        R_BRACK@15..17 "]" [] [Whitespace(" ")],
+                    ],
+                },
+                operator_token: EQ@17..19 "=" [] [Whitespace(" ")],
+                right: JsNumberLiteralExpression {
+                    value_token: JS_NUMBER_LITERAL@19..20 "1" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@20..21 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsAssignmentExpression {
+                left: JsStaticMemberAssignment {
+                    object: JsStaticMemberExpression {
+                        object: JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@21..23 "a" [Newline("\n")] [],
+                            },
+                        },
+                        operator_token: QUESTIONDOT@23..25 "?." [] [],
+                        member: JsName {
+                            value_token: IDENT@25..26 "b" [] [],
+                        },
+                    },
+                    dot_token: DOT@26..27 "." [] [],
+                    member: JsName {
+                        value_token: IDENT@27..29 "c" [] [Whitespace(" ")],
+                    },
+                },
+                operator_token: EQ@29..31 "=" [] [Whitespace(" ")],
+                right: JsNumberLiteralExpression {
+                    value_token: JS_NUMBER_LITERAL@31..32 "1" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@32..33 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsPostUpdateExpression {
+                operand: JsBogusAssignment {
+                    items: [
+                        JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@33..35 "a" [Newline("\n")] [],
+                            },
+                        },
+                        QUESTIONDOT@35..37 "?." [] [],
+                        JsName {
+                            value_token: IDENT@37..38 "b" [] [],
+                        },
+                    ],
+                },
+                operator_token: PLUS2@38..40 "++" [] [],
+            },
+            semicolon_token: SEMICOLON@40..41 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsPreUpdateExpression {
+                operator_token: MINUS2@41..44 "--" [Newline("\n")] [],
+                operand: JsBogusAssignment {
+                    items: [
+                        JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@44..45 "a" [] [],
+                            },
+                        },
+                        QUESTIONDOT@45..47 "?." [] [],
+                        L_BRACK@47..48 "[" [] [],
+                        JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@48..49 "b" [] [],
+                            },
+                        },
+                        R_BRACK@49..50 "]" [] [],
+                    ],
+                },
+            },
+            semicolon_token: SEMICOLON@50..51 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsAssignmentExpression {
+                left: JsStaticMemberAssignment {
+                    object: JsIdentifierExpression {
+                        name: JsReferenceIdentifier {
+                            value_token: IDENT@51..53 "a" [Newline("\n")] [],
+                        },
+                    },
+                    dot_token: DOT@53..54 "." [] [],
+                    member: JsName {
+                        value_token: IDENT@54..56 "b" [] [Whitespace(" ")],
+                    },
+                },
+                operator_token: EQ@56..58 "=" [] [Whitespace(" ")],
+                right: JsNumberLiteralExpression {
+                    value_token: JS_NUMBER_LITERAL@58..59 "1" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@59..60 ";" [] [],
+        },
+    ],
+    eof_token: EOF@60..61 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..61
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..60
+    0: JS_EXPRESSION_STATEMENT@0..9
+      0: JS_ASSIGNMENT_EXPRESSION@0..8
+        0: JS_BOGUS_ASSIGNMENT@0..5
+          0: JS_IDENTIFIER_EXPRESSION@0..1
+            0: JS_REFERENCE_IDENTIFIER@0..1
+              0: IDENT@0..1 "a" [] []
+          1: QUESTIONDOT@1..3 "?." [] []
+          2: JS_NAME@3..5
+            0: IDENT@3..5 "b" [] [Whitespace(" ")]
+        1: EQ@5..7 "=" [] [Whitespace(" ")]
+        2: JS_NUMBER_LITERAL_EXPRESSION@7..8
+          0: JS_NUMBER_LITERAL@7..8 "1" [] []
+      1: SEMICOLON@8..9 ";" [] []
+    1: JS_EXPRESSION_STATEMENT@9..21
+      0: JS_ASSIGNMENT_EXPRESSION@9..20
+        0: JS_BOGUS_ASSIGNMENT@9..17
+          0: JS_IDENTIFIER_EXPRESSION@9..11
+            0: JS_REFERENCE_IDENTIFIER@9..11
+              0: IDENT@9..11 "a" [Newline("\n")] []
+          1: QUESTIONDOT@11..13 "?." [] []
+          2: L_BRACK@13..14 "[" [] []
+          3: JS_IDENTIFIER_EXPRESSION@14..15
+            0: JS_REFERENCE_IDENTIFIER@14..15
+              0: IDENT@14..15 "b" [] []
+          4: R_BRACK@15..17 "]" [] [Whitespace(" ")]
+        1: EQ@17..19 "=" [] [Whitespace(" ")]
+        2: JS_NUMBER_LITERAL_EXPRESSION@19..20
+          0: JS_NUMBER_LITERAL@19..20 "1" [] []
+      1: SEMICOLON@20..21 ";" [] []
+    2: JS_EXPRESSION_STATEMENT@21..33
+      0: JS_ASSIGNMENT_EXPRESSION@21..32
+        0: JS_STATIC_MEMBER_ASSIGNMENT@21..29
+          0: JS_STATIC_MEMBER_EXPRESSION@21..26
+            0: JS_IDENTIFIER_EXPRESSION@21..23
+              0: JS_REFERENCE_IDENTIFIER@21..23
+                0: IDENT@21..23 "a" [Newline("\n")] []
+            1: QUESTIONDOT@23..25 "?." [] []
+            2: JS_NAME@25..26
+              0: IDENT@25..26 "b" [] []
+          1: DOT@26..27 "." [] []
+          2: JS_NAME@27..29
+            0: IDENT@27..29 "c" [] [Whitespace(" ")]
+        1: EQ@29..31 "=" [] [Whitespace(" ")]
+        2: JS_NUMBER_LITERAL_EXPRESSION@31..32
+          0: JS_NUMBER_LITERAL@31..32 "1" [] []
+      1: SEMICOLON@32..33 ";" [] []
+    3: JS_EXPRESSION_STATEMENT@33..41
+      0: JS_POST_UPDATE_EXPRESSION@33..40
+        0: JS_BOGUS_ASSIGNMENT@33..38
+          0: JS_IDENTIFIER_EXPRESSION@33..35
+            0: JS_REFERENCE_IDENTIFIER@33..35
+              0: IDENT@33..35 "a" [Newline("\n")] []
+          1: QUESTIONDOT@35..37 "?." [] []
+          2: JS_NAME@37..38
+            0: IDENT@37..38 "b" [] []
+        1: PLUS2@38..40 "++" [] []
+      1: SEMICOLON@40..41 ";" [] []
+    4: JS_EXPRESSION_STATEMENT@41..51
+      0: JS_PRE_UPDATE_EXPRESSION@41..50
+        0: MINUS2@41..44 "--" [Newline("\n")] []
+        1: JS_BOGUS_ASSIGNMENT@44..50
+          0: JS_IDENTIFIER_EXPRESSION@44..45
+            0: JS_REFERENCE_IDENTIFIER@44..45
+              0: IDENT@44..45 "a" [] []
+          1: QUESTIONDOT@45..47 "?." [] []
+          2: L_BRACK@47..48 "[" [] []
+          3: JS_IDENTIFIER_EXPRESSION@48..49
+            0: JS_REFERENCE_IDENTIFIER@48..49
+              0: IDENT@48..49 "b" [] []
+          4: R_BRACK@49..50 "]" [] []
+      1: SEMICOLON@50..51 ";" [] []
+    5: JS_EXPRESSION_STATEMENT@51..60
+      0: JS_ASSIGNMENT_EXPRESSION@51..59
+        0: JS_STATIC_MEMBER_ASSIGNMENT@51..56
+          0: JS_IDENTIFIER_EXPRESSION@51..53
+            0: JS_REFERENCE_IDENTIFIER@51..53
+              0: IDENT@51..53 "a" [Newline("\n")] []
+          1: DOT@53..54 "." [] []
+          2: JS_NAME@54..56
+            0: IDENT@54..56 "b" [] [Whitespace(" ")]
+        1: EQ@56..58 "=" [] [Whitespace(" ")]
+        2: JS_NUMBER_LITERAL_EXPRESSION@58..59
+          0: JS_NUMBER_LITERAL@58..59 "1" [] []
+      1: SEMICOLON@59..60 ";" [] []
+  4: EOF@60..61 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+optional_chain_assignment_target.js:1:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Invalid assignment to `a?.b`
+  
+  > 1 │ a?.b = 1;
+      │ ^^^^
+    2 │ a?.[b] = 1;
+    3 │ a?.b.c = 1;
+  
+  i This expression cannot be assigned to
+  
+optional_chain_assignment_target.js:2:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Invalid assignment to `a?.[b]`
+  
+    1 │ a?.b = 1;
+  > 2 │ a?.[b] = 1;
+      │ ^^^^^^
+    3 │ a?.b.c = 1;
+    4 │ a?.b++;
+  
+  i This expression cannot be assigned to
+  
+optional_chain_assignment_target.js:4:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Invalid assignment to `a?.b`
+  
+    2 │ a?.[b] = 1;
+    3 │ a?.b.c = 1;
+  > 4 │ a?.b++;
+      │ ^^^^
+    5 │ --a?.[b];
+    6 │ a.b = 1;
+  
+  i This expression cannot be assigned to
+  
+optional_chain_assignment_target.js:5:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Invalid assignment to `a?.[b]`
+  
+    3 │ a?.b.c = 1;
+    4 │ a?.b++;
+  > 5 │ --a?.[b];
+      │   ^^^^^^
+    6 │ a.b = 1;
+    7 │ 
+  
+  i This expression cannot be assigned to
+  
+```
