@@ -804,3 +804,84 @@ fn infer_type_of_mapped_type_with_parenthesized_keys() {
         "infer_type_of_mapped_type_with_parenthesized_keys",
     );
 }
+
+#[test]
+fn infer_type_of_getter_signatures_without_optional_wrapper() {
+    const INTERFACE_CODE: &str = r#"interface Client {
+    get value(): Promise<void>;
+    get maybe(): Promise<void> | undefined;
+}"#;
+    let interface_root = parse_ts(INTERFACE_CODE);
+    let interface_decl = get_interface_declaration(&interface_root);
+    let mut collector = TestTypeCollector::default();
+    let ty =
+        TypeData::from_ts_interface_declaration(&mut collector, ScopeId::GLOBAL, &interface_decl)
+            .unwrap();
+    let TypeData::Interface(interface) = ty else {
+        panic!("expected interface type, got {ty:?}");
+    };
+    assert_eq!(interface.members.len(), 2);
+    for member in interface.members.iter() {
+        let resolved = match &member.ty {
+            TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(id)) => {
+                collector.types.get_by_id(*id)
+            }
+            other => panic!("expected local resolved getter type, got {other:?}"),
+        };
+        assert!(
+            matches!(resolved, TypeData::Function(_)),
+            "expected getter member `{:?}` to be stored as Function without Optional wrapper, got {resolved:?}",
+            member.kind
+        );
+    }
+    let TypeData::Function(maybe_fn) = (match &interface.members[1].ty {
+        TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(id)) => {
+            collector.types.get_by_id(*id)
+        }
+        other => panic!("expected local resolved getter type, got {other:?}"),
+    }) else {
+        unreachable!();
+    };
+    let ReturnType::Type(return_ref) = &maybe_fn.return_type else {
+        panic!("expected explicit return type");
+    };
+    let resolved_return = match return_ref {
+        TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(id)) => {
+            collector.types.get_by_id(*id)
+        }
+        other => panic!("expected local resolved return type, got {other:?}"),
+    };
+    assert!(
+        matches!(resolved_return, TypeData::Union(_)),
+        "expected explicit `| undefined` return type to be preserved, got {resolved_return:?}"
+    );
+
+    const TYPE_LITERAL_CODE: &str = "type Client = { get value(): Promise<void> };";
+    let literal_root = parse_ts(TYPE_LITERAL_CODE);
+    let literal_decl = literal_root
+        .syntax()
+        .descendants()
+        .find_map(TsTypeAliasDeclaration::cast)
+        .unwrap();
+    let mut literal_collector = TestTypeCollector::default();
+    let literal_ty = TypeData::from_ts_type_alias_declaration(
+        &mut literal_collector,
+        ScopeId::GLOBAL,
+        &literal_decl,
+    )
+    .unwrap();
+    let TypeData::Object(object) = literal_ty else {
+        panic!("expected object type, got {literal_ty:?}");
+    };
+    assert_eq!(object.members.len(), 1);
+    let resolved_literal = match &object.members[0].ty {
+        TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(id)) => {
+            literal_collector.types.get_by_id(*id)
+        }
+        other => panic!("expected local resolved getter type, got {other:?}"),
+    };
+    assert!(
+        matches!(resolved_literal, TypeData::Function(_)),
+        "expected object type literal getter to be stored as Function, got {resolved_literal:?}"
+    );
+}
