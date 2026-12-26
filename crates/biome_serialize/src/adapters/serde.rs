@@ -1,6 +1,7 @@
 //! Forwards Biome serialization to Serde consumers. Only the format bridge is
 //! generic over the Serde serializer, not the traversal of each Rust type.
 
+use crate::json::ParsedNumber;
 use crate::{
     Checked, ErasedSerializable, Event, Number, SerializationError, SerializeArray, SerializeMap,
 };
@@ -68,27 +69,11 @@ fn forward<S: Serializer>(
             Number::U128(v) => serializer.serialize_u128(v),
             Number::F32(v) => serializer.serialize_f32(v),
             Number::F64(v) => serializer.serialize_f64(v),
-            Number::Text(text) => {
-                if !crate::json::valid_number(text) {
-                    return Err(S::Error::custom("Invalid JSON number"));
-                }
-                if text == "-0" {
-                    serializer.serialize_f64(-0.0)
-                } else if let Ok(value) = text.parse::<u128>() {
-                    serializer.serialize_u128(value)
-                } else if let Ok(value) = text.parse::<i128>() {
-                    serializer.serialize_i128(value)
-                } else if let Ok(value) = text.parse::<f64>()
-                    && value.is_finite()
-                    && zmij::Buffer::new().format_finite(value) == text
-                {
-                    serializer.serialize_f64(value)
-                } else {
-                    Err(S::Error::custom(
-                        "Cannot forward a textual number losslessly",
-                    ))
-                }
-            }
+            Number::Text(text) => match ParsedNumber::from_text(text).map_err(S::Error::custom)? {
+                ParsedNumber::Unsigned(value) => serializer.serialize_u128(value),
+                ParsedNumber::Signed(value) => serializer.serialize_i128(value),
+                ParsedNumber::Float(value) => serializer.serialize_f64(value),
+            },
         },
         Event::Array(len, items) => {
             let array = Array {
@@ -141,8 +126,7 @@ impl<M: serde::ser::SerializeMap> SerializeMap for Map<'_, M> {
     fn matches_tag(&self, key: Event<'_>, tag: &str) -> bool {
         // The bridge preserves the JSON wire contract. Serde's human-readable
         // flag doesn't specify whether a format stringifies map keys.
-        crate::json::key_name(key, &mut itoa::Buffer::new(), &mut zmij::Buffer::new())
-            .is_ok_and(|name| name == tag)
+        crate::json::key_matches_tag(key, tag)
     }
 
     fn entry(

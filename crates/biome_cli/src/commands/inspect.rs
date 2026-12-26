@@ -19,6 +19,7 @@ use biome_diagnostics::{
     Advices, CodeFrameAdvice, Diagnostic, Error, LogCategory, MessageAndDescription,
     PrintDiagnostic, Visit,
 };
+use biome_serialize::json::{serialize_to_json_string, serialize_to_pretty_json_string};
 use biome_service::{WorkspaceError, configuration::load_configuration, settings::Settings};
 use camino::{Utf8Path, Utf8PathBuf};
 use std::{borrow::Cow, io, sync::Arc};
@@ -186,7 +187,7 @@ impl<'app, 'options> ConfigInspectionCommand<'app, 'options> {
         serialized_configuration: &serde_json::Value,
         has_unevaluated_overrides: bool,
     ) -> Result<(), CliDiagnostic> {
-        let output = serde_json::to_string_pretty(serialized_configuration)
+        let output = serialize_to_pretty_json_string(serialized_configuration)
             .map_err(|_| WorkspaceError::from(BiomeDiagnostic::new_serialization_error()))?;
 
         let configuration_paths = inspector.configuration_paths().collect::<Vec<_>>();
@@ -461,7 +462,9 @@ impl InspectionDiagnostic {
         let path = source.matched_path.as_deref()?;
         let includes = match source.includes.as_deref() {
             Some([include]) => include.clone(),
-            Some(includes) => serde_json::to_string(includes).unwrap_or_else(|_| "[]".to_string()),
+            Some(includes) => {
+                serialize_to_json_string(includes).unwrap_or_else(|_| "[]".to_string())
+            }
             None => "[]".to_string(),
         };
         Some(AdviceLine::Info(

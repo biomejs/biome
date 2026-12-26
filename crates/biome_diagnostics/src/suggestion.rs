@@ -1,10 +1,11 @@
-use ::serde::{Deserialize, Serialize};
+use ::serde::Deserialize;
 use biome_console::MarkupBuf;
 use biome_rowan::TextRange;
 use biome_text_edit::TextEdit;
 
 /// Indicates how a tool should manage this suggestion.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum Applicability {
@@ -19,7 +20,8 @@ pub enum Applicability {
 /// A Suggestion that is provided by Biome's linter, and
 /// can be reported to the user, and can be automatically
 /// applied if it has the right [`Applicability`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CodeSuggestion {
     pub span: TextRange,

@@ -398,7 +398,10 @@ pub(crate) fn into_lsp_error(msg: impl Display + Debug) -> LspError {
 
 pub(crate) fn workspace_error_to_lsp(error: WorkspaceError) -> LspError {
     let mut lsp_error = into_lsp_error(&error);
-    lsp_error.data = serde_json::to_value(biome_diagnostics::serde::Diagnostic::from(error)).ok();
+    lsp_error.data = biome_serialize::json::serialize_to_json_value(
+        &biome_diagnostics::serde::Diagnostic::from(error),
+    )
+    .ok();
     lsp_error
 }
 
@@ -705,6 +708,21 @@ line 7 new";
         // Must not panic — the invalid change is skipped, text is unchanged
         let output = apply_document_changes(encoding, input, changes);
         assert_eq!(output, "abc\ndef\nghi");
+    }
+
+    #[test]
+    fn workspace_errors_include_the_diagnostic_in_rpc_data() {
+        let error =
+            super::workspace_error_to_lsp(biome_service::WorkspaceError::not_found("missing.js"));
+        assert_eq!(
+            error.code,
+            tower_lsp_server::jsonrpc::ErrorCode::InternalError
+        );
+        let data = error.data.unwrap();
+        assert_eq!(data["category"], "internalError/fs");
+        assert_eq!(data["location"]["path"]["file"], "missing.js");
+        assert_eq!(data["tags"], serde_json::json!(["internal"]));
+        serde_json::from_value::<biome_diagnostics::serde::Diagnostic>(data).unwrap();
     }
 
     #[test]

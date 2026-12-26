@@ -39,7 +39,9 @@ impl PartialEq for Location<'_> {
 impl Eq for Location<'_> {}
 
 /// Represents the resource a diagnostic is associated with.
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Eq, PartialEq, biome_serialize::Serializable, Serialize, Deserialize,
+)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum Resource<P> {

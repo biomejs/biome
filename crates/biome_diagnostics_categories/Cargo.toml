@@ -13,12 +13,13 @@ publish              = true
 
 [features]
 schema = ["dep:schemars", "dep:serde_json", "serde"]
-serde  = ["dep:serde"]
+serde  = ["dep:biome_serialize", "dep:serde"]
 
 [dependencies]
-schemars   = { workspace = true, optional = true }
-serde      = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
+biome_serialize = { workspace = true, features = ["serde"], optional = true }
+schemars        = { workspace = true, optional = true }
+serde           = { workspace = true, optional = true }
+serde_json      = { workspace = true, optional = true }
 
 [build-dependencies]
 quote = { workspace = true }

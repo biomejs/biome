@@ -46,14 +46,17 @@ impl Hash for Category {
 }
 
 #[cfg(feature = "serde")]
-impl serde::Serialize for &'static Category {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
+impl biome_serialize::Serializable for Category {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
         self.name().serialize(serializer)
     }
 }
+
+#[cfg(feature = "serde")]
+biome_serialize::impl_serde!(Category);
 
 #[cfg(feature = "serde")]
 struct CategoryVisitor;

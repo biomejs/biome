@@ -74,6 +74,7 @@ impl Attrs {
         let container = matches!(location, Location::Struct | Location::Enum);
         let mut result = Self::default();
         let mut serde_with = None;
+        let mut serde_bound = None;
         for kind in ["serde", "serializable"] {
             for attr in attrs.iter().filter(|a| a.path().is_ident(kind)) {
                 let args = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -121,6 +122,19 @@ impl Attrs {
                             arg.require_path_only()?;
                             result.serde = true;
                         }
+                        "bound" if kind == "serde" && container => {
+                            if let Meta::List(list) = &arg
+                                && let Ok(bounds) = list.parse_args_with(
+                                    Punctuated::<syn::MetaNameValue, Token![,]>::parse_terminated,
+                                )
+                                && bounds
+                                    .iter()
+                                    .all(|bound| bound.path.is_ident("deserialize"))
+                            {
+                                continue;
+                            }
+                            serde_bound = Some(arg);
+                        }
                         "default"
                         | "deny_unknown_fields"
                         | "deserialize_with"
@@ -140,6 +154,14 @@ impl Attrs {
                     }
                 }
             }
+        }
+        if result.serde
+            && let Some(bound) = serde_bound
+        {
+            return Err(Error::new_spanned(
+                bound,
+                "Custom Serde serialization bounds require a separate Serialize derive",
+            ));
         }
         if let Some(attr) = serde_with
             && result.with.is_none()

@@ -59,7 +59,7 @@ biome_plugin_loader      = { workspace = true }
 biome_resolver           = { workspace = true }
 biome_rowan              = { workspace = true }
 biome_rule_options       = { workspace = true }
-biome_serialize          = { workspace = true }
+biome_serialize          = { workspace = true, features = ["serde_json"] }
 biome_service            = { workspace = true, features = ["stable"] }
 biome_text_edit          = { workspace = true }
 biome_yaml_analyze       = { workspace = true }

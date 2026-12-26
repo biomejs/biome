@@ -3,48 +3,107 @@ use crate::{
     SerializeMap, emit_one,
 };
 
+#[cfg(feature = "serde_json")]
+mod value;
+#[cfg(feature = "serde_json")]
+pub use value::serialize_to_json_value;
+
 /// Writes one compact JSON document as UTF-8 bytes.
 pub fn serialize_to_json_bytes<T: Serializable + ?Sized>(
     value: &T,
 ) -> Result<Vec<u8>, SerializationError> {
-    let mut bytes = Vec::new();
-    emit_one(value, &mut |event| write(&mut bytes, event))?;
-    Ok(bytes)
+    serialize_to_json_string(value).map(String::into_bytes)
 }
 
-fn write(out: &mut Vec<u8>, event: Event<'_>) -> Result<(), SerializationError> {
+/// Writes one compact JSON document.
+pub fn serialize_to_json_string<T: Serializable + ?Sized>(
+    value: &T,
+) -> Result<String, SerializationError> {
+    document(value, None)
+}
+
+/// Writes JSON with two-space indentation and no trailing newline.
+pub fn serialize_to_pretty_json_string<T: Serializable + ?Sized>(
+    value: &T,
+) -> Result<String, SerializationError> {
+    document(value, Some(0))
+}
+
+fn document(
+    value: &(impl ErasedSerializable + ?Sized),
+    indent: Option<usize>,
+) -> Result<String, SerializationError> {
+    let mut out = String::new();
+    emit_one(value, &mut |event| write(&mut out, event, indent))?;
+    Ok(out)
+}
+
+fn write(
+    out: &mut String,
+    event: Event<'_>,
+    indent: Option<usize>,
+) -> Result<(), SerializationError> {
     match event {
-        Event::Null => out.extend_from_slice(b"null"),
-        Event::Bool(value) => out.extend_from_slice(if value { b"true" } else { b"false" }),
+        Event::Null => out.push_str("null"),
+        Event::Bool(value) => out.push_str(if value { "true" } else { "false" }),
         Event::Str(text) => string(out, text),
-        Event::Number(value) => out.extend_from_slice(
-            number(value, &mut itoa::Buffer::new(), &mut zmij::Buffer::new())?.as_bytes(),
-        ),
+        Event::Number(value) => out.push_str(number(
+            value,
+            &mut itoa::Buffer::new(),
+            &mut zmij::Buffer::new(),
+        )?),
         Event::Array(_, items) => {
-            out.push(b'[');
-            Checked::run(Compound { out, index: 0 }, |array| items(array))?;
-            out.push(b']');
+            out.push('[');
+            Checked::run(Compound::new(out, indent), |array| items(array))?.finish(']');
         }
         Event::Map(_, entries) => {
-            out.push(b'{');
-            Checked::run(Compound { out, index: 0 }, |map| entries(map))?;
-            out.push(b'}');
+            out.push('{');
+            Checked::run(Compound::new(out, indent), |map| entries(map))?.finish('}');
         }
     }
     Ok(())
 }
 
 struct Compound<'a> {
-    out: &'a mut Vec<u8>,
+    out: &'a mut String,
     index: usize,
+    indent: Option<usize>,
+}
+
+impl<'a> Compound<'a> {
+    fn new(out: &'a mut String, indent: Option<usize>) -> Self {
+        Self {
+            out,
+            index: 0,
+            indent: indent.map(|spaces| spaces + 2),
+        }
+    }
+
+    fn separator(&mut self) {
+        if self.index != 0 {
+            self.out.push(',');
+        }
+        if let Some(spaces) = self.indent {
+            self.out.push('\n');
+            self.out.extend(std::iter::repeat_n(' ', spaces));
+        }
+    }
+
+    fn finish(self, close: char) {
+        if self.index > 0
+            && let Some(spaces) = self.indent
+        {
+            self.out.push('\n');
+            self.out.extend(std::iter::repeat_n(' ', spaces - 2));
+        }
+        self.out.push(close);
+    }
 }
 
 impl SerializeArray for Compound<'_> {
     fn element(&mut self, value: &dyn ErasedSerializable) -> Result<(), SerializationError> {
-        if self.index != 0 {
-            self.out.push(b',');
-        }
-        emit_one(value, &mut |event| write(self.out, event))
+        self.separator();
+        emit_one(value, &mut |event| write(self.out, event, self.indent))
             .map_err(|error| error.at_index(self.index))?;
         self.index += 1;
         Ok(())
@@ -53,8 +112,7 @@ impl SerializeArray for Compound<'_> {
 
 impl SerializeMap for Compound<'_> {
     fn matches_tag(&self, key: Event<'_>, tag: &str) -> bool {
-        key_name(key, &mut itoa::Buffer::new(), &mut zmij::Buffer::new())
-            .is_ok_and(|name| name == tag)
+        key_matches_tag(key, tag)
     }
 
     fn entry(
@@ -62,9 +120,7 @@ impl SerializeMap for Compound<'_> {
         key: &dyn ErasedSerializable,
         value: &dyn ErasedSerializable,
     ) -> Result<(), SerializationError> {
-        if self.index != 0 {
-            self.out.push(b',');
-        }
+        self.separator();
         let mut wrote_key = false;
         emit_one(key, &mut |event| {
             let mut integer = itoa::Buffer::new();
@@ -72,8 +128,10 @@ impl SerializeMap for Compound<'_> {
             let name = key_name(event, &mut integer, &mut float)?;
             string(self.out, name);
             wrote_key = true;
-            self.out.push(b':');
-            emit_one(value, &mut |event| write(self.out, event)).map_err(|error| error.at_key(name))
+            self.out
+                .push_str(if self.indent.is_some() { ": " } else { ":" });
+            emit_one(value, &mut |event| write(self.out, event, self.indent))
+                .map_err(|error| error.at_key(name))
         })
         .map_err(|error| {
             if wrote_key {
@@ -85,6 +143,10 @@ impl SerializeMap for Compound<'_> {
         self.index += 1;
         Ok(())
     }
+}
+
+pub(crate) fn key_matches_tag(key: Event<'_>, tag: &str) -> bool {
+    key_name(key, &mut itoa::Buffer::new(), &mut zmij::Buffer::new()).is_ok_and(|name| name == tag)
 }
 
 pub(crate) fn key_name<'a>(
@@ -122,7 +184,39 @@ fn number<'a>(
     Ok(text)
 }
 
-pub(crate) fn valid_number(text: &str) -> bool {
+#[cfg(any(feature = "serde", feature = "serde_json"))]
+pub(crate) enum ParsedNumber {
+    Unsigned(u128),
+    Signed(i128),
+    Float(f64),
+}
+
+#[cfg(any(feature = "serde", feature = "serde_json"))]
+impl ParsedNumber {
+    pub(crate) fn from_text(text: &str) -> Result<Self, SerializationError> {
+        if !valid_number(text) {
+            return Err(SerializationError::new("Invalid JSON number"));
+        }
+        if text == "-0" {
+            Ok(Self::Float(-0.0))
+        } else if let Ok(value) = text.parse() {
+            Ok(Self::Unsigned(value))
+        } else if let Ok(value) = text.parse() {
+            Ok(Self::Signed(value))
+        } else if let Ok(value) = text.parse::<f64>()
+            && value.is_finite()
+            && zmij::Buffer::new().format_finite(value) == text
+        {
+            Ok(Self::Float(value))
+        } else {
+            Err(SerializationError::new(
+                "Cannot forward a textual number losslessly",
+            ))
+        }
+    }
+}
+
+fn valid_number(text: &str) -> bool {
     fn digits(bytes: &mut std::iter::Peekable<std::str::Bytes<'_>>) -> bool {
         if bytes.next_if(u8::is_ascii_digit).is_none() {
             return false;
@@ -150,12 +244,11 @@ pub(crate) fn valid_number(text: &str) -> bool {
     bytes.next().is_none()
 }
 
-fn string(out: &mut Vec<u8>, text: &str) {
+fn string(out: &mut String, text: &str) {
     const HEX: &[u8] = b"0123456789abcdef";
-    out.push(b'"');
-    let bytes = text.as_bytes();
+    out.push('"');
     let mut start = 0;
-    for (i, &byte) in bytes.iter().enumerate() {
+    for (i, byte) in text.bytes().enumerate() {
         let escape = match byte {
             b'"' | b'\\' => byte,
             b'\n' => b'n',
@@ -166,18 +259,16 @@ fn string(out: &mut Vec<u8>, text: &str) {
             0..=31 => b'u',
             _ => continue,
         };
-        out.extend_from_slice(&bytes[start..i]);
-        out.extend_from_slice(&[b'\\', escape]);
+        out.push_str(&text[start..i]);
+        out.push('\\');
+        out.push(char::from(escape));
         if escape == b'u' {
-            out.extend_from_slice(&[
-                b'0',
-                b'0',
-                HEX[usize::from(byte >> 4)],
-                HEX[usize::from(byte & 15)],
-            ]);
+            out.push_str("00");
+            out.push(char::from(HEX[usize::from(byte >> 4)]));
+            out.push(char::from(HEX[usize::from(byte & 15)]));
         }
         start = i + 1;
     }
-    out.extend_from_slice(&bytes[start..]);
-    out.push(b'"');
+    out.push_str(&text[start..]);
+    out.push('"');
 }

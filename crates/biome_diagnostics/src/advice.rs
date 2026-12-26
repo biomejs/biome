@@ -7,7 +7,7 @@ use crate::{
 use biome_console::fmt::{self, Display};
 use biome_console::{MarkupBuf, markup};
 use biome_text_edit::TextEdit;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::io;
 
 /// Trait implemented by types that support emitting advices into a diagnostic
@@ -100,7 +100,8 @@ impl Advices for str {
 
 /// The category for a log advice, defines how the message should be presented
 /// to the user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum LogCategory {

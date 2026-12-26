@@ -10,6 +10,7 @@ use biome_deserialize::{
 };
 use biome_diagnostics::{DiagnosticExt, Error, Severity};
 use biome_json_parser::{JsonParserOptions, parse_json};
+use biome_serialize::json::serialize_to_json_value;
 use biome_service::WorkspaceError;
 use camino::Utf8Path;
 use serde_json::Value;
@@ -33,7 +34,7 @@ impl<'source> ConfigurationInspector<'source> {
         if !files.root_explicitly_set() {
             configuration.root = None;
         }
-        let serialized_configuration = serde_json::to_value(&configuration)
+        let serialized_configuration = serialize_to_json_value(&configuration)
             .map_err(|_| vec![BiomeDiagnostic::new_serialization_error().into()])?;
 
         Ok(Self {
@@ -64,7 +65,7 @@ impl<'source> ConfigurationInspector<'source> {
             }
         }
 
-        serde_json::to_value(configuration)
+        serialize_to_json_value(&configuration)
             .map_err(|_| BiomeDiagnostic::new_serialization_error().into())
     }
 
@@ -406,8 +407,9 @@ impl<'source> InspectedConfigurationFiles<'source> {
         key: &ConfigurationKey,
         matched_path: Option<&str>,
     ) -> Result<Option<SourceReference<'inspection>>, WorkspaceError> {
-        let serialized_effective_configuration = serde_json::to_value(effective_configuration)
-            .map_err(|_| BiomeDiagnostic::new_serialization_error())?;
+        let serialized_effective_configuration =
+            serialize_to_json_value(effective_configuration)
+                .map_err(|_| BiomeDiagnostic::new_serialization_error())?;
         let Some((index_position, target_index)) =
             key.append_array_index_in(&serialized_effective_configuration)
         else {
@@ -707,7 +709,7 @@ fn serialized_array(
     key: &ConfigurationKey,
     index_position: usize,
 ) -> Result<Vec<Value>, WorkspaceError> {
-    let serialized = serde_json::to_value(configuration)
+    let serialized = serialize_to_json_value(configuration)
         .map_err(|_| BiomeDiagnostic::new_serialization_error())?;
     Ok(key
         .array_before_index(&serialized, index_position)

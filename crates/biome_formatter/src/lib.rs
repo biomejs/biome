@@ -1186,7 +1186,10 @@ impl Display for SimpleFormatOptions {
 
 /// Lightweight sourcemap marker between source and output tokens
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    derive(biome_serialize::Serializable, serde::Serialize, serde::Deserialize)
+)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct SourceMarker<P> {
     /// Position of the marker in the original source
@@ -1315,7 +1318,7 @@ pub type PrintResult<T> = Result<T, PrintError>;
 #[derive(Debug, Clone, Eq, PartialEq)]
 #[cfg_attr(
     feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
+    derive(biome_serialize::Serializable, serde::Serialize, serde::Deserialize),
     serde(
         rename_all = "camelCase",
         bound(
@@ -2621,6 +2624,23 @@ mod tests {
     use biome_js_parser::{JsParserOptions, parse_module};
     use biome_js_syntax::{JsSyntaxKind, JsSyntaxToken};
     use biome_rowan::TextSize;
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn formatted_results_accept_serde_only_locations() {
+        fn assert_serialize<T: serde::Serialize>() {}
+
+        fn check<S: crate::Source>()
+        where
+            S::Position: serde::Serialize,
+            S::Span: serde::Serialize,
+        {
+            assert_serialize::<SourceMarker<S::Position>>();
+            assert_serialize::<Printed<S>>();
+        }
+
+        check::<crate::PlainSource>();
+    }
 
     /// Returns a context for documents built from `biome_rowan` tokens.
     fn rowan_context(options: SimpleFormatOptions) -> SimpleFormatContext<RowanSource> {

@@ -1,8 +1,8 @@
-use std::{borrow::Cow, path::PathBuf};
+use std::path::PathBuf;
 use std::{cell::Cell, fmt::Write as _, io, os::raw::c_void, path::Path, slice};
 
 use biome_console::{fmt, markup};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::IndentWriter;
 
@@ -55,30 +55,29 @@ impl Backtrace {
     }
 }
 
-impl serde::Serialize for Backtrace {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::ser::Serializer,
-    {
-        let frames = match &self.inner {
+impl biome_serialize::Serializable for Backtrace {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
+        match &self.inner {
             BacktraceKind::Native(backtrace) => {
                 let mut backtrace = backtrace.clone();
                 backtrace.resolve();
-
-                let frames: Vec<_> = backtrace
-                    .frames()
-                    .iter()
-                    .map(SerializedFrame::from)
-                    .collect();
-
-                Cow::Owned(frames)
+                let frames = backtrace.frames();
+                serializer.serialize_array(Some(frames.len()), |array| {
+                    for frame in frames {
+                        array.element(&SerializedFrame::from(frame))?;
+                    }
+                    Ok(())
+                })
             }
-            BacktraceKind::Serialized(frames) => Cow::Borrowed(frames),
-        };
-
-        frames.serialize(serializer)
+            BacktraceKind::Serialized(frames) => frames.serialize(serializer),
+        }
     }
 }
+
+biome_serialize::impl_serde!(Backtrace);
 
 impl<'de> serde::Deserialize<'de> for Backtrace {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -301,7 +300,8 @@ pub(super) fn print_backtrace(
 }
 
 /// Serializable representation of a backtrace frame.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(
     feature = "schema",
     derive(schemars::JsonSchema),
@@ -323,7 +323,8 @@ impl From<&'_ backtrace::BacktraceFrame> for SerializedFrame {
 }
 
 /// Serializable representation of a backtrace frame symbol.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(
     feature = "schema",
     derive(schemars::JsonSchema),
@@ -469,4 +470,19 @@ impl BacktraceSymbol<'_> {
             Self::Serialized(inner) => inner.colno,
         }
     }
+}
+
+#[test]
+fn native_backtraces_preserve_frame_addresses() {
+    let mut trace = Backtrace::default();
+    let bytes = biome_serialize::json::serialize_to_json_bytes(&trace).unwrap();
+    let decoded: Backtrace = serde_json::from_slice(&bytes).unwrap();
+    trace.resolve();
+    assert!(
+        trace
+            .frames()
+            .iter()
+            .map(|frame| frame.ip())
+            .eq(decoded.frames().iter().map(|frame| frame.ip()))
+    );
 }

@@ -27,3 +27,9 @@ error: unexpected token in attribute
    |
 28 | #[serde(untagged = false)]
    |                  ^
+
+error: Custom Serde serialization bounds require a separate Serialize derive
+  --> tests/ui/unsupported.rs:35:9
+   |
+35 | #[serde(bound(serialize = "T: serde::Serialize"))]
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

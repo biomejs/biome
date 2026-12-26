@@ -30,4 +30,9 @@ enum InvalidTag {
     Unit,
 }
 
+#[derive(Serializable)]
+#[serializable(serde)]
+#[serde(bound(serialize = "T: serde::Serialize"))]
+struct CustomBound<T>(T);
+
 fn main() {}

@@ -15,7 +15,7 @@ autotests            = false
 
 [features]
 schema = ["dep:schemars"]
-serde  = ["dep:serde"]
+serde  = ["dep:biome_serialize", "dep:serde"]
 
 [[test]]
 name = "spec_tests"
@@ -54,6 +54,7 @@ biome_parser          = { workspace = true, features = ["db"] }
 biome_project_layout  = { workspace = true }
 biome_resolver        = { workspace = true }
 biome_rowan           = { workspace = true }
+biome_serialize       = { workspace = true, features = ["serde"], optional = true }
 camino                = { workspace = true }
 cfg-if                = { workspace = true }
 either                = { workspace = true }

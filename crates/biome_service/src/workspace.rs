@@ -71,7 +71,7 @@ use camino::Utf8Path;
 use crossbeam::channel::bounded;
 use enumflags2::{BitFlags, bitflags};
 use rustc_hash::FxHashMap;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 pub use server::{LocalWorkspace, WorkspaceServer};
 use smallvec::SmallVec;
 use std::{
@@ -139,7 +139,8 @@ pub struct SupportsFeatureParams {
     pub ignore_kind: IgnoreKind,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize, Default)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize, Default)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SupportsFeatureResult {
@@ -413,22 +414,21 @@ impl Display for FeaturesSupported {
     }
 }
 
-impl serde::Serialize for FeaturesSupported {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::ser::Serializer,
-    {
-        use serde::ser::SerializeMap;
-
-        let mut map = serializer.serialize_map(Some(NUM_FEATURE_KINDS))?;
-        for (index, support_kind) in self.0.iter().enumerate() {
-            let feature = FeatureKind::from_index(index);
-            map.serialize_entry(&feature, support_kind)?;
-        }
-
-        map.end()
+impl biome_serialize::Serializable for FeaturesSupported {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
+        serializer.serialize_map(Some(NUM_FEATURE_KINDS), |map| {
+            for (index, support_kind) in self.0.iter().enumerate() {
+                map.entry(&FeatureKind::from_index(index), support_kind)?;
+            }
+            Ok(())
+        })
     }
 }
+
+biome_serialize::impl_serde!(FeaturesSupported);
 
 struct FeaturesSupportedVisitor;
 
@@ -484,7 +484,8 @@ impl schemars::JsonSchema for FeaturesSupported {
     }
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize, Clone, Eq, PartialEq)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize, Clone, Eq, PartialEq)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct FileFeaturesResult {
@@ -535,7 +536,8 @@ impl SupportsFeatureResult {
     }
 }
 
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, biome_serialize::Serializable, serde::Deserialize, Eq, PartialEq)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum SupportKind {
@@ -810,7 +812,8 @@ pub struct UpdateSettingsParams {
     pub module_graph_resolution_kind: ModuleGraphResolutionKind,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateSettingsResult {
@@ -853,7 +856,8 @@ pub struct OpenFileParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editor_features: Option<EditorFeatures>,
 }
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct OpenFileResult {
@@ -899,7 +903,8 @@ pub struct GetSyntaxTreeParams {
     pub path: BiomePath,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetSyntaxTreeResult {
@@ -977,7 +982,8 @@ pub struct CheckFileSizeParams {
     pub path: BiomePath,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct CheckFileSizeResult {
@@ -1009,7 +1015,8 @@ pub struct ChangeFileParams {
     pub editor_features: Option<EditorFeatures>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ChangeFileResult {
@@ -1089,7 +1096,8 @@ fn default_diagnostic_level() -> Severity {
     Severity::Hint
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PullDiagnosticsResult {
@@ -1129,7 +1137,8 @@ pub struct ProcessFileParams {
     pub skip_parse_errors: bool,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ProcessFileResult {
@@ -1193,21 +1202,24 @@ pub struct PullDiagnosticsAndActionsParams {
     pub inline_config: Option<Box<Configuration>>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PullDiagnosticsAndActionsResult {
     pub diagnostics: Vec<(Diagnostic, Vec<CodeAction>)>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PullActionsResult {
     pub actions: Vec<CodeAction>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct CodeAction {
@@ -1292,7 +1304,8 @@ pub struct FixFileParams {
     pub inline_config: Option<Box<Configuration>>,
 }
 
-#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Default, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct FixFileResult {
@@ -1308,7 +1321,8 @@ pub struct FixFileResult {
     pub skipped_suggested_fixes: u32,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde, rename_all = "snake_case")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct FixAction {
     /// Name of the rule group and rule that emitted this code action
@@ -1328,7 +1342,8 @@ pub struct RenameParams {
     pub new_name: String,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct RenameResult {
@@ -1349,7 +1364,8 @@ pub struct GoToDefinitionParams {
     pub enabled: bool,
 }
 
-#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Default, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GoToDefinitionResult {
@@ -1410,7 +1426,8 @@ pub enum LocalEmbeddedLanguage {
     Js,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ScanProjectResult {
@@ -1424,7 +1441,10 @@ pub struct ScanProjectResult {
     pub configuration_files: Vec<BiomePath>,
 }
 
-#[derive(Debug, Eq, PartialEq, Clone, Default, Deserialize, Serialize)]
+#[derive(
+    Debug, Eq, PartialEq, Clone, Default, biome_serialize::Serializable, serde::Deserialize,
+)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
@@ -1442,14 +1462,16 @@ pub struct ServerInfo {
 #[serde(rename_all = "camelCase")]
 pub struct RageParams {}
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct RageResult {
     pub entries: Vec<RageEntry>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum RageEntry {
@@ -1488,7 +1510,8 @@ pub struct ParsePatternParams {
     pub default_language: SearchLanguage,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ParsePatternResult {
@@ -1505,7 +1528,8 @@ pub struct SearchPatternParams {
     pub pattern: PatternId,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResults {
@@ -1606,7 +1630,8 @@ pub struct OpenProjectParams {
     pub open_uninitialized: bool,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct OpenProjectResult {
@@ -1658,7 +1683,8 @@ impl From<BiomePath> for FileExistsParams {
     }
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct GetModuleGraphResult {

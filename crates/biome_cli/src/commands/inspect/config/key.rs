@@ -3,6 +3,7 @@
 
 use crate::CliDiagnostic;
 use biome_configuration::{BiomeDiagnostic, Configuration};
+use biome_serialize::json::serialize_to_json_value;
 use biome_service::WorkspaceError;
 use serde_json::Value;
 
@@ -43,7 +44,7 @@ impl ConfigurationKey {
         &self,
         configuration: &Configuration,
     ) -> Result<Option<Value>, WorkspaceError> {
-        let value = serde_json::to_value(configuration)
+        let value = serialize_to_json_value(configuration)
             .map_err(|_| BiomeDiagnostic::new_serialization_error())?;
         if let Some(value) = self.value_in(&value) {
             return Ok(Some(value.clone()));
@@ -192,6 +193,22 @@ mod tests {
         });
 
         assert_eq!(key.value_in(&value), Some(&Value::from(100)));
+    }
+
+    #[test]
+    fn file_sizes_remain_exact_above_the_safe_float_range() {
+        let configuration = Configuration {
+            files: Some(biome_configuration::FilesConfiguration {
+                max_size: Some(std::num::NonZeroU64::MAX.into()),
+                ..Default::default()
+            }),
+            ..Configuration::default()
+        };
+        let key = ConfigurationKey::parse("files.maxSize".to_string()).unwrap();
+        assert_eq!(
+            key.value_in_configuration(&configuration).unwrap(),
+            Some(Value::from(u64::MAX))
+        );
     }
 
     #[test]

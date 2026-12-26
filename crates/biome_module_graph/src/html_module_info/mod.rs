@@ -145,7 +145,11 @@ impl HtmlModuleInfoInner {
 }
 
 #[derive(Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    derive(biome_serialize::Serializable, serde::Deserialize)
+)]
+#[cfg_attr(feature = "serde", serializable(serde))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct SerializedHtmlModuleInfo {

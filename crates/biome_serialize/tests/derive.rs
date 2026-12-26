@@ -61,6 +61,8 @@ fn structs_and_internally_tagged_newtypes() {
     let conflict = Flags::Set(std::collections::BTreeMap::from([(true, false)]));
     assert!(serialize_to_json_bytes(&conflict).is_err());
     assert!(serde_json::to_string(&conflict).is_err());
+    #[cfg(feature = "serde_json")]
+    assert!(biome_serialize::json::serialize_to_json_value(&conflict).is_err());
 }
 
 #[test]
@@ -209,6 +211,7 @@ fn forwarding_preserves_error_paths() {
 fn bounds_apply_to_associated_types() {
     #[derive(Serializable)]
     #[serializable(serde)]
+    #[serde(bound(deserialize = "I::Item: serde::Deserialize<'de>",))]
     struct Row<I: Iterator> {
         value: I::Item,
         other: Option<<I as Iterator>::Item>,

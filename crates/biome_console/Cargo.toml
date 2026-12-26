@@ -16,7 +16,7 @@ publish              = true
 
 [features]
 schema = ["dep:schemars", "biome_text_size/schema", "serde"]
-serde  = ["dep:serde"]
+serde  = ["dep:biome_serialize", "dep:serde"]
 
 [[bench]]
 harness = false
@@ -24,6 +24,7 @@ name    = "console"
 
 [dependencies]
 biome_markup         = { workspace = true }
+biome_serialize      = { workspace = true, features = ["serde"], optional = true }
 biome_text_size      = { workspace = true }
 schemars             = { workspace = true, optional = true }
 serde                = { workspace = true, features = ["derive"], optional = true }

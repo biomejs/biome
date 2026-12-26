@@ -386,6 +386,7 @@ name = "biome_console"
 version = "0.7.3"
 dependencies = [
  "biome_markup",
+ "biome_serialize",
  "biome_text_size",
  "codspeed-criterion-compat",
  "schemars",
@@ -622,6 +623,7 @@ dependencies = [
 name = "biome_diagnostics_categories"
 version = "0.7.3"
 dependencies = [
+ "biome_serialize",
  "quote",
  "schemars",
  "serde",
@@ -1549,6 +1551,7 @@ dependencies = [
  "biome_lsp_converters",
  "biome_resolver",
  "biome_rowan",
+ "biome_serialize",
  "biome_service",
  "biome_text_edit",
  "biome_text_size",
@@ -1778,6 +1781,7 @@ dependencies = [
  "biome_project_layout",
  "biome_resolver",
  "biome_rowan",
+ "biome_serialize",
  "biome_service",
  "biome_test_utils",
  "camino",
@@ -2066,6 +2070,7 @@ dependencies = [
  "biome_rowan",
  "biome_serialize",
  "biome_serialize_macros",
+ "biome_text_edit",
  "camino",
  "indexmap",
  "itoa",

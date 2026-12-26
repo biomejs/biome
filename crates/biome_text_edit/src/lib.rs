@@ -105,6 +105,11 @@ impl TextEdit {
         self.into_iter()
     }
 
+    /// Returns the dictionary and the operations whose ranges index into it.
+    pub fn as_parts(&self) -> (&str, &[CompressedOp]) {
+        (&self.dictionary, &self.ops)
+    }
+
     /// Return the text value of range interned in this [TextEdit] dictionary
     pub fn get_text(&self, range: TextRange) -> &str {
         &self.dictionary[range]

@@ -7,7 +7,7 @@ use std::{
 };
 
 use enumflags2::{BitFlags, bitflags, make_bitflags};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use biome_console::{fmt, markup};
 
@@ -187,7 +187,8 @@ impl biome_console::fmt::Display for Severity {
 
 /// Internal enum used to automatically generate bit offsets for [DiagnosticTags]
 /// and help with the implementation of `serde` and `schemars` for tags.
-#[derive(Debug, Copy, Clone, Serialize, Deserialize)]
+#[derive(Debug, Copy, Clone, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 #[bitflags]

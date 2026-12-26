@@ -163,7 +163,7 @@ impl LSPServer {
     }
 
     #[tracing::instrument(skip(self), name = "biome/rage", level = "debug")]
-    async fn rage(&self, params: RageParams) -> LspResult<RageResult> {
+    async fn rage(&self, params: RageParams) -> LspResult<WorkspaceResponse<RageResult>> {
         let mut entries = vec![
             RageEntry::section("Server"),
             RageEntry::pair("Version", biome_configuration::VERSION),
@@ -207,7 +207,7 @@ impl LSPServer {
             }
         }
 
-        Ok(RageResult { entries })
+        Ok(WorkspaceResponse(RageResult { entries }))
     }
 
     #[instrument(level = "info", skip(self))]
@@ -791,6 +791,12 @@ impl<R> Drop for DisconnectOnEof<R> {
     }
 }
 
+// tower-lsp-server requires Serialize and builds the JSON-RPC result itself.
+// Forward the native payload directly so it only builds one JSON value.
+#[derive(biome_serialize::Serializable)]
+#[serializable(serde)]
+struct WorkspaceResponse<T>(T);
+
 /// Helper method for wrapping a [Workspace] method in a `custom_method` for
 /// the [LSPServer]
 macro_rules! workspace_method {
@@ -810,7 +816,7 @@ macro_rules! workspace_method {
                     // The outer result comes from `spawn_blocking`, the middle result is
                     // Salsa cancellation, and the inner result is the workspace method.
                     match result {
-                        Ok(Ok(Ok(Ok(result)))) => Ok(result),
+                        Ok(Ok(Ok(Ok(result)))) => Ok(WorkspaceResponse(result)),
                         Ok(Ok(Ok(Err(err)))) => Err(workspace_error_to_lsp(err)),
                         Ok(Ok(Err(cancelled))) => Err(workspace_cancelled_to_lsp_error(cancelled)),
                         Ok(Err(err)) => Err(into_lsp_error(err)),
@@ -970,7 +976,7 @@ impl ServerFactory {
         builder = builder.custom_method("biome/shutdown", |server: &LSPServer, (): ()| {
             info!("Sending shutdown signal");
             server.session.broadcast_shutdown();
-            ready(Ok(Some(())))
+            ready(Ok(WorkspaceResponse(Some(()))))
         });
 
         builder = builder.custom_method("biome/rage", LSPServer::rage);

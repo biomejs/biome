@@ -1,4 +1,5 @@
-use crate::{Event, Number, Serializable, SerializationError, Serializer};
+use crate::{ErasedSerializable, Event, Number, Serializable, SerializationError, Serializer};
+use biome_text_edit::{CompressedOp, DiffOp, TextEdit};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::num::*;
@@ -227,6 +228,65 @@ impl Serializable for serde_json::Value {
                 Ok(())
             }),
         }
+    }
+}
+
+impl Serializable for std::time::Duration {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Output, S::Error> {
+        serializer.serialize_map(Some(2), |map| {
+            map.entry(&"secs", &self.as_secs())?;
+            map.entry(&"nanos", &self.subsec_nanos())
+        })
+    }
+}
+
+impl<T: Serializable> Serializable for std::ops::Range<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Output, S::Error> {
+        serializer.serialize_map(Some(2), |map| {
+            map.entry(&"start", &self.start)?;
+            map.entry(&"end", &self.end)
+        })
+    }
+}
+
+// biome_rowan depends on biome_text_edit, so the edit types cannot depend on this crate.
+impl Serializable for TextEdit {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Output, S::Error> {
+        let (dictionary, ops) = self.as_parts();
+        serializer.serialize_map(Some(2), |map| {
+            map.entry(&"dictionary", &dictionary)?;
+            map.entry(&"ops", &ops)
+        })
+    }
+}
+
+struct Field<'a>(&'static str, &'a dyn ErasedSerializable);
+
+impl Serializable for Field<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Output, S::Error> {
+        serializer.serialize_map(Some(1), |map| map.entry(&self.0, self.1))
+    }
+}
+
+impl Serializable for CompressedOp {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Output, S::Error> {
+        serializer.serialize_map(Some(1), |map| match self {
+            Self::DiffOp(op) => map.entry(&"diffOp", op),
+            Self::EqualLines { line_count } => {
+                map.entry(&"equalLines", &Field("line_count", line_count))
+            }
+        })
+    }
+}
+
+impl Serializable for DiffOp {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Output, S::Error> {
+        let (kind, range) = match self {
+            Self::Equal { range } => ("equal", range),
+            Self::Insert { range } => ("insert", range),
+            Self::Delete { range } => ("delete", range),
+        };
+        serializer.serialize_map(Some(1), |map| map.entry(&kind, &Field("range", range)))
     }
 }
 

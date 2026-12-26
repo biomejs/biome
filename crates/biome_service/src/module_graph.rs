@@ -18,6 +18,7 @@ use camino::Utf8PathBuf;
 pub(crate) type ModuleDependencies = Vec<Utf8PathBuf>;
 
 #[cfg(not(feature = "module_graph"))]
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, biome_serialize::Serializable, serde::Deserialize)]
+#[serializable(serde)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct SerializedModuleInfo {}

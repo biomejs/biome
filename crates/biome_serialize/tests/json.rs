@@ -4,10 +4,51 @@ use biome_serialize::{Serializable, json::serialize_to_json_bytes};
 use common::check;
 
 #[test]
+fn preserves_duration_and_range_fields() {
+    check(&std::time::Duration::new(1, 23), r#"{"secs":1,"nanos":23}"#);
+    check(&(2..4), r#"{"start":2,"end":4}"#);
+}
+
+#[test]
 fn escapes_strings_without_changing_unicode() {
     check(
         "é\\\"\n\t\r\u{8}\u{c}\0\u{1f}",
         r#""é\\\"\n\t\r\b\f\u0000\u001f""#,
+    );
+}
+
+#[test]
+fn pretty_json_indents_nonempty_containers_and_preserves_escaping() {
+    use biome_serialize::json::{serialize_to_json_string, serialize_to_pretty_json_string};
+    #[derive(Serializable)]
+    struct View {
+        names: Vec<&'static str>,
+        other: Vec<u8>,
+        #[serializable(skip_serializing_if = "Option::is_none")]
+        omitted: Option<u8>,
+    }
+    let view = View {
+        names: vec!["a\"b", "é\n"],
+        other: vec![],
+        omitted: None,
+    };
+    assert_eq!(
+        serialize_to_pretty_json_string(&view).unwrap(),
+        r#"{
+  "names": [
+    "a\"b",
+    "é\n"
+  ],
+  "other": []
+}"#
+    );
+    assert_eq!(
+        serialize_to_json_string(&view.names).unwrap(),
+        r#"["a\"b","é\n"]"#
+    );
+    assert_eq!(
+        serialize_to_pretty_json_string(&std::collections::BTreeMap::<i32, i32>::new()).unwrap(),
+        "{}"
     );
 }
 
@@ -47,6 +88,34 @@ fn nested_collections_preserve_types_order_and_error_paths() {
             .to_string(),
         "trailing\": JSON numbers must be finite"
     );
+}
+
+#[test]
+#[cfg(feature = "serde_json")]
+fn builds_json_values_without_serde_derives_or_integer_rounding() {
+    use biome_serialize::json::serialize_to_json_value;
+    use std::collections::BTreeMap;
+
+    #[derive(Serializable)]
+    struct Payload {
+        file_sizes: Vec<Option<u64>>,
+        names: BTreeMap<bool, &'static str>,
+    }
+    let payload = Payload {
+        file_sizes: vec![Some(u64::MAX), None],
+        names: BTreeMap::from([(true, "é\n")]),
+    };
+    assert_eq!(
+        serialize_to_json_value(&payload).unwrap(),
+        serde_json::json!({"fileSizes": [u64::MAX, null], "names": {"true": "é\n"}})
+    );
+    let invalid = BTreeMap::from([("values", [1.0, f64::NAN])]);
+    assert_eq!(
+        serialize_to_json_value(&invalid).unwrap_err().to_string(),
+        "values[1]: JSON numbers must be finite"
+    );
+    assert!(serialize_to_json_value(&BTreeMap::from([([1, 2], 0)])).is_err());
+    assert!(serialize_to_json_value(&u128::MAX).is_err());
 }
 
 #[test]
@@ -98,6 +167,13 @@ fn textual_numbers_must_be_one_complete_json_number() {
         );
         assert!(forward("01").is_err());
         assert!(forward("0.100000000000000000001").is_err());
+    }
+    #[cfg(feature = "serde_json")]
+    {
+        use biome_serialize::json::serialize_to_json_value;
+        assert_eq!(serialize_to_json_value(&Literal("1.25")).unwrap(), 1.25);
+        assert!(serialize_to_json_value(&Literal("01")).is_err());
+        assert!(serialize_to_json_value(&Literal("0.100000000000000000001")).is_err());
     }
     for invalid in [
         "", "+1", "01", ".1", "NaN", "1.", "1e", "1e+", "1,false", "- 4", "0x4",

@@ -25,6 +25,7 @@ smallvec   = ["dep:smallvec"]
 [dependencies]
 biome_rowan            = { workspace = true }
 biome_serialize_macros = { workspace = true }
+biome_text_edit        = { workspace = true }
 camino                 = { workspace = true, optional = true }
 indexmap               = { workspace = true, optional = true }
 itoa                   = { workspace = true }

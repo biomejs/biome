@@ -5,7 +5,7 @@ use biome_rowan::TextSize;
 use biome_text_edit::TextEdit;
 use biome_text_size::TextRange;
 use serde::{
-    Deserialize, Deserializer, Serialize, Serializer,
+    Deserialize, Deserializer,
     de::{self, SeqAccess},
 };
 
@@ -15,7 +15,8 @@ use crate::{
 };
 
 /// Serializable representation for a [Diagnostic](super::Diagnostic).
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(test, derive(Eq, PartialEq))]
@@ -139,7 +140,8 @@ impl<D: super::Diagnostic + ?Sized> std::fmt::Display for PrintDescription<'_, D
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(test, derive(Eq, PartialEq))]
@@ -171,7 +173,8 @@ impl From<super::Location<'_>> for Location {
 }
 
 /// Implementation of [Visitor] collecting serializable [Advice] into a vector.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(test, derive(Eq, PartialEq))]
@@ -277,7 +280,8 @@ impl super::Advices for Advices {
 ///
 /// See the [Visitor] trait for additional documentation on all the supported
 /// advice types.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, biome_serialize::Serializable, Deserialize)]
+#[serializable(serde)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(test, derive(Eq, PartialEq))]
@@ -359,33 +363,29 @@ impl From<DiagnosticTag> for DiagnosticTags {
     }
 }
 
-// Custom `serde` implementation for `DiagnosticTags` as a list of `DiagnosticTag` enum
-impl Serialize for DiagnosticTags {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut flags = Vec::new();
-
-        if self.contains(Self::FIXABLE) {
-            flags.push(DiagnosticTag::Fixable);
-        }
-
-        if self.contains(Self::INTERNAL) {
-            flags.push(DiagnosticTag::Internal);
-        }
-
-        if self.contains(Self::UNNECESSARY_CODE) {
-            flags.push(DiagnosticTag::UnnecessaryCode);
-        }
-
-        if self.contains(Self::DEPRECATED_CODE) {
-            flags.push(DiagnosticTag::DeprecatedCode);
-        }
-
-        serializer.collect_seq(flags)
+impl biome_serialize::Serializable for DiagnosticTags {
+    fn serialize<S: biome_serialize::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Output, S::Error> {
+        // Verbose controls local rendering and isn't part of the wire representation.
+        serializer.serialize_array(None, |array| {
+            for tag in [
+                DiagnosticTag::Fixable,
+                DiagnosticTag::Internal,
+                DiagnosticTag::UnnecessaryCode,
+                DiagnosticTag::DeprecatedCode,
+            ] {
+                if self.contains(Self::from(tag)) {
+                    array.element(&tag)?;
+                }
+            }
+            Ok(())
+        })
     }
 }
+
+biome_serialize::impl_serde!(DiagnosticTags);
 
 impl<'de> Deserialize<'de> for DiagnosticTags {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -539,6 +539,37 @@ mod tests {
     }
 
     #[test]
+    fn diagnostic_tag_wire_order_excludes_verbose() {
+        let tags = crate::DiagnosticTags::all();
+        let expected = json!(["fixable", "internal", "unnecessaryCode", "deprecatedCode"]);
+        let bytes = biome_serialize::json::serialize_to_json_bytes(&tags).unwrap();
+        assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), expected);
+        assert_eq!(to_value(tags).unwrap(), expected);
+    }
+
+    #[test]
+    fn resources_accept_serde_only_paths() {
+        #[derive(serde::Serialize)]
+        struct FileName(&'static str);
+
+        let file = Resource::File(FileName("file.js"));
+        assert_eq!(to_value(file).unwrap(), json!({"file": "file.js"}));
+    }
+
+    #[test]
+    fn backtraces_preserve_frames_and_symbols() {
+        use biome_serialize::json::serialize_to_json_bytes;
+
+        let frames = json!([{
+            "ip": 42,
+            "symbols": [{"name": "run", "filename": "file.rs", "lineno": 7, "colno": null}]
+        }]);
+        let trace: crate::Backtrace = from_value(frames.clone()).unwrap();
+        let bytes = serialize_to_json_bytes(&trace).unwrap();
+        assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), frames);
+    }
+
+    #[test]
     fn test_serialize() {
         let diag = TestDiagnostic::default();
         let diag = super::Diagnostic::new(diag);
@@ -546,6 +577,8 @@ mod tests {
 
         let expected = serialized();
         assert_eq!(json, expected);
+        let bytes = biome_serialize::json::serialize_to_json_bytes(&diag).unwrap();
+        assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), expected);
     }
 
     #[test]

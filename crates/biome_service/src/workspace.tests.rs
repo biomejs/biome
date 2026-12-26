@@ -26,6 +26,51 @@ use std::str::FromStr;
 use std::sync::{Arc, Barrier};
 
 #[test]
+fn workspace_response_wire_formats() {
+    use serde_json::{Value, json};
+
+    fn check<T: serde::de::DeserializeOwned + serde::Serialize + biome_serialize::Serializable>(
+        expected: Value,
+    ) {
+        let response: T = serde_json::from_value(expected.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&response).unwrap(), expected);
+        let bytes = biome_serialize::json::serialize_to_json_bytes(&response).unwrap();
+        assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), expected);
+    }
+
+    check::<FileFeaturesResult>(json!({
+        "featuresSupported": {
+            "format": "supported", "lint": "ignored", "search": "protected",
+            "assist": "featureNotEnabled", "debug": "notRequested", "htmlFullSupport": "fileNotSupported"
+        }
+    }));
+    check::<super::FixFileResult>(json!({
+        "code": "x", "actions": [{"rule_name": ["style", "useConst"], "range": [0, 1]}],
+        "errors": 0, "skippedSuggestedFixes": 1
+    }));
+    check::<super::RenameResult>(json!({
+        "range": [0, 1],
+        "indels": {"dictionary": "x", "ops": [
+            {"diffOp": {"equal": {"range": [0, 1]}}}, {"equalLines": {"line_count": 3}}
+        ]}
+    }));
+    check::<super::ScanProjectResult>(json!({
+        "diagnostics": [], "duration": {"secs": 7, "nanos": 21},
+        "configurationFiles": ["biome.json"]
+    }));
+    check::<super::Printed>(json!({
+        "code": "x\n", "range": null, "sourcemap": [{"source": 1, "dest": 2}],
+        "verbatimRanges": [[0, 1]]
+    }));
+    check::<super::RageResult>(json!({
+        "entries": [{"pair": {"name": "link", "value": [{
+            "elements": ["Emphasis", {"Hyperlink": {"href": "https://biomejs.dev"}}],
+            "content": "Biome"
+        }]}}]
+    }));
+}
+
+#[test]
 fn biome_path_preserves_string_wire_format() {
     let file = BiomePath::new("/project/file.js");
     assert_eq!(
