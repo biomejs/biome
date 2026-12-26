@@ -24,7 +24,7 @@ new ((a?.b!))<c>();
 
 ```ts
 new (a?.b)!();
-new (a?.b)!<c>();
+new ((a?.b)!<c>)();
 new (a?.b!)<c>();
 (a?.b)`template`;
 (a?.b)!`template`;

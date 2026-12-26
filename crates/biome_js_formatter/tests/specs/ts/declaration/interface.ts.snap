@@ -80,7 +80,8 @@ interface C<
 
 // @ts-ignore
 interface D
-	extends B<string, symbol>,
+	extends
+		B<string, symbol>,
 		F<string, symbol>,
 		G<string, number, symbol>,
 		H<string, number, symbol> {
