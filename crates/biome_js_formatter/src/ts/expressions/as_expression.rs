@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::utils::should_hug_type;
 
 use biome_formatter::{format_args, write};
 use biome_js_syntax::parentheses::NeedsParentheses;
@@ -37,7 +38,9 @@ pub(crate) fn format_as_or_satisfies_expression(
     let format_inner = format_with(|f| {
         write!(f, [expression.format(), space(), operation_token.format()])?;
 
-        if f.comments().has_leading_own_line_comment(ty.syntax()) {
+        // A union that doesn't hug indents itself after the line break.
+        let is_indented_union = matches!(ty, AnyTsType::TsUnionType(_)) && !should_hug_type(&ty, f);
+        if !is_indented_union && f.comments().has_leading_own_line_comment(ty.syntax()) {
             write!(f, [indent(&format_args![hard_line_break(), &ty.format()])])
         } else {
             write!(f, [space(), ty.format()])

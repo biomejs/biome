@@ -53,6 +53,16 @@ mod tests {
         assert_not_needs_parentheses!("type s = |(A extends B ? C : D)", TsConditionalType);
 
         assert_needs_parentheses!(
+            "type s<T extends A extends B ? C : D> = T",
+            TsConditionalType
+        );
+        assert_needs_parentheses!(
+            "type s = A extends infer U extends (B extends C ? D : E) ? U : F",
+            TsConditionalType[1]
+        );
+        assert_not_needs_parentheses!("type s<T = A extends B ? C : D> = T", TsConditionalType);
+
+        assert_needs_parentheses!(
             "type s = (A extends B ? C : D) extends E ? F : G",
             TsConditionalType[1]
         );
