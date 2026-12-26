@@ -1,0 +1,1052 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+declare const a: any;
+declare const b: any;
+declare let total: number;
+declare let n: any;
+declare const data: { price: any };
+
+const product: number = a * b;
+2 - a;
+a / 2;
+a % 2;
+a ** 2;
+a & 1;
+a | 1;
+a ^ 1;
+a << 1;
+a >> 1;
+a >>> 1;
+a < 1;
+a <= 1;
+a > 1;
+1 >= a;
+-a;
+~a;
+
+total -= a;
+n *= 2;
+n /= 2;
+n %= 2;
+n **= 2;
+n &= 1;
+n |= 1;
+n ^= 1;
+n <<= 1;
+n >>= 1;
+n >>>= b;
+n++;
+--n;
+++(n);
+n--;
+
+data.price * 2;
+data.price++;
+data["price"] -= 1;
+(total as any) / 2;
+JSON.parse("1") * 2;
+
+declare const cart: { subtotal: any } | undefined;
+declare const items: any[];
+cart?.subtotal >= 100;
+items[0] * 2;
+
+declare const pair: [any, number];
+pair[0]++;
+pair[0] -= 1;
+pair["0"] -= 1;
+declare const indexed: { "0": any };
+indexed[0]++;
+data["/x70rice"]++;
+data[`/u0070rice`] -= 1;
+
+```
+
+# Diagnostics
+```
+invalid.ts:9:25 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of * has type any.
+  
+     7 │ declare const data: { price: any };
+     8 │ 
+   > 9 │ const product: number = a * b;
+       │                         ^
+    10 │ 2 - a;
+    11 │ a / 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:9:29 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of * has type any.
+  
+     7 │ declare const data: { price: any };
+     8 │ 
+   > 9 │ const product: number = a * b;
+       │                             ^
+    10 │ 2 - a;
+    11 │ a / 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:10:5 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of - has type any.
+  
+     9 │ const product: number = a * b;
+  > 10 │ 2 - a;
+       │     ^
+    11 │ a / 2;
+    12 │ a % 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:11:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of / has type any.
+  
+     9 │ const product: number = a * b;
+    10 │ 2 - a;
+  > 11 │ a / 2;
+       │ ^
+    12 │ a % 2;
+    13 │ a ** 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:12:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of % has type any.
+  
+    10 │ 2 - a;
+    11 │ a / 2;
+  > 12 │ a % 2;
+       │ ^
+    13 │ a ** 2;
+    14 │ a & 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:13:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ** has type any.
+  
+    11 │ a / 2;
+    12 │ a % 2;
+  > 13 │ a ** 2;
+       │ ^
+    14 │ a & 1;
+    15 │ a | 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:14:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of & has type any.
+  
+    12 │ a % 2;
+    13 │ a ** 2;
+  > 14 │ a & 1;
+       │ ^
+    15 │ a | 1;
+    16 │ a ^ 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:15:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of | has type any.
+  
+    13 │ a ** 2;
+    14 │ a & 1;
+  > 15 │ a | 1;
+       │ ^
+    16 │ a ^ 1;
+    17 │ a << 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:16:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ^ has type any.
+  
+    14 │ a & 1;
+    15 │ a | 1;
+  > 16 │ a ^ 1;
+       │ ^
+    17 │ a << 1;
+    18 │ a >> 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:17:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of << has type any.
+  
+    15 │ a | 1;
+    16 │ a ^ 1;
+  > 17 │ a << 1;
+       │ ^
+    18 │ a >> 1;
+    19 │ a >>> 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:18:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of >> has type any.
+  
+    16 │ a ^ 1;
+    17 │ a << 1;
+  > 18 │ a >> 1;
+       │ ^
+    19 │ a >>> 1;
+    20 │ a < 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:19:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of >>> has type any.
+  
+    17 │ a << 1;
+    18 │ a >> 1;
+  > 19 │ a >>> 1;
+       │ ^
+    20 │ a < 1;
+    21 │ a <= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:20:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of < has type any.
+  
+    18 │ a >> 1;
+    19 │ a >>> 1;
+  > 20 │ a < 1;
+       │ ^
+    21 │ a <= 1;
+    22 │ a > 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:21:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of <= has type any.
+  
+    19 │ a >>> 1;
+    20 │ a < 1;
+  > 21 │ a <= 1;
+       │ ^
+    22 │ a > 1;
+    23 │ 1 >= a;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:22:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of > has type any.
+  
+    20 │ a < 1;
+    21 │ a <= 1;
+  > 22 │ a > 1;
+       │ ^
+    23 │ 1 >= a;
+    24 │ -a;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:23:6 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of >= has type any.
+  
+    21 │ a <= 1;
+    22 │ a > 1;
+  > 23 │ 1 >= a;
+       │      ^
+    24 │ -a;
+    25 │ ~a;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:24:2 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of - has type any.
+  
+    22 │ a > 1;
+    23 │ 1 >= a;
+  > 24 │ -a;
+       │  ^
+    25 │ ~a;
+    26 │ 
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:25:2 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ~ has type any.
+  
+    23 │ 1 >= a;
+    24 │ -a;
+  > 25 │ ~a;
+       │  ^
+    26 │ 
+    27 │ total -= a;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:27:10 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of -= has type any.
+  
+    25 │ ~a;
+    26 │ 
+  > 27 │ total -= a;
+       │          ^
+    28 │ n *= 2;
+    29 │ n /= 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:28:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of *= has type any.
+  
+    27 │ total -= a;
+  > 28 │ n *= 2;
+       │ ^
+    29 │ n /= 2;
+    30 │ n %= 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:29:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of /= has type any.
+  
+    27 │ total -= a;
+    28 │ n *= 2;
+  > 29 │ n /= 2;
+       │ ^
+    30 │ n %= 2;
+    31 │ n **= 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:30:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of %= has type any.
+  
+    28 │ n *= 2;
+    29 │ n /= 2;
+  > 30 │ n %= 2;
+       │ ^
+    31 │ n **= 2;
+    32 │ n &= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:31:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of **= has type any.
+  
+    29 │ n /= 2;
+    30 │ n %= 2;
+  > 31 │ n **= 2;
+       │ ^
+    32 │ n &= 1;
+    33 │ n |= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:32:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of &= has type any.
+  
+    30 │ n %= 2;
+    31 │ n **= 2;
+  > 32 │ n &= 1;
+       │ ^
+    33 │ n |= 1;
+    34 │ n ^= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:33:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of |= has type any.
+  
+    31 │ n **= 2;
+    32 │ n &= 1;
+  > 33 │ n |= 1;
+       │ ^
+    34 │ n ^= 1;
+    35 │ n <<= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:34:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ^= has type any.
+  
+    32 │ n &= 1;
+    33 │ n |= 1;
+  > 34 │ n ^= 1;
+       │ ^
+    35 │ n <<= 1;
+    36 │ n >>= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:35:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of <<= has type any.
+  
+    33 │ n |= 1;
+    34 │ n ^= 1;
+  > 35 │ n <<= 1;
+       │ ^
+    36 │ n >>= 1;
+    37 │ n >>>= b;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:36:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of >>= has type any.
+  
+    34 │ n ^= 1;
+    35 │ n <<= 1;
+  > 36 │ n >>= 1;
+       │ ^
+    37 │ n >>>= b;
+    38 │ n++;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:37:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of >>>= has type any.
+  
+    35 │ n <<= 1;
+    36 │ n >>= 1;
+  > 37 │ n >>>= b;
+       │ ^
+    38 │ n++;
+    39 │ --n;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:37:8 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of >>>= has type any.
+  
+    35 │ n <<= 1;
+    36 │ n >>= 1;
+  > 37 │ n >>>= b;
+       │        ^
+    38 │ n++;
+    39 │ --n;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:38:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ++ has type any.
+  
+    36 │ n >>= 1;
+    37 │ n >>>= b;
+  > 38 │ n++;
+       │ ^
+    39 │ --n;
+    40 │ ++(n);
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:39:3 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of -- has type any.
+  
+    37 │ n >>>= b;
+    38 │ n++;
+  > 39 │ --n;
+       │   ^
+    40 │ ++(n);
+    41 │ n--;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:40:4 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ++ has type any.
+  
+    38 │ n++;
+    39 │ --n;
+  > 40 │ ++(n);
+       │    ^
+    41 │ n--;
+    42 │ 
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:41:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of -- has type any.
+  
+    39 │ --n;
+    40 │ ++(n);
+  > 41 │ n--;
+       │ ^
+    42 │ 
+    43 │ data.price * 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:43:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of * has type any.
+  
+    41 │ n--;
+    42 │ 
+  > 43 │ data.price * 2;
+       │ ^^^^^^^^^^
+    44 │ data.price++;
+    45 │ data["price"] -= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:44:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ++ has type any.
+  
+    43 │ data.price * 2;
+  > 44 │ data.price++;
+       │ ^^^^^^^^^^
+    45 │ data["price"] -= 1;
+    46 │ (total as any) / 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:45:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of -= has type any.
+  
+    43 │ data.price * 2;
+    44 │ data.price++;
+  > 45 │ data["price"] -= 1;
+       │ ^^^^^^^^^^^^^
+    46 │ (total as any) / 2;
+    47 │ JSON.parse("1") * 2;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:46:2 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of / has type any.
+  
+    44 │ data.price++;
+    45 │ data["price"] -= 1;
+  > 46 │ (total as any) / 2;
+       │  ^^^^^^^^^^^^
+    47 │ JSON.parse("1") * 2;
+    48 │ 
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:47:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of * has type any.
+  
+    45 │ data["price"] -= 1;
+    46 │ (total as any) / 2;
+  > 47 │ JSON.parse("1") * 2;
+       │ ^^^^^^^^^^^^^^^
+    48 │ 
+    49 │ declare const cart: { subtotal: any } | undefined;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:51:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of >= has type any.
+  
+    49 │ declare const cart: { subtotal: any } | undefined;
+    50 │ declare const items: any[];
+  > 51 │ cart?.subtotal >= 100;
+       │ ^^^^^^^^^^^^^^
+    52 │ items[0] * 2;
+    53 │ 
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:52:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of * has type any.
+  
+    50 │ declare const items: any[];
+    51 │ cart?.subtotal >= 100;
+  > 52 │ items[0] * 2;
+       │ ^^^^^^^^
+    53 │ 
+    54 │ declare const pair: [any, number];
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:55:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ++ has type any.
+  
+    54 │ declare const pair: [any, number];
+  > 55 │ pair[0]++;
+       │ ^^^^^^^
+    56 │ pair[0] -= 1;
+    57 │ pair["0"] -= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:56:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of -= has type any.
+  
+    54 │ declare const pair: [any, number];
+    55 │ pair[0]++;
+  > 56 │ pair[0] -= 1;
+       │ ^^^^^^^
+    57 │ pair["0"] -= 1;
+    58 │ declare const indexed: { "0": any };
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:57:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of -= has type any.
+  
+    55 │ pair[0]++;
+    56 │ pair[0] -= 1;
+  > 57 │ pair["0"] -= 1;
+       │ ^^^^^^^^^
+    58 │ declare const indexed: { "0": any };
+    59 │ indexed[0]++;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:59:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ++ has type any.
+  
+    57 │ pair["0"] -= 1;
+    58 │ declare const indexed: { "0": any };
+  > 59 │ indexed[0]++;
+       │ ^^^^^^^^^^
+    60 │ data["/x70rice"]++;
+    61 │ data[`/u0070rice`] -= 1;
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:60:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of ++ has type any.
+  
+    58 │ declare const indexed: { "0": any };
+    59 │ indexed[0]++;
+  > 60 │ data["/x70rice"]++;
+       │ ^^^^^^^^^^^^^^^^
+    61 │ data[`/u0070rice`] -= 1;
+    62 │ 
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:61:1 lint/nursery/noUnsafeOperand ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This operand of -= has type any.
+  
+    59 │ indexed[0]++;
+    60 │ data["/x70rice"]++;
+  > 61 │ data[`/u0070rice`] -= 1;
+       │ ^^^^^^^^^^^^^^^^^^
+    62 │ 
+  
+  i TypeScript can't check whether the value is valid for this operation, so you may get an unexpected result at runtime.
+  
+  i Give the value a specific type or check its type before using it.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

@@ -1990,6 +1990,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::no_unsafe_negation::NoUnsafeNegationOptions>(),
     ));
     result.push((
+        "nursery",
+        "noUnsafeOperand",
+        TypeId::of::<biome_rule_options::no_unsafe_operand::NoUnsafeOperandOptions>(),
+    ));
+    result.push((
         "correctness",
         "noUnsafeOptionalChaining",
         TypeId::of::<

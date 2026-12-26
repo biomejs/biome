@@ -8213,6 +8213,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoUnsafeOperandConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnsafeOperandOptions" }
+			]
+		},
+		"NoUnsafeOperandOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoUnsafeOptionalChainingConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -10984,6 +10994,13 @@
 					"description": "Disallow accessing members of a value typed as any.\nSee https://biomejs.dev/linter/rules/no-unsafe-member-access",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoUnsafeMemberAccessConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noUnsafeOperand": {
+					"description": "Disallow values of type any in arithmetic, bitwise, and relational operations.\nSee https://biomejs.dev/linter/rules/no-unsafe-operand",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnsafeOperandConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -17975,6 +17992,15 @@
 				},
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUnsafeNegationOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnsafeOperandOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnsafeOperandOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
