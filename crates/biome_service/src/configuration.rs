@@ -1650,6 +1650,8 @@ impl Advices for ExtendsDepthSpecifier {
 /// Use this type to determine what kind of [ScanKind] needs to be used based
 /// on the current configuration
 pub struct ProjectScanComputer<'a> {
+    project_domain_enabled: bool,
+    types_domain_enabled: bool,
     requires_project_scan: bool,
     requires_types: bool,
     /// Whether a rule that reads the files that the configuration references
@@ -1677,6 +1679,8 @@ impl<'a> ProjectScanComputer<'a> {
         }
         Self {
             enabled_rules,
+            project_domain_enabled: false,
+            types_domain_enabled: false,
             requires_project_scan: false,
             requires_types: false,
             requires_referenced_files: false,
@@ -1698,41 +1702,24 @@ impl<'a> ProjectScanComputer<'a> {
 
     /// Computes and return the [ScanKind] required by this project
     pub fn compute(mut self) -> ScanKind {
-        let domains = self.configuration.get_linter_domains();
-
-        if let Some(domains) = domains {
-            for (domain, value) in domains.iter() {
-                if domain == &RuleDomain::Project && value != &RuleDomainValue::None {
-                    self.requires_project_scan = true;
-                }
-                if domain == &RuleDomain::Types && value != &RuleDomainValue::None {
-                    self.requires_types = true;
-                    self.requires_project_scan = true;
-                    // requiring types is of higher order of project, so we can bail
-                    break;
-                }
-            }
-        }
-        if let Some(overrides) = self.configuration.overrides.as_ref() {
-            for pattern in &overrides.0 {
-                let Some(domains) = pattern
-                    .linter
-                    .as_ref()
-                    .and_then(|linter| linter.domains.as_ref())
-                else {
-                    continue;
-                };
-                for (domain, value) in domains.iter() {
-                    if domain == &RuleDomain::Project && value != &RuleDomainValue::None {
-                        self.requires_project_scan = true;
-                    }
-                    if domain == &RuleDomain::Types && value != &RuleDomainValue::None {
-                        self.requires_types = true;
-                        self.requires_project_scan = true;
-                        break;
-                    }
-                }
-            }
+        let override_domains = self
+            .configuration
+            .overrides
+            .iter()
+            .flat_map(|overrides| &overrides.0)
+            .filter_map(|pattern| pattern.linter.as_ref()?.domains.as_ref());
+        for domains in self
+            .configuration
+            .get_linter_domains()
+            .into_iter()
+            .chain(override_domains)
+        {
+            self.project_domain_enabled |= domains
+                .get(&RuleDomain::Project)
+                .is_some_and(|value| *value != RuleDomainValue::None);
+            self.types_domain_enabled |= domains
+                .get(&RuleDomain::Types)
+                .is_some_and(|value| *value != RuleDomainValue::None);
         }
 
         #[cfg(feature = "lang_graphql")]
@@ -1797,10 +1784,11 @@ impl<'a> ProjectScanComputer<'a> {
             // what reads the manifests. A rule of the domain can therefore
             // run even when the configuration doesn't enable it.
             self.requires_referenced_files |= domains.contains(&RuleDomain::Tailwind);
-            if self.enabled_rules.contains(&filter) {
-                self.requires_project_scan |= domains.contains(&RuleDomain::Project);
-                self.requires_types |= domains.contains(&RuleDomain::Types);
-            }
+            let enabled = self.enabled_rules.contains(&filter);
+            self.requires_project_scan |=
+                (enabled || self.project_domain_enabled) && domains.contains(&RuleDomain::Project);
+            self.requires_types |=
+                (enabled || self.types_domain_enabled) && domains.contains(&RuleDomain::Types);
         }
     }
 }
@@ -2119,6 +2107,47 @@ mod tests {
                 .compute(),
             ScanKind::NoScanner
         );
+    }
+
+    #[test]
+    fn selectors_limit_scans_from_configured_domains() {
+        for source in [
+            r#"{"linter":{"domains":{"project":"all","types":"all"}}}"#,
+            r#"{"overrides":[{"includes":["**/*.js"],"linter":{"domains":{"project":"all","types":"all"}}}]}"#,
+        ] {
+            let configuration =
+                biome_deserialize::json::deserialize_from_json_str::<Configuration>(
+                    source,
+                    Default::default(),
+                    "",
+                )
+                .into_deserialized()
+                .unwrap();
+            let project: AnalyzerSelector = DomainSelector("project").into();
+            let types: AnalyzerSelector = DomainSelector("types").into();
+
+            assert_eq!(
+                ProjectScanComputer::new(&configuration)
+                    .with_rule_selectors(&[types], &[])
+                    .compute(),
+                ScanKind::Project
+            );
+            assert_eq!(
+                ProjectScanComputer::new(&configuration)
+                    .with_rule_selectors(&[project, types], &[])
+                    .compute(),
+                ScanKind::ReferencedFiles
+            );
+            assert_eq!(
+                ProjectScanComputer::new(&configuration)
+                    .with_rule_selectors(
+                        &[],
+                        &[RuleSelector::Rule("suspicious", "noDebugger").into()]
+                    )
+                    .compute(),
+                ScanKind::NoScanner
+            );
+        }
     }
 
     #[test]
