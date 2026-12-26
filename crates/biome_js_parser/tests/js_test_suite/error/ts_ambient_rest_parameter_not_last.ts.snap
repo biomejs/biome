@@ -1,0 +1,215 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```ts
+declare function foo(...args: any[], b);
+function bar(...args: any[],) {}
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        TsDeclareStatement {
+            declare_token: DECLARE_KW@0..8 "declare" [] [Whitespace(" ")],
+            declaration: TsDeclareFunctionDeclaration {
+                async_token: missing (optional),
+                function_token: FUNCTION_KW@8..17 "function" [] [Whitespace(" ")],
+                id: JsIdentifierBinding {
+                    name_token: IDENT@17..20 "foo" [] [],
+                },
+                type_parameters: missing (optional),
+                parameters: JsParameters {
+                    l_paren_token: L_PAREN@20..21 "(" [] [],
+                    items: JsParameterList [
+                        JsBogusParameter {
+                            items: [
+                                JsDecoratorList [],
+                                DOT3@21..24 "..." [] [],
+                                JsIdentifierBinding {
+                                    name_token: IDENT@24..28 "args" [] [],
+                                },
+                                TsTypeAnnotation {
+                                    colon_token: COLON@28..30 ":" [] [Whitespace(" ")],
+                                    ty: TsArrayType {
+                                        element_type: TsAnyType {
+                                            any_token: ANY_KW@30..33 "any" [] [],
+                                        },
+                                        l_brack_token: L_BRACK@33..34 "[" [] [],
+                                        r_brack_token: R_BRACK@34..35 "]" [] [],
+                                    },
+                                },
+                            ],
+                        },
+                        COMMA@35..37 "," [] [Whitespace(" ")],
+                        JsFormalParameter {
+                            decorators: JsDecoratorList [],
+                            binding: JsIdentifierBinding {
+                                name_token: IDENT@37..38 "b" [] [],
+                            },
+                            question_mark_token: missing (optional),
+                            type_annotation: missing (optional),
+                            initializer: missing (optional),
+                        },
+                    ],
+                    r_paren_token: R_PAREN@38..39 ")" [] [],
+                },
+                return_type_annotation: missing (optional),
+                semicolon_token: SEMICOLON@39..40 ";" [] [],
+            },
+        },
+        JsFunctionDeclaration {
+            async_token: missing (optional),
+            function_token: FUNCTION_KW@40..50 "function" [Newline("\n")] [Whitespace(" ")],
+            star_token: missing (optional),
+            id: JsIdentifierBinding {
+                name_token: IDENT@50..53 "bar" [] [],
+            },
+            type_parameters: missing (optional),
+            parameters: JsParameters {
+                l_paren_token: L_PAREN@53..54 "(" [] [],
+                items: JsParameterList [
+                    JsBogusParameter {
+                        items: [
+                            JsDecoratorList [],
+                            DOT3@54..57 "..." [] [],
+                            JsIdentifierBinding {
+                                name_token: IDENT@57..61 "args" [] [],
+                            },
+                            TsTypeAnnotation {
+                                colon_token: COLON@61..63 ":" [] [Whitespace(" ")],
+                                ty: TsArrayType {
+                                    element_type: TsAnyType {
+                                        any_token: ANY_KW@63..66 "any" [] [],
+                                    },
+                                    l_brack_token: L_BRACK@66..67 "[" [] [],
+                                    r_brack_token: R_BRACK@67..68 "]" [] [],
+                                },
+                            },
+                        ],
+                    },
+                    COMMA@68..69 "," [] [],
+                ],
+                r_paren_token: R_PAREN@69..71 ")" [] [Whitespace(" ")],
+            },
+            return_type_annotation: missing (optional),
+            body: JsFunctionBody {
+                l_curly_token: L_CURLY@71..72 "{" [] [],
+                directives: JsDirectiveList [],
+                statements: JsStatementList [],
+                r_curly_token: R_CURLY@72..73 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@73..74 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..74
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..73
+    0: TS_DECLARE_STATEMENT@0..40
+      0: DECLARE_KW@0..8 "declare" [] [Whitespace(" ")]
+      1: TS_DECLARE_FUNCTION_DECLARATION@8..40
+        0: (empty)
+        1: FUNCTION_KW@8..17 "function" [] [Whitespace(" ")]
+        2: JS_IDENTIFIER_BINDING@17..20
+          0: IDENT@17..20 "foo" [] []
+        3: (empty)
+        4: JS_PARAMETERS@20..39
+          0: L_PAREN@20..21 "(" [] []
+          1: JS_PARAMETER_LIST@21..38
+            0: JS_BOGUS_PARAMETER@21..35
+              0: JS_DECORATOR_LIST@21..21
+              1: DOT3@21..24 "..." [] []
+              2: JS_IDENTIFIER_BINDING@24..28
+                0: IDENT@24..28 "args" [] []
+              3: TS_TYPE_ANNOTATION@28..35
+                0: COLON@28..30 ":" [] [Whitespace(" ")]
+                1: TS_ARRAY_TYPE@30..35
+                  0: TS_ANY_TYPE@30..33
+                    0: ANY_KW@30..33 "any" [] []
+                  1: L_BRACK@33..34 "[" [] []
+                  2: R_BRACK@34..35 "]" [] []
+            1: COMMA@35..37 "," [] [Whitespace(" ")]
+            2: JS_FORMAL_PARAMETER@37..38
+              0: JS_DECORATOR_LIST@37..37
+              1: JS_IDENTIFIER_BINDING@37..38
+                0: IDENT@37..38 "b" [] []
+              2: (empty)
+              3: (empty)
+              4: (empty)
+          2: R_PAREN@38..39 ")" [] []
+        5: (empty)
+        6: SEMICOLON@39..40 ";" [] []
+    1: JS_FUNCTION_DECLARATION@40..73
+      0: (empty)
+      1: FUNCTION_KW@40..50 "function" [Newline("\n")] [Whitespace(" ")]
+      2: (empty)
+      3: JS_IDENTIFIER_BINDING@50..53
+        0: IDENT@50..53 "bar" [] []
+      4: (empty)
+      5: JS_PARAMETERS@53..71
+        0: L_PAREN@53..54 "(" [] []
+        1: JS_PARAMETER_LIST@54..69
+          0: JS_BOGUS_PARAMETER@54..68
+            0: JS_DECORATOR_LIST@54..54
+            1: DOT3@54..57 "..." [] []
+            2: JS_IDENTIFIER_BINDING@57..61
+              0: IDENT@57..61 "args" [] []
+            3: TS_TYPE_ANNOTATION@61..68
+              0: COLON@61..63 ":" [] [Whitespace(" ")]
+              1: TS_ARRAY_TYPE@63..68
+                0: TS_ANY_TYPE@63..66
+                  0: ANY_KW@63..66 "any" [] []
+                1: L_BRACK@66..67 "[" [] []
+                2: R_BRACK@67..68 "]" [] []
+          1: COMMA@68..69 "," [] []
+        2: R_PAREN@69..71 ")" [] [Whitespace(" ")]
+      6: (empty)
+      7: JS_FUNCTION_BODY@71..73
+        0: L_CURLY@71..72 "{" [] []
+        1: JS_DIRECTIVE_LIST@72..72
+        2: JS_STATEMENT_LIST@72..72
+        3: R_CURLY@72..73 "}" [] []
+  4: EOF@73..74 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+ts_ambient_rest_parameter_not_last.ts:1:22 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × rest elements may not have trailing commas
+  
+  > 1 │ declare function foo(...args: any[], b);
+      │                      ^^^^^^^^^^^^^^
+    2 │ function bar(...args: any[],) {}
+    3 │ 
+  
+ts_ambient_rest_parameter_not_last.ts:2:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × rest elements may not have trailing commas
+  
+    1 │ declare function foo(...args: any[], b);
+  > 2 │ function bar(...args: any[],) {}
+      │              ^^^^^^^^^^^^^^
+    3 │ 
+  
+```

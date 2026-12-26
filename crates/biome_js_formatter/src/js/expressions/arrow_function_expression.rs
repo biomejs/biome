@@ -1,19 +1,25 @@
+use crate::comments::FormatJsLeadingComment;
 use crate::context::trailing_commas::FormatTrailingCommas;
 use crate::js::bindings::parameters::has_only_simple_parameters;
+use crate::js::declarations::function_declaration::has_only_dangling_line_comments;
 use crate::js::expressions::call_arguments::GroupedCallArgumentLayout;
+use crate::js::expressions::sequence_expression::FormatJsSequenceExpression;
 use crate::prelude::*;
 use crate::utils::AssignmentLikeLayout;
 use crate::utils::function_body::{FormatMaybeCachedFunctionBody, FunctionBodyCacheMode};
 
 use biome_formatter::{
-    CstFormatContext, FormatRuleWithOptions, RemoveSoftLinesBuffer, format_args, write,
+    CstFormatContext, FormatRefWithRule, FormatRuleWithOptions, RemoveSoftLinesBuffer, format_args,
+    write,
 };
 use biome_js_syntax::expression_left_side::AnyJsExpressionLeftSide;
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsArrowFunctionParameters, AnyJsBindingPattern, AnyJsExpression, AnyJsFormalParameter,
-    AnyJsFunctionBody, AnyJsParameter, AnyJsTemplateElement, JsArrowFunctionExpression,
-    JsFormalParameter, JsSyntaxKind, JsTemplateExpression, is_test_call_argument,
+    AnyJsFunctionBody, AnyJsName, AnyJsParameter, AnyJsTemplateElement, JsArrowFunctionExpression,
+    JsAssignmentExpression, JsCallArguments, JsCallExpression, JsFormalParameter, JsSyntaxKind,
+    JsTemplateExpression, JsVariableDeclaration, JsVariableDeclarator, JsVariableDeclaratorList,
+    is_test_call_argument,
 };
 use biome_rowan::{SyntaxNodeOptionExt, SyntaxResult};
 use std::iter::once;
@@ -62,14 +68,14 @@ impl FormatNodeRule<JsArrowFunctionExpression> for FormatJsArrowFunctionExpressi
                     write!(
                         f,
                         [
-                            format_signature(&arrow, self.options.call_arg_layout.is_some(), true),
+                            format_signature(&arrow, self.options.call_arg_layout, true),
                             space(),
                             arrow.fat_arrow_token().format()
                         ]
                     )
                 });
 
-                let format_body = FormatMaybeCachedFunctionBody {
+                let format_body = FormatArrowBody {
                     body: &body,
                     mode: self.options.body_cache_mode,
                 };
@@ -100,36 +106,15 @@ impl FormatNodeRule<JsArrowFunctionExpression> for FormatJsArrowFunctionExpressi
                     AnyJsExpression(JsTemplateExpression(template)) => {
                         is_multiline_template_starting_on_same_line(template)
                     }
-                    AnyJsExpression(JsSequenceExpression(sequence)) => {
-                        let has_comment = f.context().comments().has_comments(sequence.syntax());
-                        let should_insert_space = f.options().delimiter_spacing().value();
-                        if has_comment {
-                            return write!(
-                                f,
-                                [group(&format_args![
-                                    formatted_signature,
-                                    group(&format_args![indent(&format_args![
-                                        hard_line_break(),
-                                        token("("),
-                                        soft_block_indent(&format_body),
-                                        token(")")
-                                    ]),])
-                                ])]
-                            );
-                        }
+                    AnyJsExpression(JsSequenceExpression(sequence))
+                        if !f.comments().has_leading_own_line_comment(sequence.syntax()) =>
+                    {
                         return write!(
                             f,
                             [group(&format_args![
                                 formatted_signature,
-                                group(&format_args![
-                                    space(),
-                                    token("("),
-                                    soft_block_indent_with_maybe_space(
-                                        &format_body,
-                                        should_insert_space
-                                    ),
-                                    token(")")
-                                ])
+                                space(),
+                                format_body
                             ])]
                         );
                     }
@@ -237,21 +222,31 @@ impl FormatNodeRule<JsArrowFunctionExpression> for FormatJsArrowFunctionExpressi
 
 /// Writes the arrow function type parameters, parameters, and return type annotation.
 ///
-/// Formats the parameters and return type annotation without any soft line breaks if `is_first_or_last_call_argument` is `true`
-/// so that the parameters and return type are kept on the same line.
+/// Formats the parameters and return type annotation without any soft line breaks if the arrow is
+/// a grouped call argument (`call_arg_layout` is set), so that they are kept on the same line.
 ///
 /// # Errors
 ///
-/// Returns [`FormatError::PoorLayout`] if `is_first_or_last_call_argument` is `true` but the parameters
+/// Returns [`FormatError::PoorLayout`] if the arrow is a grouped call argument but the parameters
 /// or return type annotation contain any content that forces a [*group to break](FormatElements::will_break).
 ///
 /// This error gets captured by [FormatJsCallArguments].
 fn format_signature(
     arrow: &JsArrowFunctionExpression,
-    is_first_or_last_call_argument: bool,
+    call_arg_layout: Option<GroupedCallArgumentLayout>,
     is_first_in_chain: bool,
 ) -> impl Format<JsFormatContext> + '_ {
     format_with(move |f| {
+        let is_first_or_last_call_argument = call_arg_layout.is_some();
+        let is_last_call_argument = matches!(
+            call_arg_layout,
+            Some(GroupedCallArgumentLayout::GroupedLastArgument)
+        );
+        let type_parameters = arrow.type_parameters();
+        let mut format_type_parameters = type_parameters.format().memoized();
+        let type_parameters_will_break =
+            is_last_call_argument && format_type_parameters.inspect(f)?.will_break();
+
         let formatted_async_token = format_with(|f: &mut JsFormatter| {
             if let Some(async_token) = arrow.async_token() {
                 write!(f, [async_token.format(), space()])?;
@@ -262,7 +257,7 @@ fn format_signature(
         });
 
         let formatted_parameters = format_with(|f: &mut JsFormatter| {
-            write!(f, [arrow.type_parameters().format()])?;
+            write!(f, [format_type_parameters])?;
 
             match arrow.parameters()? {
                 AnyJsArrowFunctionParameters::AnyJsBinding(binding) => {
@@ -305,7 +300,29 @@ fn format_signature(
             Ok(())
         });
 
-        if is_first_or_last_call_argument {
+        if is_first_or_last_call_argument && is_decorated_function(arrow) {
+            write!(
+                f,
+                [group(&format_args![
+                    maybe_space(!is_first_in_chain),
+                    formatted_async_token,
+                    group(&formatted_parameters),
+                    FormatUnbrokenReturnType { arrow }
+                ])]
+            )?;
+        } else if is_first_or_last_call_argument {
+            let return_type = arrow.return_type_annotation();
+            let mut format_return_type = return_type.format().memoized();
+
+            let can_break_parameters = is_last_call_argument
+                && arrow.parameters().is_ok_and(|parameters| {
+                    parameters
+                        .as_js_parameters()
+                        .is_some_and(|parameters| has_only_dangling_line_comments(parameters, f))
+                })
+                && !type_parameters_will_break
+                && !format_return_type.inspect(f)?.will_break();
+
             let mut buffer = RemoveSoftLinesBuffer::new(f);
             let mut recording = buffer.start_recording();
 
@@ -315,11 +332,11 @@ fn format_signature(
                     maybe_space(!is_first_in_chain),
                     formatted_async_token,
                     group(&formatted_parameters),
-                    group(&arrow.return_type_annotation().format())
+                    group(&format_return_type)
                 ])]
             )?;
 
-            if recording.stop().will_break() {
+            if recording.stop().will_break() && !can_break_parameters {
                 return Err(FormatError::PoorLayout);
             }
         } else {
@@ -341,11 +358,187 @@ fn format_signature(
         }
 
         if f.comments().has_dangling_comments(arrow.syntax()) {
-            write!(f, [space(), format_dangling_comments(arrow.syntax())])?;
+            write!(f, [space(), FormatCommentsBeforeArrow { arrow }])?;
         }
 
         Ok(())
     })
+}
+
+/// Returns `true` for an arrow function with a block body that is the only argument of a curried
+/// call assigned to a constant or exported. Its parameters may break while it stays grouped:
+///
+/// ```javascript
+/// const Counter = decorator("my-counter")((props: {
+///   initialCount?: number;
+/// }) => {});
+/// ```
+fn is_decorated_function(arrow: &JsArrowFunctionExpression) -> bool {
+    if !matches!(arrow.body(), Ok(AnyJsFunctionBody::JsFunctionBody(_))) {
+        return false;
+    }
+
+    let Some(call) = arrow
+        .syntax()
+        .grand_parent()
+        .and_then(JsCallArguments::cast)
+        .filter(|arguments| arguments.args().len() == 1)
+        .and_then(|arguments| arguments.parent::<JsCallExpression>())
+    else {
+        return false;
+    };
+
+    let is_decorator = match call.callee() {
+        Ok(AnyJsExpression::JsCallExpression(decorator_call)) => match decorator_call.callee() {
+            Ok(AnyJsExpression::JsIdentifierExpression(_)) => true,
+            Ok(AnyJsExpression::JsStaticMemberExpression(member)) => {
+                matches!(
+                    member.object(),
+                    Ok(AnyJsExpression::JsIdentifierExpression(_))
+                ) && matches!(member.member(), Ok(AnyJsName::JsName(_)))
+            }
+            _ => false,
+        },
+        _ => false,
+    };
+
+    if !is_decorator {
+        return false;
+    }
+
+    let Some(parent) = call.syntax().parent() else {
+        return false;
+    };
+
+    match parent.kind() {
+        JsSyntaxKind::JS_INITIALIZER_CLAUSE => parent
+            .parent()
+            .and_then(JsVariableDeclarator::cast)
+            .and_then(|declarator| declarator.parent::<JsVariableDeclaratorList>())
+            .filter(|declarators| declarators.len() == 1)
+            .and_then(|declarators| declarators.parent::<JsVariableDeclaration>())
+            .is_some_and(|declaration| declaration.is_const()),
+        JsSyntaxKind::JS_EXPORT_DEFAULT_EXPRESSION_CLAUSE
+        | JsSyntaxKind::TS_EXPORT_ASSIGNMENT_CLAUSE => true,
+        JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION => JsAssignmentExpression::cast(parent)
+            .and_then(|assignment| assignment.left().ok())
+            .and_then(|left| {
+                left.as_any_js_assignment()?
+                    .as_js_static_member_assignment()
+                    .cloned()
+            })
+            .is_some_and(|left| {
+                left.object().is_ok_and(|object| {
+                    object
+                        .as_js_reference_identifier()
+                        .is_some_and(|object| object.has_name("module"))
+                }) && left.member().is_ok_and(|member| {
+                    member.as_js_name().is_some_and(|member| {
+                        member
+                            .value_token()
+                            .is_ok_and(|token| token.text_trimmed() == "exports")
+                    })
+                })
+            }),
+        _ => false,
+    }
+}
+
+/// Formats an arrow's return type annotation on one line.
+///
+/// # Errors
+///
+/// Returns [`FormatError::PoorLayout`] if the return type annotation can't fit on one line.
+struct FormatUnbrokenReturnType<'a> {
+    arrow: &'a JsArrowFunctionExpression,
+}
+
+impl Format<JsFormatContext> for FormatUnbrokenReturnType<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        let mut buffer = RemoveSoftLinesBuffer::new(f);
+        let mut recording = buffer.start_recording();
+        write!(
+            recording,
+            [group(&self.arrow.return_type_annotation().format())]
+        )?;
+
+        if recording.stop().will_break() {
+            return Err(FormatError::PoorLayout);
+        }
+
+        Ok(())
+    }
+}
+
+/// Formats the comments between an arrow function's signature and its `=>` on one line,
+/// keeping comments that touch in the source without a space between them.
+struct FormatCommentsBeforeArrow<'a> {
+    arrow: &'a JsArrowFunctionExpression,
+}
+
+impl Format<JsFormatContext> for FormatCommentsBeforeArrow<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let comments = f.context().comments().clone();
+        let mut previous_end = None;
+
+        for comment in comments.dangling_comments(self.arrow.syntax()) {
+            let range = comment.piece().text_range();
+            if previous_end.is_some_and(|end| end != range.start()) {
+                write!(f, [space()])?;
+            }
+            write!(f, [FormatRefWithRule::new(comment, FormatJsLeadingComment)])?;
+            comment.mark_formatted();
+            previous_end = Some(range.end());
+        }
+
+        Ok(())
+    }
+}
+
+/// Formats an arrow function's body, wrapping a sequence in parentheses and printing the
+/// sequence's comments outside of them.
+struct FormatArrowBody<'a> {
+    body: &'a AnyJsFunctionBody,
+    mode: FunctionBodyCacheMode,
+}
+
+impl Format<JsFormatContext> for FormatArrowBody<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let format_body = FormatMaybeCachedFunctionBody {
+            body: self.body,
+            mode: self.mode,
+        };
+
+        let AnyJsFunctionBody::AnyJsExpression(AnyJsExpression::JsSequenceExpression(sequence)) =
+            self.body
+        else {
+            return write!(f, [format_body]);
+        };
+
+        // The suppressed source text includes the parentheses.
+        if f.comments().is_suppressed(sequence.syntax()) {
+            return write!(f, [format_body]);
+        }
+
+        let format_sequence =
+            format_with(|f| FormatJsSequenceExpression::default().fmt_node(sequence, f));
+
+        write!(
+            f,
+            [
+                format_leading_comments(sequence.syntax()),
+                group(&format_args![
+                    token("("),
+                    soft_block_indent_with_maybe_space(
+                        &format_sequence,
+                        f.options().delimiter_spacing().value()
+                    ),
+                    token(")")
+                ]),
+                format_trailing_comments(sequence.syntax())
+            ]
+        )
+    }
 }
 
 /// Returns a `true` result if the arrow function contains any elements which
@@ -560,7 +753,10 @@ impl Format<JsFormatContext> for ArrowChain {
                         | AnyJsExpression::JsSequenceExpression(_)
                         | AnyJsExpression::JsxTagExpression(_)
                 )
-        );
+        ) || f
+            .context()
+            .comments()
+            .has_leading_own_line_comment(tail_body.syntax());
 
         // If the arrow chain will break onto multiple lines, either because
         // it's a callee or because the body is printed on its own line, then
@@ -622,7 +818,7 @@ impl Format<JsFormatContext> for ArrowChain {
                             f,
                             [format_signature(
                                 arrow,
-                                is_grouped_call_arg_layout,
+                                self.options.call_arg_layout,
                                 is_first
                             )]
                         )
@@ -660,69 +856,32 @@ impl Format<JsFormatContext> for ArrowChain {
             )
         });
 
-        let has_comment = matches!(
-          &tail_body,
-          AnyJsFunctionBody::AnyJsExpression(AnyJsExpression::JsSequenceExpression(sequence))
-          if f.context().comments().has_comments(sequence.syntax())
-        );
-
         let format_tail_body_inner = format_with(|f: &mut JsFormatter| {
-            let format_tail_body = FormatMaybeCachedFunctionBody {
+            let format_tail_body = FormatArrowBody {
                 body: &tail_body,
                 mode: self.options.body_cache_mode,
             };
-            let should_insert_space = f.options().delimiter_spacing().value();
-
-            // Ensure that the parens of sequence expressions end up on their own line if the
-            // body breaks
-            if matches!(
-                tail_body,
-                AnyJsFunctionBody::AnyJsExpression(AnyJsExpression::JsSequenceExpression(_))
-            ) {
-                if has_comment {
-                    write!(
-                        f,
-                        [group(&format_args![indent(&format_args![
-                            hard_line_break(),
-                            token("("),
-                            soft_block_indent(&format_tail_body),
-                            token(")")
-                        ]),])]
-                    )?;
-                } else {
-                    write!(
-                        f,
-                        [group(&format_args![
-                            token("("),
-                            soft_block_indent_with_maybe_space(
-                                &format_tail_body,
-                                should_insert_space
-                            ),
-                            token(")")
-                        ])]
-                    )?;
+            let should_add_parens = should_add_parens(&tail_body);
+            let should_insert_space_for_parens =
+                should_add_parens && f.options().delimiter_spacing().value();
+            if should_add_parens {
+                write!(f, [if_group_fits_on_line(&token("("))])?;
+                if should_insert_space_for_parens {
+                    write!(f, [if_group_fits_on_line(&space())])?;
                 }
+                write!(f, [format_tail_body])?;
+                if should_insert_space_for_parens {
+                    write!(f, [if_group_fits_on_line(&space())])?;
+                }
+                write!(f, [if_group_fits_on_line(&token(")"))])?;
             } else {
-                let should_add_parens = should_add_parens(&tail_body);
-                let should_insert_space_for_parens = should_add_parens && should_insert_space;
-                if should_add_parens {
-                    write!(f, [if_group_fits_on_line(&token("("))])?;
-                    if should_insert_space_for_parens {
-                        write!(f, [if_group_fits_on_line(&space())])?;
-                    }
-                    write!(f, [format_tail_body])?;
-                    if should_insert_space_for_parens {
-                        write!(f, [if_group_fits_on_line(&space())])?;
-                    }
-                    write!(f, [if_group_fits_on_line(&token(")"))])?;
-                } else {
-                    write!(f, [format_tail_body])?;
-                }
+                write!(f, [format_tail_body])?;
             }
 
             // Format the trailing comments of all arrow function EXCEPT the first one because
             // the comments of the head get formatted as part of the `FormatJsArrowFunctionExpression` call.
-            for arrow in self.arrows().skip(1) {
+            // Inner arrows come first, as their comments are closer to the body in the source.
+            for arrow in once(&self.tail).chain(self.middle.iter().rev()) {
                 write!(f, [format_trailing_comments(arrow.syntax())])?;
             }
 
@@ -757,12 +916,15 @@ impl Format<JsFormatContext> for ArrowChain {
 
         let group_id = f.group_id("arrow-chain");
 
+        // As in Prettier, a chain whose head has comments doesn't start with a line break.
+        let has_head_comments = f.context().comments().has_comments(head.syntax());
+
         let format_inner = format_once(|f| {
             if has_initial_indent {
                 write!(
                     f,
                     [group(&indent(&format_args![
-                        soft_line_break(),
+                        (!has_head_comments).then_some(soft_line_break()),
                         format_arrow_signatures
                     ]))
                     .with_group_id(Some(group_id))

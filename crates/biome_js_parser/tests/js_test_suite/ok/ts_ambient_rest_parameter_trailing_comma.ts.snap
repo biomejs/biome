@@ -1,0 +1,300 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```ts
+declare function foo(...args: any[], );
+declare module "m" {
+  function bar(...args: any[],): void;
+}
+declare class A {
+  method(...args: any[],): void;
+}
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        TsDeclareStatement {
+            declare_token: DECLARE_KW@0..8 "declare" [] [Whitespace(" ")],
+            declaration: TsDeclareFunctionDeclaration {
+                async_token: missing (optional),
+                function_token: FUNCTION_KW@8..17 "function" [] [Whitespace(" ")],
+                id: JsIdentifierBinding {
+                    name_token: IDENT@17..20 "foo" [] [],
+                },
+                type_parameters: missing (optional),
+                parameters: JsParameters {
+                    l_paren_token: L_PAREN@20..21 "(" [] [],
+                    items: JsParameterList [
+                        JsRestParameter {
+                            decorators: JsDecoratorList [],
+                            dotdotdot_token: DOT3@21..24 "..." [] [],
+                            binding: JsIdentifierBinding {
+                                name_token: IDENT@24..28 "args" [] [],
+                            },
+                            type_annotation: TsTypeAnnotation {
+                                colon_token: COLON@28..30 ":" [] [Whitespace(" ")],
+                                ty: TsArrayType {
+                                    element_type: TsAnyType {
+                                        any_token: ANY_KW@30..33 "any" [] [],
+                                    },
+                                    l_brack_token: L_BRACK@33..34 "[" [] [],
+                                    r_brack_token: R_BRACK@34..35 "]" [] [],
+                                },
+                            },
+                        },
+                        COMMA@35..37 "," [] [Whitespace(" ")],
+                    ],
+                    r_paren_token: R_PAREN@37..38 ")" [] [],
+                },
+                return_type_annotation: missing (optional),
+                semicolon_token: SEMICOLON@38..39 ";" [] [],
+            },
+        },
+        TsDeclareStatement {
+            declare_token: DECLARE_KW@39..48 "declare" [Newline("\n")] [Whitespace(" ")],
+            declaration: TsExternalModuleDeclaration {
+                module_token: MODULE_KW@48..55 "module" [] [Whitespace(" ")],
+                source: JsModuleSource {
+                    value_token: JS_STRING_LITERAL@55..59 "\"m\"" [] [Whitespace(" ")],
+                },
+                body: TsModuleBlock {
+                    l_curly_token: L_CURLY@59..60 "{" [] [],
+                    items: JsModuleItemList [
+                        TsDeclareFunctionDeclaration {
+                            async_token: missing (optional),
+                            function_token: FUNCTION_KW@60..72 "function" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")],
+                            id: JsIdentifierBinding {
+                                name_token: IDENT@72..75 "bar" [] [],
+                            },
+                            type_parameters: missing (optional),
+                            parameters: JsParameters {
+                                l_paren_token: L_PAREN@75..76 "(" [] [],
+                                items: JsParameterList [
+                                    JsRestParameter {
+                                        decorators: JsDecoratorList [],
+                                        dotdotdot_token: DOT3@76..79 "..." [] [],
+                                        binding: JsIdentifierBinding {
+                                            name_token: IDENT@79..83 "args" [] [],
+                                        },
+                                        type_annotation: TsTypeAnnotation {
+                                            colon_token: COLON@83..85 ":" [] [Whitespace(" ")],
+                                            ty: TsArrayType {
+                                                element_type: TsAnyType {
+                                                    any_token: ANY_KW@85..88 "any" [] [],
+                                                },
+                                                l_brack_token: L_BRACK@88..89 "[" [] [],
+                                                r_brack_token: R_BRACK@89..90 "]" [] [],
+                                            },
+                                        },
+                                    },
+                                    COMMA@90..91 "," [] [],
+                                ],
+                                r_paren_token: R_PAREN@91..92 ")" [] [],
+                            },
+                            return_type_annotation: TsReturnTypeAnnotation {
+                                colon_token: COLON@92..94 ":" [] [Whitespace(" ")],
+                                ty: TsVoidType {
+                                    void_token: VOID_KW@94..98 "void" [] [],
+                                },
+                            },
+                            semicolon_token: SEMICOLON@98..99 ";" [] [],
+                        },
+                    ],
+                    r_curly_token: R_CURLY@99..101 "}" [Newline("\n")] [],
+                },
+            },
+        },
+        TsDeclareStatement {
+            declare_token: DECLARE_KW@101..110 "declare" [Newline("\n")] [Whitespace(" ")],
+            declaration: JsClassDeclaration {
+                decorators: JsDecoratorList [],
+                abstract_token: missing (optional),
+                class_token: CLASS_KW@110..116 "class" [] [Whitespace(" ")],
+                id: JsIdentifierBinding {
+                    name_token: IDENT@116..118 "A" [] [Whitespace(" ")],
+                },
+                type_parameters: missing (optional),
+                extends_clause: missing (optional),
+                implements_clause: missing (optional),
+                l_curly_token: L_CURLY@118..119 "{" [] [],
+                members: JsClassMemberList [
+                    TsMethodSignatureClassMember {
+                        modifiers: TsMethodSignatureModifierList [],
+                        async_token: missing (optional),
+                        name: JsLiteralMemberName {
+                            value: IDENT@119..128 "method" [Newline("\n"), Whitespace("  ")] [],
+                        },
+                        question_mark_token: missing (optional),
+                        type_parameters: missing (optional),
+                        parameters: JsParameters {
+                            l_paren_token: L_PAREN@128..129 "(" [] [],
+                            items: JsParameterList [
+                                JsRestParameter {
+                                    decorators: JsDecoratorList [],
+                                    dotdotdot_token: DOT3@129..132 "..." [] [],
+                                    binding: JsIdentifierBinding {
+                                        name_token: IDENT@132..136 "args" [] [],
+                                    },
+                                    type_annotation: TsTypeAnnotation {
+                                        colon_token: COLON@136..138 ":" [] [Whitespace(" ")],
+                                        ty: TsArrayType {
+                                            element_type: TsAnyType {
+                                                any_token: ANY_KW@138..141 "any" [] [],
+                                            },
+                                            l_brack_token: L_BRACK@141..142 "[" [] [],
+                                            r_brack_token: R_BRACK@142..143 "]" [] [],
+                                        },
+                                    },
+                                },
+                                COMMA@143..144 "," [] [],
+                            ],
+                            r_paren_token: R_PAREN@144..145 ")" [] [],
+                        },
+                        return_type_annotation: TsReturnTypeAnnotation {
+                            colon_token: COLON@145..147 ":" [] [Whitespace(" ")],
+                            ty: TsVoidType {
+                                void_token: VOID_KW@147..151 "void" [] [],
+                            },
+                        },
+                        semicolon_token: SEMICOLON@151..152 ";" [] [],
+                    },
+                ],
+                r_curly_token: R_CURLY@152..154 "}" [Newline("\n")] [],
+            },
+        },
+    ],
+    eof_token: EOF@154..155 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..155
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..154
+    0: TS_DECLARE_STATEMENT@0..39
+      0: DECLARE_KW@0..8 "declare" [] [Whitespace(" ")]
+      1: TS_DECLARE_FUNCTION_DECLARATION@8..39
+        0: (empty)
+        1: FUNCTION_KW@8..17 "function" [] [Whitespace(" ")]
+        2: JS_IDENTIFIER_BINDING@17..20
+          0: IDENT@17..20 "foo" [] []
+        3: (empty)
+        4: JS_PARAMETERS@20..38
+          0: L_PAREN@20..21 "(" [] []
+          1: JS_PARAMETER_LIST@21..37
+            0: JS_REST_PARAMETER@21..35
+              0: JS_DECORATOR_LIST@21..21
+              1: DOT3@21..24 "..." [] []
+              2: JS_IDENTIFIER_BINDING@24..28
+                0: IDENT@24..28 "args" [] []
+              3: TS_TYPE_ANNOTATION@28..35
+                0: COLON@28..30 ":" [] [Whitespace(" ")]
+                1: TS_ARRAY_TYPE@30..35
+                  0: TS_ANY_TYPE@30..33
+                    0: ANY_KW@30..33 "any" [] []
+                  1: L_BRACK@33..34 "[" [] []
+                  2: R_BRACK@34..35 "]" [] []
+            1: COMMA@35..37 "," [] [Whitespace(" ")]
+          2: R_PAREN@37..38 ")" [] []
+        5: (empty)
+        6: SEMICOLON@38..39 ";" [] []
+    1: TS_DECLARE_STATEMENT@39..101
+      0: DECLARE_KW@39..48 "declare" [Newline("\n")] [Whitespace(" ")]
+      1: TS_EXTERNAL_MODULE_DECLARATION@48..101
+        0: MODULE_KW@48..55 "module" [] [Whitespace(" ")]
+        1: JS_MODULE_SOURCE@55..59
+          0: JS_STRING_LITERAL@55..59 "\"m\"" [] [Whitespace(" ")]
+        2: TS_MODULE_BLOCK@59..101
+          0: L_CURLY@59..60 "{" [] []
+          1: JS_MODULE_ITEM_LIST@60..99
+            0: TS_DECLARE_FUNCTION_DECLARATION@60..99
+              0: (empty)
+              1: FUNCTION_KW@60..72 "function" [Newline("\n"), Whitespace("  ")] [Whitespace(" ")]
+              2: JS_IDENTIFIER_BINDING@72..75
+                0: IDENT@72..75 "bar" [] []
+              3: (empty)
+              4: JS_PARAMETERS@75..92
+                0: L_PAREN@75..76 "(" [] []
+                1: JS_PARAMETER_LIST@76..91
+                  0: JS_REST_PARAMETER@76..90
+                    0: JS_DECORATOR_LIST@76..76
+                    1: DOT3@76..79 "..." [] []
+                    2: JS_IDENTIFIER_BINDING@79..83
+                      0: IDENT@79..83 "args" [] []
+                    3: TS_TYPE_ANNOTATION@83..90
+                      0: COLON@83..85 ":" [] [Whitespace(" ")]
+                      1: TS_ARRAY_TYPE@85..90
+                        0: TS_ANY_TYPE@85..88
+                          0: ANY_KW@85..88 "any" [] []
+                        1: L_BRACK@88..89 "[" [] []
+                        2: R_BRACK@89..90 "]" [] []
+                  1: COMMA@90..91 "," [] []
+                2: R_PAREN@91..92 ")" [] []
+              5: TS_RETURN_TYPE_ANNOTATION@92..98
+                0: COLON@92..94 ":" [] [Whitespace(" ")]
+                1: TS_VOID_TYPE@94..98
+                  0: VOID_KW@94..98 "void" [] []
+              6: SEMICOLON@98..99 ";" [] []
+          2: R_CURLY@99..101 "}" [Newline("\n")] []
+    2: TS_DECLARE_STATEMENT@101..154
+      0: DECLARE_KW@101..110 "declare" [Newline("\n")] [Whitespace(" ")]
+      1: JS_CLASS_DECLARATION@110..154
+        0: JS_DECORATOR_LIST@110..110
+        1: (empty)
+        2: CLASS_KW@110..116 "class" [] [Whitespace(" ")]
+        3: JS_IDENTIFIER_BINDING@116..118
+          0: IDENT@116..118 "A" [] [Whitespace(" ")]
+        4: (empty)
+        5: (empty)
+        6: (empty)
+        7: L_CURLY@118..119 "{" [] []
+        8: JS_CLASS_MEMBER_LIST@119..152
+          0: TS_METHOD_SIGNATURE_CLASS_MEMBER@119..152
+            0: TS_METHOD_SIGNATURE_MODIFIER_LIST@119..119
+            1: (empty)
+            2: JS_LITERAL_MEMBER_NAME@119..128
+              0: IDENT@119..128 "method" [Newline("\n"), Whitespace("  ")] []
+            3: (empty)
+            4: (empty)
+            5: JS_PARAMETERS@128..145
+              0: L_PAREN@128..129 "(" [] []
+              1: JS_PARAMETER_LIST@129..144
+                0: JS_REST_PARAMETER@129..143
+                  0: JS_DECORATOR_LIST@129..129
+                  1: DOT3@129..132 "..." [] []
+                  2: JS_IDENTIFIER_BINDING@132..136
+                    0: IDENT@132..136 "args" [] []
+                  3: TS_TYPE_ANNOTATION@136..143
+                    0: COLON@136..138 ":" [] [Whitespace(" ")]
+                    1: TS_ARRAY_TYPE@138..143
+                      0: TS_ANY_TYPE@138..141
+                        0: ANY_KW@138..141 "any" [] []
+                      1: L_BRACK@141..142 "[" [] []
+                      2: R_BRACK@142..143 "]" [] []
+                1: COMMA@143..144 "," [] []
+              2: R_PAREN@144..145 ")" [] []
+            6: TS_RETURN_TYPE_ANNOTATION@145..151
+              0: COLON@145..147 ":" [] [Whitespace(" ")]
+              1: TS_VOID_TYPE@147..151
+                0: VOID_KW@147..151 "void" [] []
+            7: SEMICOLON@151..152 ";" [] []
+        9: R_CURLY@152..154 "}" [Newline("\n")] []
+  4: EOF@154..155 "" [Newline("\n")] []
+
+```

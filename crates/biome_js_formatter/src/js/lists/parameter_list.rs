@@ -52,9 +52,9 @@ impl Format<JsFormatContext> for FormatJsAnyParameterList<'_> {
 
                 // If it's a rest parameter, the assumption is no more
                 // parameters could be added afterward, so no separator is
-                // added there either.
+                // added there either. Ambient declarations may have one, which is removed.
                 let trailing_separator = if has_trailing_rest {
-                    TrailingSeparator::Disallowed
+                    TrailingSeparator::Omit
                 } else {
                     FormatTrailingCommas::All.trailing_separator(f.options())
                 };
