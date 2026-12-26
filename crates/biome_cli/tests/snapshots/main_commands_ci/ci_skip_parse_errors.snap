@@ -64,8 +64,8 @@ valid.js format ━━━━━━━━━━━━━━━━━━━━━�
 
   × File content differs from formatting output
   
-    1 │ for·(;·true;·);
-      │    +  +     +  
+    1 │ for·(;·true;);
+      │    +  +       
 
 ```
 
