@@ -3054,6 +3054,60 @@ fn owned_rescan_updates_existing_project_input() {
     assert_eq!(nested_settings(), Some(1));
 }
 
+/// The folder that the client supplied settings for keeps them after scans,
+/// while configuration files in its subfolders are loaded.
+#[test]
+fn scans_keep_client_settings_of_a_nested_folder() {
+    const FOLDER: &str = "/project/packages/a";
+    const SUBFOLDER: &str = "/project/packages/a/nested";
+
+    let fs = Arc::new(MemoryFileSystem::default());
+    for folder in [FOLDER, SUBFOLDER] {
+        fs.insert(
+            Utf8PathBuf::from(folder).join("biome.json"),
+            br#"{ "root": false, "linter": { "enabled": false } }"#,
+        );
+    }
+    let (workspace, project_key) =
+        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    workspace
+        .update_settings(UpdateSettingsParams {
+            project_key,
+            workspace_directory: Some(BiomePath::new(FOLDER)),
+            configuration: Configuration {
+                root: Some(false.into()),
+                linter: Some(biome_configuration::LinterConfiguration {
+                    enabled: Some(true.into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            extended_configurations: vec![],
+            module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
+        })
+        .unwrap();
+    let is_linter_enabled = |folder: &str| {
+        workspace
+            .get_db()
+            .get_nested_settings(project_key, Utf8Path::new(folder))
+            .unwrap()
+            .linter
+            .enabled
+            .map(|enabled| enabled.value())
+    };
+
+    scan_without_watching(&workspace, project_key);
+    assert_eq!(is_linter_enabled(FOLDER), Some(true));
+    assert_eq!(is_linter_enabled(SUBFOLDER), Some(false));
+
+    workspace
+        .scanner
+        .index_folder(&workspace, project_key, Utf8Path::new(FOLDER))
+        .unwrap();
+    assert_eq!(is_linter_enabled(FOLDER), Some(true));
+    assert_eq!(is_linter_enabled(SUBFOLDER), Some(false));
+}
+
 #[test]
 fn owned_scan_loads_hidden_nested_configuration() {
     let fs = Arc::new(MemoryFileSystem::default());

@@ -167,6 +167,12 @@ pub struct WorkspaceServer {
     /// Tracks which clients still use each project so one client cannot unload another's context.
     project_clients: Mutex<FxHashMap<ProjectKey, FxHashSet<ClientId>>>,
 
+    /// The folder that a client last supplied settings for, by project.
+    ///
+    /// A configuration file that a scan finds directly in this folder is
+    /// ignored, so that it doesn't replace those settings.
+    client_settings_folders: Mutex<FxHashMap<ProjectKey, Utf8PathBuf>>,
+
     #[cfg(test)]
     cancel_change_file_after_document_update: AtomicBool,
 
@@ -648,6 +654,7 @@ impl WorkspaceServer {
             notification_tx,
             closed_clients: Default::default(),
             project_clients: Default::default(),
+            client_settings_folders: Default::default(),
             #[cfg(test)]
             cancel_change_file_after_document_update: AtomicBool::new(false),
             #[cfg(test)]
@@ -3377,6 +3384,191 @@ impl WorkspaceServerWithDb<'_> {
         }
     }
 
+    /// Updates the settings of the project, for both clients and scans.
+    fn apply_settings(
+        &self,
+        params: UpdateSettingsParams,
+    ) -> Result<UpdateSettingsResult, WorkspaceError> {
+        let UpdateSettingsParams {
+            workspace_directory,
+            configuration,
+            project_key,
+            extended_configurations,
+            module_graph_resolution_kind,
+        } = params;
+        let mut diagnostics: Vec<biome_diagnostics::serde::Diagnostic> = vec![];
+        let workspace_directory = workspace_directory.map(|p| p.to_path_buf());
+        let is_root = configuration.is_root();
+        let mut settings = if !is_root {
+            if !self.project_is_registered(project_key) {
+                return Err(WorkspaceError::no_project());
+            }
+
+            if let Some(workspace_directory) = &workspace_directory {
+                self.project_get_nested_settings(project_key, workspace_directory.as_path())
+                    .map_or_default(|settings| (*settings).clone())
+            } else {
+                return Err(WorkspaceError::no_workspace_directory());
+            }
+        } else {
+            (*self
+                .project_get_root_settings(project_key)
+                .ok_or_else(WorkspaceError::no_project)?)
+            .clone()
+        };
+        settings.module_graph_resolution_kind = module_graph_resolution_kind;
+
+        #[cfg(feature = "plugins")]
+        let configuration = {
+            let mut configuration = configuration;
+            let plugin_resolution_base = workspace_directory
+                .clone()
+                .or_else(|| self.project_get_path(project_key))
+                .unwrap_or_default();
+            if let Some(plugins) = configuration.plugins.as_mut() {
+                plugins
+                    .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
+                    .map_err(|diagnostic| WorkspaceError::plugin_errors(vec![diagnostic]))?;
+            }
+            if let Some(overrides) = configuration.overrides.as_mut() {
+                for pattern in overrides.0.iter_mut() {
+                    if let Some(plugins) = pattern.plugins.as_mut() {
+                        plugins
+                            .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
+                            .map_err(|diagnostic| {
+                                WorkspaceError::plugin_errors(vec![diagnostic])
+                            })?;
+                    }
+                }
+            }
+            configuration
+        };
+
+        // Resolve the stylesheet from the configuration that declares it. Nested
+        // configurations that extend this one then inherit the absolute path.
+        let mut configuration = configuration;
+        if let Some(stylesheet) = configuration
+            .tailwind
+            .as_mut()
+            .and_then(|tailwind| tailwind.stylesheet.as_mut())
+        {
+            let base = workspace_directory
+                .clone()
+                .or_else(|| self.project_get_path(project_key))
+                .unwrap_or_default();
+            *stylesheet = normalize_path(&base.join(stylesheet.as_str())).into_string();
+        }
+
+        settings.merge_with_configuration(
+            configuration,
+            workspace_directory.clone(),
+            extended_configurations
+                .into_iter()
+                .map(|(path, config)| (path.into(), config))
+                .collect(),
+        )?;
+
+        if let Some(stylesheet) = settings.tailwind.stylesheet() {
+            // Scans index the files inside the project folder only.
+            let project_path = self
+                .project_get_path(project_key)
+                .filter(|project_path| !stylesheet.starts_with(project_path));
+            if let Some(project_path) = project_path {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetOutsideProject {
+                        path: stylesheet.to_string(),
+                        project_path: project_path.to_string(),
+                        advice: Default::default(),
+                    },
+                ));
+            } else if !self.fs.path_is_file(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetNotFound {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            } else if settings.files.includes.is_force_ignored(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetIgnored {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            }
+        }
+
+        #[cfg(feature = "plugins")]
+        {
+            let plugin_base_path = workspace_directory.clone().unwrap_or_default();
+            let (plugin_cache, plugin_diagnostics) =
+                self.load_plugins(&plugin_base_path, &settings.as_all_plugins());
+
+            let has_errors = plugin_diagnostics
+                .iter()
+                .any(|d| d.severity() >= Severity::Error);
+
+            if has_errors {
+                return Err(WorkspaceError::plugin_errors(plugin_diagnostics));
+            }
+            self.plugin_caches
+                .pin()
+                .insert(plugin_base_path, plugin_cache);
+            diagnostics.extend(
+                plugin_diagnostics
+                    .into_iter()
+                    .map(Into::into)
+                    .collect::<Vec<_>>(),
+            );
+        }
+
+        if !is_root {
+            let nested_workspace_directory = workspace_directory.clone().unwrap_or_default();
+            self.project_set_nested_settings(
+                project_key,
+                nested_workspace_directory.clone(),
+                settings.clone(),
+            );
+            self.refresh_pnpm_workspace_catalogs_for_scope(
+                project_key,
+                nested_workspace_directory.as_path(),
+            );
+        } else {
+            // If the configuration is a root one, we also load the ignore files
+            if settings.is_vcs_enabled() && settings.vcs_settings.should_use_ignore_file() {
+                let directory = self.fs.biome_path(
+                    &settings
+                        .vcs_settings
+                        .to_base_path(workspace_directory.as_deref())
+                        .unwrap_or_default(),
+                );
+                match settings.vcs_settings.client_kind {
+                    None => {}
+                    Some(VcsClientKind::Git) => {
+                        let project_path = self.project_get_path(project_key);
+                        if load_project_git_ignore_patterns(
+                            self.fs.as_ref(),
+                            &directory,
+                            project_path.as_deref(),
+                            &mut settings,
+                        )? {
+                            diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                                VcsDiagnostic::NoIgnoreFileFound(NoIgnoreFileFound {
+                                    path: directory.to_string(),
+                                }),
+                            ));
+                        }
+                    }
+                }
+            }
+
+            self.project_set_root_settings(project_key, settings);
+            if let Some(project_path) = self.project_get_path(project_key) {
+                self.refresh_pnpm_workspace_catalogs_for_scope(project_key, project_path.as_path());
+            }
+        }
+
+        Ok(UpdateSettingsResult { diagnostics })
+    }
+
     /// Discovers ignore files before the setup phase of a project scan.
     fn prepare_project_scan(
         &self,
@@ -3671,184 +3863,20 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         &self,
         params: UpdateSettingsParams,
     ) -> Result<UpdateSettingsResult, WorkspaceError> {
-        let UpdateSettingsParams {
-            workspace_directory,
-            configuration,
-            project_key,
-            extended_configurations,
-            module_graph_resolution_kind,
-        } = params;
-        let mut diagnostics: Vec<biome_diagnostics::serde::Diagnostic> = vec![];
-        let workspace_directory = workspace_directory.map(|p| p.to_path_buf());
-        let is_root = configuration.is_root();
-        let mut settings = if !is_root {
-            if !self.project_is_registered(project_key) {
-                return Err(WorkspaceError::no_project());
-            }
-
-            if let Some(workspace_directory) = &workspace_directory {
-                self.project_get_nested_settings(project_key, workspace_directory.as_path())
-                    .map_or_default(|settings| (*settings).clone())
-            } else {
-                return Err(WorkspaceError::no_workspace_directory());
-            }
-        } else {
-            (*self
-                .project_get_root_settings(project_key)
-                .ok_or_else(WorkspaceError::no_project)?)
-            .clone()
-        };
-        settings.module_graph_resolution_kind = module_graph_resolution_kind;
-
-        #[cfg(feature = "plugins")]
-        let configuration = {
-            let mut configuration = configuration;
-            let plugin_resolution_base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
-            if let Some(plugins) = configuration.plugins.as_mut() {
-                plugins
-                    .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
-                    .map_err(|diagnostic| WorkspaceError::plugin_errors(vec![diagnostic]))?;
-            }
-            if let Some(overrides) = configuration.overrides.as_mut() {
-                for pattern in overrides.0.iter_mut() {
-                    if let Some(plugins) = pattern.plugins.as_mut() {
-                        plugins
-                            .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
-                            .map_err(|diagnostic| {
-                                WorkspaceError::plugin_errors(vec![diagnostic])
-                            })?;
-                    }
+        {
+            let mut folders = self.client_settings_folders.lock();
+            // Only the scan resolves `"extends": "//"`, so it has to load the
+            // configuration of that folder.
+            match &params.workspace_directory {
+                Some(folder) if !params.configuration.extends_root() => {
+                    folders.insert(params.project_key, folder.to_path_buf());
+                }
+                _ => {
+                    folders.remove(&params.project_key);
                 }
             }
-            configuration
-        };
-
-        // Resolve the stylesheet from the configuration that declares it. Nested
-        // configurations that extend this one then inherit the absolute path.
-        let mut configuration = configuration;
-        if let Some(stylesheet) = configuration
-            .tailwind
-            .as_mut()
-            .and_then(|tailwind| tailwind.stylesheet.as_mut())
-        {
-            let base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
-            *stylesheet = normalize_path(&base.join(stylesheet.as_str())).into_string();
         }
-
-        settings.merge_with_configuration(
-            configuration,
-            workspace_directory.clone(),
-            extended_configurations
-                .into_iter()
-                .map(|(path, config)| (path.into(), config))
-                .collect(),
-        )?;
-
-        if let Some(stylesheet) = settings.tailwind.stylesheet() {
-            // Scans index the files inside the project folder only.
-            let project_path = self
-                .project_get_path(project_key)
-                .filter(|project_path| !stylesheet.starts_with(project_path));
-            if let Some(project_path) = project_path {
-                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                    TailwindStylesheetOutsideProject {
-                        path: stylesheet.to_string(),
-                        project_path: project_path.to_string(),
-                        advice: Default::default(),
-                    },
-                ));
-            } else if !self.fs.path_is_file(stylesheet) {
-                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                    TailwindStylesheetNotFound {
-                        path: stylesheet.to_string(),
-                    },
-                ));
-            } else if settings.files.includes.is_force_ignored(stylesheet) {
-                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                    TailwindStylesheetIgnored {
-                        path: stylesheet.to_string(),
-                    },
-                ));
-            }
-        }
-
-        #[cfg(feature = "plugins")]
-        {
-            let plugin_base_path = workspace_directory.clone().unwrap_or_default();
-            let (plugin_cache, plugin_diagnostics) =
-                self.load_plugins(&plugin_base_path, &settings.as_all_plugins());
-
-            let has_errors = plugin_diagnostics
-                .iter()
-                .any(|d| d.severity() >= Severity::Error);
-
-            if has_errors {
-                return Err(WorkspaceError::plugin_errors(plugin_diagnostics));
-            }
-            self.plugin_caches
-                .pin()
-                .insert(plugin_base_path, plugin_cache);
-            diagnostics.extend(
-                plugin_diagnostics
-                    .into_iter()
-                    .map(Into::into)
-                    .collect::<Vec<_>>(),
-            );
-        }
-
-        if !is_root {
-            let nested_workspace_directory = workspace_directory.clone().unwrap_or_default();
-            self.project_set_nested_settings(
-                project_key,
-                nested_workspace_directory.clone(),
-                settings.clone(),
-            );
-            self.refresh_pnpm_workspace_catalogs_for_scope(
-                project_key,
-                nested_workspace_directory.as_path(),
-            );
-        } else {
-            // If the configuration is a root one, we also load the ignore files
-            if settings.is_vcs_enabled() && settings.vcs_settings.should_use_ignore_file() {
-                let directory = self.fs.biome_path(
-                    &settings
-                        .vcs_settings
-                        .to_base_path(workspace_directory.as_deref())
-                        .unwrap_or_default(),
-                );
-                match settings.vcs_settings.client_kind {
-                    None => {}
-                    Some(VcsClientKind::Git) => {
-                        let project_path = self.project_get_path(project_key);
-                        if load_project_git_ignore_patterns(
-                            self.fs.as_ref(),
-                            &directory,
-                            project_path.as_deref(),
-                            &mut settings,
-                        )? {
-                            diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                                VcsDiagnostic::NoIgnoreFileFound(NoIgnoreFileFound {
-                                    path: directory.to_string(),
-                                }),
-                            ));
-                        }
-                    }
-                }
-            }
-
-            self.project_set_root_settings(project_key, settings);
-            if let Some(project_path) = self.project_get_path(project_key) {
-                self.refresh_pnpm_workspace_catalogs_for_scope(project_key, project_path.as_path());
-            }
-        }
-
-        Ok(UpdateSettingsResult { diagnostics })
+        self.apply_settings(params)
     }
 
     fn close_project(&self, params: CloseProjectParams) -> Result<(), WorkspaceError> {
@@ -3866,6 +3894,9 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         }
 
         self.remove_project(params.project_key);
+        self.client_settings_folders
+            .lock()
+            .remove(&params.project_key);
         self.scanner
             .unload_project(params.project_key, project_path.clone().to_path_buf());
 
@@ -5443,13 +5474,20 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
             .project_get_path(project_key)
             .ok_or_else(WorkspaceError::no_project)?;
 
+        let client_settings_folder = self
+            .client_settings_folders
+            .lock()
+            .get(&project_key)
+            .cloned();
+
         let mut returned_diagnostics = Vec::new();
 
         let filtered_paths = paths
             .iter()
             // We remove the root configuration file from the list of paths
             // SAFETY: the paths received are files, so it's safe to assume they have a parent folder
-            .filter(|config_path| project_path != config_path.parent().unwrap().as_std_path());
+            .filter(|config_path| project_path != config_path.parent().unwrap().as_std_path())
+            .filter(|config_path| config_path.parent() != client_settings_folder.as_deref());
 
         for filtered_path in filtered_paths {
             let config = read_config(
@@ -5517,7 +5555,7 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
                     .collect(),
                 module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
             };
-            let result = self.update_settings(params)?;
+            let result = self.apply_settings(params)?;
 
             returned_diagnostics.extend(result.diagnostics)
         }
