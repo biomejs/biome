@@ -628,6 +628,7 @@ pub(super) fn parse_export(p: &mut JsParser, decorators_list: ParsedSyntax) -> P
 }
 
 fn parse_export_named_or_named_from_clause(p: &mut JsParser) -> ParsedSyntax {
+    // Not `try_parse`: the result is almost always kept, and it needs error recovery.
     let checkpoint = p.checkpoint();
     match parse_export_named_clause(p) {
         Present(_) if p.at(T![from]) => {

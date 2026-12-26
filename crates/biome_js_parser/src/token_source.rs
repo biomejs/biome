@@ -180,6 +180,14 @@ impl<'source> TokenSource for JsTokenSource<'source> {
     fn finish(self) -> (Vec<Trivia>, Vec<ParseDiagnostic>) {
         (self.trivia_list, self.lexer.finish())
     }
+
+    fn begin_speculation(&mut self) {
+        self.lexer.begin_speculation();
+    }
+
+    fn end_speculation(&mut self) {
+        self.lexer.end_speculation();
+    }
 }
 
 impl BumpWithContext for JsTokenSource<'_> {

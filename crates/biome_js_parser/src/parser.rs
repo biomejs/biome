@@ -130,7 +130,20 @@ impl<'source> JsParser<'source> {
         result
     }
 
-    pub fn checkpoint(&self) -> JsParserCheckpoint {
+    pub fn finish(self) -> (Vec<Event<JsSyntaxKind>>, Vec<Trivia>, Vec<ParseDiagnostic>) {
+        let (trivia, source_diagnostics) = self.source.finish();
+        let (events, parse_diagnostics) = self.context.finish();
+
+        let diagnostics = merge_diagnostics(source_diagnostics, parse_diagnostics);
+
+        (events, trivia, diagnostics)
+    }
+}
+
+impl SpeculativeParser for JsParser<'_> {
+    type Checkpoint = JsParserCheckpoint;
+
+    fn checkpoint(&self) -> JsParserCheckpoint {
         JsParserCheckpoint {
             context: self.context.checkpoint(),
             source: self.source.checkpoint(),
@@ -138,7 +151,7 @@ impl<'source> JsParser<'source> {
         }
     }
 
-    pub fn rewind(&mut self, checkpoint: JsParserCheckpoint) {
+    fn rewind(&mut self, checkpoint: JsParserCheckpoint) {
         let JsParserCheckpoint {
             context,
             source,
@@ -148,15 +161,6 @@ impl<'source> JsParser<'source> {
         self.context.rewind(context);
         self.source.rewind(source);
         self.state.restore(state);
-    }
-
-    pub fn finish(self) -> (Vec<Event<JsSyntaxKind>>, Vec<Trivia>, Vec<ParseDiagnostic>) {
-        let (trivia, source_diagnostics) = self.source.finish();
-        let (events, parse_diagnostics) = self.context.finish();
-
-        let diagnostics = merge_diagnostics(source_diagnostics, parse_diagnostics);
-
-        (events, trivia, diagnostics)
     }
 }
 
@@ -178,10 +182,6 @@ impl<'source> Parser for JsParser<'source> {
 
     fn source_mut(&mut self) -> &mut Self::Source {
         &mut self.source
-    }
-
-    fn is_speculative_parsing(&self) -> bool {
-        self.state.speculative_parsing
     }
 
     fn do_bump_with_context(
@@ -229,7 +229,7 @@ pub struct JsParserCheckpoint {
 mod tests {
     use crate::JsParserOptions;
     use crate::prelude::*;
-    use biome_js_syntax::JsSyntaxKind;
+    use biome_js_syntax::{JsSyntaxKind, T};
     use biome_languages::JsFileSource;
 
     #[test]
@@ -270,5 +270,58 @@ mod tests {
 
         let m = p.start();
         m.abandon(&mut p);
+    }
+
+    fn parser(source: &str) -> JsParser<'_> {
+        JsParser::new(source, JsFileSource::default(), JsParserOptions::default())
+    }
+
+    #[test]
+    fn try_parse_err_rewinds_position_events_and_diagnostics() {
+        let mut p = parser("a + b");
+        let root = p.start();
+        let events_before = p.context().events().len();
+
+        let result: Result<(), ()> = p.try_parse(|p| {
+            assert!(p.is_speculative_parsing());
+            p.bump_any();
+            p.error(p.err_builder("discarded", p.cur_range()));
+            Err(())
+        });
+
+        assert!(result.is_err());
+        assert!(!p.is_speculative_parsing());
+        assert_eq!(p.cur(), T![ident]);
+        assert_eq!(p.cur_range().start(), 0.into());
+        assert_eq!(p.context().events().len(), events_before);
+        assert!(p.context().diagnostics().is_empty());
+        root.abandon(&mut p);
+    }
+
+    #[test]
+    fn try_parse_ok_keeps_what_was_parsed() {
+        let mut p = parser("a + b");
+
+        let result: Result<(), ()> = p.try_parse(|p| {
+            p.bump_any();
+            Ok(())
+        });
+
+        assert!(result.is_ok());
+        assert!(!p.is_speculative_parsing());
+        assert_eq!(p.cur(), T![+]);
+    }
+
+    #[test]
+    fn nested_try_parse_restores_the_outer_attempt() {
+        let mut p = parser("a + b");
+
+        let _: Result<(), ()> = p.try_parse(|p| {
+            let _: Result<(), ()> = p.try_parse(|_| Err(()));
+            assert!(p.is_speculative_parsing());
+            Ok(())
+        });
+
+        assert!(!p.is_speculative_parsing());
     }
 }
