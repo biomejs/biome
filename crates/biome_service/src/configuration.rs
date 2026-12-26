@@ -1728,8 +1728,7 @@ impl<'a> ProjectScanComputer<'a> {
             }
         }
 
-        if !self.skip.is_empty()
-            && self.only.is_empty()
+        if self.only.is_empty()
             && (self.project_domain != RuleDomainValue::None
                 || self.types_domain != RuleDomainValue::None)
             && let Some(rules) = self
@@ -1805,7 +1804,7 @@ impl<'a> ProjectScanComputer<'a> {
             self.requires_referenced_files |= domains.contains(&RuleDomain::Tailwind);
             let enabled = self.enabled_rules.contains(&filter);
             let domain_enables = |level| {
-                if self.skip.is_empty() {
+                if self.skip.is_empty() && self.disabled_rules.is_empty() {
                     return level != RuleDomainValue::None;
                 }
                 group_name != "nursery"
@@ -2227,6 +2226,39 @@ mod tests {
                     &[],
                 )
                 .compute(),
+            ScanKind::ReferencedFiles
+        );
+    }
+
+    #[test]
+    fn a_project_domain_with_all_stable_rules_disabled_skips_the_project_scan() {
+        let configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
+            r#"{
+                "linter": {
+                    "domains": { "project": "all" },
+                    "rules": {
+                        "correctness": {
+                            "noPrivateImports": "off",
+                            "noUndeclaredDependencies": "off",
+                            "noUnresolvedImports": "off",
+                            "useImportExtensions": "off",
+                            "useJsonImportAttributes": "off"
+                        },
+                        "suspicious": {
+                            "noDeprecatedImports": "off",
+                            "noImportCycles": "off",
+                            "noUntrustedLicenses": "off"
+                        }
+                    }
+                }
+            }"#,
+            Default::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap();
+        assert_eq!(
+            ProjectScanComputer::new(&configuration).compute(),
             ScanKind::ReferencedFiles
         );
     }
