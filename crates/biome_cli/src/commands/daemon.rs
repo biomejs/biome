@@ -93,7 +93,7 @@ pub(crate) fn run_server(
         workspace.start_watcher(&db_state, watcher);
     });
 
-    rt.block_on(async move {
+    let result = rt.block_on(async move {
         tokio::select! {
             res = run_daemon(factory).instrument(span) => {
                 match res {
@@ -108,7 +108,14 @@ pub(crate) fn run_server(
                 process::exit(0);
             }
         }
-    })
+    });
+
+    // Stop the watcher before the runtime is dropped. Dropping the runtime
+    // waits for the blocking task that runs the watcher, so a server that
+    // couldn't listen, because another one already does, would never exit.
+    drop(instruction_channel);
+
+    result
 }
 
 pub(crate) fn print_socket() -> Result<(), CliDiagnostic> {
