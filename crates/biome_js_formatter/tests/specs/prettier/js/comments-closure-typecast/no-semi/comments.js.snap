@@ -1,0 +1,308 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments-closure-typecast/no-semi/comments.js
+---
+
+# Input
+
+```js
+// https://github.com/prettier/prettier/issues/18307
+class C {
+  typeCastS() {
+    /** @type {string} */ (this.s).length // 7
+  }
+}
+
+// https://github.com/prettier/prettier/issues/12794
+;(/** @type {(token: Token)=>void} */ (onToken))(token) // 1
+;/** @type {(token: Token)=>void} */ (onToken)(token) // 2
+
+// unparenthesized
+;/** @type {(token: Token)=>void} */ [onToken](token) // 3
+;/** @type {(token: Token)=>void} */ onToken(token) // 4
+
+;/* not a type cast comment */ ([])(token) // 5
+
+;/* don't need leading semicolon */ (foo)(token) // 5
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -5,14 +5,14 @@
+   }
+ }
+ // https://github.com/prettier/prettier/issues/12794
+-/** @type {(token: Token)=>void} */ (onToken)(token); // 1
+-/** @type {(token: Token)=>void} */ (onToken)(token); // 2
++/** @type {(token: Token)=>void} */ (onToken)(
++  token,
++); /** @type {(token: Token)=>void} */ // 1
++(onToken)(token); /** @type {(token: Token)=>void} */ // 2
+ 
+-/** @type {(token: Token)=>void} */ // unparenthesized
+-[onToken](token); // 3
+-/** @type {(token: Token)=>void} */ onToken(
+-  token,
+-); /* not a type cast comment */ // 4
++// unparenthesized
++[onToken](token); /** @type {(token: Token)=>void} */ // 3
++onToken(token); /* not a type cast comment */ // 4
+ 
+ [](token); /* don't need leading semicolon */ // 5
+ 
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -51,179 +51,179 @@
+           "length"
+         ])
+       ]),
+-      source_position(120),
+       ";",
+-      line_suffix([" ", source_position(122), "// 7"]),
++      line_suffix([" ", source_position(121), "// 7"]),
+       expand_parent
+     ]),
+     hard_line_break,
+-    source_position(129),
++    source_position(128),
+     "}"
+   ]),
+   hard_line_break,
+-  source_position(131),
++  source_position(130),
+   "}",
+   hard_line_break,
+   source_position(133),
+   "// https://github.com/prettier/prettier/issues/12794",
+   hard_line_break,
+-  source_position(186),
++  hard_line_break,
++  source_position(187),
+   "/** @type {(token: Token)=>void} */ ",
+   group([
+-    source_position(222),
++    source_position(223),
+     "(",
+-    indent([soft_line_break, source_position(223), "onToken"]),
++    indent([soft_line_break, source_position(224), "onToken"]),
+     soft_line_break,
+-    source_position(230),
++    source_position(231),
+     ")"
+   ]),
+   group([
+-    source_position(231),
++    source_position(232),
+     "(",
+     indent([
+       soft_line_break,
+-      source_position(235),
++      source_position(233),
+       "token",
+       if_group_breaks([","])
+     ]),
+     soft_line_break,
+-    source_position(242),
++    source_position(238),
+     ")"
+   ]),
+-  source_position(243),
+-  ";",
+-  line_suffix([" ", source_position(281), "// 1"]),
++  line_suffix([" ", source_position(240), "// 1"]),
+   expand_parent,
++  source_position(245),
++  "; ",
++  source_position(246),
++  "/** @type {(token: Token)=>void} */",
+   hard_line_break,
+-  source_position(245),
+-  "/** @type {(token: Token)=>void} */ ",
+   group([
+-    source_position(286),
++    source_position(282),
+     "(",
+-    indent([soft_line_break, source_position(287), "onToken"]),
++    indent([soft_line_break, source_position(283), "onToken"]),
+     soft_line_break,
+-    source_position(294),
++    source_position(290),
+     ")"
+   ]),
+   group([
+-    source_position(295),
++    source_position(291),
+     "(",
+     indent([
+       soft_line_break,
+-      source_position(296),
++      source_position(292),
+       "token",
+       if_group_breaks([","])
+     ]),
+     soft_line_break,
+-    source_position(301),
++    source_position(297),
+     ")"
+   ]),
+-  source_position(302),
+-  ";",
+-  line_suffix([" ", source_position(340), "// 2"]),
++  line_suffix([" ", source_position(299), "// 2"]),
++  expand_parent,
++  line_suffix([empty_line, source_position(305), "// unparenthesized"]),
+   expand_parent,
+-  empty_line,
+-  source_position(304),
+-  "/** @type {(token: Token)=>void} */ ",
+-  source_position(346),
+-  "// unparenthesized",
++  source_position(324),
++  "; ",
++  source_position(325),
++  "/** @type {(token: Token)=>void} */",
+   hard_line_break,
+-  source_position(365),
++  source_position(361),
+   "[",
+   group("#array-1", [
+     indent([
+       soft_line_break,
+-      group([source_position(366), "onToken"]),
++      group([source_position(362), "onToken"]),
+       if_group_breaks([","])
+     ]),
+     soft_line_break
+   ]),
+-  source_position(373),
++  source_position(369),
+   "]",
+   group([
+-    source_position(374),
++    source_position(370),
+     "(",
+     indent([
+       soft_line_break,
+-      source_position(375),
++      source_position(371),
+       "token",
+       if_group_breaks([","])
+     ]),
+     soft_line_break,
+-    source_position(380),
++    source_position(376),
+     ")"
+   ]),
+-  source_position(381),
+-  ";",
+-  line_suffix([" ", source_position(419), "// 3"]),
++  line_suffix([" ", source_position(378), "// 3"]),
+   expand_parent,
++  source_position(383),
++  "; ",
++  source_position(384),
++  "/** @type {(token: Token)=>void} */",
+   hard_line_break,
+-  source_position(383),
+-  "/** @type {(token: Token)=>void} */ ",
+-  source_position(424),
++  source_position(420),
+   "onToken",
+   group([
+-    source_position(431),
++    source_position(427),
+     "(",
+     indent([
+       soft_line_break,
+-      source_position(432),
++      source_position(428),
+       "token",
+       if_group_breaks([","])
+     ]),
+     soft_line_break,
+-    source_position(437),
++    source_position(433),
+     ")"
+   ]),
+-  source_position(438),
++  line_suffix([" ", source_position(435), "// 4"]),
++  expand_parent,
++  source_position(441),
+   "; ",
+-  source_position(440),
++  source_position(442),
+   "/* not a type cast comment */",
+-  line_suffix([" ", source_position(470), "// 4"]),
+-  expand_parent,
++  hard_line_break,
+   empty_line,
+-  source_position(476),
++  source_position(472),
+   "[",
+-  source_position(477),
++  source_position(473),
+   "]",
+   group([
+-    source_position(478),
++    source_position(474),
+     "(",
+     indent([
+       soft_line_break,
+-      source_position(479),
++      source_position(475),
+       "token",
+       if_group_breaks([","])
+     ]),
+     soft_line_break,
+-    source_position(484),
++    source_position(480),
+     ")"
+   ]),
+-  source_position(485),
++  line_suffix([" ", source_position(482), "// 5"]),
++  expand_parent,
++  source_position(488),
+   "; ",
+-  source_position(487),
++  source_position(489),
+   "/* don't need leading semicolon */",
+-  line_suffix([" ", source_position(522), "// 5"]),
+-  expand_parent,
++  hard_line_break,
+   empty_line,
+-  source_position(528),
++  source_position(524),
+   "foo",
+   group([
+-    source_position(531),
++    source_position(527),
+     "(",
+     indent([
+       soft_line_break,
+-      source_position(532),
++      source_position(528),
+       "token",
+       if_group_breaks([","])
+     ]),
+     soft_line_break,
+-    source_position(537),
++    source_position(533),
+     ")"
+   ]),
+-  source_position(538),
+   ";",
+-  line_suffix([" ", source_position(540), "// 5"]),
++  line_suffix([" ", source_position(535), "// 5"]),
+   expand_parent,
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

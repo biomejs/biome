@@ -1,0 +1,116 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/object-type/comments/11308.ts
+---
+
+# Input
+
+```ts
+o = {/** X */
+  Y: "z",
+}
+o = {// X
+  Y: "z",
+}
+o = {
+/** X */
+  Y: "z",
+}
+o = {
+/** X */ Y: "z",
+}
+o = {/** X */
+  Y: "z",
+  /** X */ Z: 1,
+}
+
+type T1 = {/** X */
+  Y: "z",
+}
+type T2 = {// X
+  Y: "z",
+}
+type T3 = {
+/** X */
+  Y: "z",
+}
+type T4 = {
+/** X */ Y: "z",
+}
+type T5 = {/** X */
+  Y: "z",
+  /** X */ Z: 1,
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -20,8 +20,7 @@
+ };
+ 
+ type T1 = {
+-  /** X */
+-  Y: "z";
++  /** X */ Y: "z";
+ };
+ type T2 = {
+   // X
+@@ -35,7 +34,6 @@
+   /** X */ Y: "z";
+ };
+ type T5 = {
+-  /** X */
+-  Y: "z";
++  /** X */ Y: "z";
+   /** X */ Z: 1;
+ };
+```
+
+# Output
+
+```ts
+o = {
+  /** X */
+  Y: "z",
+};
+o = {
+  // X
+  Y: "z",
+};
+o = {
+  /** X */
+  Y: "z",
+};
+o = {
+  /** X */ Y: "z",
+};
+o = {
+  /** X */
+  Y: "z",
+  /** X */ Z: 1,
+};
+
+type T1 = {
+  /** X */ Y: "z";
+};
+type T2 = {
+  // X
+  Y: "z";
+};
+type T3 = {
+  /** X */
+  Y: "z";
+};
+type T4 = {
+  /** X */ Y: "z";
+};
+type T5 = {
+  /** X */ Y: "z";
+  /** X */ Z: 1;
+};
+```

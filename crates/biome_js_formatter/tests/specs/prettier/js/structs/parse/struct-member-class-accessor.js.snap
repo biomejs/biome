@@ -1,0 +1,195 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/parse/struct-member-class-accessor.js
+---
+
+# Input
+
+```js
+struct S {
+  accessor property = 0;
+  static accessor staticProperty = 0;
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,4 +1,9 @@
+-struct S {
+-  accessor property = 0;
+-  static accessor staticProperty = 0;
++struct;
++S;
++{
++  accessor;
++  property = 0;
++  static
++  accessor;
++  staticProperty = 0;
+ }
+```
+
+# Output
+
+```js
+struct;
+S;
+{
+  accessor;
+  property = 0;
+  static
+  accessor;
+  staticProperty = 0;
+}
+```
+
+# Errors
+```
+struct-member-class-accessor.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S {
+      │        ^
+    2 │   accessor property = 0;
+    3 │   static accessor staticProperty = 0;
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S {
+      │        ^
+    2 │   accessor property = 0;
+    3 │   static accessor staticProperty = 0;
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S {
+      │ ^^^^^^^^
+    2 │   accessor property = 0;
+    3 │   static accessor staticProperty = 0;
+  
+struct-member-class-accessor.js:1:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S {
+      │          ^
+    2 │   accessor property = 0;
+    3 │   static accessor staticProperty = 0;
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S {
+      │          ^
+    2 │   accessor property = 0;
+    3 │   static accessor staticProperty = 0;
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S {
+      │        ^^^
+    2 │   accessor property = 0;
+    3 │   static accessor staticProperty = 0;
+  
+struct-member-class-accessor.js:2:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct S {
+  > 2 │   accessor property = 0;
+      │            ^^^^^^^^
+    3 │   static accessor staticProperty = 0;
+    4 │ }
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct S {
+  > 2 │   accessor property = 0;
+      │            ^^^^^^^^
+    3 │   static accessor staticProperty = 0;
+    4 │ }
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct S {
+  > 2 │   accessor property = 0;
+      │   ^^^^^^^^^^^^^^^^^
+    3 │   static accessor staticProperty = 0;
+    4 │ }
+  
+struct-member-class-accessor.js:3:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Illegal use of reserved keyword `static` as an identifier in strict mode
+  
+    1 │ struct S {
+    2 │   accessor property = 0;
+  > 3 │   static accessor staticProperty = 0;
+      │   ^^^^^^
+    4 │ }
+    5 │ 
+  
+struct-member-class-accessor.js:3:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct S {
+    2 │   accessor property = 0;
+  > 3 │   static accessor staticProperty = 0;
+      │          ^^^^^^^^
+    4 │ }
+    5 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct S {
+    2 │   accessor property = 0;
+  > 3 │   static accessor staticProperty = 0;
+      │          ^^^^^^^^
+    4 │ }
+    5 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct S {
+    2 │   accessor property = 0;
+  > 3 │   static accessor staticProperty = 0;
+      │   ^^^^^^^^^^^^^^^
+    4 │ }
+    5 │ 
+  
+struct-member-class-accessor.js:3:19 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct S {
+    2 │   accessor property = 0;
+  > 3 │   static accessor staticProperty = 0;
+      │                   ^^^^^^^^^^^^^^
+    4 │ }
+    5 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct S {
+    2 │   accessor property = 0;
+  > 3 │   static accessor staticProperty = 0;
+      │                   ^^^^^^^^^^^^^^
+    4 │ }
+    5 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct S {
+    2 │   accessor property = 0;
+  > 3 │   static accessor staticProperty = 0;
+      │          ^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ }
+    5 │ 
+  
+
+```

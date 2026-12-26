@@ -6,21 +6,27 @@ info: js/comments/tagged-template-literal.js
 # Input
 
 ```js
-foo``; // comment
+foo``; // comment 1
 
-foo // comment
+foo // comment 2
 ``;
 
-foo // comment
+foo // comment 3
 `
 `;
 
-foo /* comment */`
+foo /* comment 4 */`
 `;
 
-foo /* comment */
+foo /* comment 5 */
 `
 `;
+
+foo /* comment 6 */
+`x`;
+
+foo // comment 7
+`x`;
 
 ```
 
@@ -30,34 +36,47 @@ foo /* comment */
 ```diff
 --- Prettier
 +++ Biome
-@@ -7,8 +7,8 @@
+@@ -7,15 +7,13 @@
  `
  `;
  
--foo/* comment */ `
-+foo /* comment */`
+-foo /* comment 4 */ `
++foo /* comment 4 */`
  `;
  
--foo/* comment */ `
-+foo /* comment */`
+-foo /* comment 5 */
+-`
++foo /* comment 5 */`
  `;
+ 
+-foo /* comment 6 */
+-`x`;
++foo /* comment 6 */`x`;
+ 
+ foo // comment 7
+ `x`;
 ```
 
 # Output
 
 ```js
-foo``; // comment
+foo``; // comment 1
 
-foo // comment
+foo // comment 2
 ``;
 
-foo // comment
+foo // comment 3
 `
 `;
 
-foo /* comment */`
+foo /* comment 4 */`
 `;
 
-foo /* comment */`
+foo /* comment 5 */`
 `;
+
+foo /* comment 6 */`x`;
+
+foo // comment 7
+`x`;
 ```

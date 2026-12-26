@@ -1,0 +1,104 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/interface2/comments-ts-and-flow/18216-type-parameters-mutiple-clauses.ts
+---
+
+# Input
+
+```ts
+interface TSAbstractMethodDefinitionNonComputedName1<Foo>
+  // Comment
+  extends MethodDefinitionNonComputedNameBase, Foo {
+}
+
+class TSAbstractMethodDefinitionNonComputedName2<Foo>
+  // Comment
+  implements MethodDefinitionNonComputedNameBase, Foo {
+}
+
+interface TSAbstractMethodDefinitionNonComputedName3<Foo> // Comment
+  extends MethodDefinitionNonComputedNameBase, Foo {
+}
+
+class TSAbstractMethodDefinitionNonComputedName4<Foo> // Comment
+  implements MethodDefinitionNonComputedNameBase, Foo {
+}
+
+interface TSAbstractMethodDefinitionNonComputedName5<Foo>
+  /* Comment */
+  extends MethodDefinitionNonComputedNameBase, Foo {
+}
+
+class TSAbstractMethodDefinitionNonComputedName6<Foo>
+  /* Comment */
+  implements MethodDefinitionNonComputedNameBase, Foo {
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,21 +1,24 @@
+ interface TSAbstractMethodDefinitionNonComputedName1<Foo>
+   // Comment
+-  extends MethodDefinitionNonComputedNameBase, Foo {}
++  extends MethodDefinitionNonComputedNameBase,
++    Foo {}
+ 
+ class TSAbstractMethodDefinitionNonComputedName2<Foo>
+   // Comment
+   implements MethodDefinitionNonComputedNameBase, Foo {}
+ 
+ interface TSAbstractMethodDefinitionNonComputedName3<Foo> // Comment
+-  extends MethodDefinitionNonComputedNameBase, Foo {}
++  extends MethodDefinitionNonComputedNameBase,
++    Foo {}
+ 
+ class TSAbstractMethodDefinitionNonComputedName4<Foo> // Comment
+   implements MethodDefinitionNonComputedNameBase, Foo {}
+ 
+ interface TSAbstractMethodDefinitionNonComputedName5<Foo>
+-  /* Comment */
+-  extends MethodDefinitionNonComputedNameBase, Foo {}
++/* Comment */
++  extends MethodDefinitionNonComputedNameBase,
++    Foo {}
+ 
+ class TSAbstractMethodDefinitionNonComputedName6<Foo>
+-  /* Comment */
++/* Comment */
+   implements MethodDefinitionNonComputedNameBase, Foo {}
+```
+
+# Output
+
+```ts
+interface TSAbstractMethodDefinitionNonComputedName1<Foo>
+  // Comment
+  extends MethodDefinitionNonComputedNameBase,
+    Foo {}
+
+class TSAbstractMethodDefinitionNonComputedName2<Foo>
+  // Comment
+  implements MethodDefinitionNonComputedNameBase, Foo {}
+
+interface TSAbstractMethodDefinitionNonComputedName3<Foo> // Comment
+  extends MethodDefinitionNonComputedNameBase,
+    Foo {}
+
+class TSAbstractMethodDefinitionNonComputedName4<Foo> // Comment
+  implements MethodDefinitionNonComputedNameBase, Foo {}
+
+interface TSAbstractMethodDefinitionNonComputedName5<Foo>
+/* Comment */
+  extends MethodDefinitionNonComputedNameBase,
+    Foo {}
+
+class TSAbstractMethodDefinitionNonComputedName6<Foo>
+/* Comment */
+  implements MethodDefinitionNonComputedNameBase, Foo {}
+```

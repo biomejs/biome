@@ -1,0 +1,804 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/parse/filtered-namespaces.js
+---
+
+# Input
+
+```js
+import { a, b } as ns1 from "x";
+import defer { a, "b c" } as ns2 from "x";
+import d, { default } as ns3 from "x";
+import {} as ns4 from "x";
+export { a, b } as ns5 from "y";
+export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,35 @@
+-import { a, b } as ns1 from "x";
+-import defer { a, "b c" } as ns2 from "x";
+-import d, { default } as ns3 from "x";
+-import {} as ns4 from "x";
+-export { a, b } as ns5 from "y";
+-export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
++import { a, b }
++as;
++ns1;
++from;
++("x");
++import defer { a, "b c" }
++as;
++ns2;
++from;
++("x");
++import d, { default }
++as;
++ns3;
++from;
++("x");
++import {}
++as;
++ns4;
++from;
++("x");
++export { a, b };
++as;
++ns5;
++from;
++("y");
++export
++defer;
++{
++  a, "b c";
++}
++as;
++("ns 6");
++from;
++("y");
++with { type: "json" }
+```
+
+# Output
+
+```js
+import { a, b }
+as;
+ns1;
+from;
+("x");
+import defer { a, "b c" }
+as;
+ns2;
+from;
+("x");
+import d, { default }
+as;
+ns3;
+from;
+("x");
+import {}
+as;
+ns4;
+from;
+("x");
+export { a, b };
+as;
+ns5;
+from;
+("y");
+export
+defer;
+{
+  a, "b c";
+}
+as;
+("ns 6");
+from;
+("y");
+with { type: "json" }
+```
+
+# Errors
+```
+filtered-namespaces.js:1:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                 ^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+  i Remove as
+  
+filtered-namespaces.js:1:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                    ^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                    ^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                 ^^^^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+filtered-namespaces.js:1:24 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                        ^^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                        ^^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                    ^^^^^^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+filtered-namespaces.js:1:29 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                             ^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                             ^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a, b } as ns1 from "x";
+      │                        ^^^^^^^^
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  
+filtered-namespaces.js:2:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `,` but instead found `{`
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │              ^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i Remove {
+  
+filtered-namespaces.js:2:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `as` but instead found `}`
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                         ^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i Remove }
+  
+filtered-namespaces.js:2:27 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                           ^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i Remove as
+  
+filtered-namespaces.js:2:30 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                              ^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                              ^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                           ^^^^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+filtered-namespaces.js:2:34 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                                  ^^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                                  ^^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                              ^^^^^^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+filtered-namespaces.js:2:39 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                                       ^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                                       ^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns1 from "x";
+  > 2 │ import defer { a, "b c" } as ns2 from "x";
+      │                                  ^^^^^^^^
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  
+filtered-namespaces.js:3:21 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `as` but instead found `}`
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                     ^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+  i Remove }
+  
+filtered-namespaces.js:3:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                       ^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+  i Remove as
+  
+filtered-namespaces.js:3:26 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                          ^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                          ^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                       ^^^^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+filtered-namespaces.js:3:30 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                              ^^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                              ^^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                          ^^^^^^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+filtered-namespaces.js:3:35 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                                   ^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                                   ^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns1 from "x";
+    2 │ import defer { a, "b c" } as ns2 from "x";
+  > 3 │ import d, { default } as ns3 from "x";
+      │                              ^^^^^^^^
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  
+filtered-namespaces.js:4:11 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │           ^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+  i Remove as
+  
+filtered-namespaces.js:4:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │              ^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │              ^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+  i ...Which is required to end this statement
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │           ^^^^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+filtered-namespaces.js:4:18 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │                  ^^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │                  ^^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+  i ...Which is required to end this statement
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │              ^^^^^^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+filtered-namespaces.js:4:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │                       ^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │                       ^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+  i ...Which is required to end this statement
+  
+    2 │ import defer { a, "b c" } as ns2 from "x";
+    3 │ import d, { default } as ns3 from "x";
+  > 4 │ import {} as ns4 from "x";
+      │                  ^^^^^^^^
+    5 │ export { a, b } as ns5 from "y";
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+  
+filtered-namespaces.js:5:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                 ^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                 ^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │        ^^^^^^^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+filtered-namespaces.js:5:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                    ^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                    ^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                 ^^^^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+filtered-namespaces.js:5:24 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                        ^^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                        ^^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                    ^^^^^^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+filtered-namespaces.js:5:29 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                             ^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                             ^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    3 │ import d, { default } as ns3 from "x";
+    4 │ import {} as ns4 from "x";
+  > 5 │ export { a, b } as ns5 from "y";
+      │                        ^^^^^^^^
+    6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+    7 │ 
+  
+filtered-namespaces.js:6:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a class, a function, or a variable declaration but instead found 'defer'.
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │        ^^^^^
+    7 │ 
+  
+  i Expected a class, a function, or a variable declaration here.
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │        ^^^^^
+    7 │ 
+  
+filtered-namespaces.js:6:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │              ^
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │              ^
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │        ^^^^^^^
+    7 │ 
+  
+filtered-namespaces.js:6:30 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                              ^^^^^^
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                              ^^^^^^
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                           ^^^^^^^^^
+    7 │ 
+  
+filtered-namespaces.js:6:37 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                     ^^^^
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                     ^^^^
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                              ^^^^^^^^^^^
+    7 │ 
+  
+filtered-namespaces.js:6:42 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                          ^^^
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                          ^^^
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                     ^^^^^^^^
+    7 │ 
+  
+filtered-namespaces.js:6:46 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                              ^^^^
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                              ^^^^
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                          ^^^^^^^^
+    7 │ 
+  
+filtered-namespaces.js:6:51 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `(` but instead found `{`
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                                   ^
+    7 │ 
+  
+  i Remove {
+  
+filtered-namespaces.js:6:46 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    4 │ import {} as ns4 from "x";
+    5 │ export { a, b } as ns5 from "y";
+  > 6 │ export defer { a, "b c" } as "ns 6" from "y" with { type: "json" };
+      │                                              ^^^^^^^^^^^^^^^^^^^^^
+    7 │ 
+  
+
+```

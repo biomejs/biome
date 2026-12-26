@@ -1,0 +1,43 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/union/consistent-with-flow/18819.ts
+---
+
+# Input
+
+```ts
+functionArg = a as
+  // comment
+  TSESTree.ArrowFunctionExpression | TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | undefined;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,6 @@
+ functionArg = a as
+   // comment
+-  | TSESTree.ArrowFunctionExpression
+-  | TSESTree.ArrowFunctionExpression
+-  | TSESTree.FunctionExpression
+-  | undefined;
++    | TSESTree.ArrowFunctionExpression
++    | TSESTree.ArrowFunctionExpression
++    | TSESTree.FunctionExpression
++    | undefined;
+```
+
+# Output
+
+```ts
+functionArg = a as
+  // comment
+    | TSESTree.ArrowFunctionExpression
+    | TSESTree.ArrowFunctionExpression
+    | TSESTree.FunctionExpression
+    | undefined;
+```

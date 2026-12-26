@@ -1,0 +1,67 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/interface/long-type-parameters/long-type-parameters.ts
+---
+
+# Input
+
+```ts
+// https://github.com/vega/vega-lite/blob/ae13aff7b480cf9c994031eca08a6b1720e01ab3/src/mark.ts#L602
+export interface MarkDef<
+  M extends string | Mark = Mark,
+  ES extends ExprRef | SignalRef = ExprRef | SignalRef
+> extends GenericMarkDef<M>,
+    Omit<
+      MarkConfig<ES> &
+        AreaConfig<ES> &
+        BarConfig<ES> & // always extends RectConfig
+        LineConfig<ES> &
+        TickConfig<ES>,
+      'startAngle' | 'endAngle' | 'width' | 'height'
+    >,
+    MarkDefMixins<ES> {}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -2,9 +2,7 @@
+ export interface MarkDef<
+   M extends string | Mark = Mark,
+   ES extends ExprRef | SignalRef = ExprRef | SignalRef,
+->
+-  extends
+-    GenericMarkDef<M>,
++> extends GenericMarkDef<M>,
+     Omit<
+       MarkConfig<ES> &
+         AreaConfig<ES> &
+```
+
+# Output
+
+```ts
+// https://github.com/vega/vega-lite/blob/ae13aff7b480cf9c994031eca08a6b1720e01ab3/src/mark.ts#L602
+export interface MarkDef<
+  M extends string | Mark = Mark,
+  ES extends ExprRef | SignalRef = ExprRef | SignalRef,
+> extends GenericMarkDef<M>,
+    Omit<
+      MarkConfig<ES> &
+        AreaConfig<ES> &
+        BarConfig<ES> & // always extends RectConfig
+        LineConfig<ES> &
+        TickConfig<ES>,
+      "startAngle" | "endAngle" | "width" | "height"
+    >,
+    MarkDefMixins<ES> {}
+```
+
+# Lines exceeding max width of 80 characters
+```
+    1: // https://github.com/vega/vega-lite/blob/ae13aff7b480cf9c994031eca08a6b1720e01ab3/src/mark.ts#L602
+```

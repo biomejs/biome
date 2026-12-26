@@ -1,0 +1,7 @@
+const before = ugly(
+   code);
+export type SomeType<SOME_PARAM> = {
+  will: re<format>;
+};
+const after = ugly(
+code   );

@@ -2,7 +2,9 @@
 export interface MarkDef<
   M extends string | Mark = Mark,
   ES extends ExprRef | SignalRef = ExprRef | SignalRef,
-> extends GenericMarkDef<M>,
+>
+  extends
+    GenericMarkDef<M>,
     Omit<
       MarkConfig<ES> &
         AreaConfig<ES> &

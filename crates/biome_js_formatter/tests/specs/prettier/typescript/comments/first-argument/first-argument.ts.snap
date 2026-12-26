@@ -1,0 +1,477 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/comments/first-argument/first-argument.ts
+---
+
+# Input
+
+```ts
+type T11 = import( // 11
+  "a"
+);
+type T12 = import(
+// 12
+  "a"
+);
+type T13 = import( /* 13 */
+  "a"
+);
+type T14 = import(
+/* 14 */
+  "a"
+);
+type T15 = import( /* 15 */"a"
+);
+type T16 = import(
+/* 16 */"a"
+);
+
+import type T21 = require( // 11
+  "a"
+);
+import type T22 = require(
+// 12
+  "a"
+);
+import type T23 = require( /* 13 */
+  "a"
+);
+import type T24 = require(
+/* 14 */
+  "a"
+);
+import type T25 = require( /* 15 */"a"
+);
+import type T26 = require(
+/* 16 */"a"
+);
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -3,7 +3,8 @@
+ type T12 = import(// 12
+ "a");
+ type T13 = import(/* 13 */ "a");
+-type T14 = import(/* 14 */ "a");
++type T14 = import(/* 14 */
++"a");
+ type T15 = import(/* 15 */ "a");
+ type T16 = import(/* 16 */ "a");
+ 
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -15,289 +15,290 @@
+         "import",
+         source_position(17),
+         "(",
+-        source_position(18),
++        source_position(19),
+         "// 11",
+         hard_line_break,
+-        source_position(24),
++        source_position(27),
+         "\"a\"",
+-        source_position(27),
++        source_position(31),
+         ")"
+       ])
+     ])
+   ]),
+-  source_position(28),
++  source_position(32),
+   ";",
+   hard_line_break,
+-  source_position(30),
++  source_position(34),
+   "type ",
+   group(expand: propagated, [
+     group(expand: propagated, [
+-      group([source_position(35), "T12"]),
++      group([source_position(39), "T12"]),
+       " ",
+-      source_position(39),
++      source_position(43),
+       "=",
+       group("#assignment_like-2", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-2", [
+         " ",
+-        source_position(41),
++        source_position(45),
+         "import",
+-        source_position(47),
++        source_position(51),
+         "(",
+-        source_position(48),
++        source_position(53),
+         "// 12",
+         hard_line_break,
+-        source_position(54),
++        source_position(61),
+         "\"a\"",
+-        source_position(57),
++        source_position(65),
+         ")"
+       ])
+     ])
+   ]),
+-  source_position(58),
++  source_position(66),
+   ";",
+   hard_line_break,
+-  source_position(60),
++  source_position(68),
+   "type ",
+   group([
+     group([
+-      group([source_position(65), "T13"]),
++      group([source_position(73), "T13"]),
+       " ",
+-      source_position(69),
++      source_position(77),
+       "=",
+       group("#assignment_like-3", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-3", [
+         " ",
+-        source_position(71),
++        source_position(79),
+         "import",
+-        source_position(77),
++        source_position(85),
+         "(",
+-        source_position(78),
+-        "/* 13 */ ",
+         source_position(87),
++        "/* 13 */",
++        soft_line_break_or_space,
++        source_position(98),
+         "\"a\"",
+-        source_position(90),
++        source_position(102),
+         ")"
+       ])
+     ])
+   ]),
+-  source_position(91),
++  source_position(103),
+   ";",
+   hard_line_break,
+-  source_position(93),
++  source_position(105),
+   "type ",
+-  group([
+-    group([
+-      group([source_position(98), "T14"]),
++  group(expand: propagated, [
++    group(expand: propagated, [
++      group([source_position(110), "T14"]),
+       " ",
+-      source_position(102),
++      source_position(114),
+       "=",
+       group("#assignment_like-4", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-4", [
+         " ",
+-        source_position(104),
++        source_position(116),
+         "import",
+-        source_position(110),
++        source_position(122),
+         "(",
+-        source_position(111),
++        source_position(124),
+         "/* 14 */",
+-        soft_line_break_or_space,
+-        source_position(120),
++        hard_line_break,
++        source_position(135),
+         "\"a\"",
+-        source_position(123),
++        source_position(139),
+         ")"
+       ])
+     ])
+   ]),
+-  source_position(124),
++  source_position(140),
+   ";",
+   hard_line_break,
+-  source_position(126),
++  source_position(142),
+   "type ",
+   group([
+     group([
+-      group([source_position(131), "T15"]),
++      group([source_position(147), "T15"]),
+       " ",
+-      source_position(135),
++      source_position(151),
+       "=",
+       group("#assignment_like-5", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-5", [
+         " ",
+-        source_position(137),
++        source_position(153),
+         "import",
+-        source_position(143),
++        source_position(159),
+         "(",
+-        source_position(144),
++        source_position(161),
+         "/* 15 */ ",
+-        source_position(153),
++        source_position(169),
+         "\"a\"",
+-        source_position(156),
++        source_position(173),
+         ")"
+       ])
+     ])
+   ]),
+-  source_position(157),
++  source_position(174),
+   ";",
+   hard_line_break,
+-  source_position(159),
++  source_position(176),
+   "type ",
+   group([
+     group([
+-      group([source_position(164), "T16"]),
++      group([source_position(181), "T16"]),
+       " ",
+-      source_position(168),
++      source_position(185),
+       "=",
+       group("#assignment_like-6", [indent([soft_line_break_or_space])]),
+       line_suffix_boundary,
+       indent_if_group_breaks("#assignment_like-6", [
+         " ",
+-        source_position(170),
++        source_position(187),
+         "import",
+-        source_position(176),
++        source_position(193),
+         "(",
+-        source_position(177),
++        source_position(195),
+         "/* 16 */ ",
+-        source_position(186),
++        source_position(203),
+         "\"a\"",
+-        source_position(189),
++        source_position(207),
+         ")"
+       ])
+     ])
+   ]),
+-  source_position(190),
++  source_position(208),
+   ";",
+   empty_line,
+-  source_position(193),
++  source_position(211),
+   "import ",
+-  source_position(200),
++  source_position(218),
+   "type ",
+-  source_position(205),
++  source_position(223),
+   "T21 ",
+-  source_position(209),
++  source_position(227),
+   "= ",
+-  source_position(211),
++  source_position(229),
+   "require",
+-  source_position(218),
++  source_position(236),
+   "(",
+-  source_position(219),
++  source_position(238),
+   "// 11",
+   hard_line_break,
+-  source_position(225),
++  source_position(246),
+   "\"a\"",
+-  source_position(228),
++  source_position(250),
+   ")",
+-  source_position(229),
++  source_position(251),
+   ";",
+   hard_line_break,
+-  source_position(231),
++  source_position(253),
+   "import ",
+-  source_position(238),
++  source_position(260),
+   "type ",
+-  source_position(243),
++  source_position(265),
+   "T22 ",
+-  source_position(247),
++  source_position(269),
+   "= ",
+-  source_position(249),
++  source_position(271),
+   "require",
+-  source_position(256),
++  source_position(278),
+   "(",
+-  source_position(257),
++  source_position(280),
+   "// 12",
+   hard_line_break,
+-  source_position(263),
++  source_position(288),
+   "\"a\"",
+-  source_position(266),
++  source_position(292),
+   ")",
+-  source_position(267),
++  source_position(293),
+   ";",
+   hard_line_break,
+-  source_position(269),
++  source_position(295),
+   "import ",
+-  source_position(276),
++  source_position(302),
+   "type ",
+-  source_position(281),
++  source_position(307),
+   "T23 ",
+-  source_position(285),
++  source_position(311),
+   "= ",
+-  source_position(287),
++  source_position(313),
+   "require",
+-  source_position(294),
++  source_position(320),
+   "(",
+-  source_position(295),
++  source_position(322),
+   "/* 13 */",
+   soft_line_break_or_space,
+-  source_position(304),
++  source_position(333),
+   "\"a\"",
+-  source_position(307),
++  source_position(337),
+   ")",
+-  source_position(308),
++  source_position(338),
+   ";",
+   hard_line_break,
+-  source_position(310),
++  source_position(340),
+   "import ",
+-  source_position(317),
++  source_position(347),
+   "type ",
+-  source_position(322),
++  source_position(352),
+   "T24 ",
+-  source_position(326),
++  source_position(356),
+   "= ",
+-  source_position(328),
++  source_position(358),
+   "require",
+-  source_position(335),
++  source_position(365),
+   "(",
+-  source_position(336),
++  source_position(367),
+   "/* 14 */",
+-  soft_line_break_or_space,
+-  source_position(345),
++  hard_line_break,
++  source_position(378),
+   "\"a\"",
+-  source_position(348),
++  source_position(382),
+   ")",
+-  source_position(349),
++  source_position(383),
+   ";",
+   hard_line_break,
+-  source_position(351),
++  source_position(385),
+   "import ",
+-  source_position(358),
++  source_position(392),
+   "type ",
+-  source_position(363),
++  source_position(397),
+   "T25 ",
+-  source_position(367),
++  source_position(401),
+   "= ",
+-  source_position(369),
++  source_position(403),
+   "require",
+-  source_position(376),
++  source_position(410),
+   "(",
+-  source_position(377),
++  source_position(412),
+   "/* 15 */ ",
+-  source_position(386),
++  source_position(420),
+   "\"a\"",
+-  source_position(389),
++  source_position(424),
+   ")",
+-  source_position(390),
++  source_position(425),
+   ";",
+   hard_line_break,
+-  source_position(392),
++  source_position(427),
+   "import ",
+-  source_position(399),
++  source_position(434),
+   "type ",
+-  source_position(404),
++  source_position(439),
+   "T26 ",
+-  source_position(408),
++  source_position(443),
+   "= ",
+-  source_position(410),
++  source_position(445),
+   "require",
+-  source_position(417),
++  source_position(452),
+   "(",
+-  source_position(418),
++  source_position(454),
+   "/* 16 */ ",
+-  source_position(427),
++  source_position(462),
+   "\"a\"",
+-  source_position(430),
++  source_position(466),
+   ")",
+-  source_position(431),
++  source_position(467),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

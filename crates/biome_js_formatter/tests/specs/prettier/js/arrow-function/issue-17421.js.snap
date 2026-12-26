@@ -1,0 +1,181 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/arrow-function/issue-17421.js
+---
+
+# Input
+
+```js
+a =
+  (id) => // 11
+	(id) => id
+a =
+  (id) =>
+  // 12
+	(id) => id
+
+a =
+  (id) => // 21
+	{}
+a =
+  (id) =>
+  // 22
+	{}
+
+a =
+  (id) => // 21
+	{call()}
+a =
+  (id) =>
+  // 22
+	{call()}
+
+a =
+  () => // 31
+	(id) => id
+a =
+  () =>
+  // 32
+	(id) => id
+
+a =
+  (id) => /** @param {string} id */
+	(id) => id
+
+a =
+  (id) =>
+  /** @param {string} id */
+	(id) => id
+
+a =
+  (id) =>
+  /** @param {string} id */ (id) => id
+
+a =
+  () => /** @param {string} id */
+	(id) => id
+
+a =
+  () =>
+  /** @param {string} id */
+	(id) => id
+
+a =
+  () =>
+  /** @param {string} id */ (id) => id
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,7 @@
+ a =
+-  (id) =>
+-  // 11
++  (
++    id, // 11
++  ) =>
+   (id) =>
+     id;
+ a =
+@@ -9,15 +10,16 @@
+   (id) =>
+     id;
+ 
+-a = (id) => {
+-  // 21
+-};
++a = (
++  id, // 21
++) => {};
+ a = (id) =>
+   // 22
+   {};
+ 
+-a = (id) => {
+-  // 21
++a = (
++  id, // 21
++) => {
+   call();
+ };
+ a = (id) =>
+@@ -37,7 +39,7 @@
+   (id) =>
+     id;
+ 
+-a = (id) => /** @param {string} id */ (id) => id;
++a = (id /** @param {string} id */) => (id) => id;
+ 
+ a =
+   (id) =>
+```
+
+# Output
+
+```js
+a =
+  (
+    id, // 11
+  ) =>
+  (id) =>
+    id;
+a =
+  (id) =>
+  // 12
+  (id) =>
+    id;
+
+a = (
+  id, // 21
+) => {};
+a = (id) =>
+  // 22
+  {};
+
+a = (
+  id, // 21
+) => {
+  call();
+};
+a = (id) =>
+  // 22
+  {
+    call();
+  };
+
+a =
+  () =>
+  // 31
+  (id) =>
+    id;
+a =
+  () =>
+  // 32
+  (id) =>
+    id;
+
+a = (id /** @param {string} id */) => (id) => id;
+
+a =
+  (id) =>
+  /** @param {string} id */
+  (id) =>
+    id;
+
+a = (id) => /** @param {string} id */ (id) => id;
+
+a = () => /** @param {string} id */ (id) => id;
+
+a =
+  () =>
+  /** @param {string} id */
+  (id) =>
+    id;
+
+a = () => /** @param {string} id */ (id) => id;
+```

@@ -1,0 +1,87 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/arrow-function/comments/multiple-comments-before-arrow.js
+---
+
+# Input
+
+```js
+const f11 = (a) /* b */ /* c */ => a;
+const f12 = (a) /* b *//* c */ => a;
+const f13 = (a) /* b */   /* c */ => a;
+
+const f2 = async (a) /* b */ /* c */ => a;
+const f3 = a /* b */ /* c */ /* d */ => a;
+const f4 = (a) /* b *//* c */ /* d */ => a;
+
+```
+
+
+# Error
+```text
+reformat: formatter output had syntax errors where input had none:
+multiple-comments-before-arrow.js:2:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Line terminator not permitted before arrow.
+  
+    1 │ const f11 = (a) /* b */
+  > 2 │ /* c */ => a;
+      │         ^^
+    3 │ const f12 = (a) /* b */
+    4 │ /* c */ => a;
+  
+multiple-comments-before-arrow.js:4:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Line terminator not permitted before arrow.
+  
+    2 │ /* c */ => a;
+    3 │ const f12 = (a) /* b */
+  > 4 │ /* c */ => a;
+      │         ^^
+    5 │ const f13 = (a) /* b */
+    6 │ /* c */ => a;
+  
+multiple-comments-before-arrow.js:6:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Line terminator not permitted before arrow.
+  
+    4 │ /* c */ => a;
+    5 │ const f13 = (a) /* b */
+  > 6 │ /* c */ => a;
+      │         ^^
+    7 │ 
+    8 │ const f2 = async (a) /* b */
+  
+multiple-comments-before-arrow.js:9:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Line terminator not permitted before arrow.
+  
+     8 │ const f2 = async (a) /* b */
+   > 9 │ /* c */ => a;
+       │         ^^
+    10 │ const f3 = (a) /* b */
+    11 │ /* c */
+  
+multiple-comments-before-arrow.js:12:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Line terminator not permitted before arrow.
+  
+    10 │ const f3 = (a) /* b */
+    11 │ /* c */
+  > 12 │ /* d */ => a;
+       │         ^^
+    13 │ const f4 = (a) /* b */
+    14 │ /* c */
+  
+multiple-comments-before-arrow.js:15:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Line terminator not permitted before arrow.
+  
+    13 │ const f4 = (a) /* b */
+    14 │ /* c */
+  > 15 │ /* d */ => a;
+       │         ^^
+    16 │ 
+  
+
+```

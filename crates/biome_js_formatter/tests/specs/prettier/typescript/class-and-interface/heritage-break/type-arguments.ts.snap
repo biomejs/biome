@@ -1,0 +1,66 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/class-and-interface/heritage-break/type-arguments.ts
+---
+
+# Input
+
+```ts
+class CommentBox extends React.Component<
+  { url: string; pollInterval: number },
+  CommentData
+> {}
+
+interface CommentBox extends React.Component<
+  { url: string; pollInterval: number },
+  CommentData
+> {}
+
+declare class CommentBox implements React.Component<
+  { url: string; pollInterval: number },
+  CommentData
+> {}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -3,12 +3,9 @@
+   CommentData
+ > {}
+ 
+-interface CommentBox extends React.Component<
+-  { url: string; pollInterval: number },
+-  CommentData
+-> {}
++interface CommentBox
++  extends React.Component<{ url: string; pollInterval: number }, CommentData> {}
+ 
+-declare class CommentBox implements React.Component<
+-  { url: string; pollInterval: number },
+-  CommentData
+-> {}
++declare class CommentBox
++  implements
++    React.Component<{ url: string; pollInterval: number }, CommentData> {}
+```
+
+# Output
+
+```ts
+class CommentBox extends React.Component<
+  { url: string; pollInterval: number },
+  CommentData
+> {}
+
+interface CommentBox
+  extends React.Component<{ url: string; pollInterval: number }, CommentData> {}
+
+declare class CommentBox
+  implements
+    React.Component<{ url: string; pollInterval: number }, CommentData> {}
+```

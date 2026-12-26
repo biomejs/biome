@@ -1,0 +1,7 @@
+const before = ugly(
+   code);
+function identity<T>(value: T) {
+  will.re(format);
+}
+const after = ugly(
+code   );
