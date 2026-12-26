@@ -1,0 +1,94 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome check --config-path=biome.fixtures.json fixtures
+```
+
+## `biome.json`
+
+```json
+{ "root": true }
+```
+
+## `packages/app/biome.json`
+
+```json
+{
+  "root": false,
+  "files": { "includes": ["**", "!fixtures"] }
+}
+```
+
+## `packages/app/fixtures/nested/biome.json`
+
+```json
+{
+  "root": false,
+  "linter": { "enabled": false },
+  "formatter": { "enabled": false }
+}
+```
+
+## `packages/app/biome.fixtures.json`
+
+```json
+{
+  "root": false,
+  "files": { "includes": ["fixtures/**"] },
+  "formatter": { "enabled": false }
+}
+```
+
+## `packages/app/fixtures/bad.js`
+
+```js
+debugger;
+
+```
+
+## `packages/app/fixtures/nested/bad.js`
+
+```js
+debugger;
+
+```
+
+# Termination Message
+
+```block
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+fixtures/bad.js:1:1 lint/suspicious/noDebugger  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This is an unexpected use of the debugger statement.
+  
+  > 1 │ debugger;
+      │ ^^^^^^^^^
+    2 │ 
+  
+  i A debugger statement pauses the program when a debugger is open. It is meant for debugging only, and it should not be left in code that is shipped.
+  
+  i Unsafe fix: Remove debugger statement
+  
+    1 │ debugger;
+      │ ---------
+
+```
+
+```block
+Checked 3 files in <TIME>. No fixes applied.
+Found 1 error.
+```
