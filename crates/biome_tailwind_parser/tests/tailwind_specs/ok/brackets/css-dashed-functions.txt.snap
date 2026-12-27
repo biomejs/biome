@@ -1,0 +1,491 @@
+---
+source: crates/biome_tailwind_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```text
+w-[--spacing(80)] text-[--alpha(red/50%)] bg-[--alpha(var(--color-lime-300)/50%)] py-[calc(--spacing(4)-1px)] grid-cols-[repeat(auto-fill,minmax(--spacing(80),1fr))]
+
+```
+
+
+## AST
+
+```
+TwRoot {
+    bom_token: missing (optional),
+    leading_whitespace_token: missing (optional),
+    candidates: TwCandidateList [
+        TwFullCandidate {
+            variants: TwVariantList [],
+            legacy_important_token: missing (optional),
+            negative_token: missing (optional),
+            candidate: TwFunctionalCandidate {
+                base_token: TW_BASE@0..1 "w" [] [],
+                minus_token: DASH@1..2 "-" [] [],
+                value: TwArbitraryValue {
+                    l_brack_token: L_BRACKET@2..3 "[" [] [],
+                    value: CssGenericComponentValueList [
+                        CssFunction {
+                            name: CssIdentifier {
+                                ident_token: IDENT@3..12 "--spacing" [] [],
+                            },
+                            l_paren_token: L_PAREN@12..13 "(" [] [],
+                            parameters: CssParameterList [
+                                CssListOfComponentValuesExpression {
+                                    css_component_value_list: CssComponentValueList [
+                                        CssNumber {
+                                            value_token: CSS_NUMBER_LITERAL@13..15 "80" [] [],
+                                        },
+                                    ],
+                                },
+                            ],
+                            r_paren_token: R_PAREN@15..16 ")" [] [],
+                        },
+                    ],
+                    r_brack_token: R_BRACKET@16..17 "]" [] [],
+                },
+                modifier: missing (optional),
+            },
+            excl_token: missing (optional),
+        },
+        WHITESPACE@17..18 " " [] [],
+        TwFullCandidate {
+            variants: TwVariantList [],
+            legacy_important_token: missing (optional),
+            negative_token: missing (optional),
+            candidate: TwFunctionalCandidate {
+                base_token: TW_BASE@18..22 "text" [] [],
+                minus_token: DASH@22..23 "-" [] [],
+                value: TwArbitraryValue {
+                    l_brack_token: L_BRACKET@23..24 "[" [] [],
+                    value: CssGenericComponentValueList [
+                        CssFunction {
+                            name: CssIdentifier {
+                                ident_token: IDENT@24..31 "--alpha" [] [],
+                            },
+                            l_paren_token: L_PAREN@31..32 "(" [] [],
+                            parameters: CssParameterList [
+                                CssBinaryExpression {
+                                    left: CssListOfComponentValuesExpression {
+                                        css_component_value_list: CssComponentValueList [
+                                            CssIdentifier {
+                                                ident_token: IDENT@32..35 "red" [] [],
+                                            },
+                                        ],
+                                    },
+                                    operator: SLASH@35..36 "/" [] [],
+                                    right: CssListOfComponentValuesExpression {
+                                        css_component_value_list: CssComponentValueList [
+                                            CssPercentage {
+                                                value_token: CSS_NUMBER_LITERAL@36..38 "50" [] [],
+                                                remainder_token: PERCENT@38..39 "%" [] [],
+                                            },
+                                        ],
+                                    },
+                                },
+                            ],
+                            r_paren_token: R_PAREN@39..40 ")" [] [],
+                        },
+                    ],
+                    r_brack_token: R_BRACKET@40..41 "]" [] [],
+                },
+                modifier: missing (optional),
+            },
+            excl_token: missing (optional),
+        },
+        WHITESPACE@41..42 " " [] [],
+        TwFullCandidate {
+            variants: TwVariantList [],
+            legacy_important_token: missing (optional),
+            negative_token: missing (optional),
+            candidate: TwFunctionalCandidate {
+                base_token: TW_BASE@42..44 "bg" [] [],
+                minus_token: DASH@44..45 "-" [] [],
+                value: TwArbitraryValue {
+                    l_brack_token: L_BRACKET@45..46 "[" [] [],
+                    value: CssGenericComponentValueList [
+                        CssFunction {
+                            name: CssIdentifier {
+                                ident_token: IDENT@46..53 "--alpha" [] [],
+                            },
+                            l_paren_token: L_PAREN@53..54 "(" [] [],
+                            parameters: CssParameterList [
+                                CssBinaryExpression {
+                                    left: CssListOfComponentValuesExpression {
+                                        css_component_value_list: CssComponentValueList [
+                                            CssFunction {
+                                                name: CssIdentifier {
+                                                    ident_token: IDENT@54..57 "var" [] [],
+                                                },
+                                                l_paren_token: L_PAREN@57..58 "(" [] [],
+                                                parameters: CssParameterList [
+                                                    CssListOfComponentValuesExpression {
+                                                        css_component_value_list: CssComponentValueList [
+                                                            CssDashedIdentifier {
+                                                                ident_token: IDENT@58..74 "--color-lime-300" [] [],
+                                                            },
+                                                        ],
+                                                    },
+                                                ],
+                                                r_paren_token: R_PAREN@74..75 ")" [] [],
+                                            },
+                                        ],
+                                    },
+                                    operator: SLASH@75..76 "/" [] [],
+                                    right: CssListOfComponentValuesExpression {
+                                        css_component_value_list: CssComponentValueList [
+                                            CssPercentage {
+                                                value_token: CSS_NUMBER_LITERAL@76..78 "50" [] [],
+                                                remainder_token: PERCENT@78..79 "%" [] [],
+                                            },
+                                        ],
+                                    },
+                                },
+                            ],
+                            r_paren_token: R_PAREN@79..80 ")" [] [],
+                        },
+                    ],
+                    r_brack_token: R_BRACKET@80..81 "]" [] [],
+                },
+                modifier: missing (optional),
+            },
+            excl_token: missing (optional),
+        },
+        WHITESPACE@81..82 " " [] [],
+        TwFullCandidate {
+            variants: TwVariantList [],
+            legacy_important_token: missing (optional),
+            negative_token: missing (optional),
+            candidate: TwFunctionalCandidate {
+                base_token: TW_BASE@82..84 "py" [] [],
+                minus_token: DASH@84..85 "-" [] [],
+                value: TwArbitraryValue {
+                    l_brack_token: L_BRACKET@85..86 "[" [] [],
+                    value: CssGenericComponentValueList [
+                        CssFunction {
+                            name: CssIdentifier {
+                                ident_token: IDENT@86..90 "calc" [] [],
+                            },
+                            l_paren_token: L_PAREN@90..91 "(" [] [],
+                            parameters: CssParameterList [
+                                CssBinaryExpression {
+                                    left: CssListOfComponentValuesExpression {
+                                        css_component_value_list: CssComponentValueList [
+                                            CssFunction {
+                                                name: CssIdentifier {
+                                                    ident_token: IDENT@91..100 "--spacing" [] [],
+                                                },
+                                                l_paren_token: L_PAREN@100..101 "(" [] [],
+                                                parameters: CssParameterList [
+                                                    CssListOfComponentValuesExpression {
+                                                        css_component_value_list: CssComponentValueList [
+                                                            CssNumber {
+                                                                value_token: CSS_NUMBER_LITERAL@101..102 "4" [] [],
+                                                            },
+                                                        ],
+                                                    },
+                                                ],
+                                                r_paren_token: R_PAREN@102..103 ")" [] [],
+                                            },
+                                        ],
+                                    },
+                                    operator: DASH@103..104 "-" [] [],
+                                    right: CssListOfComponentValuesExpression {
+                                        css_component_value_list: CssComponentValueList [
+                                            CssRegularDimension {
+                                                value_token: CSS_NUMBER_LITERAL@104..105 "1" [] [],
+                                                unit_token: IDENT@105..107 "px" [] [],
+                                            },
+                                        ],
+                                    },
+                                },
+                            ],
+                            r_paren_token: R_PAREN@107..108 ")" [] [],
+                        },
+                    ],
+                    r_brack_token: R_BRACKET@108..109 "]" [] [],
+                },
+                modifier: missing (optional),
+            },
+            excl_token: missing (optional),
+        },
+        WHITESPACE@109..110 " " [] [],
+        TwFullCandidate {
+            variants: TwVariantList [],
+            legacy_important_token: missing (optional),
+            negative_token: missing (optional),
+            candidate: TwFunctionalCandidate {
+                base_token: TW_BASE@110..119 "grid-cols" [] [],
+                minus_token: DASH@119..120 "-" [] [],
+                value: TwArbitraryValue {
+                    l_brack_token: L_BRACKET@120..121 "[" [] [],
+                    value: CssGenericComponentValueList [
+                        CssFunction {
+                            name: CssIdentifier {
+                                ident_token: IDENT@121..127 "repeat" [] [],
+                            },
+                            l_paren_token: L_PAREN@127..128 "(" [] [],
+                            parameters: CssParameterList [
+                                CssListOfComponentValuesExpression {
+                                    css_component_value_list: CssComponentValueList [
+                                        CssIdentifier {
+                                            ident_token: IDENT@128..137 "auto-fill" [] [],
+                                        },
+                                    ],
+                                },
+                                COMMA@137..138 "," [] [],
+                                CssListOfComponentValuesExpression {
+                                    css_component_value_list: CssComponentValueList [
+                                        CssFunction {
+                                            name: CssIdentifier {
+                                                ident_token: IDENT@138..144 "minmax" [] [],
+                                            },
+                                            l_paren_token: L_PAREN@144..145 "(" [] [],
+                                            parameters: CssParameterList [
+                                                CssListOfComponentValuesExpression {
+                                                    css_component_value_list: CssComponentValueList [
+                                                        CssFunction {
+                                                            name: CssIdentifier {
+                                                                ident_token: IDENT@145..154 "--spacing" [] [],
+                                                            },
+                                                            l_paren_token: L_PAREN@154..155 "(" [] [],
+                                                            parameters: CssParameterList [
+                                                                CssListOfComponentValuesExpression {
+                                                                    css_component_value_list: CssComponentValueList [
+                                                                        CssNumber {
+                                                                            value_token: CSS_NUMBER_LITERAL@155..157 "80" [] [],
+                                                                        },
+                                                                    ],
+                                                                },
+                                                            ],
+                                                            r_paren_token: R_PAREN@157..158 ")" [] [],
+                                                        },
+                                                    ],
+                                                },
+                                                COMMA@158..159 "," [] [],
+                                                CssListOfComponentValuesExpression {
+                                                    css_component_value_list: CssComponentValueList [
+                                                        CssRegularDimension {
+                                                            value_token: CSS_NUMBER_LITERAL@159..160 "1" [] [],
+                                                            unit_token: IDENT@160..162 "fr" [] [],
+                                                        },
+                                                    ],
+                                                },
+                                            ],
+                                            r_paren_token: R_PAREN@162..163 ")" [] [],
+                                        },
+                                    ],
+                                },
+                            ],
+                            r_paren_token: R_PAREN@163..164 ")" [] [],
+                        },
+                    ],
+                    r_brack_token: R_BRACKET@164..165 "]" [] [],
+                },
+                modifier: missing (optional),
+            },
+            excl_token: missing (optional),
+        },
+        WHITESPACE@165..166 "\n" [] [],
+    ],
+    eof_token: EOF@166..166 "" [] [],
+}
+```
+
+## CST
+
+```
+0: TW_ROOT@0..166
+  0: (empty)
+  1: (empty)
+  2: TW_CANDIDATE_LIST@0..166
+    0: TW_FULL_CANDIDATE@0..17
+      0: TW_VARIANT_LIST@0..0
+      1: (empty)
+      2: (empty)
+      3: TW_FUNCTIONAL_CANDIDATE@0..17
+        0: TW_BASE@0..1 "w" [] []
+        1: DASH@1..2 "-" [] []
+        2: TW_ARBITRARY_VALUE@2..17
+          0: L_BRACKET@2..3 "[" [] []
+          1: CSS_GENERIC_COMPONENT_VALUE_LIST@3..16
+            0: CSS_FUNCTION@3..16
+              0: CSS_IDENTIFIER@3..12
+                0: IDENT@3..12 "--spacing" [] []
+              1: L_PAREN@12..13 "(" [] []
+              2: CSS_PARAMETER_LIST@13..15
+                0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@13..15
+                  0: CSS_COMPONENT_VALUE_LIST@13..15
+                    0: CSS_NUMBER@13..15
+                      0: CSS_NUMBER_LITERAL@13..15 "80" [] []
+              3: R_PAREN@15..16 ")" [] []
+          2: R_BRACKET@16..17 "]" [] []
+        3: (empty)
+      4: (empty)
+    1: WHITESPACE@17..18 " " [] []
+    2: TW_FULL_CANDIDATE@18..41
+      0: TW_VARIANT_LIST@18..18
+      1: (empty)
+      2: (empty)
+      3: TW_FUNCTIONAL_CANDIDATE@18..41
+        0: TW_BASE@18..22 "text" [] []
+        1: DASH@22..23 "-" [] []
+        2: TW_ARBITRARY_VALUE@23..41
+          0: L_BRACKET@23..24 "[" [] []
+          1: CSS_GENERIC_COMPONENT_VALUE_LIST@24..40
+            0: CSS_FUNCTION@24..40
+              0: CSS_IDENTIFIER@24..31
+                0: IDENT@24..31 "--alpha" [] []
+              1: L_PAREN@31..32 "(" [] []
+              2: CSS_PARAMETER_LIST@32..39
+                0: CSS_BINARY_EXPRESSION@32..39
+                  0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@32..35
+                    0: CSS_COMPONENT_VALUE_LIST@32..35
+                      0: CSS_IDENTIFIER@32..35
+                        0: IDENT@32..35 "red" [] []
+                  1: SLASH@35..36 "/" [] []
+                  2: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@36..39
+                    0: CSS_COMPONENT_VALUE_LIST@36..39
+                      0: CSS_PERCENTAGE@36..39
+                        0: CSS_NUMBER_LITERAL@36..38 "50" [] []
+                        1: PERCENT@38..39 "%" [] []
+              3: R_PAREN@39..40 ")" [] []
+          2: R_BRACKET@40..41 "]" [] []
+        3: (empty)
+      4: (empty)
+    3: WHITESPACE@41..42 " " [] []
+    4: TW_FULL_CANDIDATE@42..81
+      0: TW_VARIANT_LIST@42..42
+      1: (empty)
+      2: (empty)
+      3: TW_FUNCTIONAL_CANDIDATE@42..81
+        0: TW_BASE@42..44 "bg" [] []
+        1: DASH@44..45 "-" [] []
+        2: TW_ARBITRARY_VALUE@45..81
+          0: L_BRACKET@45..46 "[" [] []
+          1: CSS_GENERIC_COMPONENT_VALUE_LIST@46..80
+            0: CSS_FUNCTION@46..80
+              0: CSS_IDENTIFIER@46..53
+                0: IDENT@46..53 "--alpha" [] []
+              1: L_PAREN@53..54 "(" [] []
+              2: CSS_PARAMETER_LIST@54..79
+                0: CSS_BINARY_EXPRESSION@54..79
+                  0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@54..75
+                    0: CSS_COMPONENT_VALUE_LIST@54..75
+                      0: CSS_FUNCTION@54..75
+                        0: CSS_IDENTIFIER@54..57
+                          0: IDENT@54..57 "var" [] []
+                        1: L_PAREN@57..58 "(" [] []
+                        2: CSS_PARAMETER_LIST@58..74
+                          0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@58..74
+                            0: CSS_COMPONENT_VALUE_LIST@58..74
+                              0: CSS_DASHED_IDENTIFIER@58..74
+                                0: IDENT@58..74 "--color-lime-300" [] []
+                        3: R_PAREN@74..75 ")" [] []
+                  1: SLASH@75..76 "/" [] []
+                  2: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@76..79
+                    0: CSS_COMPONENT_VALUE_LIST@76..79
+                      0: CSS_PERCENTAGE@76..79
+                        0: CSS_NUMBER_LITERAL@76..78 "50" [] []
+                        1: PERCENT@78..79 "%" [] []
+              3: R_PAREN@79..80 ")" [] []
+          2: R_BRACKET@80..81 "]" [] []
+        3: (empty)
+      4: (empty)
+    5: WHITESPACE@81..82 " " [] []
+    6: TW_FULL_CANDIDATE@82..109
+      0: TW_VARIANT_LIST@82..82
+      1: (empty)
+      2: (empty)
+      3: TW_FUNCTIONAL_CANDIDATE@82..109
+        0: TW_BASE@82..84 "py" [] []
+        1: DASH@84..85 "-" [] []
+        2: TW_ARBITRARY_VALUE@85..109
+          0: L_BRACKET@85..86 "[" [] []
+          1: CSS_GENERIC_COMPONENT_VALUE_LIST@86..108
+            0: CSS_FUNCTION@86..108
+              0: CSS_IDENTIFIER@86..90
+                0: IDENT@86..90 "calc" [] []
+              1: L_PAREN@90..91 "(" [] []
+              2: CSS_PARAMETER_LIST@91..107
+                0: CSS_BINARY_EXPRESSION@91..107
+                  0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@91..103
+                    0: CSS_COMPONENT_VALUE_LIST@91..103
+                      0: CSS_FUNCTION@91..103
+                        0: CSS_IDENTIFIER@91..100
+                          0: IDENT@91..100 "--spacing" [] []
+                        1: L_PAREN@100..101 "(" [] []
+                        2: CSS_PARAMETER_LIST@101..102
+                          0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@101..102
+                            0: CSS_COMPONENT_VALUE_LIST@101..102
+                              0: CSS_NUMBER@101..102
+                                0: CSS_NUMBER_LITERAL@101..102 "4" [] []
+                        3: R_PAREN@102..103 ")" [] []
+                  1: DASH@103..104 "-" [] []
+                  2: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@104..107
+                    0: CSS_COMPONENT_VALUE_LIST@104..107
+                      0: CSS_REGULAR_DIMENSION@104..107
+                        0: CSS_NUMBER_LITERAL@104..105 "1" [] []
+                        1: IDENT@105..107 "px" [] []
+              3: R_PAREN@107..108 ")" [] []
+          2: R_BRACKET@108..109 "]" [] []
+        3: (empty)
+      4: (empty)
+    7: WHITESPACE@109..110 " " [] []
+    8: TW_FULL_CANDIDATE@110..165
+      0: TW_VARIANT_LIST@110..110
+      1: (empty)
+      2: (empty)
+      3: TW_FUNCTIONAL_CANDIDATE@110..165
+        0: TW_BASE@110..119 "grid-cols" [] []
+        1: DASH@119..120 "-" [] []
+        2: TW_ARBITRARY_VALUE@120..165
+          0: L_BRACKET@120..121 "[" [] []
+          1: CSS_GENERIC_COMPONENT_VALUE_LIST@121..164
+            0: CSS_FUNCTION@121..164
+              0: CSS_IDENTIFIER@121..127
+                0: IDENT@121..127 "repeat" [] []
+              1: L_PAREN@127..128 "(" [] []
+              2: CSS_PARAMETER_LIST@128..163
+                0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@128..137
+                  0: CSS_COMPONENT_VALUE_LIST@128..137
+                    0: CSS_IDENTIFIER@128..137
+                      0: IDENT@128..137 "auto-fill" [] []
+                1: COMMA@137..138 "," [] []
+                2: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@138..163
+                  0: CSS_COMPONENT_VALUE_LIST@138..163
+                    0: CSS_FUNCTION@138..163
+                      0: CSS_IDENTIFIER@138..144
+                        0: IDENT@138..144 "minmax" [] []
+                      1: L_PAREN@144..145 "(" [] []
+                      2: CSS_PARAMETER_LIST@145..162
+                        0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@145..158
+                          0: CSS_COMPONENT_VALUE_LIST@145..158
+                            0: CSS_FUNCTION@145..158
+                              0: CSS_IDENTIFIER@145..154
+                                0: IDENT@145..154 "--spacing" [] []
+                              1: L_PAREN@154..155 "(" [] []
+                              2: CSS_PARAMETER_LIST@155..157
+                                0: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@155..157
+                                  0: CSS_COMPONENT_VALUE_LIST@155..157
+                                    0: CSS_NUMBER@155..157
+                                      0: CSS_NUMBER_LITERAL@155..157 "80" [] []
+                              3: R_PAREN@157..158 ")" [] []
+                        1: COMMA@158..159 "," [] []
+                        2: CSS_LIST_OF_COMPONENT_VALUES_EXPRESSION@159..162
+                          0: CSS_COMPONENT_VALUE_LIST@159..162
+                            0: CSS_REGULAR_DIMENSION@159..162
+                              0: CSS_NUMBER_LITERAL@159..160 "1" [] []
+                              1: IDENT@160..162 "fr" [] []
+                      3: R_PAREN@162..163 ")" [] []
+              3: R_PAREN@163..164 ")" [] []
+          2: R_BRACKET@164..165 "]" [] []
+        3: (empty)
+      4: (empty)
+    9: WHITESPACE@165..166 "\n" [] []
+  3: EOF@166..166 "" [] []
+
+```

@@ -43,6 +43,21 @@ impl AnyHtmlAttributeInitializer {
         match self {
             Self::HtmlString(string) => {
                 let token = string.value_token().ok()?;
+                let text = token.text_trimmed();
+                // A backtick value is an Astro template literal. An unescaped `${`
+                // starts a substitution, so the runtime value is unknown.
+                if text.starts_with('`') {
+                    let mut bytes = text.bytes().peekable();
+                    while let Some(byte) = bytes.next() {
+                        match byte {
+                            b'\\' => {
+                                bytes.next();
+                            }
+                            b'$' if bytes.peek() == Some(&b'{') => return None,
+                            _ => {}
+                        }
+                    }
+                }
                 Some(StaticValue::String(token))
             }
             Self::HtmlAttributeSingleTextExpression(expression) => {
@@ -112,6 +127,22 @@ impl Attribute for AnyHtmlAttribute {
 }
 
 impl AnyHtmlAttribute {
+    /// Returns whether this attribute can set any attribute of its element: a
+    /// spread attribute, or a Vue `v-bind` without a static argument.
+    pub fn is_dynamic_spread(&self) -> bool {
+        let has_static_name = self.name().is_some();
+        match self {
+            Self::HtmlSpreadAttribute(_) => true,
+            Self::AnyVueDirective(AnyVueDirective::VueVBindShorthandDirective(_)) => {
+                !has_static_name
+            }
+            Self::AnyVueDirective(AnyVueDirective::VueDirective(directive)) => {
+                directive.is_binding() && !has_static_name
+            }
+            _ => false,
+        }
+    }
+
     pub fn name(&self) -> Option<TokenText> {
         match self {
             Self::HtmlAttribute(attr) => attr.name().ok()?.token_text_trimmed(),

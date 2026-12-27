@@ -1,0 +1,90 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome check '<TEMP_DIR>/nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled/packages/app'
+```
+
+## `biome.json`
+
+```json
+{
+  "formatter": { "enabled": false },
+  "linter": { "enabled": false }
+}
+```
+
+## `packages/app/biome.json`
+
+```json
+{
+  "root": false,
+  "extends": "//",
+  "tailwind": { "stylesheet": "./app.css" },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "nursery": { "useTailwindSortedClasses": "error" }
+    }
+  }
+}
+```
+
+## `packages/app/App.jsx`
+
+```jsx
+export const a = <div className="bg-brand flex" />;
+
+```
+
+## `packages/app/app.css`
+
+```css
+@theme {
+	--color-brand: #00f;
+}
+```
+
+# Termination Message
+
+```block
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+packages/app/App.jsx:1:33 lint/nursery/useTailwindSortedClasses  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × These CSS classes should be sorted.
+  
+  > 1 │ export const a = <div className="bg-brand flex" />;
+      │                                 ^^^^^^^^^^^^^^^
+    2 │ 
+  
+  i A consistent class order makes class lists easier to read and keeps changes to them small.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Sort the classes.
+  
+    1   │ - export·const·a·=·<div·className="bg-brand·flex"·/>;
+      1 │ + export·const·a·=·<div·className="flex·bg-brand"·/>;
+    2 2 │   
+  
+
+```
+
+```block
+Checked 3 files in <TIME>. No fixes applied.
+Found 1 error.
+```

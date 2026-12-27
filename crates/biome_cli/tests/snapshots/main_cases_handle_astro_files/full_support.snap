@@ -1,5 +1,6 @@
 ---
 source: crates/biome_cli/tests/snap_test.rs
+assertion_line: 716
 expression: redactor(content)
 ---
 ## Command
@@ -58,7 +59,7 @@ function _doSomething() {
 
 const { name } = Astro.props;
 
-let schema = z.object().optional();
+const schema = z.object().optional();
 schema + sure();
 ---
 
@@ -173,7 +174,7 @@ file.astro:34:9 lint/correctness/noUnusedVariables ━━━━━━━━━�
   > 34 │ const { name } = Astro.props;
        │         ^^^^
     35 │ 
-    36 │ let schema = z.object().optional();
+    36 │ const schema = z.object().optional();
   
   i Unused variables are often the result of typos, incomplete refactors, or other sources of bugs.
   

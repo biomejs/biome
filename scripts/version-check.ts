@@ -164,21 +164,65 @@ async function checkDiff(sha: string, version: string) {
 		console.log(version);
 		return true;
 	} catch (error) {
-		console.error(`An error occurred in checkDiff:\n${error}`);
+		console.error(`An error occurred in checkDiff:\n${formatError(error)}`);
 		throw new ExitError(1);
 	}
 }
 
 async function getCommit(sha: string): Promise<CommitResponse> {
 	const url = `https://api.github.com/repos/biomejs/biome/commits/${sha}`;
-	const response = await fetch(url);
+	// Anonymous requests share a 60 requests/hour limit per IP, which other
+	// jobs on the same runner IP can exhaust.
+	const token = process.env.GITHUB_TOKEN;
+	const headers: Record<string, string> = {
+		Accept: "application/vnd.github+json",
+	};
+	if (token) {
+		headers.Authorization = `Bearer ${token}`;
+	}
+	const response = await fetch(url, { headers });
 	if (!response.ok) {
+		const body = await response.text().catch((error) => `<${error}>`);
+		const responseHeaders = [
+			"x-ratelimit-limit",
+			"x-ratelimit-remaining",
+			"x-ratelimit-used",
+			"x-ratelimit-reset",
+			"x-ratelimit-resource",
+			"retry-after",
+			"x-github-request-id",
+		]
+			.map((name) => `  ${name}: ${response.headers.get(name) ?? "<absent>"}`)
+			.join("\n");
+		const reset = Number(response.headers.get("x-ratelimit-reset"));
+		const resetAt =
+			response.headers.get("x-ratelimit-remaining") === "0" && reset > 0
+				? ` (rate limit exhausted, resets at ${new Date(reset * 1000).toISOString()})`
+				: "";
 		throw new Error(
-			`Could not fetch commit: ${response.status}: ${response.statusText}`,
+			`Could not fetch commit: GET ${url} returned ${response.status} ${response.statusText}${resetAt}\n` +
+				`Authenticated: ${token ? "yes" : "no (GITHUB_TOKEN is not set)"}\n` +
+				`Response headers:\n${responseHeaders}\n` +
+				`Response body:\n${body.slice(0, 2000)}`,
 		);
 	}
 
 	return (await response.json()) as CommitResponse;
+}
+
+/**
+ * Formats an error with its stack and `cause` chain. `fetch` reports network
+ * failures as a bare "fetch failed" whose actual reason is only in `cause`.
+ */
+function formatError(error: unknown): string {
+	if (!(error instanceof Error)) {
+		return String(error);
+	}
+	let message = error.stack ?? `${error}`;
+	if (error.cause !== undefined) {
+		message += `\nCaused by: ${formatError(error.cause)}`;
+	}
+	return message;
 }
 
 function parseVersionLine(str: string) {

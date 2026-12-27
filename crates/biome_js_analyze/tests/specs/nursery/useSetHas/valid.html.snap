@@ -1,0 +1,16 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: valid.html
+---
+# Input
+```html
+<!-- should not generate diagnostics -->
+<script>
+const allowed = ["a", "b"];
+const isAllowed = (value) => allowed.includes(value);
+</script>
+<script>
+console.log(allowed[0]);
+</script>
+
+```

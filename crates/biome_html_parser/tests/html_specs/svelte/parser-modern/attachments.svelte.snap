@@ -1,0 +1,98 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<div {@attach (node) => {}} {@attach (node) => {}}></div>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: DIV_KW@1..5 "div" [] [Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    SvelteAttachAttribute {
+                        sv_curly_at_token: SV_CURLY_AT@5..7 "{@" [] [],
+                        attach_token: ATTACH_KW@7..14 "attach" [] [Whitespace(" ")],
+                        expression: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@14..26 "(node) => {}" [] [],
+                        },
+                        r_curly_token: R_CURLY@26..28 "}" [] [Whitespace(" ")],
+                    },
+                    SvelteAttachAttribute {
+                        sv_curly_at_token: SV_CURLY_AT@28..30 "{@" [] [],
+                        attach_token: ATTACH_KW@30..37 "attach" [] [Whitespace(" ")],
+                        expression: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@37..49 "(node) => {}" [] [],
+                        },
+                        r_curly_token: R_CURLY@49..50 "}" [] [],
+                    },
+                ],
+                r_angle_token: R_ANGLE@50..51 ">" [] [],
+            },
+            children: HtmlElementList [],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@51..52 "<" [] [],
+                slash_token: SLASH@52..53 "/" [] [],
+                name: HtmlTagName {
+                    value_token: DIV_KW@53..56 "div" [] [],
+                },
+                r_angle_token: R_ANGLE@56..57 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@57..58 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..58
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..57
+    0: HTML_ELEMENT@0..57
+      0: HTML_OPENING_ELEMENT@0..51
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..5
+          0: DIV_KW@1..5 "div" [] [Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@5..50
+          0: SVELTE_ATTACH_ATTRIBUTE@5..28
+            0: SV_CURLY_AT@5..7 "{@" [] []
+            1: ATTACH_KW@7..14 "attach" [] [Whitespace(" ")]
+            2: HTML_TEXT_EXPRESSION@14..26
+              0: HTML_LITERAL@14..26 "(node) => {}" [] []
+            3: R_CURLY@26..28 "}" [] [Whitespace(" ")]
+          1: SVELTE_ATTACH_ATTRIBUTE@28..50
+            0: SV_CURLY_AT@28..30 "{@" [] []
+            1: ATTACH_KW@30..37 "attach" [] [Whitespace(" ")]
+            2: HTML_TEXT_EXPRESSION@37..49
+              0: HTML_LITERAL@37..49 "(node) => {}" [] []
+            3: R_CURLY@49..50 "}" [] []
+        3: R_ANGLE@50..51 ">" [] []
+      1: HTML_ELEMENT_LIST@51..51
+      2: HTML_CLOSING_ELEMENT@51..57
+        0: L_ANGLE@51..52 "<" [] []
+        1: SLASH@52..53 "/" [] []
+        2: HTML_TAG_NAME@53..56
+          0: DIV_KW@53..56 "div" [] []
+        3: R_ANGLE@56..57 ">" [] []
+  3: EOF@57..58 "" [Newline("\n")] []
+
+```

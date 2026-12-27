@@ -1,0 +1,51 @@
+---
+source: crates/biome_svelte_semantic/src/tests.rs
+assertion_line: 243
+expression: "snapshot(r#\"<script>\n\timport { fade } from \"svelte/transition\";\n\timport { tooltip } from \"./actions\";\n\tlet value = $state(\"\");\n\tlet checked = $state(false);\n\tlet active = $state(true);\n\tlet count = $state(0);\n</script>\n\n<input bind:value={value} />\n<input type=\"checkbox\" bind:checked />\n<div class:active use:tooltip.show transition:fade onclick={() => count++}></div>\n\"#)"
+---
+## Input
+
+```svelte
+<script>
+	import { fade } from "svelte/transition";
+	import { tooltip } from "./actions";
+	let value = $state("");
+	let checked = $state(false);
+	let active = $state(true);
+	let count = $state(0);
+</script>
+
+<input bind:value={value} />
+<input type="checkbox" bind:checked />
+<div class:active use:tooltip.show transition:fade onclick={() => count++}></div>
+```
+
+## Semantic model
+
+```text
+mode Runes
+script Instance 0..206 scope#1 snippet#0
+snippet#0 8..197 Script(ScriptId(0)) source=Source scope#1
+snippet#1 227..232 BindTarget source=Expression scope#2
+snippet#2 336..349 Expression source=Expression scope#2
+scope#0 Module
+scope#1 Instance parent=scope#0
+  Import fade 19..23 type+value namespace
+  Import tooltip 62..69 type+value namespace
+  Local value 95..100
+  Local checked 120..127
+  Local active 150..156
+  Local count 178..183
+scope#2 Template parent=scope#1
+scope#3 Element parent=scope#2
+ref $state 103..109 Value Identifier Read -> Global
+ref $state 130..136 Value Identifier Read -> Global
+ref $state 159..165 Value Identifier Read -> Global
+ref $state 186..192 Value Identifier Read -> Global
+ref value 227..232 Value Identifier Mutate -> Local value 95..100
+ref checked 265..272 Value Directive Mutate -> Local checked 120..127
+ref active 287..293 Value Directive Read -> Local active 150..156
+ref tooltip 298..305 Value Directive Call -> Import tooltip 62..69
+ref fade 322..326 Value Directive Call -> Import fade 19..23
+ref count 342..347 Value Identifier Mutate -> Local count 178..183
+```

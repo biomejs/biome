@@ -1,0 +1,106 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalid_svelte_await_pattern.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<script>
+let promise = Promise.resolve({ data: 1, items: [] });
+</script>
+
+{#await promise then { data, items: [first] }}
+	{data}{first}{dta}
+{:catch { message }}
+	{message}{data}
+{/await}
+{first}{message}
+
+```
+
+# Diagnostics
+```
+invalid_svelte_await_pattern.svelte:7:16 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━━━
+
+  × The dta variable is undeclared.
+  
+    6 │ {#await promise then { data, items: [first] }}
+  > 7 │ 	{data}{first}{dta}
+      │ 	              ^^^
+    8 │ {:catch { message }}
+    9 │ 	{message}{data}
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```
+
+```
+invalid_svelte_await_pattern.svelte:9:12 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━━━
+
+  × The data variable is undeclared.
+  
+     7 │ 	{data}{first}{dta}
+     8 │ {:catch { message }}
+   > 9 │ 	{message}{data}
+       │ 	          ^^^^
+    10 │ {/await}
+    11 │ {first}{message}
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```
+
+```
+invalid_svelte_await_pattern.svelte:11:2 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━━━
+
+  × The first variable is undeclared.
+  
+     9 │ 	{message}{data}
+    10 │ {/await}
+  > 11 │ {first}{message}
+       │  ^^^^^
+    12 │ 
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```
+
+```
+invalid_svelte_await_pattern.svelte:11:9 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━━━
+
+  × The message variable is undeclared.
+  
+     9 │ 	{message}{data}
+    10 │ {/await}
+  > 11 │ {first}{message}
+       │         ^^^^^^^
+    12 │ 
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```

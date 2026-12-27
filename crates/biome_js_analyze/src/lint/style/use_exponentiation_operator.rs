@@ -1,4 +1,7 @@
 use crate::JsRuleAction;
+use crate::ast_utils::{
+    ASI_HAZARD_KINDS, replace_with_preceding_semicolon, starts_unterminated_statement,
+};
 use crate::services::semantic::Semantic;
 use biome_analyze::context::RuleContext;
 use biome_analyze::{FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint_rule};
@@ -7,8 +10,8 @@ use biome_diagnostics::Severity;
 use biome_js_factory::{make, syntax::T};
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsMemberExpression, JsBinaryOperator, JsCallExpression,
-    JsClassDeclaration, JsClassExpression, JsExtendsClause, JsInExpression, OperatorPrecedence,
-    global_identifier,
+    JsClassDeclaration, JsClassExpression, JsExpressionStatement, JsExtendsClause, JsInExpression,
+    OperatorPrecedence, global_identifier,
 };
 use biome_rowan::{
     AstNode, AstSeparatedList, BatchMutationExt, SyntaxResult, chain_trivia_pieces,
@@ -163,11 +166,26 @@ impl Rule for UseExponentiationOperator {
         } else {
             new_node
         };
-        // Transfer leading and trailing comments
-        let new_node = new_node
-            .prepend_trivia_pieces(node.syntax().first_leading_trivia()?.pieces())?
-            .append_trivia_pieces(node.syntax().last_trailing_trivia()?.pieces())?;
-        mutation.replace_node_discard_trivia(AnyJsExpression::from(node.clone()), new_node);
+        let old_node = AnyJsExpression::from(node.clone());
+        if new_node
+            .syntax()
+            .first_token()
+            .is_some_and(|token| ASI_HAZARD_KINDS.contains(token.kind()))
+            && starts_unterminated_statement(&old_node)
+        {
+            // `foo` followed by `(a + b) ** c` on the next line would call `foo`.
+            let statement = node
+                .syntax()
+                .ancestors()
+                .find_map(JsExpressionStatement::cast)?;
+            replace_with_preceding_semicolon(&mut mutation, &statement, &old_node, new_node)?;
+        } else {
+            // Transfer leading and trailing comments
+            let new_node = new_node
+                .prepend_trivia_pieces(node.syntax().first_leading_trivia()?.pieces())?
+                .append_trivia_pieces(node.syntax().last_trailing_trivia()?.pieces())?;
+            mutation.replace_node_discard_trivia(old_node, new_node);
+        }
         Some(JsRuleAction::new(
             ctx.metadata().action_category(ctx.category(), ctx.group()),
             ctx.metadata().applicability(),

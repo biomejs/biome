@@ -1,6 +1,7 @@
 mod binding;
 mod collector;
 mod diagnostics;
+pub(crate) mod flow;
 mod scope;
 pub(crate) use scope::TsBindingReferenceExt;
 mod utils;
@@ -14,7 +15,7 @@ use biome_js_type_info::{
     ImportSymbol, RawTypeData, RawTypeId, TypeId, TypeReference, resolved::InferredLocalTypeId,
 };
 use biome_resolver::ResolvedSpecifier;
-use biome_rowan::{Text, TextRange};
+use biome_rowan::{Text, TextRange, TokenText};
 use indexmap::IndexMap;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeSet;
@@ -263,12 +264,24 @@ pub struct JsModuleInfoInner {
     /// Whether type inference was enabled when this module info was created
     pub(crate) infer_types: bool,
 
+    /// Syntax-only flow facts used to refine reads after runtime tests.
+    ///
+    /// Empty when type inference is disabled or no test can refine a read.
+    pub(crate) flow: flow::ModuleFlow,
+
     /// CSS class references from JSX `className` or `class` attributes.
     ///
     /// Each entry represents one attribute occurrence (e.g., `className="foo bar"`),
     /// which may contain multiple space-separated class names.
     /// Only static string literals are collected; dynamic values are excluded.
     pub referenced_classes: Vec<CssClassReference>,
+
+    /// Values of the directives at the start of the module, without quotes,
+    /// in source order.
+    ///
+    /// For example, a module that starts with `"use client";` has the
+    /// directive `use client`.
+    pub directives: Box<[TokenText]>,
 }
 
 /// A binding declared directly inside a `namespace` or `module` declaration.
@@ -465,7 +478,10 @@ pub enum JsOwnExport {
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub enum JsExportedSymbolLookup {
     /// The symbol is exported by the module.
-    Found(JsOwnExport),
+    ///
+    /// The [ModuleInfo] is the module that defines the export, which differs
+    /// from the module the lookup started in when the symbol is re-exported.
+    Found(JsOwnExport, ModuleInfo),
     /// Every re-export could be followed and the symbol is not there.
     Missing,
     /// A re-export target could not be resolved, so the symbol may still

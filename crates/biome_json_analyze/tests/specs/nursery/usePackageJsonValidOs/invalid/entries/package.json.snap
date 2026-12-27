@@ -1,0 +1,510 @@
+---
+source: crates/biome_json_analyze/tests/spec_tests.rs
+expression: package.json
+---
+# Input
+```json
+{
+	"name": "my-package",
+	"os": [
+		"",
+		"  ",
+		true,
+		32,
+		null,
+		{},
+		["linux"],
+		"windows",
+		"Linux",
+		"linux ",
+		"macos",
+		"win64",
+		"any",
+		"!windows",
+		"!",
+		"!!linux"
+	]
+}
+
+```
+
+# Diagnostics
+```
+package.json:4:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field is empty or contains only spaces.
+  
+    2 │ 	"name": "my-package",
+    3 │ 	"os": [
+  > 4 │ 		"",
+      │ 		^^
+    5 │ 		"  ",
+    6 │ 		true,
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:5:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field is empty or contains only spaces.
+  
+    3 │ 	"os": [
+    4 │ 		"",
+  > 5 │ 		"  ",
+      │ 		^^^^
+    6 │ 		true,
+    7 │ 		32,
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:6:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a string.
+  
+    4 │ 		"",
+    5 │ 		"  ",
+  > 6 │ 		true,
+      │ 		^^^^
+    7 │ 		32,
+    8 │ 		null,
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:7:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a string.
+  
+    5 │ 		"  ",
+    6 │ 		true,
+  > 7 │ 		32,
+      │ 		^^
+    8 │ 		null,
+    9 │ 		{},
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:8:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a string.
+  
+     6 │ 		true,
+     7 │ 		32,
+   > 8 │ 		null,
+       │ 		^^^^
+     9 │ 		{},
+    10 │ 		["linux"],
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:9:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a string.
+  
+     7 │ 		32,
+     8 │ 		null,
+   > 9 │ 		{},
+       │ 		^^
+    10 │ 		["linux"],
+    11 │ 		"windows",
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:10:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a string.
+  
+     8 │ 		null,
+     9 │ 		{},
+  > 10 │ 		["linux"],
+       │ 		^^^^^^^^^
+    11 │ 		"windows",
+    12 │ 		"Linux",
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:11:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+     9 │ 		{},
+    10 │ 		["linux"],
+  > 11 │ 		"windows",
+       │ 		^^^^^^^^^
+    12 │ 		"Linux",
+    13 │ 		"linux ",
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:12:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+    10 │ 		["linux"],
+    11 │ 		"windows",
+  > 12 │ 		"Linux",
+       │ 		^^^^^^^
+    13 │ 		"linux ",
+    14 │ 		"macos",
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:13:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+    11 │ 		"windows",
+    12 │ 		"Linux",
+  > 13 │ 		"linux ",
+       │ 		^^^^^^^^
+    14 │ 		"macos",
+    15 │ 		"win64",
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:14:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+    12 │ 		"Linux",
+    13 │ 		"linux ",
+  > 14 │ 		"macos",
+       │ 		^^^^^^^
+    15 │ 		"win64",
+    16 │ 		"any",
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:15:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+    13 │ 		"linux ",
+    14 │ 		"macos",
+  > 15 │ 		"win64",
+       │ 		^^^^^^^
+    16 │ 		"any",
+    17 │ 		"!windows",
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:16:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+    14 │ 		"macos",
+    15 │ 		"win64",
+  > 16 │ 		"any",
+       │ 		^^^^^
+    17 │ 		"!windows",
+    18 │ 		"!",
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:17:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+    15 │ 		"win64",
+    16 │ 		"any",
+  > 17 │ 		"!windows",
+       │ 		^^^^^^^^^^
+    18 │ 		"!",
+    19 │ 		"!!linux"
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:18:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+    16 │ 		"any",
+    17 │ 		"!windows",
+  > 18 │ 		"!",
+       │ 		^^^
+    19 │ 		"!!linux"
+    20 │ 	]
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```
+
+```
+package.json:19:3 lint/nursery/usePackageJsonValidOs ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This entry of the os field isn't a known operating system.
+  
+    17 │ 		"!windows",
+    18 │ 		"!",
+  > 19 │ 		"!!linux"
+       │ 		^^^^^^^^^
+    20 │ 	]
+    21 │ }
+  
+  i Package managers compare each entry with the operating system of the machine to decide whether the package can be installed there. An entry that isn't an operating system never matches, so the package may be installed on, or refused by, the wrong machines.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Replace the entry with one of the following operating systems, in quotes. To exclude an operating system instead, add ! before its name.
+  
+  - aix
+  - android
+  - darwin
+  - freebsd
+  - linux
+  - openbsd
+  - sunos
+  - win32
+  
+
+```

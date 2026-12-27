@@ -1,4 +1,7 @@
-use crate::{JsRuleAction, services::semantic::Semantic};
+use crate::{
+    JsRuleAction,
+    services::{embedded::EmbeddedService, semantic::Semantic},
+};
 use biome_analyze::{
     FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -72,6 +75,17 @@ declare_lint_rule! {
     /// a = 0;
     /// ```
     ///
+    /// ## Svelte
+    ///
+    /// In Svelte components and `.svelte.js` or `.svelte.ts` modules, the rule
+    /// ignores declarations initialized with `$props()`, `$derived()`, or
+    /// `$derived.by()`. `let` is the documented way to declare props, and a
+    /// derived value declared with `let` can be overridden by reassigning it.
+    ///
+    /// In a component script, writes from the template, such as
+    /// `bind:value={name}` or `onclick={() => count++}`, count as
+    /// reassignments.
+    ///
     /// ## Caveats
     ///
     /// Since v2.2, the rule no longer reports variables that are read in an inner function before being written.
@@ -109,18 +123,18 @@ impl Rule for UseConst {
         let declaration = ctx.query();
         let model = ctx.model();
 
-        // `let` declarations inside snippets are allowed
-        let file_source = ctx.source_type::<JsFileSource>();
-        if file_source.is_embedded_source() && declaration.is_let() {
-            return None;
-        }
-
         // Not a let declaration or inside a for-loop init
         if !declaration.is_let() || declaration.parent::<JsForStatement>().is_some() {
             return None;
         }
 
-        ConstBindings::new(declaration, model)
+        let source_type = *ctx.source_type::<JsFileSource>();
+        if source_type.as_embedding_kind().is_svelte() && is_initialized_by_reassignable_rune(declaration)
+        {
+            return None;
+        }
+        let embedded = ctx.get_service::<EmbeddedService>()?;
+        ConstBindings::new(declaration, model, embedded, source_type)
     }
 
     fn diagnostic(ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
@@ -194,7 +208,12 @@ enum ConstCheckResult {
 }
 
 impl ConstBindings {
-    pub fn new(declaration: &AnyJsVariableDeclaration, model: &SemanticModel) -> Option<Self> {
+    pub fn new(
+        declaration: &AnyJsVariableDeclaration,
+        model: &SemanticModel,
+        embedded: &EmbeddedService,
+        source_type: JsFileSource,
+    ) -> Option<Self> {
         let mut state = Self {
             can_be_const: Vec::new(),
             can_fix: true,
@@ -208,8 +227,14 @@ impl ConstBindings {
             bindings += 1;
 
             let has_initializer = declarator.initializer().is_some();
-            let fix =
-                check_binding_can_be_const(&binding, in_for_in_or_of_loop, has_initializer, model);
+            let fix = check_binding_can_be_const(
+                &binding,
+                in_for_in_or_of_loop,
+                has_initializer,
+                model,
+                embedded,
+                source_type,
+            );
             match fix {
                 Some(ConstCheckResult::Fix) => state.can_be_const.push(binding),
                 Some(ConstCheckResult::Report) => {
@@ -225,13 +250,56 @@ impl ConstBindings {
     }
 }
 
+/// Returns whether a declarator of `declaration` is initialized by `$props()`,
+/// `$derived()`, or `$derived.by()`, whose bindings Svelte declares with `let`.
+fn is_initialized_by_reassignable_rune(declaration: &AnyJsVariableDeclaration) -> bool {
+    let AnyJsVariableDeclaration::JsVariableDeclaration(declaration) = declaration else {
+        return false;
+    };
+    declaration.declarators().into_iter().flatten().any(|declarator| {
+        let Some(AnyJsExpression::JsCallExpression(call)) = declarator
+            .initializer()
+            .and_then(|initializer| initializer.expression().ok())
+            .and_then(AnyJsExpression::omit_type_wrappers)
+        else {
+            return false;
+        };
+        let callee = call.callee().ok().map(AnyJsExpression::omit_parentheses);
+        let rune = match &callee {
+            Some(AnyJsExpression::JsIdentifierExpression(identifier)) => identifier.name().ok(),
+            Some(AnyJsExpression::JsStaticMemberExpression(member)) => member
+                .member()
+                .ok()
+                .and_then(|member| member.as_js_name().and_then(|name| name.value_token().ok()))
+                .filter(|member| member.text_trimmed() == "by")
+                .and_then(|_| member.object().ok())
+                .and_then(|object| object.as_js_identifier_expression()?.name().ok())
+                .filter(|name| {
+                    name.value_token()
+                        .is_ok_and(|token| token.text_trimmed() == "$derived")
+                }),
+            _ => None,
+        };
+        rune.and_then(|name| name.value_token().ok())
+            .is_some_and(|token| matches!(token.text_trimmed(), "$props" | "$derived"))
+    })
+}
+
 /// Check if a binding can be const
 fn check_binding_can_be_const(
     binding: &JsIdentifierBinding,
     in_for_in_or_of_loop: bool,
     has_initializer: bool,
     model: &SemanticModel,
+    embedded: &EmbeddedService,
+    source_type: JsFileSource,
 ) -> Option<ConstCheckResult> {
+    let token = binding.name_token().ok()?;
+    let usage = embedded.binding_usage_for_const(&token, source_type)?;
+    if !usage.writes_are_known() || usage.is_written() {
+        return None;
+    }
+
     let mut writes = binding.all_writes(model);
 
     // In a for-in or for-of loop or if it has an initializer
@@ -448,18 +516,11 @@ fn has_member_expr_in_array_pat(pat: &JsArrayAssignmentPattern) -> bool {
         .any(|it| it.pattern().is_some_and(has_member_expr_in_assign_pat))
 }
 
-fn is_member_expr_assignment(mut assignment: AnyJsAssignment) -> bool {
-    use AnyJsAssignment::*;
-    while let JsParenthesizedAssignment(p) = assignment {
-        if let Ok(p) = p.assignment() {
-            assignment = p
-        } else {
-            return false;
-        }
-    }
+fn is_member_expr_assignment(assignment: AnyJsAssignment) -> bool {
     matches!(
-        assignment,
-        JsComputedMemberAssignment(_) | JsStaticMemberAssignment(_)
+        assignment.omit_target_parentheses(),
+        AnyJsAssignment::JsComputedMemberAssignment(_)
+            | AnyJsAssignment::JsStaticMemberAssignment(_)
     )
 }
 

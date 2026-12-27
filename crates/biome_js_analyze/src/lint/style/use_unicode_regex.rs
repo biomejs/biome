@@ -5,12 +5,18 @@ use biome_console::markup;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, JsCallArguments, JsNewOrCallExpression,
-    JsRegexLiteralExpression, JsSyntaxKind, JsSyntaxToken, global_identifier,
+    JsRegexLiteralExpression, JsSyntaxKind, JsSyntaxToken, global_identifier, inner_string_text,
+    static_value::StaticValue, unescape_js_string,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TriviaPiece, declare_node_union};
 use biome_rule_options::use_unicode_regex::UseUnicodeRegexOptions;
+use biome_unicode_table::{Dispatch, lookup_byte};
 
-use crate::{JsRuleAction, services::semantic::Semantic};
+use crate::{
+    JsRuleAction,
+    services::semantic::Semantic,
+    utils::regexp::unicode_mode::{UnicodeModeCompatibility, is_digit},
+};
 
 declare_lint_rule! {
     /// Enforce the use of the `u` or `v` flag for regular expressions.
@@ -29,6 +35,10 @@ declare_lint_rule! {
     /// - Set notation in character classes
     /// - String literals in character classes
     /// - Improved Unicode property escapes
+    ///
+    /// Some patterns that are valid without these flags become a syntax error
+    /// in Unicode mode, for example `/{/` or `/\-/`. The rule still reports them,
+    /// but no fix is offered because adding the `u` flag would break the code.
     ///
     /// ## Examples
     ///
@@ -121,6 +131,9 @@ impl Rule for UseUnicodeRegex {
 
     fn action(ctx: &RuleContext<Self>, state: &Self::State) -> Option<JsRuleAction> {
         let node = ctx.query();
+        if !is_compatible_with_unicode_flag(node)? {
+            return None;
+        }
         let mut mutation = ctx.root().begin();
 
         match (node, state) {
@@ -316,4 +329,66 @@ fn parse_regexp_node(node: &JsNewOrCallExpression) -> Option<(AnyJsExpression, J
             Some((callee, args))
         }
     }
+}
+
+/// Returns whether the regular expression is known to stay valid and to match
+/// the same strings once the `u` flag is added.
+///
+/// Returns `None` if the pattern or the flags can't be retrieved statically.
+fn is_compatible_with_unicode_flag(node: &AnyRegexExpression) -> Option<bool> {
+    let compatibility = match node {
+        AnyRegexExpression::JsRegexLiteralExpression(regex) => {
+            let (pattern, flags) = regex.decompose().ok()?;
+            UnicodeModeCompatibility::new(pattern.text(), flags.text())
+        }
+        AnyRegexExpression::JsNewOrCallExpression(expr) => {
+            let (_, arguments) = parse_regexp_node(expr)?;
+            let [Some(pattern), Some(flags)] = arguments.get_arguments_by_index([0, 1]) else {
+                return None;
+            };
+            let flags = flags.as_any_js_expression()?.as_static_value()?;
+            let flags = flags.as_string_constant()?;
+            // The text of the flags is raw, so an escape may hide a flag.
+            if flags.contains('\\') {
+                return None;
+            }
+            let pattern = pattern.as_any_js_expression()?.clone().omit_parentheses();
+            match pattern.as_static_value()? {
+                StaticValue::EmptyString(_) => UnicodeModeCompatibility::new("", flags),
+                StaticValue::String(token) if token.kind() == JsSyntaxKind::JS_STRING_LITERAL => {
+                    let text = inner_string_text(&token);
+                    // Legacy octal escapes, allowed in sloppy mode, aren't
+                    // supported by `unescape_js_string`.
+                    if has_legacy_octal_escape(text.text()) {
+                        return Some(false);
+                    }
+                    let pattern = unescape_js_string(text);
+                    // Lone surrogates are replaced with U+FFFD when unescaped,
+                    // so the pattern can't be checked reliably.
+                    if pattern.contains('\u{fffd}') {
+                        return Some(false);
+                    }
+                    UnicodeModeCompatibility::new(&pattern, flags)
+                }
+                _ => return None,
+            }
+        }
+    };
+    Some(compatibility == UnicodeModeCompatibility::Compatible)
+}
+
+/// Returns whether the raw text of a string literal contains a legacy octal
+/// escape (`\1`, `\01`, `\173`) or a non-octal decimal escape (`\8`, `\9`).
+fn has_legacy_octal_escape(text: &str) -> bool {
+    let mut bytes = text.bytes().peekable();
+    while let Some(byte) = bytes.next() {
+        if byte == b'\\' {
+            match bytes.next().map(lookup_byte) {
+                Some(Dispatch::DIG) => return true,
+                Some(Dispatch::ZER) if is_digit(bytes.peek().copied()) => return true,
+                _ => {}
+            }
+        }
+    }
+    false
 }

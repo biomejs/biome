@@ -109,7 +109,7 @@ declare_lint_rule! {
     /// - [Vue slots](https://vuejs.org/guide/components/slots.html)
     /// - [Vue `v-slot` directive](https://vuejs.org/api/built-in-directives.html#v-slot)
     pub UseVueValidVSlot {
-        version: "next",
+        version: "2.6.4",
         name: "useVueValidVSlot",
         language: "html",
         recommended: true,
@@ -421,7 +421,7 @@ impl SlotName {
 }
 
 /// Tag names that Vue resolves as components even though they are written in
-/// lowercase: `<component>` and tags that aren't known HTML or SVG elements.
+/// lowercase: `<component>` and tags that aren't known HTML, SVG, or MathML elements.
 const COMPONENT_TAG_KINDS: TokenSet<HtmlSyntaxKind> =
     token_set![T![component], HtmlSyntaxKind::HTML_UNKNOWN_TAG];
 

@@ -1,0 +1,7 @@
+/* should not generate diagnostics */
+@utility example-* {
+  font: --value(integer) {
+    family: serif;
+  }
+  font: sans-serif;
+}

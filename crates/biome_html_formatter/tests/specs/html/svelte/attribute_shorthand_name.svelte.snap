@@ -1,0 +1,20 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+assertion_line: 249
+info: svelte/attribute_shorthand_name.svelte
+---
+
+# Input
+
+```svelte
+<Child 0={0} true={true} a-b={a-b} value={value} $store={$store} />
+
+```
+
+
+# Formatted
+
+```svelte
+<Child 0={0} true={true} a-b={a - b} {value} {$store} />
+
+```

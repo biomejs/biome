@@ -762,41 +762,6 @@ pub static SVG_ALL_TAGS: &[&str] = &[
     "view",
 ];
 
-pub static MATHML_ALL_TAGS: &[&str] = &[
-    "annotation",
-    "annotation-xml",
-    "maction",
-    "math",
-    "menclose",
-    "merror",
-    "mfenced",
-    "mfrac",
-    "mi",
-    "mmultiscripts",
-    "mn",
-    "mo",
-    "mover",
-    "mpadded",
-    "mphantom",
-    "mprescripts",
-    "mroot",
-    "mrow",
-    "ms",
-    "mspace",
-    "msqrt",
-    "mstyle",
-    "msub",
-    "msubsup",
-    "msup",
-    "mtable",
-    "mtd",
-    "mtext",
-    "mtr",
-    "munder",
-    "munderover",
-    "semantics",
-];
-
 const CANONICAL_HTML_TAGS: TokenSet<HtmlSyntaxKind> = token_set!(
     A_KW,
     ABBR_KW,
@@ -940,11 +905,9 @@ pub(crate) fn should_lowercase_html_tag(f: &HtmlFormatter, tag_name: &HtmlTagNam
 ///
 /// See [`HTML_ATTRIBUTES_BY_TAG`], [`HTML_GLOBAL_ATTRIBUTES`].
 pub(crate) fn is_canonical_html_attribute_name(tag_name: &str, attribute_name: &str) -> bool {
-    let attribute_name = attribute_name.to_ascii_lowercase_cow();
-    let is_global = match &attribute_name {
-        Cow::Owned(name) => HTML_GLOBAL_ATTRIBUTES.binary_search(&name.as_str()).is_ok(),
-        Cow::Borrowed(name) => HTML_GLOBAL_ATTRIBUTES.binary_search(name).is_ok(),
-    };
+    let is_global = HTML_GLOBAL_ATTRIBUTES
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(attribute_name))
+        .is_ok();
     if is_global {
         return true;
     }
@@ -955,10 +918,9 @@ pub(crate) fn is_canonical_html_attribute_name(tag_name: &str, attribute_name: &
     }) else {
         return false;
     };
-    match &attribute_name {
-        Cow::Owned(name) => tag_attributes.binary_search(&name.as_str()).is_ok(),
-        Cow::Borrowed(name) => tag_attributes.binary_search(name).is_ok(),
-    }
+    tag_attributes
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(attribute_name))
+        .is_ok()
 }
 
 /// Whether the given attribute name is a known HTML attribute for the given tag name.
@@ -995,21 +957,29 @@ pub(crate) fn get_element_css_display(element: &AnyHtmlElement) -> CssDisplay {
     // Check for Svelte blocks and classify them appropriately
     if let Some(svelte_block) = element.clone().as_svelte_block() {
         return match svelte_block {
-            // {@html ...} and {@render ...} are "tag" expressions that inject content inline
-            // They should be treated as inline elements for whitespace sensitivity purposes
-            AnySvelteBlock::SvelteHtmlBlock(_) | AnySvelteBlock::SvelteRenderBlock(_) => {
-                CssDisplay::Inline
-            }
-            // Control flow blocks ({#if}, {#each}, etc.) and other constructs are block-level
+            // Svelte keeps the whitespace between a tag or a block and its siblings as a text
+            // node, so line breaks around them render as a space, like around an inline element:
+            //
+            // ```svelte
+            // <p>Total:{#each items as item}<b>{item}</b>{/each}.</p>
+            // ```
+            //
+            // `{@html ...}`, `{@render ...}`, `{@const ...}`, `{let ...}` and `{@debug ...}` are
+            // tags without children.
+            AnySvelteBlock::SvelteHtmlBlock(_)
+            | AnySvelteBlock::SvelteRenderBlock(_)
+            | AnySvelteBlock::SvelteConstBlock(_)
+            | AnySvelteBlock::SvelteDeclarationBlock(_)
+            | AnySvelteBlock::SvelteDebugBlock(_) => CssDisplay::Inline,
+            // Svelte trims the whitespace at the start and end of a block's children, so a
+            // block is whitespace-sensitive on the outside but not on the inside, like an
+            // inline-block element.
             AnySvelteBlock::SvelteIfBlock(_)
             | AnySvelteBlock::SvelteEachBlock(_)
             | AnySvelteBlock::SvelteAwaitBlock(_)
             | AnySvelteBlock::SvelteKeyBlock(_)
-            | AnySvelteBlock::SvelteSnippetBlock(_)
-            | AnySvelteBlock::SvelteConstBlock(_)
-            | AnySvelteBlock::SvelteDeclarationBlock(_)
-            | AnySvelteBlock::SvelteDebugBlock(_)
-            | AnySvelteBlock::SvelteBogusBlock(_) => CssDisplay::Block,
+            | AnySvelteBlock::SvelteSnippetBlock(_) => CssDisplay::InlineBlock,
+            AnySvelteBlock::SvelteBogusBlock(_) => CssDisplay::Block,
         };
     }
 
@@ -1154,16 +1124,6 @@ mod tests {
             let mut sorted = SVG_ALL_TAGS.to_vec();
             sorted.sort_unstable();
             panic!("SVG tags array is not sorted. Here it is sorted {sorted:?}");
-        }
-    }
-
-    // Enforce this invariant to allow for binary search.
-    #[test]
-    fn mathml_all_tags_is_sorted() {
-        if !MATHML_ALL_TAGS.is_sorted() {
-            let mut sorted = MATHML_ALL_TAGS.to_vec();
-            sorted.sort_unstable();
-            panic!("MathML tags array is not sorted. Here it is sorted {sorted:?}");
         }
     }
 

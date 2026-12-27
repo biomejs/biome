@@ -48,7 +48,10 @@ declare_lint_rule! {
         language: "html",
         domains: &[RuleDomain::Tailwind],
         recommended: false,
-        sources: &[RuleSource::EslintShadcn("require-static-classes").inspired()],
+        sources: &[
+            RuleSource::EslintShadcn("require-static-classes").inspired(),
+            RuleSource::EslintBetterTailwindcss("no-concatenated-classes").same(),
+        ],
     }
 }
 

@@ -1,5 +1,5 @@
 use super::parse_embedded_nodes::parse_snippet_code;
-use super::{format, format_embeds_enabled, resolve_format_options};
+use super::resolve_format_options;
 use crate::WorkspaceError;
 use crate::db::WorkspaceDb;
 use crate::file_handlers::{
@@ -12,14 +12,14 @@ use biome_formatter::rowan::prelude::{
     Document, Formatter, RowanSource, literal_line_break_without_parent, text,
 };
 use biome_formatter::{
-    Buffer, Format, FormatContext, FormatLanguage, FormatResult, SimpleFormatContext,
-    SimpleFormatOptions, TrailingNewline, normalize_newlines, write,
+    Buffer, EmbeddedLayout, Format, FormatContext, FormatLanguage, FormatResult, LineWidth,
+    SimpleFormatContext, SimpleFormatOptions, TrailingNewline, normalize_newlines, write,
 };
-use biome_fs::BiomePath;
 use biome_graphql_formatter::GraphqlFormatLanguage;
 use biome_grit_formatter::GritFormatLanguage;
 use biome_html_formatter::HtmlFormatLanguage;
 use biome_js_formatter::JsFormatLanguage;
+use biome_js_syntax::{JsExpressionTemplateRoot, JsLanguage};
 use biome_json_formatter::JsonFormatLanguage;
 use biome_languages::DocumentFileSource;
 use biome_markdown_formatter::{MdFormatLanguage, format_node};
@@ -34,28 +34,20 @@ use rustc_hash::FxHashMap;
 /// Formats a Markdown document together with the code of its snippets, such
 /// as fenced code blocks, frontmatter, and HTML blocks.
 ///
-/// Snippets stay as written when `markdown.formatter.formatEmbeds` is disabled
-/// for the file, when they contain syntax errors, or when the formatter of
-/// their language is disabled or unavailable.
+/// Snippets stay as written when they are missing from `embedded_nodes`, when
+/// they contain syntax errors, or when the formatter of their language is
+/// disabled or unavailable. Callers apply `markdown.formatter.formatEmbeds`
+/// with [SnippetsIterator::for_formatting].
+///
+/// [SnippetsIterator::for_formatting]: crate::file_handlers::SnippetsIterator::for_formatting
 pub(super) fn format_embedded(
-    biome_path: &BiomePath,
     document_file_source: &DocumentFileSource,
     parse: ParsedOrigin,
     settings: &SettingsWithEditor,
     embedded_nodes: Vec<ParsedSnippetOrigin>,
     workspace_db: WorkspaceDb,
 ) -> Result<Printed, WorkspaceError> {
-    if !format_embeds_enabled(settings.as_ref(), biome_path) {
-        return format(
-            biome_path,
-            document_file_source,
-            parse,
-            settings,
-            workspace_db,
-        );
-    }
-
-    let options = resolve_format_options(biome_path, document_file_source, settings, &workspace_db);
+    let options = resolve_format_options(document_file_source, settings, &workspace_db);
     let tree = parse.syntax(&workspace_db);
 
     // The Markdown formatter writes a placeholder for each snippet, and the
@@ -66,20 +58,19 @@ pub(super) fn format_embedded(
         .map(|snippet| (snippet.content_range(), snippet))
         .collect();
     let mut formatted = format_node(options, &tree, snippets.keys().copied().collect())?;
-    formatted.format_embedded(move |range| {
+    formatted.format_embedded_with_layout(move |range, layout| {
         let snippet = snippets.get(&range)?;
         let file_source = snippet.file_source(&workspace_db)?;
         // This is needed due to the parsed representation of code blocks (mostly rowan), so we need
         // to allocate a new string to replace the previous code.
         let parse = if matches!(file_source, DocumentFileSource::Markdown(_)) {
-            parse_markdown_fence_code(&tree, range, file_source, biome_path, settings)?
+            parse_markdown_fence_code(&tree, range, file_source, settings)?
         } else {
             match IndentedFenceCode::from_range(&tree, range) {
                 Some(code) => parse_snippet_code(
                     &code.without_indentation(),
                     range.start(),
                     file_source,
-                    biome_path,
                     settings,
                 )?,
                 None => snippet.parsed_origin().parse(&workspace_db),
@@ -88,7 +79,13 @@ pub(super) fn format_embedded(
         if parse.has_errors() {
             return None;
         }
-        format_snippet(biome_path, file_source, parse, settings, &workspace_db)
+        format_snippet(
+            file_source,
+            parse,
+            settings,
+            &workspace_db,
+            layout == EmbeddedLayout::SingleLine,
+        )
     });
 
     match formatted.print() {
@@ -111,7 +108,6 @@ fn parse_markdown_fence_code(
     root: &MarkdownSyntaxNode,
     range: TextRange,
     file_source: DocumentFileSource,
-    path: &BiomePath,
     settings: &SettingsWithEditor,
 ) -> Option<AnyParse> {
     let code = match IndentedFenceCode::from_range(root, range) {
@@ -133,7 +129,6 @@ fn parse_markdown_fence_code(
         &code[opening_line_end..],
         range.start() + TextSize::from(opening_line_end as u32),
         file_source,
-        path,
         settings,
     )
 }
@@ -210,65 +205,81 @@ impl IndentedFenceCode {
 /// Returns `None` when that formatter is disabled for the Markdown file or the
 /// language has no formatter. The document has no trailing line break, because
 /// the Markdown formatter ends the snippet's last line.
+///
+/// With `single_line`, the code is formatted to fit on one line: its line
+/// width is the maximum, so only the line breaks that the code requires
+/// remain. The Markdown formatter keeps the snippet as written when the
+/// result still breaks.
 fn format_snippet(
-    path: &BiomePath,
     file_source: DocumentFileSource,
     parse: AnyParse,
     settings: &SettingsWithEditor,
     workspace_db: &WorkspaceDb,
+    single_line: bool,
 ) -> Option<Document> {
     let trailing_newline = TrailingNewline::from(false);
     match file_source {
         DocumentFileSource::Js(_) => {
-            let options =
-                javascript::resolve_format_options(path, &file_source, settings, workspace_db)
+            let mut options =
+                javascript::resolve_format_options(&file_source, settings, workspace_db)
                     .with_trailing_newline(trailing_newline);
-            format_with_language(path, settings, parse, JsFormatLanguage::new(options))
+            if single_line && let Ok(line_width) = LineWidth::try_from(LineWidth::MAX) {
+                options = options.with_line_width(line_width);
+            }
+            // The `}` of an MDX expression follows its code, so code that ends
+            // with a line comment must end with a line break.
+            let ends_with_line_comment = JsExpressionTemplateRoot::cast(
+                parse.clone().embedded_syntax::<JsLanguage>().into_inner(),
+            )
+            .is_some_and(|root| root.ends_with_line_comment());
+            let mut code = format_code(settings, parse, JsFormatLanguage::new(options))?;
+            if ends_with_line_comment {
+                code.push('\n');
+            }
+            printed_document(&code)
         }
         DocumentFileSource::Json(_) => {
             let options = json::resolve_format_options(&file_source, settings, workspace_db)
                 .with_trailing_newline(trailing_newline);
-            format_with_language(path, settings, parse, JsonFormatLanguage::new(options))
+            format_with_language(settings, parse, JsonFormatLanguage::new(options))
         }
         DocumentFileSource::Css(_) => {
-            let options = css::resolve_format_options(path, &file_source, settings, workspace_db)
+            let options = css::resolve_format_options(&file_source, settings, workspace_db)
                 .with_trailing_newline(trailing_newline);
-            format_with_language(path, settings, parse, CssFormatLanguage::new(options))
+            format_with_language(settings, parse, CssFormatLanguage::new(options))
         }
         DocumentFileSource::Graphql(_) => {
-            let options =
-                graphql::resolve_format_options(path, &file_source, settings, workspace_db)
-                    .with_trailing_newline(trailing_newline);
-            format_with_language(path, settings, parse, GraphqlFormatLanguage::new(options))
+            let options = graphql::resolve_format_options(&file_source, settings, workspace_db)
+                .with_trailing_newline(trailing_newline);
+            format_with_language(settings, parse, GraphqlFormatLanguage::new(options))
         }
         DocumentFileSource::Html(_) => {
-            let options = html::resolve_format_options(path, &file_source, settings, workspace_db)
+            let options = html::resolve_format_options(&file_source, settings, workspace_db)
                 .with_trailing_newline(trailing_newline);
-            format_with_language(path, settings, parse, HtmlFormatLanguage::new(options))
+            format_with_language(settings, parse, HtmlFormatLanguage::new(options))
         }
         DocumentFileSource::Yaml(_) => {
-            let options = yaml::resolve_format_options(path, &file_source, settings, workspace_db)
+            let options = yaml::resolve_format_options(&file_source, settings, workspace_db)
                 .with_trailing_newline(trailing_newline);
-            format_with_language(path, settings, parse, YamlFormatLanguage::new(options))
+            format_with_language(settings, parse, YamlFormatLanguage::new(options))
         }
         DocumentFileSource::Markdown(_) => {
-            let options = resolve_format_options(path, &file_source, settings, workspace_db)
+            let options = resolve_format_options(&file_source, settings, workspace_db)
                 .with_trailing_newline(trailing_newline);
-            format_markdown_snippet(path, settings, parse, MdFormatLanguage::new(options))
+            format_markdown_snippet(settings, parse, MdFormatLanguage::new(options))
         }
         DocumentFileSource::Grit(_) => {
-            let options = grit::resolve_format_options(path, &file_source, settings, workspace_db)
+            let options = grit::resolve_format_options(&file_source, settings, workspace_db)
                 .with_trailing_newline(trailing_newline);
-            format_with_language(path, settings, parse, GritFormatLanguage::new(options))
+            format_with_language(settings, parse, GritFormatLanguage::new(options))
         }
         DocumentFileSource::Ignore | DocumentFileSource::Unknown => None,
     }
 }
 
 /// Formats `parse` with `language` when the formatter of that language is
-/// enabled for the Markdown file at `path`.
+/// enabled for the Markdown file that `settings` was queried for.
 fn format_with_language<F>(
-    path: &BiomePath,
     settings: &SettingsWithEditor,
     parse: AnyParse,
     language: F,
@@ -277,7 +288,18 @@ where
     F: FormatLanguage,
     F::SyntaxLanguage: ServiceLanguage + 'static,
 {
-    if !settings.formatter_enabled_for_file_path::<F::SyntaxLanguage>(path) {
+    printed_document(&format_code(settings, parse, language)?)
+}
+
+/// Returns the code of `parse` formatted with `language`, when the formatter
+/// of that language is enabled for the Markdown file that `settings` was
+/// queried for.
+fn format_code<F>(settings: &SettingsWithEditor, parse: AnyParse, language: F) -> Option<String>
+where
+    F: FormatLanguage,
+    F::SyntaxLanguage: ServiceLanguage + 'static,
+{
+    if !settings.formatter_enabled::<F::SyntaxLanguage>() {
         return None;
     }
     let node = parse.embedded_syntax::<F::SyntaxLanguage>();
@@ -285,7 +307,7 @@ where
         .ok()?
         .print()
         .ok()?;
-    printed_document(printed.as_code())
+    Some(printed.into_code())
 }
 
 /// Formats Markdown written inside a fenced code block.
@@ -296,12 +318,11 @@ where
 /// formatted code can contain a backtick sequence that would close the
 /// enclosing block. Such code stays as written.
 fn format_markdown_snippet(
-    path: &BiomePath,
     settings: &SettingsWithEditor,
     parse: AnyParse,
     language: MdFormatLanguage,
 ) -> Option<Document> {
-    if !settings.formatter_enabled_for_file_path::<MarkdownLanguage>(path) {
+    if !settings.formatter_enabled::<MarkdownLanguage>() {
         return None;
     }
     let node = parse.embedded_syntax::<MarkdownLanguage>();
@@ -331,13 +352,14 @@ fn printed_document(code: &str) -> Option<Document> {
 /// writes with the line ending of the Markdown file and without adding
 /// indentation, so the snippet keeps its own indentation. The code can use any
 /// line ending, because the formatter of its language prints it with its own
-/// `lineEnding` option.
+/// `lineEnding` option. A line break at the end of the code is kept, so that
+/// what follows the snippet starts on a new line.
 struct PrintedCode<'a>(&'a str);
 
 impl<Context: FormatContext> Format<Context> for PrintedCode<'_> {
     fn fmt(&self, f: &mut Formatter<Context>) -> FormatResult<()> {
         let code = normalize_newlines(self.0, ['\r']);
-        for (index, line) in code.lines().enumerate() {
+        for (index, line) in code.split('\n').enumerate() {
             if index > 0 {
                 write!(f, [literal_line_break_without_parent()])?;
             }

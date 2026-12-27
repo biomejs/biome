@@ -14,4 +14,7 @@
 
 <!-- We also should not flag components, only HTML elements -->
 <Button>submit</Button>
+
+<!-- `v-bind` with an object can provide the attribute -->
+<button v-bind="attrs">Save</button>
 </template>

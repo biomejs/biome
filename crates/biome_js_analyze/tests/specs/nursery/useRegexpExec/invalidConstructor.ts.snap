@@ -1,0 +1,629 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidConstructor.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+declare const text: string;
+declare const pattern: string;
+
+text.match(new RegExp("thing"));
+text.match(RegExp("thing"));
+text.match(new RegExp("thing", "i"));
+text.match(new RegExp("thing", ""));
+text.match(new RegExp(`${pattern}s`));
+text.match(new RegExp);
+text.match(new RegExp());
+text.match(new globalThis.RegExp("thing"));
+text.match((new RegExp("thing")));
+text.match(new RegExp("thing") as RegExp);
+
+// A flags argument replaces the flags of the pattern.
+text.match(new RegExp(/thing/g, "i"));
+text.match(new RegExp(pattern, "i"));
+
+// Without a flags argument, the type of the pattern shows that there is no `g` flag.
+text.match(new RegExp(pattern));
+const stringPattern = "thing";
+text.match(new RegExp(stringPattern));
+const literal = /thing/;
+text.match(new RegExp(literal));
+const inner = new RegExp("thing", "i");
+text.match(new RegExp(inner));
+text.match(new RegExp(new RegExp(pattern)));
+
+const constructed = new RegExp(pattern, "i");
+text.match(constructed);
+
+// Variables are followed to the regular expression that they hold.
+const alias = constructed;
+text.match(alias);
+const fromPattern = new RegExp(pattern);
+text.match(new RegExp(fromPattern));
+const nested = new RegExp(fromPattern);
+text.match(nested);
+const literalAlias = literal;
+text.match(new RegExp(literalAlias));
+
+declare const union: "a" | "b";
+text.match(new RegExp(union));
+
+let reassignedString: string = "thing";
+reassignedString = "other";
+text.match(new RegExp(reassignedString));
+
+function withParameter(parameter: string) {
+	return text.match(new RegExp(parameter));
+}
+
+declare function build(): string;
+const annotated: string = build();
+text.match(new RegExp(annotated));
+
+function withUnion(parameter: "a" | ("b" | `c${string}`)) {
+	return text.match(new RegExp(parameter));
+}
+
+```
+
+# Diagnostics
+```
+invalidConstructor.ts:5:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    3 │ declare const pattern: string;
+    4 │ 
+  > 5 │ text.match(new RegExp("thing"));
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ text.match(RegExp("thing"));
+    7 │ text.match(new RegExp("thing", "i"));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:6:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    5 │ text.match(new RegExp("thing"));
+  > 6 │ text.match(RegExp("thing"));
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ text.match(new RegExp("thing", "i"));
+    8 │ text.match(new RegExp("thing", ""));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:7:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    5 │ text.match(new RegExp("thing"));
+    6 │ text.match(RegExp("thing"));
+  > 7 │ text.match(new RegExp("thing", "i"));
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ text.match(new RegExp("thing", ""));
+    9 │ text.match(new RegExp(`${pattern}s`));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:8:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+     6 │ text.match(RegExp("thing"));
+     7 │ text.match(new RegExp("thing", "i"));
+   > 8 │ text.match(new RegExp("thing", ""));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     9 │ text.match(new RegExp(`${pattern}s`));
+    10 │ text.match(new RegExp);
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:9:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+     7 │ text.match(new RegExp("thing", "i"));
+     8 │ text.match(new RegExp("thing", ""));
+   > 9 │ text.match(new RegExp(`${pattern}s`));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ text.match(new RegExp);
+    11 │ text.match(new RegExp());
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:10:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+     8 │ text.match(new RegExp("thing", ""));
+     9 │ text.match(new RegExp(`${pattern}s`));
+  > 10 │ text.match(new RegExp);
+       │ ^^^^^^^^^^^^^^^^^^^^^^
+    11 │ text.match(new RegExp());
+    12 │ text.match(new globalThis.RegExp("thing"));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:11:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+     9 │ text.match(new RegExp(`${pattern}s`));
+    10 │ text.match(new RegExp);
+  > 11 │ text.match(new RegExp());
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    12 │ text.match(new globalThis.RegExp("thing"));
+    13 │ text.match((new RegExp("thing")));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:12:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    10 │ text.match(new RegExp);
+    11 │ text.match(new RegExp());
+  > 12 │ text.match(new globalThis.RegExp("thing"));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ text.match((new RegExp("thing")));
+    14 │ text.match(new RegExp("thing") as RegExp);
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:13:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    11 │ text.match(new RegExp());
+    12 │ text.match(new globalThis.RegExp("thing"));
+  > 13 │ text.match((new RegExp("thing")));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ text.match(new RegExp("thing") as RegExp);
+    15 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:14:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    12 │ text.match(new globalThis.RegExp("thing"));
+    13 │ text.match((new RegExp("thing")));
+  > 14 │ text.match(new RegExp("thing") as RegExp);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    15 │ 
+    16 │ // A flags argument replaces the flags of the pattern.
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:17:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    16 │ // A flags argument replaces the flags of the pattern.
+  > 17 │ text.match(new RegExp(/thing/g, "i"));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    18 │ text.match(new RegExp(pattern, "i"));
+    19 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:18:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    16 │ // A flags argument replaces the flags of the pattern.
+    17 │ text.match(new RegExp(/thing/g, "i"));
+  > 18 │ text.match(new RegExp(pattern, "i"));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    19 │ 
+    20 │ // Without a flags argument, the type of the pattern shows that there is no `g` flag.
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:21:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    20 │ // Without a flags argument, the type of the pattern shows that there is no `g` flag.
+  > 21 │ text.match(new RegExp(pattern));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    22 │ const stringPattern = "thing";
+    23 │ text.match(new RegExp(stringPattern));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:23:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    21 │ text.match(new RegExp(pattern));
+    22 │ const stringPattern = "thing";
+  > 23 │ text.match(new RegExp(stringPattern));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    24 │ const literal = /thing/;
+    25 │ text.match(new RegExp(literal));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:25:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    23 │ text.match(new RegExp(stringPattern));
+    24 │ const literal = /thing/;
+  > 25 │ text.match(new RegExp(literal));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    26 │ const inner = new RegExp("thing", "i");
+    27 │ text.match(new RegExp(inner));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:27:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    25 │ text.match(new RegExp(literal));
+    26 │ const inner = new RegExp("thing", "i");
+  > 27 │ text.match(new RegExp(inner));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    28 │ text.match(new RegExp(new RegExp(pattern)));
+    29 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:28:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    26 │ const inner = new RegExp("thing", "i");
+    27 │ text.match(new RegExp(inner));
+  > 28 │ text.match(new RegExp(new RegExp(pattern)));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    29 │ 
+    30 │ const constructed = new RegExp(pattern, "i");
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:31:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    30 │ const constructed = new RegExp(pattern, "i");
+  > 31 │ text.match(constructed);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^
+    32 │ 
+    33 │ // Variables are followed to the regular expression that they hold.
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:35:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    33 │ // Variables are followed to the regular expression that they hold.
+    34 │ const alias = constructed;
+  > 35 │ text.match(alias);
+       │ ^^^^^^^^^^^^^^^^^
+    36 │ const fromPattern = new RegExp(pattern);
+    37 │ text.match(new RegExp(fromPattern));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:37:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    35 │ text.match(alias);
+    36 │ const fromPattern = new RegExp(pattern);
+  > 37 │ text.match(new RegExp(fromPattern));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    38 │ const nested = new RegExp(fromPattern);
+    39 │ text.match(nested);
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:39:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    37 │ text.match(new RegExp(fromPattern));
+    38 │ const nested = new RegExp(fromPattern);
+  > 39 │ text.match(nested);
+       │ ^^^^^^^^^^^^^^^^^^
+    40 │ const literalAlias = literal;
+    41 │ text.match(new RegExp(literalAlias));
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:41:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    39 │ text.match(nested);
+    40 │ const literalAlias = literal;
+  > 41 │ text.match(new RegExp(literalAlias));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    42 │ 
+    43 │ declare const union: "a" | "b";
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:44:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    43 │ declare const union: "a" | "b";
+  > 44 │ text.match(new RegExp(union));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    45 │ 
+    46 │ let reassignedString: string = "thing";
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:48:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    46 │ let reassignedString: string = "thing";
+    47 │ reassignedString = "other";
+  > 48 │ text.match(new RegExp(reassignedString));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    49 │ 
+    50 │ function withParameter(parameter: string) {
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:51:9 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    50 │ function withParameter(parameter: string) {
+  > 51 │ 	return text.match(new RegExp(parameter));
+       │ 	       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    52 │ }
+    53 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:56:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    54 │ declare function build(): string;
+    55 │ const annotated: string = build();
+  > 56 │ text.match(new RegExp(annotated));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    57 │ 
+    58 │ function withUnion(parameter: "a" | ("b" | `c${string}`)) {
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidConstructor.ts:59:9 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    58 │ function withUnion(parameter: "a" | ("b" | `c${string}`)) {
+  > 59 │ 	return text.match(new RegExp(parameter));
+       │ 	       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    60 │ }
+    61 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

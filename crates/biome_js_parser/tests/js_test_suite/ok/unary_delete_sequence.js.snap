@@ -1,0 +1,513 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```js
+delete (obj.key, ident);
+delete (0, ident);
+delete (a, b, c);
+delete ((a, b));
+class TestClass { #member = true; method() { delete (0, this.#member) } }
+class TestClass { #member = true; method() { delete (obj.key, obj.#member) } }
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        JsExpressionStatement {
+            expression: JsUnaryExpression {
+                operator_token: DELETE_KW@0..7 "delete" [] [Whitespace(" ")],
+                argument: JsParenthesizedExpression {
+                    l_paren_token: L_PAREN@7..8 "(" [] [],
+                    expression: JsSequenceExpression {
+                        left: JsStaticMemberExpression {
+                            object: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@8..11 "obj" [] [],
+                                },
+                            },
+                            operator_token: DOT@11..12 "." [] [],
+                            member: JsName {
+                                value_token: IDENT@12..15 "key" [] [],
+                            },
+                        },
+                        comma_token: COMMA@15..17 "," [] [Whitespace(" ")],
+                        right: JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@17..22 "ident" [] [],
+                            },
+                        },
+                    },
+                    r_paren_token: R_PAREN@22..23 ")" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@23..24 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsUnaryExpression {
+                operator_token: DELETE_KW@24..32 "delete" [Newline("\n")] [Whitespace(" ")],
+                argument: JsParenthesizedExpression {
+                    l_paren_token: L_PAREN@32..33 "(" [] [],
+                    expression: JsSequenceExpression {
+                        left: JsNumberLiteralExpression {
+                            value_token: JS_NUMBER_LITERAL@33..34 "0" [] [],
+                        },
+                        comma_token: COMMA@34..36 "," [] [Whitespace(" ")],
+                        right: JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@36..41 "ident" [] [],
+                            },
+                        },
+                    },
+                    r_paren_token: R_PAREN@41..42 ")" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@42..43 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsUnaryExpression {
+                operator_token: DELETE_KW@43..51 "delete" [Newline("\n")] [Whitespace(" ")],
+                argument: JsParenthesizedExpression {
+                    l_paren_token: L_PAREN@51..52 "(" [] [],
+                    expression: JsSequenceExpression {
+                        left: JsSequenceExpression {
+                            left: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@52..53 "a" [] [],
+                                },
+                            },
+                            comma_token: COMMA@53..55 "," [] [Whitespace(" ")],
+                            right: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@55..56 "b" [] [],
+                                },
+                            },
+                        },
+                        comma_token: COMMA@56..58 "," [] [Whitespace(" ")],
+                        right: JsIdentifierExpression {
+                            name: JsReferenceIdentifier {
+                                value_token: IDENT@58..59 "c" [] [],
+                            },
+                        },
+                    },
+                    r_paren_token: R_PAREN@59..60 ")" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@60..61 ";" [] [],
+        },
+        JsExpressionStatement {
+            expression: JsUnaryExpression {
+                operator_token: DELETE_KW@61..69 "delete" [Newline("\n")] [Whitespace(" ")],
+                argument: JsParenthesizedExpression {
+                    l_paren_token: L_PAREN@69..70 "(" [] [],
+                    expression: JsParenthesizedExpression {
+                        l_paren_token: L_PAREN@70..71 "(" [] [],
+                        expression: JsSequenceExpression {
+                            left: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@71..72 "a" [] [],
+                                },
+                            },
+                            comma_token: COMMA@72..74 "," [] [Whitespace(" ")],
+                            right: JsIdentifierExpression {
+                                name: JsReferenceIdentifier {
+                                    value_token: IDENT@74..75 "b" [] [],
+                                },
+                            },
+                        },
+                        r_paren_token: R_PAREN@75..76 ")" [] [],
+                    },
+                    r_paren_token: R_PAREN@76..77 ")" [] [],
+                },
+            },
+            semicolon_token: SEMICOLON@77..78 ";" [] [],
+        },
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@78..85 "class" [Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@85..95 "TestClass" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: missing (optional),
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@95..97 "{" [] [Whitespace(" ")],
+            members: JsClassMemberList [
+                JsPropertyClassMember {
+                    modifiers: JsPropertyModifierList [],
+                    name: JsPrivateClassMemberName {
+                        hash_token: HASH@97..98 "#" [] [],
+                        id_token: IDENT@98..105 "member" [] [Whitespace(" ")],
+                    },
+                    property_annotation: missing (optional),
+                    value: JsInitializerClause {
+                        eq_token: EQ@105..107 "=" [] [Whitespace(" ")],
+                        expression: JsBooleanLiteralExpression {
+                            value_token: TRUE_KW@107..111 "true" [] [],
+                        },
+                    },
+                    semicolon_token: SEMICOLON@111..113 ";" [] [Whitespace(" ")],
+                },
+                JsMethodClassMember {
+                    modifiers: JsMethodModifierList [],
+                    async_token: missing (optional),
+                    star_token: missing (optional),
+                    name: JsLiteralMemberName {
+                        value: IDENT@113..119 "method" [] [],
+                    },
+                    question_mark_token: missing (optional),
+                    type_parameters: missing (optional),
+                    parameters: JsParameters {
+                        l_paren_token: L_PAREN@119..120 "(" [] [],
+                        items: JsParameterList [],
+                        r_paren_token: R_PAREN@120..122 ")" [] [Whitespace(" ")],
+                    },
+                    return_type_annotation: missing (optional),
+                    body: JsFunctionBody {
+                        l_curly_token: L_CURLY@122..124 "{" [] [Whitespace(" ")],
+                        directives: JsDirectiveList [],
+                        statements: JsStatementList [
+                            JsExpressionStatement {
+                                expression: JsUnaryExpression {
+                                    operator_token: DELETE_KW@124..131 "delete" [] [Whitespace(" ")],
+                                    argument: JsParenthesizedExpression {
+                                        l_paren_token: L_PAREN@131..132 "(" [] [],
+                                        expression: JsSequenceExpression {
+                                            left: JsNumberLiteralExpression {
+                                                value_token: JS_NUMBER_LITERAL@132..133 "0" [] [],
+                                            },
+                                            comma_token: COMMA@133..135 "," [] [Whitespace(" ")],
+                                            right: JsStaticMemberExpression {
+                                                object: JsThisExpression {
+                                                    this_token: THIS_KW@135..139 "this" [] [],
+                                                },
+                                                operator_token: DOT@139..140 "." [] [],
+                                                member: JsPrivateName {
+                                                    hash_token: HASH@140..141 "#" [] [],
+                                                    value_token: IDENT@141..147 "member" [] [],
+                                                },
+                                            },
+                                        },
+                                        r_paren_token: R_PAREN@147..149 ")" [] [Whitespace(" ")],
+                                    },
+                                },
+                                semicolon_token: missing (optional),
+                            },
+                        ],
+                        r_curly_token: R_CURLY@149..151 "}" [] [Whitespace(" ")],
+                    },
+                },
+            ],
+            r_curly_token: R_CURLY@151..152 "}" [] [],
+        },
+        JsClassDeclaration {
+            decorators: JsDecoratorList [],
+            abstract_token: missing (optional),
+            class_token: CLASS_KW@152..159 "class" [Newline("\n")] [Whitespace(" ")],
+            id: JsIdentifierBinding {
+                name_token: IDENT@159..169 "TestClass" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            extends_clause: missing (optional),
+            implements_clause: missing (optional),
+            l_curly_token: L_CURLY@169..171 "{" [] [Whitespace(" ")],
+            members: JsClassMemberList [
+                JsPropertyClassMember {
+                    modifiers: JsPropertyModifierList [],
+                    name: JsPrivateClassMemberName {
+                        hash_token: HASH@171..172 "#" [] [],
+                        id_token: IDENT@172..179 "member" [] [Whitespace(" ")],
+                    },
+                    property_annotation: missing (optional),
+                    value: JsInitializerClause {
+                        eq_token: EQ@179..181 "=" [] [Whitespace(" ")],
+                        expression: JsBooleanLiteralExpression {
+                            value_token: TRUE_KW@181..185 "true" [] [],
+                        },
+                    },
+                    semicolon_token: SEMICOLON@185..187 ";" [] [Whitespace(" ")],
+                },
+                JsMethodClassMember {
+                    modifiers: JsMethodModifierList [],
+                    async_token: missing (optional),
+                    star_token: missing (optional),
+                    name: JsLiteralMemberName {
+                        value: IDENT@187..193 "method" [] [],
+                    },
+                    question_mark_token: missing (optional),
+                    type_parameters: missing (optional),
+                    parameters: JsParameters {
+                        l_paren_token: L_PAREN@193..194 "(" [] [],
+                        items: JsParameterList [],
+                        r_paren_token: R_PAREN@194..196 ")" [] [Whitespace(" ")],
+                    },
+                    return_type_annotation: missing (optional),
+                    body: JsFunctionBody {
+                        l_curly_token: L_CURLY@196..198 "{" [] [Whitespace(" ")],
+                        directives: JsDirectiveList [],
+                        statements: JsStatementList [
+                            JsExpressionStatement {
+                                expression: JsUnaryExpression {
+                                    operator_token: DELETE_KW@198..205 "delete" [] [Whitespace(" ")],
+                                    argument: JsParenthesizedExpression {
+                                        l_paren_token: L_PAREN@205..206 "(" [] [],
+                                        expression: JsSequenceExpression {
+                                            left: JsStaticMemberExpression {
+                                                object: JsIdentifierExpression {
+                                                    name: JsReferenceIdentifier {
+                                                        value_token: IDENT@206..209 "obj" [] [],
+                                                    },
+                                                },
+                                                operator_token: DOT@209..210 "." [] [],
+                                                member: JsName {
+                                                    value_token: IDENT@210..213 "key" [] [],
+                                                },
+                                            },
+                                            comma_token: COMMA@213..215 "," [] [Whitespace(" ")],
+                                            right: JsStaticMemberExpression {
+                                                object: JsIdentifierExpression {
+                                                    name: JsReferenceIdentifier {
+                                                        value_token: IDENT@215..218 "obj" [] [],
+                                                    },
+                                                },
+                                                operator_token: DOT@218..219 "." [] [],
+                                                member: JsPrivateName {
+                                                    hash_token: HASH@219..220 "#" [] [],
+                                                    value_token: IDENT@220..226 "member" [] [],
+                                                },
+                                            },
+                                        },
+                                        r_paren_token: R_PAREN@226..228 ")" [] [Whitespace(" ")],
+                                    },
+                                },
+                                semicolon_token: missing (optional),
+                            },
+                        ],
+                        r_curly_token: R_CURLY@228..230 "}" [] [Whitespace(" ")],
+                    },
+                },
+            ],
+            r_curly_token: R_CURLY@230..231 "}" [] [],
+        },
+    ],
+    eof_token: EOF@231..232 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..232
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..231
+    0: JS_EXPRESSION_STATEMENT@0..24
+      0: JS_UNARY_EXPRESSION@0..23
+        0: DELETE_KW@0..7 "delete" [] [Whitespace(" ")]
+        1: JS_PARENTHESIZED_EXPRESSION@7..23
+          0: L_PAREN@7..8 "(" [] []
+          1: JS_SEQUENCE_EXPRESSION@8..22
+            0: JS_STATIC_MEMBER_EXPRESSION@8..15
+              0: JS_IDENTIFIER_EXPRESSION@8..11
+                0: JS_REFERENCE_IDENTIFIER@8..11
+                  0: IDENT@8..11 "obj" [] []
+              1: DOT@11..12 "." [] []
+              2: JS_NAME@12..15
+                0: IDENT@12..15 "key" [] []
+            1: COMMA@15..17 "," [] [Whitespace(" ")]
+            2: JS_IDENTIFIER_EXPRESSION@17..22
+              0: JS_REFERENCE_IDENTIFIER@17..22
+                0: IDENT@17..22 "ident" [] []
+          2: R_PAREN@22..23 ")" [] []
+      1: SEMICOLON@23..24 ";" [] []
+    1: JS_EXPRESSION_STATEMENT@24..43
+      0: JS_UNARY_EXPRESSION@24..42
+        0: DELETE_KW@24..32 "delete" [Newline("\n")] [Whitespace(" ")]
+        1: JS_PARENTHESIZED_EXPRESSION@32..42
+          0: L_PAREN@32..33 "(" [] []
+          1: JS_SEQUENCE_EXPRESSION@33..41
+            0: JS_NUMBER_LITERAL_EXPRESSION@33..34
+              0: JS_NUMBER_LITERAL@33..34 "0" [] []
+            1: COMMA@34..36 "," [] [Whitespace(" ")]
+            2: JS_IDENTIFIER_EXPRESSION@36..41
+              0: JS_REFERENCE_IDENTIFIER@36..41
+                0: IDENT@36..41 "ident" [] []
+          2: R_PAREN@41..42 ")" [] []
+      1: SEMICOLON@42..43 ";" [] []
+    2: JS_EXPRESSION_STATEMENT@43..61
+      0: JS_UNARY_EXPRESSION@43..60
+        0: DELETE_KW@43..51 "delete" [Newline("\n")] [Whitespace(" ")]
+        1: JS_PARENTHESIZED_EXPRESSION@51..60
+          0: L_PAREN@51..52 "(" [] []
+          1: JS_SEQUENCE_EXPRESSION@52..59
+            0: JS_SEQUENCE_EXPRESSION@52..56
+              0: JS_IDENTIFIER_EXPRESSION@52..53
+                0: JS_REFERENCE_IDENTIFIER@52..53
+                  0: IDENT@52..53 "a" [] []
+              1: COMMA@53..55 "," [] [Whitespace(" ")]
+              2: JS_IDENTIFIER_EXPRESSION@55..56
+                0: JS_REFERENCE_IDENTIFIER@55..56
+                  0: IDENT@55..56 "b" [] []
+            1: COMMA@56..58 "," [] [Whitespace(" ")]
+            2: JS_IDENTIFIER_EXPRESSION@58..59
+              0: JS_REFERENCE_IDENTIFIER@58..59
+                0: IDENT@58..59 "c" [] []
+          2: R_PAREN@59..60 ")" [] []
+      1: SEMICOLON@60..61 ";" [] []
+    3: JS_EXPRESSION_STATEMENT@61..78
+      0: JS_UNARY_EXPRESSION@61..77
+        0: DELETE_KW@61..69 "delete" [Newline("\n")] [Whitespace(" ")]
+        1: JS_PARENTHESIZED_EXPRESSION@69..77
+          0: L_PAREN@69..70 "(" [] []
+          1: JS_PARENTHESIZED_EXPRESSION@70..76
+            0: L_PAREN@70..71 "(" [] []
+            1: JS_SEQUENCE_EXPRESSION@71..75
+              0: JS_IDENTIFIER_EXPRESSION@71..72
+                0: JS_REFERENCE_IDENTIFIER@71..72
+                  0: IDENT@71..72 "a" [] []
+              1: COMMA@72..74 "," [] [Whitespace(" ")]
+              2: JS_IDENTIFIER_EXPRESSION@74..75
+                0: JS_REFERENCE_IDENTIFIER@74..75
+                  0: IDENT@74..75 "b" [] []
+            2: R_PAREN@75..76 ")" [] []
+          2: R_PAREN@76..77 ")" [] []
+      1: SEMICOLON@77..78 ";" [] []
+    4: JS_CLASS_DECLARATION@78..152
+      0: JS_DECORATOR_LIST@78..78
+      1: (empty)
+      2: CLASS_KW@78..85 "class" [Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@85..95
+        0: IDENT@85..95 "TestClass" [] [Whitespace(" ")]
+      4: (empty)
+      5: (empty)
+      6: (empty)
+      7: L_CURLY@95..97 "{" [] [Whitespace(" ")]
+      8: JS_CLASS_MEMBER_LIST@97..151
+        0: JS_PROPERTY_CLASS_MEMBER@97..113
+          0: JS_PROPERTY_MODIFIER_LIST@97..97
+          1: JS_PRIVATE_CLASS_MEMBER_NAME@97..105
+            0: HASH@97..98 "#" [] []
+            1: IDENT@98..105 "member" [] [Whitespace(" ")]
+          2: (empty)
+          3: JS_INITIALIZER_CLAUSE@105..111
+            0: EQ@105..107 "=" [] [Whitespace(" ")]
+            1: JS_BOOLEAN_LITERAL_EXPRESSION@107..111
+              0: TRUE_KW@107..111 "true" [] []
+          4: SEMICOLON@111..113 ";" [] [Whitespace(" ")]
+        1: JS_METHOD_CLASS_MEMBER@113..151
+          0: JS_METHOD_MODIFIER_LIST@113..113
+          1: (empty)
+          2: (empty)
+          3: JS_LITERAL_MEMBER_NAME@113..119
+            0: IDENT@113..119 "method" [] []
+          4: (empty)
+          5: (empty)
+          6: JS_PARAMETERS@119..122
+            0: L_PAREN@119..120 "(" [] []
+            1: JS_PARAMETER_LIST@120..120
+            2: R_PAREN@120..122 ")" [] [Whitespace(" ")]
+          7: (empty)
+          8: JS_FUNCTION_BODY@122..151
+            0: L_CURLY@122..124 "{" [] [Whitespace(" ")]
+            1: JS_DIRECTIVE_LIST@124..124
+            2: JS_STATEMENT_LIST@124..149
+              0: JS_EXPRESSION_STATEMENT@124..149
+                0: JS_UNARY_EXPRESSION@124..149
+                  0: DELETE_KW@124..131 "delete" [] [Whitespace(" ")]
+                  1: JS_PARENTHESIZED_EXPRESSION@131..149
+                    0: L_PAREN@131..132 "(" [] []
+                    1: JS_SEQUENCE_EXPRESSION@132..147
+                      0: JS_NUMBER_LITERAL_EXPRESSION@132..133
+                        0: JS_NUMBER_LITERAL@132..133 "0" [] []
+                      1: COMMA@133..135 "," [] [Whitespace(" ")]
+                      2: JS_STATIC_MEMBER_EXPRESSION@135..147
+                        0: JS_THIS_EXPRESSION@135..139
+                          0: THIS_KW@135..139 "this" [] []
+                        1: DOT@139..140 "." [] []
+                        2: JS_PRIVATE_NAME@140..147
+                          0: HASH@140..141 "#" [] []
+                          1: IDENT@141..147 "member" [] []
+                    2: R_PAREN@147..149 ")" [] [Whitespace(" ")]
+                1: (empty)
+            3: R_CURLY@149..151 "}" [] [Whitespace(" ")]
+      9: R_CURLY@151..152 "}" [] []
+    5: JS_CLASS_DECLARATION@152..231
+      0: JS_DECORATOR_LIST@152..152
+      1: (empty)
+      2: CLASS_KW@152..159 "class" [Newline("\n")] [Whitespace(" ")]
+      3: JS_IDENTIFIER_BINDING@159..169
+        0: IDENT@159..169 "TestClass" [] [Whitespace(" ")]
+      4: (empty)
+      5: (empty)
+      6: (empty)
+      7: L_CURLY@169..171 "{" [] [Whitespace(" ")]
+      8: JS_CLASS_MEMBER_LIST@171..230
+        0: JS_PROPERTY_CLASS_MEMBER@171..187
+          0: JS_PROPERTY_MODIFIER_LIST@171..171
+          1: JS_PRIVATE_CLASS_MEMBER_NAME@171..179
+            0: HASH@171..172 "#" [] []
+            1: IDENT@172..179 "member" [] [Whitespace(" ")]
+          2: (empty)
+          3: JS_INITIALIZER_CLAUSE@179..185
+            0: EQ@179..181 "=" [] [Whitespace(" ")]
+            1: JS_BOOLEAN_LITERAL_EXPRESSION@181..185
+              0: TRUE_KW@181..185 "true" [] []
+          4: SEMICOLON@185..187 ";" [] [Whitespace(" ")]
+        1: JS_METHOD_CLASS_MEMBER@187..230
+          0: JS_METHOD_MODIFIER_LIST@187..187
+          1: (empty)
+          2: (empty)
+          3: JS_LITERAL_MEMBER_NAME@187..193
+            0: IDENT@187..193 "method" [] []
+          4: (empty)
+          5: (empty)
+          6: JS_PARAMETERS@193..196
+            0: L_PAREN@193..194 "(" [] []
+            1: JS_PARAMETER_LIST@194..194
+            2: R_PAREN@194..196 ")" [] [Whitespace(" ")]
+          7: (empty)
+          8: JS_FUNCTION_BODY@196..230
+            0: L_CURLY@196..198 "{" [] [Whitespace(" ")]
+            1: JS_DIRECTIVE_LIST@198..198
+            2: JS_STATEMENT_LIST@198..228
+              0: JS_EXPRESSION_STATEMENT@198..228
+                0: JS_UNARY_EXPRESSION@198..228
+                  0: DELETE_KW@198..205 "delete" [] [Whitespace(" ")]
+                  1: JS_PARENTHESIZED_EXPRESSION@205..228
+                    0: L_PAREN@205..206 "(" [] []
+                    1: JS_SEQUENCE_EXPRESSION@206..226
+                      0: JS_STATIC_MEMBER_EXPRESSION@206..213
+                        0: JS_IDENTIFIER_EXPRESSION@206..209
+                          0: JS_REFERENCE_IDENTIFIER@206..209
+                            0: IDENT@206..209 "obj" [] []
+                        1: DOT@209..210 "." [] []
+                        2: JS_NAME@210..213
+                          0: IDENT@210..213 "key" [] []
+                      1: COMMA@213..215 "," [] [Whitespace(" ")]
+                      2: JS_STATIC_MEMBER_EXPRESSION@215..226
+                        0: JS_IDENTIFIER_EXPRESSION@215..218
+                          0: JS_REFERENCE_IDENTIFIER@215..218
+                            0: IDENT@215..218 "obj" [] []
+                        1: DOT@218..219 "." [] []
+                        2: JS_PRIVATE_NAME@219..226
+                          0: HASH@219..220 "#" [] []
+                          1: IDENT@220..226 "member" [] []
+                    2: R_PAREN@226..228 ")" [] [Whitespace(" ")]
+                1: (empty)
+            3: R_CURLY@228..230 "}" [] [Whitespace(" ")]
+      9: R_CURLY@230..231 "}" [] []
+  4: EOF@231..232 "" [Newline("\n")] []
+
+```

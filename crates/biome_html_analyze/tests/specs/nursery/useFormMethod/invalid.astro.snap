@@ -1,0 +1,70 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalid.astro
+---
+# Input
+```astro
+<!-- should generate diagnostics -->
+<form method=`'post'`></form>
+<form method=`é
+```
+
+# Diagnostics
+```
+invalid.astro:3:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Missing closing backtick
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <form method=`'post'`></form>
+  > 3 │ <form method=`é
+      │              ^^
+  
+  i file ends here
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <form method=`'post'`></form>
+  > 3 │ <form method=`é
+      │                
+  
+
+```
+
+```
+invalid.astro:3:16 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `>` but instead the file ends
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <form method=`'post'`></form>
+  > 3 │ <form method=`é
+      │                
+  
+  i the file ends here
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <form method=`'post'`></form>
+  > 3 │ <form method=`é
+      │                
+  
+
+```
+
+```
+invalid.astro:2:7 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This form has an invalid method value.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <form method=`'post'`></form>
+      │       ^^^^^^^^^^^^^^^
+    3 │ <form method=`é
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

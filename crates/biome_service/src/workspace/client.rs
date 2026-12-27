@@ -7,7 +7,8 @@ use super::{
     PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
     PullDiagnosticsAndActionsResult, PullDiagnosticsParams, PullDiagnosticsResult, RenameParams,
     RenameResult, ScanProjectParams, ScanProjectResult, SearchPatternParams, SearchResults,
-    SupportsFeatureParams, UpdateModuleGraphParams, UpdateSettingsParams, UpdateSettingsResult,
+    SupportsFeatureParams, TraverseParams, TraverseResult, UpdateModuleGraphParams,
+    UpdateSettingsParams, UpdateSettingsResult,
 };
 use crate::workspace::{
     CheckFileSizeParams, CheckFileSizeResult, CloseProjectParams, FileFeaturesResult,
@@ -142,6 +143,10 @@ where
         // in a scanner epoch, which queues setter-based writes until the scan
         // completes instead of cancelling it.
         self.request_once("biome/scan_project", params)
+    }
+
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
+        self.request_once("biome/traverse", params)
     }
 
     #[instrument(level = "info", skip_all)]

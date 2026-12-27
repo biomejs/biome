@@ -1,0 +1,98 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<style>
+    /* test that all these are parsed correctly */
+	::view-transition-old(x-y)  {
+		color: red;
+    }
+	:global(::view-transition-old(x-y))  {
+		color: red;
+    }
+	::highlight(rainbow-color-1) {
+		color: red;
+	}
+	custom-element::part(foo) {
+		color: red;
+	}
+	::slotted(.content) {
+		color: red;
+	}
+	:is( /*button*/
+		button, /*p after h1*/
+		h1 + p
+		){
+		color: red;
+	}
+</style>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@1..6 "style" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@6..7 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@7..378 "\n    /* test that all these are parsed correctly */\n\t::view-transition-old(x-y)  {\n\t\tcolor: red;\n    }\n\t:global(::view-transition-old(x-y))  {\n\t\tcolor: red;\n    }\n\t::highlight(rainbow-color-1) {\n\t\tcolor: red;\n\t}\n\tcustom-element::part(foo) {\n\t\tcolor: red;\n\t}\n\t::slotted(.content) {\n\t\tcolor: red;\n\t}\n\t:is( /*button*/\n\t\tbutton, /*p after h1*/\n\t\th1 + p\n\t\t){\n\t\tcolor: red;\n\t}\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@378..379 "<" [] [],
+                slash_token: SLASH@379..380 "/" [] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@380..385 "style" [] [],
+                },
+                r_angle_token: R_ANGLE@385..386 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@386..387 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..387
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..386
+    0: HTML_ELEMENT@0..386
+      0: HTML_OPENING_ELEMENT@0..7
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..6
+          0: STYLE_KW@1..6 "style" [] []
+        2: HTML_ATTRIBUTE_LIST@6..6
+        3: R_ANGLE@6..7 ">" [] []
+      1: HTML_ELEMENT_LIST@7..378
+        0: HTML_EMBEDDED_CONTENT@7..378
+          0: HTML_LITERAL@7..378 "\n    /* test that all these are parsed correctly */\n\t::view-transition-old(x-y)  {\n\t\tcolor: red;\n    }\n\t:global(::view-transition-old(x-y))  {\n\t\tcolor: red;\n    }\n\t::highlight(rainbow-color-1) {\n\t\tcolor: red;\n\t}\n\tcustom-element::part(foo) {\n\t\tcolor: red;\n\t}\n\t::slotted(.content) {\n\t\tcolor: red;\n\t}\n\t:is( /*button*/\n\t\tbutton, /*p after h1*/\n\t\th1 + p\n\t\t){\n\t\tcolor: red;\n\t}\n" [] []
+      2: HTML_CLOSING_ELEMENT@378..386
+        0: L_ANGLE@378..379 "<" [] []
+        1: SLASH@379..380 "/" [] []
+        2: HTML_TAG_NAME@380..385
+          0: STYLE_KW@380..385 "style" [] []
+        3: R_ANGLE@385..386 ">" [] []
+  3: EOF@386..387 "" [Newline("\n")] []
+
+```

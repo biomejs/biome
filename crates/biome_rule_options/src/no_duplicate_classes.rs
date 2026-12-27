@@ -3,12 +3,12 @@ use biome_deserialize::{
     DeserializationDiagnostic, DeserializationVisitor, MapMembers, TextRange,
 };
 use biome_rowan::Text;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// Options for the `noDuplicateClasses` assist action.
 ///
 /// Controls which JSX attributes and utility functions are checked for duplicate classes.
-#[derive(Default, Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoDuplicateClassesOptions {
@@ -68,9 +68,9 @@ const CLASS_ATTRIBUTES: [&str; 2] = ["class", "className"];
 const ALLOWED_OPTIONS: &[&str] = &["attributes", "functions"];
 
 impl Deserializable for NoDuplicateClassesOptions {
-    fn deserialize(
-        ctx: &mut dyn DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         name: &str,
     ) -> Option<Self> {
         value.deserialize(ctx, NoDuplicateClassesOptionsVisitor, name)
@@ -78,15 +78,15 @@ impl Deserializable for NoDuplicateClassesOptions {
 }
 
 struct NoDuplicateClassesOptionsVisitor;
-impl DeserializationVisitor for NoDuplicateClassesOptionsVisitor {
+impl<S> DeserializationVisitor<S> for NoDuplicateClassesOptionsVisitor {
     type Output = NoDuplicateClassesOptions;
 
     const EXPECTED_TYPE: DeserializableTypes = DeserializableTypes::MAP;
 
     fn visit_map(
         self,
-        ctx: &mut dyn DeserializationContext,
-        members: &mut MapMembers<'_>,
+        ctx: &mut dyn DeserializationContext<State = S>,
+        members: &mut MapMembers<'_, S>,
         _range: TextRange,
         _name: &str,
     ) -> Option<Self::Output> {

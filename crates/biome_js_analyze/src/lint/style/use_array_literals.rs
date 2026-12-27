@@ -133,6 +133,20 @@ impl Rule for UseArrayLiterals {
             // This avoids issues with missing semicolons.
             return None;
         }
+        if node.arguments().is_some_and(|args| {
+            let (spread_count, other_count) =
+                args.args()
+                    .iter()
+                    .fold((0, 0), |(spread_count, other_count), arg| match arg {
+                        Ok(AnyJsCallArgument::JsSpread(_)) => (spread_count + 1, other_count),
+                        _ => (spread_count, other_count + 1),
+                    });
+            // `Array(...xs)` and `Array(x, ...xs)` may receive a single numeric argument at runtime,
+            // in which case they create an array of that length instead of an array containing it.
+            spread_count > 0 && other_count < 2
+        }) {
+            return None;
+        }
         let mut mutation = ctx.root().begin();
         let new_node = if let Some(args) = node.arguments() {
             let l_paren_trailing_trivia = args.l_paren_token().ok()?.trailing_trivia().pieces();

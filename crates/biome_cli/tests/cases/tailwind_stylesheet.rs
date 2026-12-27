@@ -365,3 +365,304 @@ export const gray = <div className="hover:text-slate-100/80" />;
         result,
     ));
 }
+
+#[test]
+fn no_tailwind_restricted_classes_reads_stylesheet_utilities() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("no_tailwind_restricted_classes_reads_stylesheet_utilities");
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "html": { "linter": { "enabled": true } },
+    "tailwind": { "stylesheet": "./src/app.css" },
+    "linter": {
+        "rules": {
+            "nursery": {
+                "noTailwindRestrictedClasses": {
+                    "level": "error",
+                    "options": {
+                        "classes": {
+                            "slide-in-from-top-*": "Use the enter animation preset.",
+                            "enter-legacy": { "use": "slide-in-from-top-4" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}"#,
+    );
+    fs.create_file(
+        "src/app.css",
+        r#"@utility slide-in-from-top-* {
+    --tw-enter-translate-y: calc(--value(integer) * var(--spacing));
+}
+"#,
+    );
+    // `slide-in-from-top` is a utility name only because the stylesheet
+    // defines it. `enter-legacy` has no fix, because its replacement is also
+    // restricted.
+    fs.create_file(
+        "src/App.jsx",
+        r#"export const a = <div className="md:slide-in-from-top-4 flex" />;
+export const b = <div className="enter-legacy" />;
+"#,
+    );
+    fs.create_file(
+        "src/index.html",
+        r#"<div class="slide-in-from-top-[48%] flex"></div>
+"#,
+    );
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/noTailwindRestrictedClasses",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "no_tailwind_restricted_classes_reads_stylesheet_utilities",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn tailwind_stylesheet_outside_the_project_errors() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("tailwind_stylesheet_outside_the_project_errors");
+
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "tailwind": { "stylesheet": "../shared/app.css" },
+    "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}"#,
+    );
+    fs.create_file(
+        "src/App.jsx",
+        "export const a = <div className=\"flex p-4\" />;\n",
+    );
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindSortedClasses",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "tailwind_stylesheet_outside_the_project_errors",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn force_ignored_tailwind_stylesheet_errors() {
+    let mut console = BufferConsole::default();
+    let mut fs = TemporaryFs::new("force_ignored_tailwind_stylesheet_errors");
+
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "files": { "includes": ["**", "!!**/generated/**"] },
+    "tailwind": { "stylesheet": "./generated/app.css" },
+    "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}"#,
+    );
+    fs.create_file("generated/app.css", "@theme { --color-brand: #00f; }\n");
+    fs.create_file(
+        "src/App.jsx",
+        "export const a = <div className=\"bg-brand flex\" />;\n",
+    );
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindSortedClasses",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "force_ignored_tailwind_stylesheet_errors",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled() {
+    let mut console = BufferConsole::default();
+    let mut fs =
+        TemporaryFs::new("nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled");
+
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "formatter": { "enabled": false },
+    "linter": { "enabled": false }
+}"#,
+    );
+    fs.create_file(
+        "packages/app/biome.json",
+        r#"{
+    "root": false,
+    "extends": "//",
+    "tailwind": { "stylesheet": "./app.css" },
+    "linter": {
+        "enabled": true,
+        "rules": {
+            "preset": "none",
+            "nursery": { "useTailwindSortedClasses": "error" }
+        }
+    }
+}"#,
+    );
+    fs.create_file(
+        "packages/app/app.css",
+        "@theme {\n\t--color-brand: #00f;\n}\n",
+    );
+    fs.create_file(
+        "packages/app/App.jsx",
+        "export const a = <div className=\"bg-brand flex\" />;\n",
+    );
+
+    let app_path = fs.working_directory.join("packages/app");
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(["check", app_path.as_str()].as_slice()),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "nested_config_reads_tailwind_stylesheet_when_root_linter_is_disabled",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+/// Creates a project whose stylesheet makes `bg-brand` a known class, in a
+/// folder that holds no source file. A class list such as `bg-brand flex` is
+/// only reported as unsorted when Biome read the stylesheet.
+fn project_with_stylesheet_in_its_own_folder(test_name: &str) -> TemporaryFs {
+    let mut fs = TemporaryFs::new(test_name);
+    fs.create_file(
+        "biome.json",
+        r#"{
+    "tailwind": { "stylesheet": "./styles/app.css" },
+    "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}"#,
+    );
+    fs.create_file("styles/app.css", "@import \"./theme.css\";\n");
+    fs.create_file("styles/theme.css", "@theme { --color-brand: #00f; }\n");
+    fs
+}
+
+#[test]
+fn tailwind_stylesheet_is_read_when_linting_another_folder() {
+    let mut console = BufferConsole::default();
+    let mut fs =
+        project_with_stylesheet_in_its_own_folder("tailwind_stylesheet_linting_another_folder");
+    fs.create_file(
+        "src/App.jsx",
+        "export const a = <div className=\"bg-brand flex\" />;\n",
+    );
+
+    let source_path = fs.working_directory.join("src/App.jsx");
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--only=nursery/useTailwindSortedClasses",
+                source_path.as_str(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "tailwind_stylesheet_is_read_when_linting_another_folder",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+/// Lints `bg-brand flex` from stdin as the file at `stdin_file_path`, and
+/// applies the fix that sorts the classes.
+fn lint_stdin_with_tailwind_stylesheet(test_name: &str, stdin_file_path: &str) {
+    let mut console = BufferConsole::default();
+    let fs = project_with_stylesheet_in_its_own_folder(test_name);
+    console
+        .in_buffer
+        .push("export const a = <div className=\"bg-brand flex\" />;\n".to_string());
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--write",
+                "--unsafe",
+                "--only=nursery/useTailwindSortedClasses",
+                "--stdin-file-path",
+                stdin_file_path,
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        test_name,
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn tailwind_stylesheet_is_read_when_linting_stdin_in_the_configuration_folder() {
+    lint_stdin_with_tailwind_stylesheet(
+        "tailwind_stylesheet_is_read_when_linting_stdin_in_the_configuration_folder",
+        "App.jsx",
+    );
+}
+
+#[test]
+fn tailwind_stylesheet_is_read_when_linting_stdin_in_another_folder() {
+    lint_stdin_with_tailwind_stylesheet(
+        "tailwind_stylesheet_is_read_when_linting_stdin_in_another_folder",
+        "src/App.jsx",
+    );
+}

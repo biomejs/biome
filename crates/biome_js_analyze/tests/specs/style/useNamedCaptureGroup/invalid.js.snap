@@ -13,6 +13,10 @@ new RegExp("(foo)");
 RegExp("(foo)");
 new RegExp("(foo)(bar)");
 new RegExp("\\d+(foo)");
+new RegExp("\(x\)");
+new RegExp("\\\\(x)");
+new RegExp(`\\\\(x)`);
+new RegExp(String.raw`\\(x)`);
 
 ```
 
@@ -160,7 +164,7 @@ invalid.js:8:13 lint/style/useNamedCaptureGroup ━━━━━━━━━━�
    > 8 │ new RegExp("(foo)(bar)");
        │             ^
      9 │ new RegExp("\\d+(foo)");
-    10 │ 
+    10 │ new RegExp("\(x\)");
   
   i Named capture groups improve readability by associating a descriptive name with each match. Use (?<name>...) instead of (...).
   
@@ -177,7 +181,7 @@ invalid.js:8:18 lint/style/useNamedCaptureGroup ━━━━━━━━━━�
    > 8 │ new RegExp("(foo)(bar)");
        │                  ^
      9 │ new RegExp("\\d+(foo)");
-    10 │ 
+    10 │ new RegExp("\(x\)");
   
   i Named capture groups improve readability by associating a descriptive name with each match. Use (?<name>...) instead of (...).
   
@@ -185,15 +189,83 @@ invalid.js:8:18 lint/style/useNamedCaptureGroup ━━━━━━━━━━�
 ```
 
 ```
-invalid.js:9:17 lint/style/useNamedCaptureGroup ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:9:1 lint/style/useNamedCaptureGroup ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Capture group is not named.
   
      7 │ RegExp("(foo)");
      8 │ new RegExp("(foo)(bar)");
    > 9 │ new RegExp("\\d+(foo)");
-       │                 ^
-    10 │ 
+       │ ^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ new RegExp("\(x\)");
+    11 │ new RegExp("\\\\(x)");
+  
+  i Named capture groups improve readability by associating a descriptive name with each match. Use (?<name>...) instead of (...).
+  
+
+```
+
+```
+invalid.js:10:1 lint/style/useNamedCaptureGroup ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Capture group is not named.
+  
+     8 │ new RegExp("(foo)(bar)");
+     9 │ new RegExp("\\d+(foo)");
+  > 10 │ new RegExp("\(x\)");
+       │ ^^^^^^^^^^^^^^^^^^^
+    11 │ new RegExp("\\\\(x)");
+    12 │ new RegExp(`\\\\(x)`);
+  
+  i Named capture groups improve readability by associating a descriptive name with each match. Use (?<name>...) instead of (...).
+  
+
+```
+
+```
+invalid.js:11:1 lint/style/useNamedCaptureGroup ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Capture group is not named.
+  
+     9 │ new RegExp("\\d+(foo)");
+    10 │ new RegExp("\(x\)");
+  > 11 │ new RegExp("\\\\(x)");
+       │ ^^^^^^^^^^^^^^^^^^^^^
+    12 │ new RegExp(`\\\\(x)`);
+    13 │ new RegExp(String.raw`\\(x)`);
+  
+  i Named capture groups improve readability by associating a descriptive name with each match. Use (?<name>...) instead of (...).
+  
+
+```
+
+```
+invalid.js:12:1 lint/style/useNamedCaptureGroup ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Capture group is not named.
+  
+    10 │ new RegExp("\(x\)");
+    11 │ new RegExp("\\\\(x)");
+  > 12 │ new RegExp(`\\\\(x)`);
+       │ ^^^^^^^^^^^^^^^^^^^^^
+    13 │ new RegExp(String.raw`\\(x)`);
+    14 │ 
+  
+  i Named capture groups improve readability by associating a descriptive name with each match. Use (?<name>...) instead of (...).
+  
+
+```
+
+```
+invalid.js:13:1 lint/style/useNamedCaptureGroup ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Capture group is not named.
+  
+    11 │ new RegExp("\\\\(x)");
+    12 │ new RegExp(`\\\\(x)`);
+  > 13 │ new RegExp(String.raw`\\(x)`);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ 
   
   i Named capture groups improve readability by associating a descriptive name with each match. Use (?<name>...) instead of (...).
   

@@ -1,0 +1,57 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidSvelteTemplateReference.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<script>
+	const user_name = "x";
+	const local_name = "y";
+	console.log(local_name);
+</script>
+
+<p>{user_name}</p>
+
+```
+
+# Diagnostics
+```
+invalidSvelteTemplateReference.svelte:3:8 lint/style/useNamingConvention ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This global const name should be in camelCase or PascalCase or CONSTANT_CASE.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <script>
+  > 3 │ 	const user_name = "x";
+      │ 	      ^^^^^^^^^
+    4 │ 	const local_name = "y";
+    5 │ 	console.log(local_name);
+  
+
+```
+
+```
+invalidSvelteTemplateReference.svelte:4:8 lint/style/useNamingConvention  FIXABLE  ━━━━━━━━━━━━━━━━━
+
+  i This global const name should be in camelCase or PascalCase or CONSTANT_CASE.
+  
+    2 │ <script>
+    3 │ 	const user_name = "x";
+  > 4 │ 	const local_name = "y";
+      │ 	      ^^^^^^^^^^
+    5 │ 	console.log(local_name);
+    6 │ </script>
+  
+  i Safe fix: Rename this symbol in camelCase.
+  
+    1 1 │   
+    2 2 │     const user_name = "x";
+    3   │ - → const·local_name·=·"y";
+    4   │ - → console.log(local_name);
+      3 │ + → const·localName·=·"y";
+      4 │ + → console.log(localName);
+    5 5 │   
+  
+
+```

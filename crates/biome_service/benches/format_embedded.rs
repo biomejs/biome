@@ -29,7 +29,12 @@ static GLOBAL: std::alloc::System = std::alloc::System;
 
 const PROJECT_ROOT: &str = "/project";
 const TARGET_PATH: &str = "/project/index.js";
+/// How many times a CSS-in-JS fixture is repeated in the benchmarked file.
 const FIXTURE_REPETITIONS: usize = 32;
+#[cfg(feature = "html_embeds")]
+const SVELTE_COMPONENT_PATH: &str = "/project/Inventory.svelte";
+#[cfg(feature = "html_embeds")]
+const SVELTE_COMPONENT: &str = include_str!("fixtures/svelte/component.svelte");
 
 struct EmbeddedBenchmarkCase {
     name: &'static str,
@@ -60,12 +65,26 @@ fn main() {
     // Without the setting or with broken detection, the templates are kept as
     // is and the benchmarks would silently measure only the JavaScript work.
     for case in CSS_IN_JS_CASES {
-        let (workspace, project_key) = setup_workspace(case.source);
-        open_file(workspace.as_ref(), project_key);
-        let formatted = format_file(workspace.as_ref(), project_key);
+        let (workspace, project_key) =
+            setup_workspace(TARGET_PATH, &case.source.repeat(FIXTURE_REPETITIONS));
+        open_file(workspace.as_ref(), project_key, TARGET_PATH);
+        let formatted = format_file(workspace.as_ref(), project_key, TARGET_PATH);
         assert!(
             formatted.as_code().contains("display: inline-flex;"),
             "the templates of {case} should be formatted as CSS"
+        );
+    }
+
+    // Without full Svelte support, only the first `<script>` is formatted and
+    // the template, which holds most of the embedded snippets, is skipped.
+    #[cfg(feature = "html_embeds")]
+    {
+        let (workspace, project_key) = setup_workspace(SVELTE_COMPONENT_PATH, SVELTE_COMPONENT);
+        open_file(workspace.as_ref(), project_key, SVELTE_COMPONENT_PATH);
+        let formatted = format_file(workspace.as_ref(), project_key, SVELTE_COMPONENT_PATH);
+        assert!(
+            formatted.as_code().contains("{query.trim()}"),
+            "the template expressions of the Svelte component should be formatted"
         );
     }
 
@@ -76,9 +95,9 @@ fn main() {
 #[divan::bench(args = CSS_IN_JS_CASES)]
 fn e2e_open_css_in_js(bencher: Bencher, case: &EmbeddedBenchmarkCase) {
     bencher
-        .with_inputs(|| setup_workspace(case.source))
+        .with_inputs(|| setup_workspace(TARGET_PATH, &case.source.repeat(FIXTURE_REPETITIONS)))
         .bench_local_values(|(workspace, project_key)| {
-            open_file(workspace.as_ref(), project_key);
+            open_file(workspace.as_ref(), project_key, TARGET_PATH);
             black_box(workspace)
         });
 }
@@ -88,18 +107,70 @@ fn e2e_open_css_in_js(bencher: Bencher, case: &EmbeddedBenchmarkCase) {
 fn e2e_format_css_in_js(bencher: Bencher, case: &EmbeddedBenchmarkCase) {
     bencher
         .with_inputs(|| {
-            let (workspace, project_key) = setup_workspace(case.source);
-            open_file(workspace.as_ref(), project_key);
+            let (workspace, project_key) =
+                setup_workspace(TARGET_PATH, &case.source.repeat(FIXTURE_REPETITIONS));
+            open_file(workspace.as_ref(), project_key, TARGET_PATH);
             (workspace, project_key)
         })
         .bench_local_refs(|(workspace, project_key)| {
-            black_box(format_file(workspace.as_ref(), *project_key))
+            black_box(format_file(workspace.as_ref(), *project_key, TARGET_PATH))
         });
 }
 
-fn setup_workspace(source: &str) -> (Box<dyn Workspace>, ProjectKey) {
+/// Measures parsing a Svelte component and the scripts, expressions, and
+/// styles embedded in it.
+#[cfg(feature = "html_embeds")]
+#[divan::bench]
+fn e2e_open_svelte_component(bencher: Bencher) {
+    bencher
+        .with_inputs(|| setup_workspace(SVELTE_COMPONENT_PATH, SVELTE_COMPONENT))
+        .bench_local_values(|(workspace, project_key)| {
+            open_file(workspace.as_ref(), project_key, SVELTE_COMPONENT_PATH);
+            black_box(workspace)
+        });
+}
+
+/// Measures formatting a Svelte component and the languages embedded in it.
+#[cfg(feature = "html_embeds")]
+#[divan::bench]
+fn e2e_format_svelte_component(bencher: Bencher) {
+    bencher
+        .with_inputs(|| {
+            let (workspace, project_key) = setup_workspace(SVELTE_COMPONENT_PATH, SVELTE_COMPONENT);
+            open_file(workspace.as_ref(), project_key, SVELTE_COMPONENT_PATH);
+            (workspace, project_key)
+        })
+        .bench_local_refs(|(workspace, project_key)| {
+            black_box(format_file(
+                workspace.as_ref(),
+                *project_key,
+                SVELTE_COMPONENT_PATH,
+            ))
+        });
+}
+
+/// Turns on full Svelte support, without which `.svelte` files are handled as
+/// their first `<script>` and the template is never analyzed.
+#[cfg(feature = "html_embeds")]
+fn svelte_html_configuration() -> biome_configuration::HtmlConfiguration {
+    use biome_configuration::html::{HtmlFormatterConfiguration, HtmlLinterConfiguration};
+
+    biome_configuration::HtmlConfiguration {
+        experimental_full_support_enabled: Some(true.into()),
+        formatter: Some(HtmlFormatterConfiguration {
+            enabled: Some(true.into()),
+            ..Default::default()
+        }),
+        linter: Some(HtmlLinterConfiguration {
+            enabled: Some(true.into()),
+        }),
+        ..Default::default()
+    }
+}
+
+fn setup_workspace(path: &str, source: &str) -> (Box<dyn Workspace>, ProjectKey) {
     let fs = MemoryFileSystem::default();
-    fs.insert(TARGET_PATH.into(), source.repeat(FIXTURE_REPETITIONS));
+    fs.insert(path.into(), source);
 
     let workspace = server(Arc::new(fs), None);
     let project_key = workspace
@@ -118,6 +189,8 @@ fn setup_workspace(source: &str) -> (Box<dyn Workspace>, ProjectKey) {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
+                #[cfg(feature = "html_embeds")]
+                html: Some(svelte_html_configuration()),
                 ..Default::default()
             },
             workspace_directory: Some(BiomePath::new(PROJECT_ROOT)),
@@ -129,11 +202,11 @@ fn setup_workspace(source: &str) -> (Box<dyn Workspace>, ProjectKey) {
     (workspace, project_key)
 }
 
-fn open_file(workspace: &dyn Workspace, project_key: ProjectKey) {
+fn open_file(workspace: &dyn Workspace, project_key: ProjectKey, path: &str) {
     workspace
         .open_file(OpenFileParams {
             project_key,
-            path: BiomePath::new(TARGET_PATH),
+            path: BiomePath::new(path),
             content: FileContent::FromServer,
             document_file_source: None,
             persist_node_cache: false,
@@ -143,11 +216,11 @@ fn open_file(workspace: &dyn Workspace, project_key: ProjectKey) {
         .expect("target file should be opened");
 }
 
-fn format_file(workspace: &dyn Workspace, project_key: ProjectKey) -> Printed {
+fn format_file(workspace: &dyn Workspace, project_key: ProjectKey, path: &str) -> Printed {
     workspace
         .format_file(FormatFileParams {
             project_key,
-            path: BiomePath::new(TARGET_PATH),
+            path: BiomePath::new(path),
             inline_config: None,
         })
         .expect("file should be formatted")

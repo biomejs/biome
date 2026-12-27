@@ -4,7 +4,8 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_js_factory::make;
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, AnyJsName, JsExpressionStatement, JsSyntaxKind, T,
+    AnyJsCallArgument, AnyJsExpression, AnyJsMemberExpression, AnyJsName, JsExpressionStatement,
+    JsSyntaxKind, T,
 };
 use biome_module_graph::type_inference::TypeInferenceClassification;
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt};
@@ -295,30 +296,26 @@ impl Rule for NoFloatingPromises {
                         AnyJsName::JsName(make::js_name(make::ident("all"))),
                     ));
 
-                let call_expression = AnyJsExpression::JsCallExpression(
-                    make::js_call_expression(
-                        callee_expression,
-                        make::js_call_arguments(
-                            make::token(T!['(']),
-                            make::js_call_argument_list(
-                                [AnyJsCallArgument::AnyJsExpression(
-                                    expression.clone().trim_trivia()?,
-                                )],
-                                [],
+                mutation.wrap_node(expression, |expression| {
+                    let call_expression = AnyJsExpression::JsCallExpression(
+                        make::js_call_expression(
+                            callee_expression,
+                            make::js_call_arguments(
+                                make::token(T!['(']),
+                                make::js_call_argument_list(
+                                    [AnyJsCallArgument::AnyJsExpression(expression)],
+                                    [],
+                                ),
+                                make::token(T![')']),
                             ),
-                            make::token(T![')']),
-                        ),
-                    )
-                    .build(),
-                );
-
-                let await_expression =
+                        )
+                        .build(),
+                    );
                     AnyJsExpression::JsAwaitExpression(make::js_await_expression(
                         make::token(JsSyntaxKind::AWAIT_KW).with_trailing_space(),
                         call_expression,
-                    ));
-
-                mutation.replace_node(expression, await_expression);
+                    ))
+                });
                 Some(JsRuleAction::new(
                     ctx.metadata().action_category(ctx.category(), ctx.group()),
                     ctx.metadata().applicability(),
@@ -327,13 +324,12 @@ impl Rule for NoFloatingPromises {
                 ))
             }
             NoFloatingPromisesState::UnhandledPromise => {
-                let await_expression =
+                mutation.wrap_node(expression, |expression| {
                     AnyJsExpression::JsAwaitExpression(make::js_await_expression(
                         make::token(JsSyntaxKind::AWAIT_KW).with_trailing_space(),
-                        expression.clone().trim_comments_and_trivia()?,
-                    ));
-
-                mutation.replace_node_transfer_trivia(expression, await_expression);
+                        expression,
+                    ))
+                });
                 Some(JsRuleAction::new(
                     ctx.metadata().action_category(ctx.category(), ctx.group()),
                     ctx.metadata().applicability(),
@@ -350,6 +346,9 @@ impl Rule for NoFloatingPromises {
 /// A `Promise` is considered handled if:
 /// - It calls its `.then()` method with two arguments, _or_
 /// - It calls its `.catch()` method with one argument.
+///
+/// A method named by a string literal counts as well, as in
+/// `promise["then"](onFulfilled, onRejected)`.
 ///
 /// # Returns
 ///
@@ -378,15 +377,13 @@ fn is_handled_promise(expression: AnyJsExpression) -> Option<bool> {
         _ => return None,
     };
 
-    let expr = js_call_expression.callee().ok()?;
-    let static_member_expr = expr.as_js_static_member_expression()?;
-    let member = static_member_expr.member().ok()?;
-    let js_name = member.as_js_name()?;
-    let value_token = js_name.value_token().ok()?;
-    let name = value_token.text_trimmed();
+    let callee = js_call_expression.callee().ok()?;
+    let member_expression = AnyJsMemberExpression::cast(callee.into_syntax())?;
+    let name = member_expression.member_name()?;
+    let name = name.text();
 
     if name == "finally" {
-        let expr = static_member_expr.object().ok()?;
+        let expr = member_expression.object().ok()?;
         return is_handled_promise(expr);
     }
     if name == "catch" {

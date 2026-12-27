@@ -1,0 +1,14 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: valid.svelte
+---
+# Input
+```svelte
+<!-- should not generate diagnostics -->
+<form {method}></form>
+<form method={requestMethod}></form>
+<form method="{prefix}ost"></form>
+<form {...props}></form>
+<form method={'get' === mode ? 'get' : 'post'}></form>
+
+```

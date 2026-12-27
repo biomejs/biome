@@ -1,0 +1,661 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+function staticAccess(x: any) {
+	x.a;
+}
+
+function longChain(x: any) {
+	x.a.b.c.d.e.f.g;
+}
+
+function nestedAny(x: { a: any }) {
+	x.a.b.c.d.e.f.g;
+}
+
+function computedLiteral(x: any) {
+	x["a"];
+}
+
+function computedChain(x: any) {
+	x["a"]["b"]["c"];
+}
+
+function optionalAccess(x: any) {
+	x?.a;
+}
+
+function optionalComputedAccess(x: any) {
+	x?.["a"];
+}
+
+function parenthesizedChain(x: any) {
+	(x.a).b;
+}
+
+function inheritedMember(x: any) {
+	x.constructor;
+}
+
+function anyKey(x: { a: number }, y: any) {
+	x[y];
+}
+
+function optionalAnyKey(x: { a: number } | undefined, y: any) {
+	x?.[y];
+}
+
+function anyKeyOnArray(x: string[], y: any) {
+	x[y];
+}
+
+function anyKeyFromCall(x: { a: number }, y: () => any) {
+	x[y()];
+}
+
+function anyKeyAssertion(x: { a: number }) {
+	x[1 as any];
+}
+
+function assignment(x: any) {
+	x.a = 1;
+}
+
+function computedAssignment(x: any) {
+	x["a"] = 1;
+}
+
+function anyKeyAssignment(x: { a: number }, y: any) {
+	x[y] = 1;
+}
+
+function compoundAssignment(x: any) {
+	x.count += 1;
+}
+
+function deleteAccess(x: any) {
+	delete x.a;
+}
+
+function callResult(x: { get(): any }) {
+	x.get().value;
+}
+
+function jsonParse(text: string) {
+	JSON.parse(text).value;
+}
+
+class C {
+	getObs$: any;
+	getPopularDepartments(): void {
+		this.getObs$.pipe().subscribe((res: unknown) => {
+			console.log(res);
+		});
+	}
+}
+
+function callOnAny(x: any) {
+	x.a().b.c;
+}
+
+function nonNullAssertion(x: any) {
+	x.a!.b;
+}
+
+function anyKeyFromMember(x: { a: number }, y: any) {
+	x[y.z];
+}
+
+function anyObjectAndKey(o: any, k: any) {
+	o[k];
+}
+
+```
+
+# Diagnostics
+```
+invalid.ts:3:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    1 │ /* should generate diagnostics */
+    2 │ function staticAccess(x: any) {
+  > 3 │ 	x.a;
+      │ 	  ^
+    4 │ }
+    5 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:7:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    6 │ function longChain(x: any) {
+  > 7 │ 	x.a.b.c.d.e.f.g;
+      │ 	  ^
+    8 │ }
+    9 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:11:6 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    10 │ function nestedAny(x: { a: any }) {
+  > 11 │ 	x.a.b.c.d.e.f.g;
+       │ 	    ^
+    12 │ }
+    13 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:15:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    14 │ function computedLiteral(x: any) {
+  > 15 │ 	x["a"];
+       │ 	  ^^^
+    16 │ }
+    17 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:19:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    18 │ function computedChain(x: any) {
+  > 19 │ 	x["a"]["b"]["c"];
+       │ 	  ^^^
+    20 │ }
+    21 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:23:5 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    22 │ function optionalAccess(x: any) {
+  > 23 │ 	x?.a;
+       │ 	   ^
+    24 │ }
+    25 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:27:6 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    26 │ function optionalComputedAccess(x: any) {
+  > 27 │ 	x?.["a"];
+       │ 	    ^^^
+    28 │ }
+    29 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:31:5 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    30 │ function parenthesizedChain(x: any) {
+  > 31 │ 	(x.a).b;
+       │ 	   ^
+    32 │ }
+    33 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:35:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    34 │ function inheritedMember(x: any) {
+  > 35 │ 	x.constructor;
+       │ 	  ^^^^^^^^^^^
+    36 │ }
+    37 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:39:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property name is a value of type any.
+  
+    38 │ function anyKey(x: { a: number }, y: any) {
+  > 39 │ 	x[y];
+       │ 	  ^
+    40 │ }
+    41 │ 
+  
+  i TypeScript doesn't check values of type any, so it can't check which property is accessed.
+  
+  i Give the property name a specific type, such as string, number, or a union of the object's property names.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:43:6 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property name is a value of type any.
+  
+    42 │ function optionalAnyKey(x: { a: number } | undefined, y: any) {
+  > 43 │ 	x?.[y];
+       │ 	    ^
+    44 │ }
+    45 │ 
+  
+  i TypeScript doesn't check values of type any, so it can't check which property is accessed.
+  
+  i Give the property name a specific type, such as string, number, or a union of the object's property names.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:47:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property name is a value of type any.
+  
+    46 │ function anyKeyOnArray(x: string[], y: any) {
+  > 47 │ 	x[y];
+       │ 	  ^
+    48 │ }
+    49 │ 
+  
+  i TypeScript doesn't check values of type any, so it can't check which property is accessed.
+  
+  i Give the property name a specific type, such as string, number, or a union of the object's property names.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:51:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property name is a value of type any.
+  
+    50 │ function anyKeyFromCall(x: { a: number }, y: () => any) {
+  > 51 │ 	x[y()];
+       │ 	  ^^^
+    52 │ }
+    53 │ 
+  
+  i TypeScript doesn't check values of type any, so it can't check which property is accessed.
+  
+  i Give the property name a specific type, such as string, number, or a union of the object's property names.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:55:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property name is a value of type any.
+  
+    54 │ function anyKeyAssertion(x: { a: number }) {
+  > 55 │ 	x[1 as any];
+       │ 	  ^^^^^^^^
+    56 │ }
+    57 │ 
+  
+  i TypeScript doesn't check values of type any, so it can't check which property is accessed.
+  
+  i Give the property name a specific type, such as string, number, or a union of the object's property names.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:59:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    58 │ function assignment(x: any) {
+  > 59 │ 	x.a = 1;
+       │ 	  ^
+    60 │ }
+    61 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:63:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    62 │ function computedAssignment(x: any) {
+  > 63 │ 	x["a"] = 1;
+       │ 	  ^^^
+    64 │ }
+    65 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:67:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property name is a value of type any.
+  
+    66 │ function anyKeyAssignment(x: { a: number }, y: any) {
+  > 67 │ 	x[y] = 1;
+       │ 	  ^
+    68 │ }
+    69 │ 
+  
+  i TypeScript doesn't check values of type any, so it can't check which property is accessed.
+  
+  i Give the property name a specific type, such as string, number, or a union of the object's property names.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:71:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    70 │ function compoundAssignment(x: any) {
+  > 71 │ 	x.count += 1;
+       │ 	  ^^^^^
+    72 │ }
+    73 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:75:11 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    74 │ function deleteAccess(x: any) {
+  > 75 │ 	delete x.a;
+       │ 	         ^
+    76 │ }
+    77 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:79:10 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    78 │ function callResult(x: { get(): any }) {
+  > 79 │ 	x.get().value;
+       │ 	        ^^^^^
+    80 │ }
+    81 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:83:19 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    82 │ function jsonParse(text: string) {
+  > 83 │ 	JSON.parse(text).value;
+       │ 	                 ^^^^^
+    84 │ }
+    85 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:89:16 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    87 │ 	getObs$: any;
+    88 │ 	getPopularDepartments(): void {
+  > 89 │ 		this.getObs$.pipe().subscribe((res: unknown) => {
+       │ 		             ^^^^
+    90 │ 			console.log(res);
+    91 │ 		});
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:96:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    95 │ function callOnAny(x: any) {
+  > 96 │ 	x.a().b.c;
+       │ 	  ^
+    97 │ }
+    98 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:100:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+     99 │ function nonNullAssertion(x: any) {
+  > 100 │ 	x.a!.b;
+        │ 	  ^
+    101 │ }
+    102 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:104:6 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    103 │ function anyKeyFromMember(x: { a: number }, y: any) {
+  > 104 │ 	x[y.z];
+        │ 	    ^
+    105 │ }
+    106 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:108:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property is accessed on a value of type any.
+  
+    107 │ function anyObjectAndKey(o: any, k: any) {
+  > 108 │ 	o[k];
+        │ 	  ^
+    109 │ }
+    110 │ 
+  
+  i TypeScript doesn't check values of type any, so a misspelled property or a value that is null or undefined is only found when the code runs.
+  
+  i Give the value a specific type. If the type isn't known in advance, use unknown and check the value before accessing its properties.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:108:4 lint/nursery/noUnsafeMemberAccess ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This property name is a value of type any.
+  
+    107 │ function anyObjectAndKey(o: any, k: any) {
+  > 108 │ 	o[k];
+        │ 	  ^
+    109 │ }
+    110 │ 
+  
+  i TypeScript doesn't check values of type any, so it can't check which property is accessed.
+  
+  i Give the property name a specific type, such as string, number, or a union of the object's property names.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

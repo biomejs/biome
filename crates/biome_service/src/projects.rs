@@ -2,7 +2,7 @@ use crate::WorkspaceError;
 use crate::file_handlers::Capabilities;
 use crate::settings::{Settings, SettingsIdentity, SettingsSelectionKey, SettingsWithEditor};
 use crate::workspace::{FeatureName, FeaturesSupported, FileFeaturesResult, IgnoreKind};
-use biome_fs::{ConfigName, FileSystem};
+use biome_fs::{BiomePath, ConfigName, FileSystem};
 use biome_languages::DocumentFileSource;
 use camino::{Utf8Path, Utf8PathBuf};
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,10 @@ pub struct GetFileFeaturesParams<'a> {
     pub capabilities: &'a Capabilities,
     pub handle: &'a SettingsWithEditor<'a>,
     pub skip_ignore_check: bool,
+    pub check_vcs_ignore: bool,
     pub not_requested_features: FeatureName,
+    /// Selects whether the ignore checks also cover the directories that contain `path`.
+    pub ignore_kind: IgnoreKind,
 }
 
 /// Type that holds all the settings and information for a project
@@ -62,6 +65,9 @@ pub trait ProjectDb: biome_db::Db {
     fn get_project(&self, project_key: &ProjectKey) -> Option<ProjectInput>;
 
     fn find_project_for_path(&self, path: &Utf8Path) -> Option<ProjectKey>;
+
+    /// Creates a logical Biome path using the database filesystem anchor.
+    fn biome_path(&self, path: &Utf8Path) -> BiomePath;
 
     fn for_each_project(&self, f: &mut dyn FnMut(ProjectInput));
 
@@ -147,6 +153,23 @@ pub trait ProjectDb: biome_db::Db {
             .map(|data| data.root_settings(self).clone_arc())
     }
 
+    /// Returns the files that the root and nested settings of the project
+    /// reference, without duplicates.
+    fn get_referenced_files(&self, project_key: ProjectKey) -> Vec<Utf8PathBuf> {
+        let Some(project) = self.get_project(&project_key) else {
+            return Vec::new();
+        };
+        let root_settings = project.root_settings(self);
+        let mut files: Vec<_> = std::iter::once(&root_settings)
+            .chain(project.nested_settings(self).values())
+            .flat_map(|settings| settings.as_ref().referenced_files())
+            .map(Utf8Path::to_path_buf)
+            .collect();
+        files.sort_unstable();
+        files.dedup();
+        files
+    }
+
     /// Returns whether a path is force-ignored using a forced negation (`!!`)
     /// as part of `files.includes`.
     fn is_force_ignored(&self, project_key: ProjectKey, path: &Utf8Path) -> bool {
@@ -157,7 +180,8 @@ pub trait ProjectDb: biome_db::Db {
         // Deprecated: Check `experimentalScannerIgnores` too.
         let root_settings = project_data.root_settings(self);
         let ignore_entries = &root_settings.as_ref().files.scanner_ignore_entries;
-        if path.components().any(|component| {
+        let relative_path = path.strip_prefix(project_data.path(self)).unwrap_or(path);
+        if relative_path.components().any(|component| {
             ignore_entries
                 .iter()
                 .any(|entry| entry == component.as_os_str().as_encoded_bytes())
@@ -192,6 +216,18 @@ pub trait ProjectDb: biome_db::Db {
         }
     }
 
+    fn is_ignored_by_files_config(
+        &self,
+        project_key: ProjectKey,
+        path: &Utf8Path,
+        is_dir: bool,
+        ignore_kind: IgnoreKind,
+    ) -> bool {
+        self.get_project(&project_key).is_some_and(|project_data| {
+            self.is_ignored_by_files_config_inner(&project_data, path, is_dir, ignore_kind)
+        })
+    }
+
     fn is_ignored(
         &self,
         project_key: ProjectKey,
@@ -215,7 +251,7 @@ pub trait ProjectDb: biome_db::Db {
                 project_data
                     .root_settings(self)
                     .as_ref()
-                    .is_path_ignored_for_feature(path, feature)
+                    .is_path_ignored_for_feature(path, is_dir, feature)
             });
 
         is_ignored_by_top_level_config || is_ignored_by_features
@@ -232,7 +268,9 @@ pub trait ProjectDb: biome_db::Db {
             capabilities,
             handle,
             skip_ignore_check,
+            check_vcs_ignore,
             not_requested_features: denied_features,
+            ignore_kind,
         }: GetFileFeaturesParams<'_>,
     ) -> Result<FileFeaturesResult, WorkspaceError> {
         let project_data = self
@@ -253,13 +291,22 @@ pub trait ProjectDb: biome_db::Db {
             .is_some_and(|dir_path| dir_path == project_data.path(self))
         {
             // Never ignore Biome's top-level config file
+        } else if check_vcs_ignore
+            && project_data
+                .root_settings(self)
+                .as_ref()
+                .vcs_settings
+                .is_ignored(&self.biome_path(path), false, IgnoreKind::Ancestors)
+        {
+            file_features.set_ignored_for_all_features();
         } else if !skip_ignore_check {
+            let project_path = project_data.path(self);
             let is_ignored = {
                 let is_ignored_by_top_level_config = self.is_ignored_by_top_level_config_inner(
                     &project_data,
                     path,
                     false,
-                    IgnoreKind::Ancestors,
+                    ignore_kind,
                 );
 
                 // If there are specific features enabled, but all of them ignore the
@@ -269,7 +316,7 @@ pub trait ProjectDb: biome_db::Db {
                         project_data
                             .root_settings(self)
                             .as_ref()
-                            .is_path_ignored_for_feature(path, feature)
+                            .is_file_ignored_for_feature(path, project_path, feature)
                     });
 
                 is_ignored_by_top_level_config || is_ignored_by_features
@@ -282,8 +329,8 @@ pub trait ProjectDb: biome_db::Db {
                     if project_data
                         .root_settings(self)
                         .as_ref()
-                        .is_path_ignored_for_feature(path, feature)
-                        || settings.is_path_ignored_for_feature(path, feature)
+                        .is_file_ignored_for_feature(path, project_path, feature)
+                        || settings.is_file_ignored_for_feature(path, project_path, feature)
                     {
                         file_features.set_ignored(feature);
                     }
@@ -311,24 +358,48 @@ pub trait ProjectDb: biome_db::Db {
         is_dir: bool,
         ignore_kind: IgnoreKind,
     ) -> bool {
-        // First check if the path is ignored by the `files.includes` setting
-        // relevant to the given `path`.
+        let is_ignored_by_files =
+            self.is_ignored_by_files_config_inner(project_data, path, is_dir, ignore_kind);
+
+        // VCS settings are used from the root settings, regardless of what
+        // package we are analyzing, so we ignore the `path` for those.
+        let path = self.biome_path(path);
+        let is_ignored_by_vcs = project_data
+            .root_settings(self)
+            .as_ref()
+            .vcs_settings
+            .is_ignored(&path, is_dir, ignore_kind);
+
+        is_ignored_by_files || is_ignored_by_vcs
+    }
+
+    fn is_ignored_by_files_config_inner(
+        &self,
+        project_data: &ProjectInput,
+        path: &Utf8Path,
+        is_dir: bool,
+        ignore_kind: IgnoreKind,
+    ) -> bool {
         let nested_settings = project_data.nested_settings(self);
         let root_settings = project_data.root_settings(self);
-        let includes = nested_settings
+        let nested = nested_settings
             .iter()
-            .find(|(project_path, _)| path.starts_with(project_path.as_ref()))
-            .map_or(&root_settings.as_ref().files.includes, |(_, settings)| {
-                &settings.as_ref().files.includes
-            });
+            .find(|(project_path, _)| path.starts_with(project_path.as_ref()));
+        let includes = nested.map_or(&root_settings.as_ref().files.includes, |(_, settings)| {
+            &settings.as_ref().files.includes
+        });
         let mut is_included = if is_dir {
             includes.is_dir_included(path)
         } else {
             includes.is_file_included(path)
         };
 
-        // If necessary, check all the ancestors too.
-        if ignore_kind == IgnoreKind::Ancestors {
+        // The folder of a nested configuration is where its `includes` start to apply. A
+        // traversal checked the folders above it against other settings, so they are checked
+        // again here, even with `IgnoreKind::Path`.
+        let is_nested_configuration_folder =
+            is_dir && nested.is_some_and(|(project_path, _)| path == project_path.as_ref());
+        if ignore_kind == IgnoreKind::Ancestors || is_nested_configuration_folder {
             for ancestor in path.ancestors().skip(1) {
                 if !is_included
                     || ancestor == project_data.path(self)
@@ -341,19 +412,7 @@ pub trait ProjectDb: biome_db::Db {
             }
         }
 
-        let root_path = match ignore_kind {
-            IgnoreKind::Ancestors => Some(project_data.path(self).as_path()),
-            IgnoreKind::Path => None,
-        };
-        // VCS settings are used from the root settings, regardless of what
-        // package we are analyzing, so we ignore the `path` for those.
-        let is_ignored_by_vcs = project_data
-            .root_settings(self)
-            .as_ref()
-            .vcs_settings
-            .is_ignored(path, is_dir, root_path);
-
-        !is_included || is_ignored_by_vcs
+        !is_included
     }
 
     /// Checks whether the given `path` belongs to project with the given path

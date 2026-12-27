@@ -1,0 +1,180 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<script lang="ts">
+	let count = $state(0);
+</script>
+
+<button
+	on:click={(e: MouseEvent) => {
+		const next: number = count + 1;
+		count = next;
+	}}
+>clicks: {count}</button>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@1..8 "script" [] [Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@8..12 "lang" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@12..13 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@13..17 "\"ts\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@17..18 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@18..43 "\n\tlet count = $state(0);\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@43..44 "<" [] [],
+                slash_token: SLASH@44..45 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@45..51 "script" [] [],
+                },
+                r_angle_token: R_ANGLE@51..52 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@52..55 "<" [Newline("\n"), Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: BUTTON_KW@55..61 "button" [] [],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@61..71 "on:click" [Newline("\n"), Whitespace("\t")] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@71..72 "=" [] [],
+                            value: HtmlAttributeSingleTextExpression {
+                                l_curly_token: L_CURLY@72..73 "{" [] [],
+                                expression: HtmlTextExpression {
+                                    html_literal_token: HTML_LITERAL@73..146 "(e: MouseEvent) => {\n\t\tconst next: number = count + 1;\n\t\tcount = next;\n\t}" [] [],
+                                },
+                                r_curly_token: R_CURLY@146..147 "}" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@147..149 ">" [Newline("\n")] [],
+            },
+            children: HtmlElementList [
+                HtmlContent {
+                    value_token: HTML_LITERAL@149..157 "clicks:" [] [Whitespace(" ")],
+                },
+                HtmlSingleTextExpression {
+                    l_curly_token: L_CURLY@157..158 "{" [] [],
+                    expression: HtmlTextExpression {
+                        html_literal_token: HTML_LITERAL@158..163 "count" [] [],
+                    },
+                    r_curly_token: R_CURLY@163..164 "}" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@164..165 "<" [] [],
+                slash_token: SLASH@165..166 "/" [] [],
+                name: HtmlTagName {
+                    value_token: BUTTON_KW@166..172 "button" [] [],
+                },
+                r_angle_token: R_ANGLE@172..173 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@173..174 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..174
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..173
+    0: HTML_ELEMENT@0..52
+      0: HTML_OPENING_ELEMENT@0..18
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..8
+          0: SCRIPT_KW@1..8 "script" [] [Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@8..17
+          0: HTML_ATTRIBUTE@8..17
+            0: HTML_ATTRIBUTE_NAME@8..12
+              0: HTML_LITERAL@8..12 "lang" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@12..17
+              0: EQ@12..13 "=" [] []
+              1: HTML_STRING@13..17
+                0: HTML_STRING_LITERAL@13..17 "\"ts\"" [] []
+        3: R_ANGLE@17..18 ">" [] []
+      1: HTML_ELEMENT_LIST@18..43
+        0: HTML_EMBEDDED_CONTENT@18..43
+          0: HTML_LITERAL@18..43 "\n\tlet count = $state(0);\n" [] []
+      2: HTML_CLOSING_ELEMENT@43..52
+        0: L_ANGLE@43..44 "<" [] []
+        1: SLASH@44..45 "/" [] []
+        2: HTML_TAG_NAME@45..51
+          0: SCRIPT_KW@45..51 "script" [] []
+        3: R_ANGLE@51..52 ">" [] []
+    1: HTML_ELEMENT@52..173
+      0: HTML_OPENING_ELEMENT@52..149
+        0: L_ANGLE@52..55 "<" [Newline("\n"), Newline("\n")] []
+        1: HTML_TAG_NAME@55..61
+          0: BUTTON_KW@55..61 "button" [] []
+        2: HTML_ATTRIBUTE_LIST@61..147
+          0: HTML_ATTRIBUTE@61..147
+            0: HTML_ATTRIBUTE_NAME@61..71
+              0: HTML_LITERAL@61..71 "on:click" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@71..147
+              0: EQ@71..72 "=" [] []
+              1: HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION@72..147
+                0: L_CURLY@72..73 "{" [] []
+                1: HTML_TEXT_EXPRESSION@73..146
+                  0: HTML_LITERAL@73..146 "(e: MouseEvent) => {\n\t\tconst next: number = count + 1;\n\t\tcount = next;\n\t}" [] []
+                2: R_CURLY@146..147 "}" [] []
+        3: R_ANGLE@147..149 ">" [Newline("\n")] []
+      1: HTML_ELEMENT_LIST@149..164
+        0: HTML_CONTENT@149..157
+          0: HTML_LITERAL@149..157 "clicks:" [] [Whitespace(" ")]
+        1: HTML_SINGLE_TEXT_EXPRESSION@157..164
+          0: L_CURLY@157..158 "{" [] []
+          1: HTML_TEXT_EXPRESSION@158..163
+            0: HTML_LITERAL@158..163 "count" [] []
+          2: R_CURLY@163..164 "}" [] []
+      2: HTML_CLOSING_ELEMENT@164..173
+        0: L_ANGLE@164..165 "<" [] []
+        1: SLASH@165..166 "/" [] []
+        2: HTML_TAG_NAME@166..172
+          0: BUTTON_KW@166..172 "button" [] []
+        3: R_ANGLE@172..173 ">" [] []
+  3: EOF@173..174 "" [Newline("\n")] []
+
+```

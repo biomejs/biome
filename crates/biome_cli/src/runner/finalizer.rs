@@ -8,7 +8,7 @@ use biome_service::projects::ProjectKey;
 use std::time::Duration;
 
 pub trait Finalizer {
-    /// The type accepted by the trait. That's usually the output of the crawler.
+    /// The result produced by the command's collector.
     type Input;
 
     /// Optional hook to run before finalization. Useful for commands that need
@@ -17,7 +17,7 @@ pub trait Finalizer {
         _project_key: ProjectKey,
         _fs: &dyn FileSystem,
         _workspace: &dyn Workspace,
-        _crawler_output: &mut Self::Input,
+        _output: &mut Self::Input,
     ) -> Result<(), CliDiagnostic> {
         Ok(())
     }
@@ -32,7 +32,7 @@ pub(crate) struct FinalizePayload<'a, I> {
     pub(crate) scan_duration: Option<Duration>,
     pub(crate) console: &'a mut dyn Console,
     pub(crate) cli_options: &'a CliOptions,
-    pub(crate) crawler_output: I,
+    pub(crate) output: I,
     pub(crate) execution: &'a dyn Execution,
     pub(crate) paths: Vec<String>,
 }

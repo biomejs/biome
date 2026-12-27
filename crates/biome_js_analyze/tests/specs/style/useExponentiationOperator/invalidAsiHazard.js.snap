@@ -1,0 +1,238 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidAsiHazard.js
+---
+# Input
+```js
+const f = (x) => x;
+const r = f
+Math.pow(1 + 2, 3);
+console.log(typeof r, String(r));
+
+foo
+Math.pow(a, b).toString()
+
+foo
+Math.pow([a][0], b)
+
+foo
+Math.pow(`a`, b)
+
+foo
+// comment
+Math.pow(-a, b)
+
+function g() {
+	foo
+	Math.pow(a + b, c)
+}
+
+foo;
+Math.pow(a + b, c)
+
+foo
+Math.pow(a, b)
+
+```
+
+# Diagnostics
+```
+invalidAsiHazard.js:3:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    1 │ const f = (x) => x;
+    2 │ const r = f
+  > 3 │ Math.pow(1 + 2, 3);
+      │ ^^^^^^^^^^^^^^^^^^
+    4 │ console.log(typeof r, String(r));
+    5 │ 
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     1  1 │   const f = (x) => x;
+     2  2 │   const r = f
+     3    │ - Math.pow(1·+·2,·3);
+        3 │ + ;(1·+·2)·**·3;
+     4  4 │   console.log(typeof r, String(r));
+     5  5 │   
+  
+
+```
+
+```
+invalidAsiHazard.js:7:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    6 │ foo
+  > 7 │ Math.pow(a, b).toString()
+      │ ^^^^^^^^^^^^^^
+    8 │ 
+    9 │ foo
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     5  5 │   
+     6  6 │   foo
+     7    │ - Math.pow(a,·b).toString()
+        7 │ + ;(a·**·b).toString()
+     8  8 │   
+     9  9 │   foo
+  
+
+```
+
+```
+invalidAsiHazard.js:10:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+     9 │ foo
+  > 10 │ Math.pow([a][0], b)
+       │ ^^^^^^^^^^^^^^^^^^^
+    11 │ 
+    12 │ foo
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     8  8 │   
+     9  9 │   foo
+    10    │ - Math.pow([a][0],·b)
+       10 │ + ;[a][0]·**·b
+    11 11 │   
+    12 12 │   foo
+  
+
+```
+
+```
+invalidAsiHazard.js:13:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    12 │ foo
+  > 13 │ Math.pow(`a`, b)
+       │ ^^^^^^^^^^^^^^^^
+    14 │ 
+    15 │ foo
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    11 11 │   
+    12 12 │   foo
+    13    │ - Math.pow(`a`,·b)
+       13 │ + ;`a`·**·b
+    14 14 │   
+    15 15 │   foo
+  
+
+```
+
+```
+invalidAsiHazard.js:17:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    15 │ foo
+    16 │ // comment
+  > 17 │ Math.pow(-a, b)
+       │ ^^^^^^^^^^^^^^^
+    18 │ 
+    19 │ function g() {
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    15 15 │   foo
+    16 16 │   // comment
+    17    │ - Math.pow(-a,·b)
+       17 │ + ;(-a)·**·b
+    18 18 │   
+    19 19 │   function g() {
+  
+
+```
+
+```
+invalidAsiHazard.js:21:2 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    19 │ function g() {
+    20 │ 	foo
+  > 21 │ 	Math.pow(a + b, c)
+       │ 	^^^^^^^^^^^^^^^^^^
+    22 │ }
+    23 │ 
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    19 19 │   function g() {
+    20 20 │     foo
+    21    │ - → Math.pow(a·+·b,·c)
+       21 │ + → ;(a·+·b)·**·c
+    22 22 │   }
+    23 23 │   
+  
+
+```
+
+```
+invalidAsiHazard.js:25:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    24 │ foo;
+  > 25 │ Math.pow(a + b, c)
+       │ ^^^^^^^^^^^^^^^^^^
+    26 │ 
+    27 │ foo
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    23 23 │   
+    24 24 │   foo;
+    25    │ - Math.pow(a·+·b,·c)
+       25 │ + (a·+·b)·**·c
+    26 26 │   
+    27 27 │   foo
+  
+
+```
+
+```
+invalidAsiHazard.js:28:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    27 │ foo
+  > 28 │ Math.pow(a, b)
+       │ ^^^^^^^^^^^^^^
+    29 │ 
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    26 26 │   
+    27 27 │   foo
+    28    │ - Math.pow(a,·b)
+       28 │ + a·**·b
+    29 29 │   
+  
+
+```

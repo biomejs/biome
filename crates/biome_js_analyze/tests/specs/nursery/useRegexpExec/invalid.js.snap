@@ -62,6 +62,27 @@ invalid.js:3:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━�
 ```
 
 ```
+invalid.js:5:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    3 │ 'some things are just things'.match(/thing/);
+    4 │ 
+  > 5 │ 'something'.match(new RegExp(/thing/));
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ 
+    7 │ const text = 'something';
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
 invalid.js:9:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This call uses String#match() with a regular expression.
@@ -72,6 +93,26 @@ invalid.js:9:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━�
        │ ^^^^^^^^^^^^^^^^^^
     10 │ 
     11 │ const text1 = 'something';
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:13:1 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    11 │ const text1 = 'something';
+    12 │ const search1 = new RegExp(/thing/);
+  > 13 │ text1.match(search1);
+       │ ^^^^^^^^^^^^^^^^^^^^
+    14 │ 
   
   i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
   

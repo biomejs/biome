@@ -1,0 +1,18 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: valid_expression_statement.js
+---
+# Input
+```js
+/* should not generate diagnostics */
+
+const array = [1, 2, 3];
+const items = [1, 2, 3];
+let reversed;
+
+array.toReversed();
+const set = new Set();
+set.reverse();
+array.reverse?.();
+
+```

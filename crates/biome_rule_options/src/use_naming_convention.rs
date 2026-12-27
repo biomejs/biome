@@ -9,9 +9,7 @@ use smallvec::SmallVec;
 use std::ops::Deref;
 
 /// Rule's options.
-#[derive(
-    Debug, Default, Clone, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Debug, Default, Clone, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UseNamingConventionOptions {
@@ -58,9 +56,7 @@ fn is_default<T: Default + Eq>(value: &T) -> bool {
     value == &T::default()
 }
 
-#[derive(
-    Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 #[deserializable(with_validator)]
@@ -83,9 +79,9 @@ pub struct Convention {
 }
 
 impl DeserializableValidator for Convention {
-    fn validate(
+    fn validate<S>(
         &mut self,
-        ctx: &mut dyn DeserializationContext,
+        ctx: &mut dyn DeserializationContext<State = S>,
         _name: &str,
         range: biome_rowan::TextRange,
     ) -> bool {
@@ -103,9 +99,7 @@ impl DeserializableValidator for Convention {
     }
 }
 
-#[derive(
-    Clone, Copy, Debug, Default, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[deserializable(with_validator)]
 #[serde(deny_unknown_fields)]
@@ -245,9 +239,9 @@ impl Selector {
 }
 
 impl DeserializableValidator for Selector {
-    fn validate(
+    fn validate<S>(
         &mut self,
-        ctx: &mut dyn DeserializationContext,
+        ctx: &mut dyn DeserializationContext<State = S>,
         _name: &str,
         range: biome_rowan::TextRange,
     ) -> bool {
@@ -284,18 +278,7 @@ impl std::fmt::Display for Scope {
     }
 }
 
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Deserializable,
-    Eq,
-    Hash,
-    PartialEq,
-    serde::Deserialize,
-    serde::Serialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Deserializable, Eq, Hash, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {
@@ -384,11 +367,7 @@ impl Kind {
                     )
                     | (
                         Self::TypeMember,
-                        Self::TypeGetter
-                            | Self::TypeMethod
-                            | Self::TypeParameter
-                            | Self::TypeProperty
-                            | Self::TypeSetter
+                        Self::TypeGetter | Self::TypeMethod | Self::TypeProperty | Self::TypeSetter
                     )
                     | (
                         Self::NamespaceLike,
@@ -452,18 +431,7 @@ impl std::fmt::Display for Kind {
     }
 }
 
-#[derive(
-    Debug,
-    Copy,
-    Default,
-    Deserializable,
-    Clone,
-    Hash,
-    Eq,
-    PartialEq,
-    serde::Deserialize,
-    serde::Serialize,
-)]
+#[derive(Debug, Copy, Default, Deserializable, Clone, Hash, Eq, PartialEq, serde::Serialize)]
 #[serde(
     from = "SmallVec<[RestrictedModifier; 4]>",
     into = "SmallVec<[RestrictedModifier; 4]>"
@@ -516,18 +484,7 @@ impl std::fmt::Display for RestrictedModifiers {
     }
 }
 
-#[derive(
-    Debug,
-    Copy,
-    Default,
-    Deserializable,
-    Clone,
-    Hash,
-    Eq,
-    PartialEq,
-    serde::Deserialize,
-    serde::Serialize,
-)]
+#[derive(Debug, Copy, Default, Deserializable, Clone, Hash, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum Scope {
@@ -543,18 +500,7 @@ impl Scope {
 }
 
 /// Supported cases.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Deserializable,
-    Eq,
-    Hash,
-    PartialEq,
-    serde::Deserialize,
-    serde::Serialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Deserializable, Eq, Hash, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Format {
     #[serde(rename = "camelCase")]
@@ -601,18 +547,7 @@ impl TryFrom<Case> for Format {
     }
 }
 
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Deserializable,
-    Eq,
-    Hash,
-    PartialEq,
-    serde::Deserialize,
-    serde::Serialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Deserializable, Eq, Hash, PartialEq, serde::Serialize)]
 #[serde(from = "SmallVec<[Format; 4]>", into = "SmallVec<[Format; 4]>")]
 pub struct Formats(Cases);
 
@@ -656,7 +591,7 @@ impl schemars::JsonSchema for Formats {
     }
 }
 
-#[derive(Debug, Deserializable, Copy, Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Deserializable, Copy, Clone, serde::Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 #[enumflags2::bitflags]

@@ -42,6 +42,10 @@ declare_lint_rule! {
     /// interpolation or function evaluation may not be reported. Static syntax inside mixin
     /// definitions is checked even when the mixin is not included.
     ///
+    /// Functions that Sass calculates while compiling are still reported. For example,
+    /// `round(1.6px, 1px)` is reported even though Sass replaces it with `2px` in the
+    /// compiled CSS.
+    ///
     /// ## Examples
     ///
     /// ### Invalid
@@ -442,7 +446,9 @@ fn is_allowed_property_value(
 }
 
 fn is_color_keyword(name: &str) -> bool {
-    COLOR_KEYWORDS.binary_search(&name).is_ok()
+    COLOR_KEYWORDS
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(name))
+        .is_ok()
 }
 
 fn check_property(
@@ -498,7 +504,7 @@ fn check_property(
             let val_text = tok.token_text_trimmed();
 
             // Skip named colors
-            if is_color_keyword(&val_text.to_ascii_lowercase_cow()) {
+            if is_color_keyword(&val_text) {
                 continue;
             }
 

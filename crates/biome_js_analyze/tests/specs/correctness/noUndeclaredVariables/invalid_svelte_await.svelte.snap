@@ -1,0 +1,85 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalid_svelte_await.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<script>
+let promise = Promise.resolve(1);
+</script>
+
+{#await promise then value}
+    {value}
+{:catch error}
+    {error}{value}
+{/await}
+{value}{error}
+
+```
+
+# Diagnostics
+```
+invalid_svelte_await.svelte:9:13 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The value variable is undeclared.
+  
+     7 │     {value}
+     8 │ {:catch error}
+   > 9 │     {error}{value}
+       │             ^^^^^
+    10 │ {/await}
+    11 │ {value}{error}
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```
+
+```
+invalid_svelte_await.svelte:11:2 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The value variable is undeclared.
+  
+     9 │     {error}{value}
+    10 │ {/await}
+  > 11 │ {value}{error}
+       │  ^^^^^
+    12 │ 
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```
+
+```
+invalid_svelte_await.svelte:11:9 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The error variable is undeclared.
+  
+     9 │     {error}{value}
+    10 │ {/await}
+  > 11 │ {value}{error}
+       │         ^^^^^
+    12 │ 
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```

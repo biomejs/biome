@@ -1,0 +1,2607 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+/[a-zA-Z]/;
+/[aA][aA][aA][aA][aA]/;
+/[aA]/u;
+/[aA]/v;
+/\b0[xX][a-fA-F0-9]+\b/;
+RegExp("[a-zA-Z]");
+/[\q{a|A}]/v;
+
+// The flag is inserted in order.
+/[a-zA-Z]/gm;
+/[a-zA-Z]/dgy;
+
+// Other parts of the pattern don't depend on the case.
+/^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+/[^a-zA-Z]/;
+/[a-zA-Z\d]{2,}?/s;
+/\w+[a-zA-Z]/;
+/\D\S.[a-zA-Z]/;
+/(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+/(?m:[a-zA-Z])/;
+
+// A backreference to text without letters.
+/(['"])[a-zA-Z]*\1/;
+/(?<quote>['"])[a-zA-Z]*\k<quote>/;
+/(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+
+// Letters that aren't ASCII.
+/[äöüÄÖÜß]/;
+/[\u00e9\xc9]/;
+/[\u{e9}\u{c9}]/u;
+/[\u4e00-\u9fa5a-zA-Z]/;
+/[k\u212aK]/u;
+/[a-zA-Z\u017f\u{212a}]/u;
+/[😀aA]/;
+/[😀aA]/u;
+
+// Elements without a case.
+/[\w\W][aA]/;
+/[\w\W][aA]/u;
+/[\wxX]|[aA]/;
+/[\s\S]*[aA]/;
+
+// Elements listed several times.
+/[aaA]/;
+/[a-zxA-Z]/;
+
+// The removed parts touch each other.
+/[a-fA-FxX]/;
+
+// Dashes.
+/[a-zA-Z-]/;
+/[-a-zA-Z]/;
+/[a-zA-Z-_]/;
+/[\w-Aa]|[bB]/;
+
+// The removal of a part keeps another one, to not change how the rest is parsed.
+/[a-z_A-Z-~][bB]/;
+/[A^a-zB-Z][bB]/;
+/[-Aa-a]|[bB]/;
+
+// Strings in character classes.
+/[\q{a|A|b|B}]/v;
+/[\q{0|12|}a-fA-F]/v;
+/[a-f\q{A|B}A-F]/v;
+
+// The `RegExp` constructor.
+new RegExp("[a-zA-Z]");
+new RegExp("[a-zA-Z]", "g");
+new RegExp('[aA]', 'mu');
+new RegExp('[a-yA-Y]', 'msg');
+new RegExp(`[a-zA-Z]`, `g`);
+new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+new RegExp(("[a-zA-Z]"), ("g"));
+new RegExp(/* before */ "[a-zA-Z]" /* after */);
+new RegExp(
+	"[a-zA-Z]", // comment
+);
+new RegExp(
+	"[a-zA-Z]" // comment
+);
+new RegExp(
+	("[a-zA-Z]") // comment
+);
+new RegExp(
+	"[a-zA-Z]" // comment
+	,
+);
+globalThis.RegExp("[a-zA-Z]");
+new window.RegExp("[a-zA-Z]");
+
+// The source isn't read.
+/[a-zA-Z]/.test(text);
+text.replace(/[a-zA-Z]/g, "");
+const pattern = /[a-zA-Z]/;
+pattern.test(text);
+const { length } = text.split(/[a-zA-Z]/);
+object[/[a-zA-Z]/];
+const condition = /[a-zA-Z]/ ? first : second;
+condition.source;
+const optional = custom ?? /[a-zA-Z]/;
+optional.test(text);
+
+```
+
+# Diagnostics
+```
+invalid.js:2:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ /[a-zA-Z]/;
+      │ ^^^^^^^^^^
+    3 │ /[aA][aA][aA][aA][aA]/;
+    4 │ /[aA]/u;
+  
+  i This part isn't needed with the i flag.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ /[a-zA-Z]/;
+      │      ^^^
+    3 │ /[aA][aA][aA][aA][aA]/;
+    4 │ /[aA]/u;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+      1   1 │   /* should generate diagnostics */
+      2     │ - /[a-zA-Z]/;
+          2 │ + /[a-z]/i;
+      3   3 │   /[aA][aA][aA][aA][aA]/;
+      4   4 │   /[aA]/u;
+  
+
+```
+
+```
+invalid.js:3:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    1 │ /* should generate diagnostics */
+    2 │ /[a-zA-Z]/;
+  > 3 │ /[aA][aA][aA][aA][aA]/;
+      │ ^^^^^^^^^^^^^^^^^^^^^^
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  
+  i This part isn't needed with the i flag.
+  
+    1 │ /* should generate diagnostics */
+    2 │ /[a-zA-Z]/;
+  > 3 │ /[aA][aA][aA][aA][aA]/;
+      │    ^
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  
+  i This part isn't needed either.
+  
+    1 │ /* should generate diagnostics */
+    2 │ /[a-zA-Z]/;
+  > 3 │ /[aA][aA][aA][aA][aA]/;
+      │        ^
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  
+  i This part isn't needed either.
+  
+    1 │ /* should generate diagnostics */
+    2 │ /[a-zA-Z]/;
+  > 3 │ /[aA][aA][aA][aA][aA]/;
+      │            ^
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  
+  i This part isn't needed either.
+  
+    1 │ /* should generate diagnostics */
+    2 │ /[a-zA-Z]/;
+  > 3 │ /[aA][aA][aA][aA][aA]/;
+      │                ^
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  
+  i This part isn't needed either.
+  
+    1 │ /* should generate diagnostics */
+    2 │ /[a-zA-Z]/;
+  > 3 │ /[aA][aA][aA][aA][aA]/;
+      │                    ^
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+      1   1 │   /* should generate diagnostics */
+      2   2 │   /[a-zA-Z]/;
+      3     │ - /[aA][aA][aA][aA][aA]/;
+          3 │ + /[a][a][a][a][a]/i;
+      4   4 │   /[aA]/u;
+      5   5 │   /[aA]/v;
+  
+
+```
+
+```
+invalid.js:4:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    2 │ /[a-zA-Z]/;
+    3 │ /[aA][aA][aA][aA][aA]/;
+  > 4 │ /[aA]/u;
+      │ ^^^^^^^
+    5 │ /[aA]/v;
+    6 │ /\b0[xX][a-fA-F0-9]+\b/;
+  
+  i This part isn't needed with the i flag.
+  
+    2 │ /[a-zA-Z]/;
+    3 │ /[aA][aA][aA][aA][aA]/;
+  > 4 │ /[aA]/u;
+      │    ^
+    5 │ /[aA]/v;
+    6 │ /\b0[xX][a-fA-F0-9]+\b/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+      2   2 │   /[a-zA-Z]/;
+      3   3 │   /[aA][aA][aA][aA][aA]/;
+      4     │ - /[aA]/u;
+          4 │ + /[a]/iu;
+      5   5 │   /[aA]/v;
+      6   6 │   /\b0[xX][a-fA-F0-9]+\b/;
+  
+
+```
+
+```
+invalid.js:5:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    3 │ /[aA][aA][aA][aA][aA]/;
+    4 │ /[aA]/u;
+  > 5 │ /[aA]/v;
+      │ ^^^^^^^
+    6 │ /\b0[xX][a-fA-F0-9]+\b/;
+    7 │ RegExp("[a-zA-Z]");
+  
+  i This part isn't needed with the i flag.
+  
+    3 │ /[aA][aA][aA][aA][aA]/;
+    4 │ /[aA]/u;
+  > 5 │ /[aA]/v;
+      │    ^
+    6 │ /\b0[xX][a-fA-F0-9]+\b/;
+    7 │ RegExp("[a-zA-Z]");
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+      3   3 │   /[aA][aA][aA][aA][aA]/;
+      4   4 │   /[aA]/u;
+      5     │ - /[aA]/v;
+          5 │ + /[a]/iv;
+      6   6 │   /\b0[xX][a-fA-F0-9]+\b/;
+      7   7 │   RegExp("[a-zA-Z]");
+  
+
+```
+
+```
+invalid.js:6:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  > 6 │ /\b0[xX][a-fA-F0-9]+\b/;
+      │ ^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ RegExp("[a-zA-Z]");
+    8 │ /[\q{a|A}]/v;
+  
+  i This part isn't needed with the i flag.
+  
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  > 6 │ /\b0[xX][a-fA-F0-9]+\b/;
+      │       ^
+    7 │ RegExp("[a-zA-Z]");
+    8 │ /[\q{a|A}]/v;
+  
+  i This part isn't needed either.
+  
+    4 │ /[aA]/u;
+    5 │ /[aA]/v;
+  > 6 │ /\b0[xX][a-fA-F0-9]+\b/;
+      │             ^^^
+    7 │ RegExp("[a-zA-Z]");
+    8 │ /[\q{a|A}]/v;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+      4   4 │   /[aA]/u;
+      5   5 │   /[aA]/v;
+      6     │ - /\b0[xX][a-fA-F0-9]+\b/;
+          6 │ + /\b0[x][a-f0-9]+\b/i;
+      7   7 │   RegExp("[a-zA-Z]");
+      8   8 │   /[\q{a|A}]/v;
+  
+
+```
+
+```
+invalid.js:7:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    5 │ /[aA]/v;
+    6 │ /\b0[xX][a-fA-F0-9]+\b/;
+  > 7 │ RegExp("[a-zA-Z]");
+      │ ^^^^^^^^^^^^^^^^^^
+    8 │ /[\q{a|A}]/v;
+    9 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    5 │ /[aA]/v;
+    6 │ /\b0[xX][a-fA-F0-9]+\b/;
+  > 7 │ RegExp("[a-zA-Z]");
+      │             ^^^
+    8 │ /[\q{a|A}]/v;
+    9 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+      5   5 │   /[aA]/v;
+      6   6 │   /\b0[xX][a-fA-F0-9]+\b/;
+      7     │ - RegExp("[a-zA-Z]");
+          7 │ + RegExp("[a-z]",·"i");
+      8   8 │   /[\q{a|A}]/v;
+      9   9 │   
+  
+
+```
+
+```
+invalid.js:8:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+     6 │ /\b0[xX][a-fA-F0-9]+\b/;
+     7 │ RegExp("[a-zA-Z]");
+   > 8 │ /[\q{a|A}]/v;
+       │ ^^^^^^^^^^^^
+     9 │ 
+    10 │ // The flag is inserted in order.
+  
+  i This part isn't needed with the i flag.
+  
+     6 │ /\b0[xX][a-fA-F0-9]+\b/;
+     7 │ RegExp("[a-zA-Z]");
+   > 8 │ /[\q{a|A}]/v;
+       │       ^^
+     9 │ 
+    10 │ // The flag is inserted in order.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+      6   6 │   /\b0[xX][a-fA-F0-9]+\b/;
+      7   7 │   RegExp("[a-zA-Z]");
+      8     │ - /[\q{a|A}]/v;
+          8 │ + /[\q{a}]/iv;
+      9   9 │   
+     10  10 │   // The flag is inserted in order.
+  
+
+```
+
+```
+invalid.js:11:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    10 │ // The flag is inserted in order.
+  > 11 │ /[a-zA-Z]/gm;
+       │ ^^^^^^^^^^^^
+    12 │ /[a-zA-Z]/dgy;
+    13 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    10 │ // The flag is inserted in order.
+  > 11 │ /[a-zA-Z]/gm;
+       │      ^^^
+    12 │ /[a-zA-Z]/dgy;
+    13 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+      9   9 │   
+     10  10 │   // The flag is inserted in order.
+     11     │ - /[a-zA-Z]/gm;
+         11 │ + /[a-z]/gim;
+     12  12 │   /[a-zA-Z]/dgy;
+     13  13 │   
+  
+
+```
+
+```
+invalid.js:12:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    10 │ // The flag is inserted in order.
+    11 │ /[a-zA-Z]/gm;
+  > 12 │ /[a-zA-Z]/dgy;
+       │ ^^^^^^^^^^^^^
+    13 │ 
+    14 │ // Other parts of the pattern don't depend on the case.
+  
+  i This part isn't needed with the i flag.
+  
+    10 │ // The flag is inserted in order.
+    11 │ /[a-zA-Z]/gm;
+  > 12 │ /[a-zA-Z]/dgy;
+       │      ^^^
+    13 │ 
+    14 │ // Other parts of the pattern don't depend on the case.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     10  10 │   // The flag is inserted in order.
+     11  11 │   /[a-zA-Z]/gm;
+     12     │ - /[a-zA-Z]/dgy;
+         12 │ + /[a-z]/dgiy;
+     13  13 │   
+     14  14 │   // Other parts of the pattern don't depend on the case.
+  
+
+```
+
+```
+invalid.js:15:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    14 │ // Other parts of the pattern don't depend on the case.
+  > 15 │ /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    16 │ /[^a-zA-Z]/;
+    17 │ /[a-zA-Z\d]{2,}?/s;
+  
+  i This part isn't needed with the i flag.
+  
+    14 │ // Other parts of the pattern don't depend on the case.
+  > 15 │ /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+       │          ^^^
+    16 │ /[^a-zA-Z]/;
+    17 │ /[a-zA-Z\d]{2,}?/s;
+  
+  i This part isn't needed either.
+  
+    14 │ // Other parts of the pattern don't depend on the case.
+  > 15 │ /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+       │                   ^^^
+    16 │ /[^a-zA-Z]/;
+    17 │ /[a-zA-Z\d]{2,}?/s;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     13  13 │   
+     14  14 │   // Other parts of the pattern don't depend on the case.
+     15     │ - /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+         15 │ + /^\s*[A-Z_][A-Z_0-9-]*\s*=\s*(?:\d+|\x2d)$/i;
+     16  16 │   /[^a-zA-Z]/;
+     17  17 │   /[a-zA-Z\d]{2,}?/s;
+  
+
+```
+
+```
+invalid.js:16:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    14 │ // Other parts of the pattern don't depend on the case.
+    15 │ /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+  > 16 │ /[^a-zA-Z]/;
+       │ ^^^^^^^^^^^
+    17 │ /[a-zA-Z\d]{2,}?/s;
+    18 │ /\w+[a-zA-Z]/;
+  
+  i This part isn't needed with the i flag.
+  
+    14 │ // Other parts of the pattern don't depend on the case.
+    15 │ /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+  > 16 │ /[^a-zA-Z]/;
+       │       ^^^
+    17 │ /[a-zA-Z\d]{2,}?/s;
+    18 │ /\w+[a-zA-Z]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     14  14 │   // Other parts of the pattern don't depend on the case.
+     15  15 │   /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+     16     │ - /[^a-zA-Z]/;
+         16 │ + /[^a-z]/i;
+     17  17 │   /[a-zA-Z\d]{2,}?/s;
+     18  18 │   /\w+[a-zA-Z]/;
+  
+
+```
+
+```
+invalid.js:17:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    15 │ /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+    16 │ /[^a-zA-Z]/;
+  > 17 │ /[a-zA-Z\d]{2,}?/s;
+       │ ^^^^^^^^^^^^^^^^^^
+    18 │ /\w+[a-zA-Z]/;
+    19 │ /\D\S.[a-zA-Z]/;
+  
+  i This part isn't needed with the i flag.
+  
+    15 │ /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+    16 │ /[^a-zA-Z]/;
+  > 17 │ /[a-zA-Z\d]{2,}?/s;
+       │      ^^^
+    18 │ /\w+[a-zA-Z]/;
+    19 │ /\D\S.[a-zA-Z]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     15  15 │   /^\s*[A-Za-z_][A-Za-z_0-9-]*\s*=\s*(?:\d+|\x2d)$/;
+     16  16 │   /[^a-zA-Z]/;
+     17     │ - /[a-zA-Z\d]{2,}?/s;
+         17 │ + /[a-z\d]{2,}?/is;
+     18  18 │   /\w+[a-zA-Z]/;
+     19  19 │   /\D\S.[a-zA-Z]/;
+  
+
+```
+
+```
+invalid.js:18:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    16 │ /[^a-zA-Z]/;
+    17 │ /[a-zA-Z\d]{2,}?/s;
+  > 18 │ /\w+[a-zA-Z]/;
+       │ ^^^^^^^^^^^^^
+    19 │ /\D\S.[a-zA-Z]/;
+    20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+  
+  i This part isn't needed with the i flag.
+  
+    16 │ /[^a-zA-Z]/;
+    17 │ /[a-zA-Z\d]{2,}?/s;
+  > 18 │ /\w+[a-zA-Z]/;
+       │         ^^^
+    19 │ /\D\S.[a-zA-Z]/;
+    20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     16  16 │   /[^a-zA-Z]/;
+     17  17 │   /[a-zA-Z\d]{2,}?/s;
+     18     │ - /\w+[a-zA-Z]/;
+         18 │ + /\w+[a-z]/i;
+     19  19 │   /\D\S.[a-zA-Z]/;
+     20  20 │   /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+  
+
+```
+
+```
+invalid.js:19:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    17 │ /[a-zA-Z\d]{2,}?/s;
+    18 │ /\w+[a-zA-Z]/;
+  > 19 │ /\D\S.[a-zA-Z]/;
+       │ ^^^^^^^^^^^^^^^
+    20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+    21 │ /(?m:[a-zA-Z])/;
+  
+  i This part isn't needed with the i flag.
+  
+    17 │ /[a-zA-Z\d]{2,}?/s;
+    18 │ /\w+[a-zA-Z]/;
+  > 19 │ /\D\S.[a-zA-Z]/;
+       │           ^^^
+    20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+    21 │ /(?m:[a-zA-Z])/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     17  17 │   /[a-zA-Z\d]{2,}?/s;
+     18  18 │   /\w+[a-zA-Z]/;
+     19     │ - /\D\S.[a-zA-Z]/;
+         19 │ + /\D\S.[a-z]/i;
+     20  20 │   /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+     21  21 │   /(?m:[a-zA-Z])/;
+  
+
+```
+
+```
+invalid.js:20:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    18 │ /\w+[a-zA-Z]/;
+    19 │ /\D\S.[a-zA-Z]/;
+  > 20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    21 │ /(?m:[a-zA-Z])/;
+    22 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    18 │ /\w+[a-zA-Z]/;
+    19 │ /\D\S.[a-zA-Z]/;
+  > 20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+       │        ^
+    21 │ /(?m:[a-zA-Z])/;
+    22 │ 
+  
+  i This part isn't needed either.
+  
+    18 │ /\w+[a-zA-Z]/;
+    19 │ /\D\S.[a-zA-Z]/;
+  > 20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+       │                          ^
+    21 │ /(?m:[a-zA-Z])/;
+    22 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     18  18 │   /\w+[a-zA-Z]/;
+     19  19 │   /\D\S.[a-zA-Z]/;
+     20     │ - /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+         20 │ + /(?<=[a])(?!_)(?<name>[b])(?:-)/i;
+     21  21 │   /(?m:[a-zA-Z])/;
+     22  22 │   
+  
+
+```
+
+```
+invalid.js:21:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    19 │ /\D\S.[a-zA-Z]/;
+    20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+  > 21 │ /(?m:[a-zA-Z])/;
+       │ ^^^^^^^^^^^^^^^
+    22 │ 
+    23 │ // A backreference to text without letters.
+  
+  i This part isn't needed with the i flag.
+  
+    19 │ /\D\S.[a-zA-Z]/;
+    20 │ /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+  > 21 │ /(?m:[a-zA-Z])/;
+       │          ^^^
+    22 │ 
+    23 │ // A backreference to text without letters.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     19  19 │   /\D\S.[a-zA-Z]/;
+     20  20 │   /(?<=[aA])(?!_)(?<name>[bB])(?:-)/;
+     21     │ - /(?m:[a-zA-Z])/;
+         21 │ + /(?m:[a-z])/i;
+     22  22 │   
+     23  23 │   // A backreference to text without letters.
+  
+
+```
+
+```
+invalid.js:24:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    23 │ // A backreference to text without letters.
+  > 24 │ /(['"])[a-zA-Z]*\1/;
+       │ ^^^^^^^^^^^^^^^^^^^
+    25 │ /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+    26 │ /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+  
+  i This part isn't needed with the i flag.
+  
+    23 │ // A backreference to text without letters.
+  > 24 │ /(['"])[a-zA-Z]*\1/;
+       │            ^^^
+    25 │ /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+    26 │ /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     22  22 │   
+     23  23 │   // A backreference to text without letters.
+     24     │ - /(['"])[a-zA-Z]*\1/;
+         24 │ + /(['"])[a-z]*\1/i;
+     25  25 │   /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+     26  26 │   /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+  
+
+```
+
+```
+invalid.js:25:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    23 │ // A backreference to text without letters.
+    24 │ /(['"])[a-zA-Z]*\1/;
+  > 25 │ /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    26 │ /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+    27 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    23 │ // A backreference to text without letters.
+    24 │ /(['"])[a-zA-Z]*\1/;
+  > 25 │ /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+       │                    ^^^
+    26 │ /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+    27 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     23  23 │   // A backreference to text without letters.
+     24  24 │   /(['"])[a-zA-Z]*\1/;
+     25     │ - /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+         25 │ + /(?<quote>['"])[a-z]*\k<quote>/i;
+     26  26 │   /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+     27  27 │   
+  
+
+```
+
+```
+invalid.js:26:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    24 │ /(['"])[a-zA-Z]*\1/;
+    25 │ /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+  > 26 │ /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    27 │ 
+    28 │ // Letters that aren't ASCII.
+  
+  i This part isn't needed with the i flag.
+  
+    24 │ /(['"])[a-zA-Z]*\1/;
+    25 │ /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+  > 26 │ /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+       │                                 ^^^
+    27 │ 
+    28 │ // Letters that aren't ASCII.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     24  24 │   /(['"])[a-zA-Z]*\1/;
+     25  25 │   /(?<quote>['"])[a-zA-Z]*\k<quote>/;
+     26     │ - /(?:(?<quote>')|(?<quote>"))[a-zA-Z]*\k<quote>/;
+         26 │ + /(?:(?<quote>')|(?<quote>"))[a-z]*\k<quote>/i;
+     27  27 │   
+     28  28 │   // Letters that aren't ASCII.
+  
+
+```
+
+```
+invalid.js:29:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    28 │ // Letters that aren't ASCII.
+  > 29 │ /[äöüÄÖÜß]/;
+       │ ^^^^^^^^^^^
+    30 │ /[\u00e9\xc9]/;
+    31 │ /[\u{e9}\u{c9}]/u;
+  
+  i This part isn't needed with the i flag.
+  
+    28 │ // Letters that aren't ASCII.
+  > 29 │ /[äöüÄÖÜß]/;
+       │      ^^^
+    30 │ /[\u00e9\xc9]/;
+    31 │ /[\u{e9}\u{c9}]/u;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     27  27 │   
+     28  28 │   // Letters that aren't ASCII.
+     29     │ - /[äöüÄÖÜß]/;
+         29 │ + /[äöüß]/i;
+     30  30 │   /[\u00e9\xc9]/;
+     31  31 │   /[\u{e9}\u{c9}]/u;
+  
+
+```
+
+```
+invalid.js:30:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    28 │ // Letters that aren't ASCII.
+    29 │ /[äöüÄÖÜß]/;
+  > 30 │ /[\u00e9\xc9]/;
+       │ ^^^^^^^^^^^^^^
+    31 │ /[\u{e9}\u{c9}]/u;
+    32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+  
+  i This part isn't needed with the i flag.
+  
+    28 │ // Letters that aren't ASCII.
+    29 │ /[äöüÄÖÜß]/;
+  > 30 │ /[\u00e9\xc9]/;
+       │         ^^^^
+    31 │ /[\u{e9}\u{c9}]/u;
+    32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     28  28 │   // Letters that aren't ASCII.
+     29  29 │   /[äöüÄÖÜß]/;
+     30     │ - /[\u00e9\xc9]/;
+         30 │ + /[\u00e9]/i;
+     31  31 │   /[\u{e9}\u{c9}]/u;
+     32  32 │   /[\u4e00-\u9fa5a-zA-Z]/;
+  
+
+```
+
+```
+invalid.js:31:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    29 │ /[äöüÄÖÜß]/;
+    30 │ /[\u00e9\xc9]/;
+  > 31 │ /[\u{e9}\u{c9}]/u;
+       │ ^^^^^^^^^^^^^^^^^
+    32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+    33 │ /[k\u212aK]/u;
+  
+  i This part isn't needed with the i flag.
+  
+    29 │ /[äöüÄÖÜß]/;
+    30 │ /[\u00e9\xc9]/;
+  > 31 │ /[\u{e9}\u{c9}]/u;
+       │         ^^^^^^
+    32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+    33 │ /[k\u212aK]/u;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     29  29 │   /[äöüÄÖÜß]/;
+     30  30 │   /[\u00e9\xc9]/;
+     31     │ - /[\u{e9}\u{c9}]/u;
+         31 │ + /[\u{e9}]/iu;
+     32  32 │   /[\u4e00-\u9fa5a-zA-Z]/;
+     33  33 │   /[k\u212aK]/u;
+  
+
+```
+
+```
+invalid.js:32:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    30 │ /[\u00e9\xc9]/;
+    31 │ /[\u{e9}\u{c9}]/u;
+  > 32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^
+    33 │ /[k\u212aK]/u;
+    34 │ /[a-zA-Z\u017f\u{212a}]/u;
+  
+  i This part isn't needed with the i flag.
+  
+    30 │ /[\u00e9\xc9]/;
+    31 │ /[\u{e9}\u{c9}]/u;
+  > 32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+       │                   ^^^
+    33 │ /[k\u212aK]/u;
+    34 │ /[a-zA-Z\u017f\u{212a}]/u;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     30  30 │   /[\u00e9\xc9]/;
+     31  31 │   /[\u{e9}\u{c9}]/u;
+     32     │ - /[\u4e00-\u9fa5a-zA-Z]/;
+         32 │ + /[\u4e00-\u9fa5a-z]/i;
+     33  33 │   /[k\u212aK]/u;
+     34  34 │   /[a-zA-Z\u017f\u{212a}]/u;
+  
+
+```
+
+```
+invalid.js:33:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    31 │ /[\u{e9}\u{c9}]/u;
+    32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+  > 33 │ /[k\u212aK]/u;
+       │ ^^^^^^^^^^^^^
+    34 │ /[a-zA-Z\u017f\u{212a}]/u;
+    35 │ /[😀aA]/;
+  
+  i This part isn't needed with the i flag.
+  
+    31 │ /[\u{e9}\u{c9}]/u;
+    32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+  > 33 │ /[k\u212aK]/u;
+       │    ^^^^^^^
+    34 │ /[a-zA-Z\u017f\u{212a}]/u;
+    35 │ /[😀aA]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     31  31 │   /[\u{e9}\u{c9}]/u;
+     32  32 │   /[\u4e00-\u9fa5a-zA-Z]/;
+     33     │ - /[k\u212aK]/u;
+         33 │ + /[k]/iu;
+     34  34 │   /[a-zA-Z\u017f\u{212a}]/u;
+     35  35 │   /[😀aA]/;
+  
+
+```
+
+```
+invalid.js:34:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+    33 │ /[k\u212aK]/u;
+  > 34 │ /[a-zA-Z\u017f\u{212a}]/u;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^
+    35 │ /[😀aA]/;
+    36 │ /[😀aA]/u;
+  
+  i This part isn't needed with the i flag.
+  
+    32 │ /[\u4e00-\u9fa5a-zA-Z]/;
+    33 │ /[k\u212aK]/u;
+  > 34 │ /[a-zA-Z\u017f\u{212a}]/u;
+       │      ^^^^^^^^^^^^^^^^^
+    35 │ /[😀aA]/;
+    36 │ /[😀aA]/u;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     32  32 │   /[\u4e00-\u9fa5a-zA-Z]/;
+     33  33 │   /[k\u212aK]/u;
+     34     │ - /[a-zA-Z\u017f\u{212a}]/u;
+         34 │ + /[a-z]/iu;
+     35  35 │   /[😀aA]/;
+     36  36 │   /[😀aA]/u;
+  
+
+```
+
+```
+invalid.js:35:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    33 │ /[k\u212aK]/u;
+    34 │ /[a-zA-Z\u017f\u{212a}]/u;
+  > 35 │ /[😀aA]/;
+       │ ^^^^^^^^
+    36 │ /[😀aA]/u;
+    37 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    33 │ /[k\u212aK]/u;
+    34 │ /[a-zA-Z\u017f\u{212a}]/u;
+  > 35 │ /[😀aA]/;
+       │      ^
+    36 │ /[😀aA]/u;
+    37 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     33  33 │   /[k\u212aK]/u;
+     34  34 │   /[a-zA-Z\u017f\u{212a}]/u;
+     35     │ - /[😀aA]/;
+         35 │ + /[😀a]/i;
+     36  36 │   /[😀aA]/u;
+     37  37 │   
+  
+
+```
+
+```
+invalid.js:36:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    34 │ /[a-zA-Z\u017f\u{212a}]/u;
+    35 │ /[😀aA]/;
+  > 36 │ /[😀aA]/u;
+       │ ^^^^^^^^^
+    37 │ 
+    38 │ // Elements without a case.
+  
+  i This part isn't needed with the i flag.
+  
+    34 │ /[a-zA-Z\u017f\u{212a}]/u;
+    35 │ /[😀aA]/;
+  > 36 │ /[😀aA]/u;
+       │      ^
+    37 │ 
+    38 │ // Elements without a case.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     34  34 │   /[a-zA-Z\u017f\u{212a}]/u;
+     35  35 │   /[😀aA]/;
+     36     │ - /[😀aA]/u;
+         36 │ + /[😀a]/iu;
+     37  37 │   
+     38  38 │   // Elements without a case.
+  
+
+```
+
+```
+invalid.js:39:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    38 │ // Elements without a case.
+  > 39 │ /[\w\W][aA]/;
+       │ ^^^^^^^^^^^^
+    40 │ /[\w\W][aA]/u;
+    41 │ /[\wxX]|[aA]/;
+  
+  i This part isn't needed with the i flag.
+  
+    38 │ // Elements without a case.
+  > 39 │ /[\w\W][aA]/;
+       │          ^
+    40 │ /[\w\W][aA]/u;
+    41 │ /[\wxX]|[aA]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     37  37 │   
+     38  38 │   // Elements without a case.
+     39     │ - /[\w\W][aA]/;
+         39 │ + /[\w\W][a]/i;
+     40  40 │   /[\w\W][aA]/u;
+     41  41 │   /[\wxX]|[aA]/;
+  
+
+```
+
+```
+invalid.js:40:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    38 │ // Elements without a case.
+    39 │ /[\w\W][aA]/;
+  > 40 │ /[\w\W][aA]/u;
+       │ ^^^^^^^^^^^^^
+    41 │ /[\wxX]|[aA]/;
+    42 │ /[\s\S]*[aA]/;
+  
+  i This part isn't needed with the i flag.
+  
+    38 │ // Elements without a case.
+    39 │ /[\w\W][aA]/;
+  > 40 │ /[\w\W][aA]/u;
+       │          ^
+    41 │ /[\wxX]|[aA]/;
+    42 │ /[\s\S]*[aA]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     38  38 │   // Elements without a case.
+     39  39 │   /[\w\W][aA]/;
+     40     │ - /[\w\W][aA]/u;
+         40 │ + /[\w\W][a]/iu;
+     41  41 │   /[\wxX]|[aA]/;
+     42  42 │   /[\s\S]*[aA]/;
+  
+
+```
+
+```
+invalid.js:41:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    39 │ /[\w\W][aA]/;
+    40 │ /[\w\W][aA]/u;
+  > 41 │ /[\wxX]|[aA]/;
+       │ ^^^^^^^^^^^^^
+    42 │ /[\s\S]*[aA]/;
+    43 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    39 │ /[\w\W][aA]/;
+    40 │ /[\w\W][aA]/u;
+  > 41 │ /[\wxX]|[aA]/;
+       │           ^
+    42 │ /[\s\S]*[aA]/;
+    43 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     39  39 │   /[\w\W][aA]/;
+     40  40 │   /[\w\W][aA]/u;
+     41     │ - /[\wxX]|[aA]/;
+         41 │ + /[\wxX]|[a]/i;
+     42  42 │   /[\s\S]*[aA]/;
+     43  43 │   
+  
+
+```
+
+```
+invalid.js:42:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    40 │ /[\w\W][aA]/u;
+    41 │ /[\wxX]|[aA]/;
+  > 42 │ /[\s\S]*[aA]/;
+       │ ^^^^^^^^^^^^^
+    43 │ 
+    44 │ // Elements listed several times.
+  
+  i This part isn't needed with the i flag.
+  
+    40 │ /[\w\W][aA]/u;
+    41 │ /[\wxX]|[aA]/;
+  > 42 │ /[\s\S]*[aA]/;
+       │           ^
+    43 │ 
+    44 │ // Elements listed several times.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     40  40 │   /[\w\W][aA]/u;
+     41  41 │   /[\wxX]|[aA]/;
+     42     │ - /[\s\S]*[aA]/;
+         42 │ + /[\s\S]*[a]/i;
+     43  43 │   
+     44  44 │   // Elements listed several times.
+  
+
+```
+
+```
+invalid.js:45:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    44 │ // Elements listed several times.
+  > 45 │ /[aaA]/;
+       │ ^^^^^^^
+    46 │ /[a-zxA-Z]/;
+    47 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    44 │ // Elements listed several times.
+  > 45 │ /[aaA]/;
+       │     ^
+    46 │ /[a-zxA-Z]/;
+    47 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     43  43 │   
+     44  44 │   // Elements listed several times.
+     45     │ - /[aaA]/;
+         45 │ + /[aa]/i;
+     46  46 │   /[a-zxA-Z]/;
+     47  47 │   
+  
+
+```
+
+```
+invalid.js:46:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    44 │ // Elements listed several times.
+    45 │ /[aaA]/;
+  > 46 │ /[a-zxA-Z]/;
+       │ ^^^^^^^^^^^
+    47 │ 
+    48 │ // The removed parts touch each other.
+  
+  i This part isn't needed with the i flag.
+  
+    44 │ // Elements listed several times.
+    45 │ /[aaA]/;
+  > 46 │ /[a-zxA-Z]/;
+       │       ^^^
+    47 │ 
+    48 │ // The removed parts touch each other.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     44  44 │   // Elements listed several times.
+     45  45 │   /[aaA]/;
+     46     │ - /[a-zxA-Z]/;
+         46 │ + /[a-zx]/i;
+     47  47 │   
+     48  48 │   // The removed parts touch each other.
+  
+
+```
+
+```
+invalid.js:49:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    48 │ // The removed parts touch each other.
+  > 49 │ /[a-fA-FxX]/;
+       │ ^^^^^^^^^^^^
+    50 │ 
+    51 │ // Dashes.
+  
+  i This part isn't needed with the i flag.
+  
+    48 │ // The removed parts touch each other.
+  > 49 │ /[a-fA-FxX]/;
+       │      ^^^
+    50 │ 
+    51 │ // Dashes.
+  
+  i This part isn't needed either.
+  
+    48 │ // The removed parts touch each other.
+  > 49 │ /[a-fA-FxX]/;
+       │          ^
+    50 │ 
+    51 │ // Dashes.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     47  47 │   
+     48  48 │   // The removed parts touch each other.
+     49     │ - /[a-fA-FxX]/;
+         49 │ + /[a-fx]/i;
+     50  50 │   
+     51  51 │   // Dashes.
+  
+
+```
+
+```
+invalid.js:52:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    51 │ // Dashes.
+  > 52 │ /[a-zA-Z-]/;
+       │ ^^^^^^^^^^^
+    53 │ /[-a-zA-Z]/;
+    54 │ /[a-zA-Z-_]/;
+  
+  i This part isn't needed with the i flag.
+  
+    51 │ // Dashes.
+  > 52 │ /[a-zA-Z-]/;
+       │      ^^^
+    53 │ /[-a-zA-Z]/;
+    54 │ /[a-zA-Z-_]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     50  50 │   
+     51  51 │   // Dashes.
+     52     │ - /[a-zA-Z-]/;
+         52 │ + /[a-z-]/i;
+     53  53 │   /[-a-zA-Z]/;
+     54  54 │   /[a-zA-Z-_]/;
+  
+
+```
+
+```
+invalid.js:53:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    51 │ // Dashes.
+    52 │ /[a-zA-Z-]/;
+  > 53 │ /[-a-zA-Z]/;
+       │ ^^^^^^^^^^^
+    54 │ /[a-zA-Z-_]/;
+    55 │ /[\w-Aa]|[bB]/;
+  
+  i This part isn't needed with the i flag.
+  
+    51 │ // Dashes.
+    52 │ /[a-zA-Z-]/;
+  > 53 │ /[-a-zA-Z]/;
+       │       ^^^
+    54 │ /[a-zA-Z-_]/;
+    55 │ /[\w-Aa]|[bB]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     51  51 │   // Dashes.
+     52  52 │   /[a-zA-Z-]/;
+     53     │ - /[-a-zA-Z]/;
+         53 │ + /[-a-z]/i;
+     54  54 │   /[a-zA-Z-_]/;
+     55  55 │   /[\w-Aa]|[bB]/;
+  
+
+```
+
+```
+invalid.js:54:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    52 │ /[a-zA-Z-]/;
+    53 │ /[-a-zA-Z]/;
+  > 54 │ /[a-zA-Z-_]/;
+       │ ^^^^^^^^^^^^
+    55 │ /[\w-Aa]|[bB]/;
+    56 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    52 │ /[a-zA-Z-]/;
+    53 │ /[-a-zA-Z]/;
+  > 54 │ /[a-zA-Z-_]/;
+       │      ^^^
+    55 │ /[\w-Aa]|[bB]/;
+    56 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     52  52 │   /[a-zA-Z-]/;
+     53  53 │   /[-a-zA-Z]/;
+     54     │ - /[a-zA-Z-_]/;
+         54 │ + /[a-z-_]/i;
+     55  55 │   /[\w-Aa]|[bB]/;
+     56  56 │   
+  
+
+```
+
+```
+invalid.js:55:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    53 │ /[-a-zA-Z]/;
+    54 │ /[a-zA-Z-_]/;
+  > 55 │ /[\w-Aa]|[bB]/;
+       │ ^^^^^^^^^^^^^^
+    56 │ 
+    57 │ // The removal of a part keeps another one, to not change how the rest is parsed.
+  
+  i This part isn't needed with the i flag.
+  
+    53 │ /[-a-zA-Z]/;
+    54 │ /[a-zA-Z-_]/;
+  > 55 │ /[\w-Aa]|[bB]/;
+       │            ^
+    56 │ 
+    57 │ // The removal of a part keeps another one, to not change how the rest is parsed.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     53  53 │   /[-a-zA-Z]/;
+     54  54 │   /[a-zA-Z-_]/;
+     55     │ - /[\w-Aa]|[bB]/;
+         55 │ + /[\w-Aa]|[b]/i;
+     56  56 │   
+     57  57 │   // The removal of a part keeps another one, to not change how the rest is parsed.
+  
+
+```
+
+```
+invalid.js:58:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    57 │ // The removal of a part keeps another one, to not change how the rest is parsed.
+  > 58 │ /[a-z_A-Z-~][bB]/;
+       │ ^^^^^^^^^^^^^^^^^
+    59 │ /[A^a-zB-Z][bB]/;
+    60 │ /[-Aa-a]|[bB]/;
+  
+  i This part isn't needed with the i flag.
+  
+    57 │ // The removal of a part keeps another one, to not change how the rest is parsed.
+  > 58 │ /[a-z_A-Z-~][bB]/;
+       │               ^
+    59 │ /[A^a-zB-Z][bB]/;
+    60 │ /[-Aa-a]|[bB]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     56  56 │   
+     57  57 │   // The removal of a part keeps another one, to not change how the rest is parsed.
+     58     │ - /[a-z_A-Z-~][bB]/;
+         58 │ + /[a-z_A-Z-~][b]/i;
+     59  59 │   /[A^a-zB-Z][bB]/;
+     60  60 │   /[-Aa-a]|[bB]/;
+  
+
+```
+
+```
+invalid.js:59:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    57 │ // The removal of a part keeps another one, to not change how the rest is parsed.
+    58 │ /[a-z_A-Z-~][bB]/;
+  > 59 │ /[A^a-zB-Z][bB]/;
+       │ ^^^^^^^^^^^^^^^^
+    60 │ /[-Aa-a]|[bB]/;
+    61 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    57 │ // The removal of a part keeps another one, to not change how the rest is parsed.
+    58 │ /[a-z_A-Z-~][bB]/;
+  > 59 │ /[A^a-zB-Z][bB]/;
+       │        ^^^
+    60 │ /[-Aa-a]|[bB]/;
+    61 │ 
+  
+  i This part isn't needed either.
+  
+    57 │ // The removal of a part keeps another one, to not change how the rest is parsed.
+    58 │ /[a-z_A-Z-~][bB]/;
+  > 59 │ /[A^a-zB-Z][bB]/;
+       │              ^
+    60 │ /[-Aa-a]|[bB]/;
+    61 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     57  57 │   // The removal of a part keeps another one, to not change how the rest is parsed.
+     58  58 │   /[a-z_A-Z-~][bB]/;
+     59     │ - /[A^a-zB-Z][bB]/;
+         59 │ + /[A^a-z][b]/i;
+     60  60 │   /[-Aa-a]|[bB]/;
+     61  61 │   
+  
+
+```
+
+```
+invalid.js:60:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    58 │ /[a-z_A-Z-~][bB]/;
+    59 │ /[A^a-zB-Z][bB]/;
+  > 60 │ /[-Aa-a]|[bB]/;
+       │ ^^^^^^^^^^^^^^
+    61 │ 
+    62 │ // Strings in character classes.
+  
+  i This part isn't needed with the i flag.
+  
+    58 │ /[a-z_A-Z-~][bB]/;
+    59 │ /[A^a-zB-Z][bB]/;
+  > 60 │ /[-Aa-a]|[bB]/;
+       │    ^
+    61 │ 
+    62 │ // Strings in character classes.
+  
+  i This part isn't needed either.
+  
+    58 │ /[a-z_A-Z-~][bB]/;
+    59 │ /[A^a-zB-Z][bB]/;
+  > 60 │ /[-Aa-a]|[bB]/;
+       │            ^
+    61 │ 
+    62 │ // Strings in character classes.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     58  58 │   /[a-z_A-Z-~][bB]/;
+     59  59 │   /[A^a-zB-Z][bB]/;
+     60     │ - /[-Aa-a]|[bB]/;
+         60 │ + /[-a-a]|[b]/i;
+     61  61 │   
+     62  62 │   // Strings in character classes.
+  
+
+```
+
+```
+invalid.js:63:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    62 │ // Strings in character classes.
+  > 63 │ /[\q{a|A|b|B}]/v;
+       │ ^^^^^^^^^^^^^^^^
+    64 │ /[\q{0|12|}a-fA-F]/v;
+    65 │ /[a-f\q{A|B}A-F]/v;
+  
+  i This part isn't needed with the i flag.
+  
+    62 │ // Strings in character classes.
+  > 63 │ /[\q{a|A|b|B}]/v;
+       │       ^^
+    64 │ /[\q{0|12|}a-fA-F]/v;
+    65 │ /[a-f\q{A|B}A-F]/v;
+  
+  i This part isn't needed either.
+  
+    62 │ // Strings in character classes.
+  > 63 │ /[\q{a|A|b|B}]/v;
+       │           ^^
+    64 │ /[\q{0|12|}a-fA-F]/v;
+    65 │ /[a-f\q{A|B}A-F]/v;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     61  61 │   
+     62  62 │   // Strings in character classes.
+     63     │ - /[\q{a|A|b|B}]/v;
+         63 │ + /[\q{a|b}]/iv;
+     64  64 │   /[\q{0|12|}a-fA-F]/v;
+     65  65 │   /[a-f\q{A|B}A-F]/v;
+  
+
+```
+
+```
+invalid.js:64:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    62 │ // Strings in character classes.
+    63 │ /[\q{a|A|b|B}]/v;
+  > 64 │ /[\q{0|12|}a-fA-F]/v;
+       │ ^^^^^^^^^^^^^^^^^^^^
+    65 │ /[a-f\q{A|B}A-F]/v;
+    66 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    62 │ // Strings in character classes.
+    63 │ /[\q{a|A|b|B}]/v;
+  > 64 │ /[\q{0|12|}a-fA-F]/v;
+       │               ^^^
+    65 │ /[a-f\q{A|B}A-F]/v;
+    66 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     62  62 │   // Strings in character classes.
+     63  63 │   /[\q{a|A|b|B}]/v;
+     64     │ - /[\q{0|12|}a-fA-F]/v;
+         64 │ + /[\q{0|12|}a-f]/iv;
+     65  65 │   /[a-f\q{A|B}A-F]/v;
+     66  66 │   
+  
+
+```
+
+```
+invalid.js:65:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    63 │ /[\q{a|A|b|B}]/v;
+    64 │ /[\q{0|12|}a-fA-F]/v;
+  > 65 │ /[a-f\q{A|B}A-F]/v;
+       │ ^^^^^^^^^^^^^^^^^^
+    66 │ 
+    67 │ // The `RegExp` constructor.
+  
+  i This part isn't needed with the i flag.
+  
+    63 │ /[\q{a|A|b|B}]/v;
+    64 │ /[\q{0|12|}a-fA-F]/v;
+  > 65 │ /[a-f\q{A|B}A-F]/v;
+       │             ^^^
+    66 │ 
+    67 │ // The `RegExp` constructor.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     63  63 │   /[\q{a|A|b|B}]/v;
+     64  64 │   /[\q{0|12|}a-fA-F]/v;
+     65     │ - /[a-f\q{A|B}A-F]/v;
+         65 │ + /[a-f\q{A|B}]/iv;
+     66  66 │   
+     67  67 │   // The `RegExp` constructor.
+  
+
+```
+
+```
+invalid.js:68:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    67 │ // The `RegExp` constructor.
+  > 68 │ new RegExp("[a-zA-Z]");
+       │ ^^^^^^^^^^^^^^^^^^^^^^
+    69 │ new RegExp("[a-zA-Z]", "g");
+    70 │ new RegExp('[aA]', 'mu');
+  
+  i This part isn't needed with the i flag.
+  
+    67 │ // The `RegExp` constructor.
+  > 68 │ new RegExp("[a-zA-Z]");
+       │                 ^^^
+    69 │ new RegExp("[a-zA-Z]", "g");
+    70 │ new RegExp('[aA]', 'mu');
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     66  66 │   
+     67  67 │   // The `RegExp` constructor.
+     68     │ - new·RegExp("[a-zA-Z]");
+         68 │ + new·RegExp("[a-z]",·"i");
+     69  69 │   new RegExp("[a-zA-Z]", "g");
+     70  70 │   new RegExp('[aA]', 'mu');
+  
+
+```
+
+```
+invalid.js:69:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    67 │ // The `RegExp` constructor.
+    68 │ new RegExp("[a-zA-Z]");
+  > 69 │ new RegExp("[a-zA-Z]", "g");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    70 │ new RegExp('[aA]', 'mu');
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+  
+  i This part isn't needed with the i flag.
+  
+    67 │ // The `RegExp` constructor.
+    68 │ new RegExp("[a-zA-Z]");
+  > 69 │ new RegExp("[a-zA-Z]", "g");
+       │                 ^^^
+    70 │ new RegExp('[aA]', 'mu');
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     67  67 │   // The `RegExp` constructor.
+     68  68 │   new RegExp("[a-zA-Z]");
+     69     │ - new·RegExp("[a-zA-Z]",·"g");
+         69 │ + new·RegExp("[a-z]",·"gi");
+     70  70 │   new RegExp('[aA]', 'mu');
+     71  71 │   new RegExp('[a-yA-Y]', 'msg');
+  
+
+```
+
+```
+invalid.js:70:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    68 │ new RegExp("[a-zA-Z]");
+    69 │ new RegExp("[a-zA-Z]", "g");
+  > 70 │ new RegExp('[aA]', 'mu');
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+  
+  i This part isn't needed with the i flag.
+  
+    68 │ new RegExp("[a-zA-Z]");
+    69 │ new RegExp("[a-zA-Z]", "g");
+  > 70 │ new RegExp('[aA]', 'mu');
+       │               ^
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     68  68 │   new RegExp("[a-zA-Z]");
+     69  69 │   new RegExp("[a-zA-Z]", "g");
+     70     │ - new·RegExp('[aA]',·'mu');
+         70 │ + new·RegExp('[a]',·'imu');
+     71  71 │   new RegExp('[a-yA-Y]', 'msg');
+     72  72 │   new RegExp(`[a-zA-Z]`, `g`);
+  
+
+```
+
+```
+invalid.js:71:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    69 │ new RegExp("[a-zA-Z]", "g");
+    70 │ new RegExp('[aA]', 'mu');
+  > 71 │ new RegExp('[a-yA-Y]', 'msg');
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+    73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+  
+  i This part isn't needed with the i flag.
+  
+    69 │ new RegExp("[a-zA-Z]", "g");
+    70 │ new RegExp('[aA]', 'mu');
+  > 71 │ new RegExp('[a-yA-Y]', 'msg');
+       │                 ^^^
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+    73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     69  69 │   new RegExp("[a-zA-Z]", "g");
+     70  70 │   new RegExp('[aA]', 'mu');
+     71     │ - new·RegExp('[a-yA-Y]',·'msg');
+         71 │ + new·RegExp('[a-y]',·'imsg');
+     72  72 │   new RegExp(`[a-zA-Z]`, `g`);
+     73  73 │   new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+  
+
+```
+
+```
+invalid.js:72:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    70 │ new RegExp('[aA]', 'mu');
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+  > 72 │ new RegExp(`[a-zA-Z]`, `g`);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+    74 │ new RegExp(("[a-zA-Z]"), ("g"));
+  
+  i This part isn't needed with the i flag.
+  
+    70 │ new RegExp('[aA]', 'mu');
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+  > 72 │ new RegExp(`[a-zA-Z]`, `g`);
+       │                 ^^^
+    73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+    74 │ new RegExp(("[a-zA-Z]"), ("g"));
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     70  70 │   new RegExp('[aA]', 'mu');
+     71  71 │   new RegExp('[a-yA-Y]', 'msg');
+     72     │ - new·RegExp(`[a-zA-Z]`,·`g`);
+         72 │ + new·RegExp(`[a-z]`,·`gi`);
+     73  73 │   new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+     74  74 │   new RegExp(("[a-zA-Z]"), ("g"));
+  
+
+```
+
+```
+invalid.js:73:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+  > 73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    74 │ new RegExp(("[a-zA-Z]"), ("g"));
+    75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+  
+  i This part isn't needed with the i flag.
+  
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+  > 73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+       │                    ^^^
+    74 │ new RegExp(("[a-zA-Z]"), ("g"));
+    75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+  
+  i This part isn't needed either.
+  
+    71 │ new RegExp('[a-yA-Y]', 'msg');
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+  > 73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+       │                                 ^
+    74 │ new RegExp(("[a-zA-Z]"), ("g"));
+    75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     71  71 │   new RegExp('[a-yA-Y]', 'msg');
+     72  72 │   new RegExp(`[a-zA-Z]`, `g`);
+     73     │ - new·RegExp("\\d[a-zA-Z]\\\\[\\-aA]",·"");
+         73 │ + new·RegExp("\\d[a-z]\\\\[\\-a]",·"i");
+     74  74 │   new RegExp(("[a-zA-Z]"), ("g"));
+     75  75 │   new RegExp(/* before */ "[a-zA-Z]" /* after */);
+  
+
+```
+
+```
+invalid.js:74:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+    73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+  > 74 │ new RegExp(("[a-zA-Z]"), ("g"));
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+    76 │ new RegExp(
+  
+  i This part isn't needed with the i flag.
+  
+    72 │ new RegExp(`[a-zA-Z]`, `g`);
+    73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+  > 74 │ new RegExp(("[a-zA-Z]"), ("g"));
+       │                  ^^^
+    75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+    76 │ new RegExp(
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     72  72 │   new RegExp(`[a-zA-Z]`, `g`);
+     73  73 │   new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+     74     │ - new·RegExp(("[a-zA-Z]"),·("g"));
+         74 │ + new·RegExp(("[a-z]"),·("gi"));
+     75  75 │   new RegExp(/* before */ "[a-zA-Z]" /* after */);
+     76  76 │   new RegExp(
+  
+
+```
+
+```
+invalid.js:75:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+    74 │ new RegExp(("[a-zA-Z]"), ("g"));
+  > 75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    76 │ new RegExp(
+    77 │ 	"[a-zA-Z]", // comment
+  
+  i This part isn't needed with the i flag.
+  
+    73 │ new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+    74 │ new RegExp(("[a-zA-Z]"), ("g"));
+  > 75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+       │                              ^^^
+    76 │ new RegExp(
+    77 │ 	"[a-zA-Z]", // comment
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     73  73 │   new RegExp("\\d[a-zA-Z]\\\\[\\-aA]", "");
+     74  74 │   new RegExp(("[a-zA-Z]"), ("g"));
+     75     │ - new·RegExp(/*·before·*/·"[a-zA-Z]"·/*·after·*/);
+         75 │ + new·RegExp(/*·before·*/·"[a-z]",·"i"·/*·after·*/);
+     76  76 │   new RegExp(
+     77  77 │   	"[a-zA-Z]", // comment
+  
+
+```
+
+```
+invalid.js:76:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    74 │ new RegExp(("[a-zA-Z]"), ("g"));
+    75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+  > 76 │ new RegExp(
+       │ ^^^^^^^^^^^
+  > 77 │ 	"[a-zA-Z]", // comment
+  > 78 │ );
+       │ ^
+    79 │ new RegExp(
+    80 │ 	"[a-zA-Z]" // comment
+  
+  i This part isn't needed with the i flag.
+  
+    75 │ new RegExp(/* before */ "[a-zA-Z]" /* after */);
+    76 │ new RegExp(
+  > 77 │ 	"[a-zA-Z]", // comment
+       │ 	     ^^^
+    78 │ );
+    79 │ new RegExp(
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     75  75 │   new RegExp(/* before */ "[a-zA-Z]" /* after */);
+     76  76 │   new RegExp(
+     77     │ - → "[a-zA-Z]",·//·comment
+         77 │ + → "[a-z]",·"i",·//·comment
+     78  78 │   );
+     79  79 │   new RegExp(
+  
+
+```
+
+```
+invalid.js:79:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    77 │ 	"[a-zA-Z]", // comment
+    78 │ );
+  > 79 │ new RegExp(
+       │ ^^^^^^^^^^^
+  > 80 │ 	"[a-zA-Z]" // comment
+  > 81 │ );
+       │ ^
+    82 │ new RegExp(
+    83 │ 	("[a-zA-Z]") // comment
+  
+  i This part isn't needed with the i flag.
+  
+    78 │ );
+    79 │ new RegExp(
+  > 80 │ 	"[a-zA-Z]" // comment
+       │ 	     ^^^
+    81 │ );
+    82 │ new RegExp(
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     78  78 │   );
+     79  79 │   new RegExp(
+     80     │ - → "[a-zA-Z]"·//·comment
+         80 │ + → "[a-z]",·"i"·//·comment
+     81  81 │   );
+     82  82 │   new RegExp(
+  
+
+```
+
+```
+invalid.js:82:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    80 │ 	"[a-zA-Z]" // comment
+    81 │ );
+  > 82 │ new RegExp(
+       │ ^^^^^^^^^^^
+  > 83 │ 	("[a-zA-Z]") // comment
+  > 84 │ );
+       │ ^
+    85 │ new RegExp(
+    86 │ 	"[a-zA-Z]" // comment
+  
+  i This part isn't needed with the i flag.
+  
+    81 │ );
+    82 │ new RegExp(
+  > 83 │ 	("[a-zA-Z]") // comment
+       │ 	      ^^^
+    84 │ );
+    85 │ new RegExp(
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     81  81 │   );
+     82  82 │   new RegExp(
+     83     │ - → ("[a-zA-Z]")·//·comment
+         83 │ + → ("[a-z]"),·"i"·//·comment
+     84  84 │   );
+     85  85 │   new RegExp(
+  
+
+```
+
+```
+invalid.js:85:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    83 │ 	("[a-zA-Z]") // comment
+    84 │ );
+  > 85 │ new RegExp(
+       │ ^^^^^^^^^^^
+  > 86 │ 	"[a-zA-Z]" // comment
+  > 87 │ 	,
+  > 88 │ );
+       │ ^
+    89 │ globalThis.RegExp("[a-zA-Z]");
+    90 │ new window.RegExp("[a-zA-Z]");
+  
+  i This part isn't needed with the i flag.
+  
+    84 │ );
+    85 │ new RegExp(
+  > 86 │ 	"[a-zA-Z]" // comment
+       │ 	     ^^^
+    87 │ 	,
+    88 │ );
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     84  84 │   );
+     85  85 │   new RegExp(
+     86     │ - → "[a-zA-Z]"·//·comment
+         86 │ + → "[a-z]",·"i"·//·comment
+     87  87 │     ,
+     88  88 │   );
+  
+
+```
+
+```
+invalid.js:89:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    87 │ 	,
+    88 │ );
+  > 89 │ globalThis.RegExp("[a-zA-Z]");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    90 │ new window.RegExp("[a-zA-Z]");
+    91 │ 
+  
+  i This part isn't needed with the i flag.
+  
+    87 │ 	,
+    88 │ );
+  > 89 │ globalThis.RegExp("[a-zA-Z]");
+       │                        ^^^
+    90 │ new window.RegExp("[a-zA-Z]");
+    91 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     87  87 │   	,
+     88  88 │   );
+     89     │ - globalThis.RegExp("[a-zA-Z]");
+         89 │ + globalThis.RegExp("[a-z]",·"i");
+     90  90 │   new window.RegExp("[a-zA-Z]");
+     91  91 │   
+  
+
+```
+
+```
+invalid.js:90:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    88 │ );
+    89 │ globalThis.RegExp("[a-zA-Z]");
+  > 90 │ new window.RegExp("[a-zA-Z]");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    91 │ 
+    92 │ // The source isn't read.
+  
+  i This part isn't needed with the i flag.
+  
+    88 │ );
+    89 │ globalThis.RegExp("[a-zA-Z]");
+  > 90 │ new window.RegExp("[a-zA-Z]");
+       │                        ^^^
+    91 │ 
+    92 │ // The source isn't read.
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     88  88 │   );
+     89  89 │   globalThis.RegExp("[a-zA-Z]");
+     90     │ - new·window.RegExp("[a-zA-Z]");
+         90 │ + new·window.RegExp("[a-z]",·"i");
+     91  91 │   
+     92  92 │   // The source isn't read.
+  
+
+```
+
+```
+invalid.js:93:1 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    92 │ // The source isn't read.
+  > 93 │ /[a-zA-Z]/.test(text);
+       │ ^^^^^^^^^^
+    94 │ text.replace(/[a-zA-Z]/g, "");
+    95 │ const pattern = /[a-zA-Z]/;
+  
+  i This part isn't needed with the i flag.
+  
+    92 │ // The source isn't read.
+  > 93 │ /[a-zA-Z]/.test(text);
+       │      ^^^
+    94 │ text.replace(/[a-zA-Z]/g, "");
+    95 │ const pattern = /[a-zA-Z]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     91  91 │   
+     92  92 │   // The source isn't read.
+     93     │ - /[a-zA-Z]/.test(text);
+         93 │ + /[a-z]/i.test(text);
+     94  94 │   text.replace(/[a-zA-Z]/g, "");
+     95  95 │   const pattern = /[a-zA-Z]/;
+  
+
+```
+
+```
+invalid.js:94:14 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    92 │ // The source isn't read.
+    93 │ /[a-zA-Z]/.test(text);
+  > 94 │ text.replace(/[a-zA-Z]/g, "");
+       │              ^^^^^^^^^^^
+    95 │ const pattern = /[a-zA-Z]/;
+    96 │ pattern.test(text);
+  
+  i This part isn't needed with the i flag.
+  
+    92 │ // The source isn't read.
+    93 │ /[a-zA-Z]/.test(text);
+  > 94 │ text.replace(/[a-zA-Z]/g, "");
+       │                   ^^^
+    95 │ const pattern = /[a-zA-Z]/;
+    96 │ pattern.test(text);
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     92  92 │   // The source isn't read.
+     93  93 │   /[a-zA-Z]/.test(text);
+     94     │ - text.replace(/[a-zA-Z]/g,·"");
+         94 │ + text.replace(/[a-z]/gi,·"");
+     95  95 │   const pattern = /[a-zA-Z]/;
+     96  96 │   pattern.test(text);
+  
+
+```
+
+```
+invalid.js:95:17 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    93 │ /[a-zA-Z]/.test(text);
+    94 │ text.replace(/[a-zA-Z]/g, "");
+  > 95 │ const pattern = /[a-zA-Z]/;
+       │                 ^^^^^^^^^^
+    96 │ pattern.test(text);
+    97 │ const { length } = text.split(/[a-zA-Z]/);
+  
+  i This part isn't needed with the i flag.
+  
+    93 │ /[a-zA-Z]/.test(text);
+    94 │ text.replace(/[a-zA-Z]/g, "");
+  > 95 │ const pattern = /[a-zA-Z]/;
+       │                      ^^^
+    96 │ pattern.test(text);
+    97 │ const { length } = text.split(/[a-zA-Z]/);
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     93  93 │   /[a-zA-Z]/.test(text);
+     94  94 │   text.replace(/[a-zA-Z]/g, "");
+     95     │ - const·pattern·=·/[a-zA-Z]/;
+         95 │ + const·pattern·=·/[a-z]/i;
+     96  96 │   pattern.test(text);
+     97  97 │   const { length } = text.split(/[a-zA-Z]/);
+  
+
+```
+
+```
+invalid.js:97:31 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+    95 │ const pattern = /[a-zA-Z]/;
+    96 │ pattern.test(text);
+  > 97 │ const { length } = text.split(/[a-zA-Z]/);
+       │                               ^^^^^^^^^^
+    98 │ object[/[a-zA-Z]/];
+    99 │ const condition = /[a-zA-Z]/ ? first : second;
+  
+  i This part isn't needed with the i flag.
+  
+    95 │ const pattern = /[a-zA-Z]/;
+    96 │ pattern.test(text);
+  > 97 │ const { length } = text.split(/[a-zA-Z]/);
+       │                                    ^^^
+    98 │ object[/[a-zA-Z]/];
+    99 │ const condition = /[a-zA-Z]/ ? first : second;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     95  95 │   const pattern = /[a-zA-Z]/;
+     96  96 │   pattern.test(text);
+     97     │ - const·{·length·}·=·text.split(/[a-zA-Z]/);
+         97 │ + const·{·length·}·=·text.split(/[a-z]/i);
+     98  98 │   object[/[a-zA-Z]/];
+     99  99 │   const condition = /[a-zA-Z]/ ? first : second;
+  
+
+```
+
+```
+invalid.js:98:8 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+     96 │ pattern.test(text);
+     97 │ const { length } = text.split(/[a-zA-Z]/);
+   > 98 │ object[/[a-zA-Z]/];
+        │        ^^^^^^^^^^
+     99 │ const condition = /[a-zA-Z]/ ? first : second;
+    100 │ condition.source;
+  
+  i This part isn't needed with the i flag.
+  
+     96 │ pattern.test(text);
+     97 │ const { length } = text.split(/[a-zA-Z]/);
+   > 98 │ object[/[a-zA-Z]/];
+        │             ^^^
+     99 │ const condition = /[a-zA-Z]/ ? first : second;
+    100 │ condition.source;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     96  96 │   pattern.test(text);
+     97  97 │   const { length } = text.split(/[a-zA-Z]/);
+     98     │ - object[/[a-zA-Z]/];
+         98 │ + object[/[a-z]/i];
+     99  99 │   const condition = /[a-zA-Z]/ ? first : second;
+    100 100 │   condition.source;
+  
+
+```
+
+```
+invalid.js:99:19 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+     97 │ const { length } = text.split(/[a-zA-Z]/);
+     98 │ object[/[a-zA-Z]/];
+   > 99 │ const condition = /[a-zA-Z]/ ? first : second;
+        │                   ^^^^^^^^^^
+    100 │ condition.source;
+    101 │ const optional = custom ?? /[a-zA-Z]/;
+  
+  i This part isn't needed with the i flag.
+  
+     97 │ const { length } = text.split(/[a-zA-Z]/);
+     98 │ object[/[a-zA-Z]/];
+   > 99 │ const condition = /[a-zA-Z]/ ? first : second;
+        │                        ^^^
+    100 │ condition.source;
+    101 │ const optional = custom ?? /[a-zA-Z]/;
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     97  97 │   const { length } = text.split(/[a-zA-Z]/);
+     98  98 │   object[/[a-zA-Z]/];
+     99     │ - const·condition·=·/[a-zA-Z]/·?·first·:·second;
+         99 │ + const·condition·=·/[a-z]/i·?·first·:·second;
+    100 100 │   condition.source;
+    101 101 │   const optional = custom ?? /[a-zA-Z]/;
+  
+
+```
+
+```
+invalid.js:101:28 lint/nursery/useRegexIgnoreCase  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression can be simplified with the i flag.
+  
+     99 │ const condition = /[a-zA-Z]/ ? first : second;
+    100 │ condition.source;
+  > 101 │ const optional = custom ?? /[a-zA-Z]/;
+        │                            ^^^^^^^^^^
+    102 │ optional.test(text);
+    103 │ 
+  
+  i This part isn't needed with the i flag.
+  
+     99 │ const condition = /[a-zA-Z]/ ? first : second;
+    100 │ condition.source;
+  > 101 │ const optional = custom ?? /[a-zA-Z]/;
+        │                                 ^^^
+    102 │ optional.test(text);
+    103 │ 
+  
+  i The i flag makes uppercase and lowercase letters equal, so each letter only has to be listed once. A shorter pattern is easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add the i flag and remove the parts that aren't needed.
+  
+     99  99 │   const condition = /[a-zA-Z]/ ? first : second;
+    100 100 │   condition.source;
+    101     │ - const·optional·=·custom·??·/[a-zA-Z]/;
+        101 │ + const·optional·=·custom·??·/[a-z]/i;
+    102 102 │   optional.test(text);
+    103 103 │   
+  
+
+```

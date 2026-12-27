@@ -1,0 +1,64 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalid.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<div class="a" class="b"></div>
+<button on:click={first} title="a" title="b">Save</button>
+
+```
+
+# Diagnostics
+```
+invalid.svelte:2:16 lint/correctness/noDuplicateAttributes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate attribute 'class'.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="a" class="b"></div>
+      │                ^^^^^^^^^
+    3 │ <button on:click={first} title="a" title="b">Save</button>
+    4 │ 
+  
+  i This is the first occurrence of the attribute.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <div class="a" class="b"></div>
+      │      ^^^^^
+    3 │ <button on:click={first} title="a" title="b">Save</button>
+    4 │ 
+  
+  i Each attribute name must be unique within a single element. Duplicate attributes are invalid and can lead to unexpected browser behavior.
+  
+  i Consider removing or renaming the duplicate 'class' attribute.
+  
+
+```
+
+```
+invalid.svelte:3:36 lint/correctness/noDuplicateAttributes ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate attribute 'title'.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="a" class="b"></div>
+  > 3 │ <button on:click={first} title="a" title="b">Save</button>
+      │                                    ^^^^^^^^^
+    4 │ 
+  
+  i This is the first occurrence of the attribute.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <div class="a" class="b"></div>
+  > 3 │ <button on:click={first} title="a" title="b">Save</button>
+      │                          ^^^^^
+    4 │ 
+  
+  i Each attribute name must be unique within a single element. Duplicate attributes are invalid and can lead to unexpected browser behavior.
+  
+  i Consider removing or renaming the duplicate 'title' attribute.
+  
+
+```

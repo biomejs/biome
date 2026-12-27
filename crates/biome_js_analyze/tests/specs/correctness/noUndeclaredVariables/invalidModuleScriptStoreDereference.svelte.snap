@@ -1,0 +1,44 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalidModuleScriptStoreDereference.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<script module>
+import { writable } from "svelte/store";
+export const count = writable(0);
+export const read = () => $count;
+</script>
+
+<script>
+$count;
+</script>
+
+{$count}
+
+```
+
+# Diagnostics
+```
+invalidModuleScriptStoreDereference.svelte:5:27 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━
+
+  × The $count variable is undeclared.
+  
+    3 │ import { writable } from "svelte/store";
+    4 │ export const count = writable(0);
+  > 5 │ export const read = () => $count;
+      │                           ^^^^^^
+    6 │ </script>
+    7 │ 
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```

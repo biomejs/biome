@@ -4,21 +4,23 @@
 //! This pass looks at the HTML tree only. Directive values are JavaScript and
 //! are attached to their attributes by the snippet pass.
 
-use super::builder::{ModelBuilder, synthetic_name};
+use super::builder::ModelBuilder;
 use super::model::*;
 use biome_html_syntax::{
     AnyHtmlAttribute, AnyHtmlAttributeInitializer, AnyHtmlContent, AnyHtmlElement, AnyHtmlTagName,
     AnyVueDirective, AnyVueDirectiveArgument, HtmlAttributeInitializerClause, HtmlAttributeList,
-    HtmlElementList, HtmlRoot, HtmlSyntaxKind, VueDirectiveArgument, VueModifierList,
-    VueVForIdentifierBinding, VueVForValue,
+    HtmlElementList, HtmlRoot, HtmlSyntaxKind, HtmlSyntaxNode, VueDirectiveArgument,
+    VueModifierList, VueVForIdentifierBinding, VueVForValue,
 };
-use biome_rowan::{AstNode, AstNodeList, TextRange, TextSize, TokenText};
+use biome_rowan::{AstNode, AstNodeList, Text, TextRange, TextSize, TokenText};
 
 /// A `v-for` directive, whose variables the host parser reads itself.
 pub(crate) struct VFor {
     pub(crate) element: ElementId,
     /// The name and range of each variable the directive introduces.
     pub(crate) bindings: Vec<(TokenText, TextRange)>,
+    /// The range of the variables, with their default values.
+    pub(crate) binding_range: Option<TextRange>,
 }
 
 /// What the layout pass leaves for the later passes.
@@ -35,13 +37,14 @@ pub(crate) struct Layout {
 
 pub(crate) fn collect_layout(builder: &mut ModelBuilder, root: &HtmlRoot) -> Layout {
     let mut layout = Layout::default();
-    visit_children(builder, &mut layout, &root.html(), None);
+    visit_children(builder, &mut layout, root.elements(), None);
     layout
 }
 
 /// The parts of an element the layout pass reads, for both `<a></a>` and
 /// `<a />`.
 struct Tag {
+    node: HtmlSyntaxNode,
     range: TextRange,
     start_tag: TextRange,
     name: AnyHtmlTagName,
@@ -65,6 +68,7 @@ impl Tag {
                         closing.syntax().text_trimmed_range().start()
                     });
                 Some(Self {
+                    node: element.syntax().clone(),
                     range: element.syntax().text_trimmed_range(),
                     start_tag,
                     name: opening.name().ok()?,
@@ -77,6 +81,7 @@ impl Tag {
             AnyHtmlElement::HtmlSelfClosingElement(element) => {
                 let range = element.syntax().text_trimmed_range();
                 Some(Self {
+                    node: element.syntax().clone(),
                     range,
                     start_tag: range,
                     name: element.name().ok()?,
@@ -94,11 +99,11 @@ impl Tag {
 fn visit_children(
     builder: &mut ModelBuilder,
     layout: &mut Layout,
-    children: &HtmlElementList,
+    children: impl IntoIterator<Item = AnyHtmlElement>,
     parent: Option<ElementId>,
 ) {
     let mut chain: Vec<(ElementId, BranchKind, Option<AttrId>)> = Vec::new();
-    for child in children.iter() {
+    for child in children {
         let Some(tag) = Tag::from_element(&child) else {
             // Whitespace between two branches does not break a chain. Any
             // other content does.
@@ -118,7 +123,7 @@ fn visit_children(
             .attrs
             .clone()
             .find_map(|index| {
-                let attr = AttrId(index);
+                let attr = builder.data.attrs.id(index as usize);
                 let kind = match &builder.data.attrs[attr.index()].name {
                     AttrName::Directive {
                         kind: DirectiveKind::If,
@@ -164,7 +169,7 @@ fn flush_chain(
     if chain.is_empty() {
         return;
     }
-    let id = ChainId::new(builder.data.chains.len());
+    let id = builder.data.chains.next_id();
     let mut branches = Vec::with_capacity(chain.len());
     for (index, (element, kind, condition)) in chain.drain(..).enumerate() {
         builder.data.elements[element.index()].chain = Some((id, index as u8));
@@ -177,10 +182,11 @@ fn flush_chain(
             condition: None,
         });
     }
-    builder.data.chains.push(ChainData {
+    let pushed = builder.data.chains.push(ChainData {
         parent,
         branches: branches.into_boxed_slice(),
     });
+    debug_assert_eq!(pushed, id);
 }
 
 fn visit_tag(
@@ -189,7 +195,7 @@ fn visit_tag(
     tag: &Tag,
     parent: Option<ElementId>,
 ) -> ElementId {
-    let id = ElementId::new(builder.data.elements.len());
+    let id = builder.data.elements.next_id();
     let tag_text = tag.name.syntax().text_trimmed().to_string();
     let tag_name = match &tag.name {
         AnyHtmlTagName::HtmlTagName(name) => name.token_text_trimmed(),
@@ -197,14 +203,19 @@ fn visit_tag(
     }
     .or_else(|| tag.name.token_text_trimmed())
     .filter(|name| name.text() == tag_text)
-    .unwrap_or_else(|| synthetic_name(&tag_text));
-    let is_component =
-        !matches!(tag.name, AnyHtmlTagName::HtmlTagName(_)) || tag_text.contains('-');
+    // A member name such as `Card.Header` spans several tokens.
+    .map_or_else(|| Text::new_owned(tag_text.as_str().into()), Text::from);
+    // Known tags such as `annotation-xml` are native even though they contain a `-`.
+    let is_component = tag
+        .name
+        .tag_name_kind()
+        .is_none_or(|kind| kind == HtmlSyntaxKind::HTML_UNKNOWN_TAG && tag_text.contains('-'));
 
     let parent_scope = parent.map(|parent| builder.data.elements[parent.index()].scope);
     let scope = builder.add_scope(ScopeKind::Element(id), parent_scope);
+    let node = builder.add_html_node(&tag.node, HtmlRow::Element(id));
 
-    builder.data.elements.push(ElementData {
+    let pushed = builder.data.elements.push(ElementData {
         range: tag.range,
         start_tag: tag.start_tag,
         parent,
@@ -217,7 +228,9 @@ fn visit_tag(
         chain: None,
         self_closing: tag.self_closing,
         class_open: false,
+        node,
     });
+    debug_assert_eq!(pushed, id);
 
     let first_attr = builder.data.attrs.len() as u32;
     for attribute in tag.attributes.iter() {
@@ -232,7 +245,7 @@ fn visit_tag(
     // The content of `<script>` and `<style>` is not HTML, so the parser
     // gives those elements no element children.
     if let Some(children) = &tag.children {
-        visit_children(builder, layout, children, Some(id));
+        visit_children(builder, layout, children.iter(), Some(id));
     }
     id
 }
@@ -331,13 +344,17 @@ fn visit_attribute(
                     _ => {}
                 }
             }
-            builder.data.attrs.push(AttrData {
+            let id = builder.data.attrs.next_id();
+            let node = builder.add_html_node(attribute.syntax(), HtmlRow::Attr(id));
+            let pushed = builder.data.attrs.push(AttrData {
                 element,
                 range,
                 name: AttrName::Plain(name),
                 value,
                 value_range,
+                node,
             });
+            debug_assert_eq!(pushed, id);
         }
         AnyHtmlAttribute::AnyVueDirective(directive) => {
             let Some(parts) = DirectiveParts::from_directive(directive) else {
@@ -359,6 +376,7 @@ fn visit_attribute(
                     layout.v_fors.push(VFor {
                         element,
                         bindings: v_for_bindings(&v_for),
+                        binding_range: v_for.binding().ok().map(|binding| binding.range()),
                     });
                     (
                         AttrValueData::Unparsed,
@@ -367,7 +385,9 @@ fn visit_attribute(
                 }
                 Some(_) => (AttrValueData::Unparsed, None),
             };
-            builder.data.attrs.push(AttrData {
+            let id = builder.data.attrs.next_id();
+            let node = builder.add_html_node(attribute.syntax(), HtmlRow::Attr(id));
+            let pushed = builder.data.attrs.push(AttrData {
                 element,
                 range,
                 name: AttrName::Directive {
@@ -380,7 +400,9 @@ fn visit_attribute(
                 },
                 value,
                 value_range,
+                node,
             });
+            debug_assert_eq!(pushed, id);
         }
         _ => {}
     }
@@ -388,7 +410,7 @@ fn visit_attribute(
 
 /// The parts of a directive, for both the long and the short forms.
 struct DirectiveParts {
-    name: TokenText,
+    name: Text,
     arg: DirectiveArg,
     modifiers: Box<[TokenText]>,
     shorthand: bool,
@@ -399,7 +421,7 @@ impl DirectiveParts {
     fn from_directive(directive: &AnyVueDirective) -> Option<Self> {
         Some(match directive {
             AnyVueDirective::VueDirective(directive) => Self {
-                name: directive.name_token().ok()?.token_text_trimmed(),
+                name: directive.name_token().ok()?.token_text_trimmed().into(),
                 arg: directive
                     .arg()
                     .map_or(DirectiveArg::None, |arg| wrapped_argument(&arg)),
@@ -408,7 +430,7 @@ impl DirectiveParts {
                 initializer: directive.initializer(),
             },
             AnyVueDirective::VueVBindShorthandDirective(directive) => Self {
-                name: synthetic_name("v-bind"),
+                name: Text::new_static("v-bind"),
                 arg: directive
                     .arg()
                     .map_or(DirectiveArg::None, |arg| wrapped_argument(&arg)),
@@ -417,7 +439,7 @@ impl DirectiveParts {
                 initializer: directive.initializer(),
             },
             AnyVueDirective::VueVOnShorthandDirective(directive) => Self {
-                name: synthetic_name("v-on"),
+                name: Text::new_static("v-on"),
                 arg: directive
                     .arg()
                     .map_or(DirectiveArg::None, |arg| argument(&arg)),
@@ -426,7 +448,7 @@ impl DirectiveParts {
                 initializer: directive.initializer(),
             },
             AnyVueDirective::VueVSlotShorthandDirective(directive) => Self {
-                name: synthetic_name("v-slot"),
+                name: Text::new_static("v-slot"),
                 arg: directive
                     .arg()
                     .map_or(DirectiveArg::None, |arg| argument(&arg)),

@@ -1,0 +1,92 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidCustomNames.js
+---
+# Input
+```js
+/* should generate diagnostics */
+new Promise((resolve, reject) => {});
+new Promise((no, yes) => {});
+
+```
+
+# Diagnostics
+```
+invalidCustomNames.js:2:14 lint/nursery/usePromiseParamNames ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The first parameter of the function passed to new Promise() is named resolve.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ new Promise((resolve, reject) => {});
+      │              ^^^^^^^
+    3 │ new Promise((no, yes) => {});
+    4 │ 
+  
+  i This parameter completes the Promise with a value. A standard name makes it clear which function does what, and helps avoid calling the wrong one.
+  
+  i Rename this parameter to yes or ok.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidCustomNames.js:2:23 lint/nursery/usePromiseParamNames ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The second parameter of the function passed to new Promise() is named reject.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ new Promise((resolve, reject) => {});
+      │                       ^^^^^^
+    3 │ new Promise((no, yes) => {});
+    4 │ 
+  
+  i This parameter fails the Promise with an error. A standard name makes it clear which function does what, and helps avoid calling the wrong one.
+  
+  i Rename this parameter to no or fail.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidCustomNames.js:3:14 lint/nursery/usePromiseParamNames ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The first parameter of the function passed to new Promise() is named no.
+  
+    1 │ /* should generate diagnostics */
+    2 │ new Promise((resolve, reject) => {});
+  > 3 │ new Promise((no, yes) => {});
+      │              ^^
+    4 │ 
+  
+  i This parameter completes the Promise with a value. A standard name makes it clear which function does what, and helps avoid calling the wrong one.
+  
+  i Rename this parameter to yes or ok.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidCustomNames.js:3:18 lint/nursery/usePromiseParamNames ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The second parameter of the function passed to new Promise() is named yes.
+  
+    1 │ /* should generate diagnostics */
+    2 │ new Promise((resolve, reject) => {});
+  > 3 │ new Promise((no, yes) => {});
+      │                  ^^^
+    4 │ 
+  
+  i This parameter fails the Promise with an error. A standard name makes it clear which function does what, and helps avoid calling the wrong one.
+  
+  i Rename this parameter to no or fail.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

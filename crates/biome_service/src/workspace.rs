@@ -55,6 +55,7 @@ mod client;
 pub(crate) mod document;
 pub mod search;
 mod server;
+mod traversal;
 pub(crate) mod views;
 
 use biome_analyze::{ActionCategory, RuleCategories};
@@ -99,6 +100,10 @@ pub use client::{TransportRequest, WorkspaceClient, WorkspaceTransport};
 pub use search::grit::GritSearchQuery;
 pub use search::{NoopQueryProvider, SearchLanguage, SearchQuery};
 pub use server::OpenFileReason;
+pub use traversal::{
+    EvaluatedPath, TraversalDiagnosticOptions, TraversalMessage, TraversalMode, TraversalOptions,
+    TraversalPlan, TraversalStats, TraverseParams, TraverseResult,
+};
 pub use views::ClientId;
 
 /// Notification regarding a workspace's service data.
@@ -125,7 +130,7 @@ pub struct SupportsFeatureParams {
     pub features: FeatureName,
 
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 
     #[serde(default, skip_serializing_if = "is_false")]
     pub skip_ignore_check: bool,
@@ -133,6 +138,9 @@ pub struct SupportsFeatureParams {
     /// Features that shouldn't be enabled
     #[serde(default, skip_serializing_if = "FeatureName::is_empty")]
     pub not_requested_features: FeatureName,
+
+    /// Controls whether the ignore checks also cover the directories that contain the file.
+    pub ignore_kind: IgnoreKind,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize, Default)]
@@ -837,7 +845,7 @@ pub struct OpenFileParams {
     pub persist_node_cache: bool,
 
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 
     /// Used to enable further document services e.g. semantic model
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -981,7 +989,7 @@ pub struct ChangeFileParams {
     pub version: i32,
 
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 
     /// Used to enable further document services e.g. semantic model
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1040,7 +1048,7 @@ pub struct PullDiagnosticsParams {
     #[serde(default)]
     pub include_code_fix: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 
     /// Max limit of diagnostics types to pull. This limit is meant to cap the number of [Diagnostic] to pull.
     /// However, the workspace still processes ALL diagnostics coming from the analyzer to compute their severity.
@@ -1136,7 +1144,7 @@ pub struct PullActionsParams {
     #[serde(default)]
     pub categories: RuleCategories,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
     /// When `false`, returned actions have `suggestion: None` (no `BatchMutation`
     /// computed). Used by `codeAction/resolve` to defer edit computation.
     #[serde(default = "default_true")]
@@ -1162,7 +1170,7 @@ pub struct PullDiagnosticsAndActionsParams {
     #[serde(default)]
     pub categories: RuleCategories,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -1199,7 +1207,7 @@ pub struct FormatFileParams {
     pub project_key: ProjectKey,
     pub path: BiomePath,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -1210,7 +1218,7 @@ pub struct FormatRangeParams {
     pub path: BiomePath,
     pub range: TextRange,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -1221,7 +1229,7 @@ pub struct FormatOnTypeParams {
     pub path: BiomePath,
     pub offset: TextSize,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, PartialEq)]
@@ -1256,7 +1264,7 @@ pub struct FixFileParams {
     #[serde(default)]
     pub suppression_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inline_config: Option<Configuration>,
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -1525,20 +1533,29 @@ pub struct PathIsIgnoredParams {
     /// Whether the path is ignored for specific features e.g. `formatter.includes`.
     /// When this field is empty, Biome checks only `files.includes`.
     pub features: FeatureName,
-    #[serde(default)]
-    /// Controls how to ignore check should be done
+    /// Controls whether the ignore checks also cover the directories that contain the path.
     pub ignore_kind: IgnoreKind,
 }
-#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+
+/// Selects which paths an ignore check matches against the `files.includes` patterns and the
+/// version control ignore files.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum IgnoreKind {
-    /// Checks whether a path itself is explicitly ignored only.
-    #[default]
+    /// Checks only the path itself.
+    ///
+    /// Use this only when every directory that contains the path was already checked and wasn't
+    /// ignored, for example while walking a directory tree from the top. Otherwise, a file inside
+    /// an ignored directory is reported as not ignored.
+    ///
+    /// The folder that contains a nested configuration file is the exception: its parent
+    /// directories are also checked against the `files.includes` of that configuration, because
+    /// they were checked against different settings.
     Path,
 
-    /// Checks whether a path itself or one of its ancestors is ignored,
-    /// up to the root path of the current project.
+    /// Checks the path itself and each directory that contains it, up to the root of the
+    /// project.
     Ancestors,
 }
 
@@ -1568,9 +1585,10 @@ pub struct OpenProjectResult {
 pub struct ScanProjectParams {
     pub project_key: ProjectKey,
 
-    /// Whether the watcher should watch this path.
+    /// Whether the scan should watch every folder it traverses.
     ///
-    /// Does nothing if the watcher is already watching this path.
+    /// Referenced-files scans watch only folders containing indexed
+    /// dependencies.
     pub watch: bool,
 
     /// Forces scanning of the folder, even if it is already being watched.
@@ -1652,6 +1670,12 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// registers file watchers to make sure the cache remains up-to-date.
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError>;
 
+    /// Walks the requested paths in an open, configured project and processes eligible files.
+    ///
+    /// The result includes per-file failures. Writes take effect as files finish and are
+    /// not rolled back if the traversal fails. Do not retry the whole request after an error.
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError>;
+
     /// Updates the global settings for the given project.
     ///
     /// TODO: This method should not be used in combination with
@@ -1664,8 +1688,10 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
 
     /// Closes the project with the given key.
     ///
-    /// Any settings related to the project are unloaded, and any open files
-    /// that belong to the project are also closed.
+    /// Releases the calling client's use of the project. The project is unloaded only after every
+    /// client releases it. Filesystem-backed documents that belong only to the unloaded project are
+    /// closed. Virtual documents remain open until their clients close them, and later operations
+    /// must use another open project as their processing context.
     ///
     /// Projects should normally **not** be closed, so that follow-up
     /// invocations to Biome can reuse the loaded settings and open files. Only
@@ -1689,8 +1715,10 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// share, such as the module graph, use the content of the client that
     /// opened it first.
     ///
-    /// If the file path is under a folder that belongs to an opened project
+    /// If a filesystem path is under a folder that belongs to an opened project
     /// other than the current one, the current project is changed accordingly.
+    /// Virtual documents use the project's root settings and do not participate
+    /// in filesystem ignore or override matching.
     fn open_file(&self, params: OpenFileParams) -> Result<OpenFileResult, WorkspaceError>;
 
     /// Checks if `file_path` exists in the workspace for this client: the
@@ -1886,14 +1914,20 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
 /// thread, a local cancellation) is a different problem, so it is re-raised
 /// instead of being hidden behind a retry.
 pub(crate) fn retry_on_pending_write<T>(op: impl Fn() -> T) -> T {
+    retry_on_cancellation(false, op)
+}
+
+fn retry_on_cancellation<T>(retry_propagated_panic: bool, op: impl Fn() -> T) -> T {
     loop {
         match salsa::Cancelled::catch(std::panic::AssertUnwindSafe(&op)) {
             Ok(result) => return result,
-            // The interrupting update finishes quickly, so retry shortly
-            // after.
-            Err(salsa::Cancelled::PendingWrite) => std::thread::sleep(Duration::from_millis(1)),
+            Err(salsa::Cancelled::PendingWrite) => {}
+            // Daemon requests also retry a query abandoned by another worker.
+            // That worker reports its own failure.
+            Err(salsa::Cancelled::PropagatedPanic) if retry_propagated_panic => {}
             Err(other) => std::panic::resume_unwind(Box::new(other)),
         }
+        std::thread::sleep(Duration::from_millis(1));
     }
 }
 
@@ -1905,12 +1939,23 @@ pub(crate) fn retry_on_pending_write<T>(op: impl Fn() -> T) -> T {
 /// handlers that answer with `ContentModified` so the editor re-sends the
 /// request — should call the inner workspace directly instead.
 /// Project scans are delegated without retry because a scanner epoch queues
-/// setter-based writes until the traversal completes.
-pub struct RetryingWorkspace<W>(W);
+/// setter-based writes until the traversal completes. A command traversal
+/// can write files, so only its individual workspace calls are retried.
+pub struct RetryingWorkspace<W> {
+    inner: W,
+    retry_propagated_panic: bool,
+}
 
 impl<W: Workspace> RetryingWorkspace<W> {
     pub fn new(inner: W) -> Self {
-        Self(inner)
+        Self {
+            inner,
+            retry_propagated_panic: false,
+        }
+    }
+
+    fn retry<T>(&self, op: impl Fn() -> T) -> T {
+        retry_on_cancellation(self.retry_propagated_panic, op)
     }
 }
 
@@ -1918,7 +1963,7 @@ macro_rules! retrying_workspace_methods {
     ($(fn $name:ident($params:ident: $params_ty:ty) -> $return_ty:ty;)*) => {
         $(
             fn $name(&self, $params: $params_ty) -> $return_ty {
-                retry_on_pending_write(|| self.0.$name($params.clone()))
+                self.retry(|| self.inner.$name($params.clone()))
             }
         )*
     };
@@ -1926,7 +1971,11 @@ macro_rules! retrying_workspace_methods {
 
 impl<W: Workspace> Workspace for RetryingWorkspace<W> {
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
-        self.0.scan_project(params)
+        self.inner.scan_project(params)
+    }
+
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
+        self.inner.traverse(params)
     }
 
     retrying_workspace_methods! {
@@ -1968,11 +2017,11 @@ impl<W: Workspace> Workspace for RetryingWorkspace<W> {
     // These two never touch the workspace database, so there is nothing to
     // retry.
     fn fs(&self) -> &dyn FsWithResolverProxy {
-        self.0.fs()
+        self.inner.fs()
     }
 
     fn server_info(&self) -> Option<&ServerInfo> {
-        self.0.server_info()
+        self.inner.server_info()
     }
 }
 

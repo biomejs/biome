@@ -1,0 +1,25 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: yaml/range/nested_entries.yaml
+---
+
+# Input
+
+```yaml
+a:
+    b:    1
+    c:    2
+    d:    3
+
+```
+
+
+# Formatted
+
+```yaml
+a:
+    b: 1
+    c: 2
+    d:    3
+
+```

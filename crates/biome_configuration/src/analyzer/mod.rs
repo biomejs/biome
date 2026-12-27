@@ -17,24 +17,24 @@ use biome_string_case::Case;
 use rustc_hash::FxHashSet;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::fmt::{Debug, Display, Formatter};
 use std::ops::Deref;
 use std::str::FromStr;
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleConfiguration<T: Default + Merge> {
     Plain(RulePlainConfiguration),
     WithOptions(RuleWithOptions<T>),
 }
 impl<T: Default + Merge + Deserializable> Deserializable for RuleConfiguration<T> {
-    fn deserialize(
-        ctx: &mut dyn DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         rule_name: &str,
     ) -> Option<Self> {
-        if value.visitable_type()? == DeserializableType::Str {
+        if value.visitable_type(ctx)? == DeserializableType::Str {
             Deserializable::deserialize(ctx, value, rule_name).map(Self::Plain)
         } else {
             Deserializable::deserialize(ctx, value, rule_name).map(|rule| Self::WithOptions(rule))
@@ -126,7 +126,7 @@ where
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleFixConfiguration<T: Default + Merge> {
     Plain(RulePlainConfiguration),
@@ -138,12 +138,12 @@ impl<T: Default + Merge> Default for RuleFixConfiguration<T> {
     }
 }
 impl<T: Default + Merge + Deserializable> Deserializable for RuleFixConfiguration<T> {
-    fn deserialize(
-        ctx: &mut dyn DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         rule_name: &str,
     ) -> Option<Self> {
-        if value.visitable_type()? == DeserializableType::Str {
+        if value.visitable_type(ctx)? == DeserializableType::Str {
             Deserializable::deserialize(ctx, value, rule_name).map(Self::Plain)
         } else {
             Deserializable::deserialize(ctx, value, rule_name).map(|rule| Self::WithOptions(rule))
@@ -280,7 +280,6 @@ impl From<RuleAssistPlainConfiguration> for Severity {
     Ord,
     PartialEq,
     PartialOrd,
-    serde::Deserialize,
     serde::Serialize,
     Merge,
 )]
@@ -300,19 +299,19 @@ pub enum RulePlainConfiguration {
     Error,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum RuleAssistConfiguration<T: Default> {
     Plain(RuleAssistPlainConfiguration),
     WithOptions(RuleAssistWithOptions<T>),
 }
 impl<T: Default + Deserializable> Deserializable for RuleAssistConfiguration<T> {
-    fn deserialize(
-        ctx: &mut dyn DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         name: &str,
     ) -> Option<Self> {
-        if value.visitable_type()? == DeserializableType::Str {
+        if value.visitable_type(ctx)? == DeserializableType::Str {
             Deserializable::deserialize(ctx, value, name).map(Self::Plain)
         } else {
             Deserializable::deserialize(ctx, value, name).map(|rule| Self::WithOptions(rule))
@@ -403,7 +402,6 @@ where
     Ord,
     PartialEq,
     PartialOrd,
-    serde::Deserialize,
     serde::Serialize,
 )]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -430,9 +428,7 @@ impl Merge for RuleAssistPlainConfiguration {
     }
 }
 
-#[derive(
-    Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleAssistWithOptions<T: Default> {
     /// The severity of the emitted diagnostics by the rule
@@ -473,9 +469,7 @@ where
     }
 }
 
-#[derive(
-    Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleWithOptions<T: Default + Merge> {
     /// The severity of the emitted diagnostics by the rule
@@ -520,9 +514,7 @@ where
     }
 }
 
-#[derive(
-    Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RuleWithFixOptions<T: Default + Merge> {
     /// The severity of the emitted diagnostics by the rule
@@ -576,6 +568,47 @@ where
             "required": ["level"],
             "additionalProperties": false,
         })
+    }
+}
+
+/// Names the options of a rule in the JSON schema.
+///
+/// The rules without options share one options type, but the JSON schema
+/// keeps a definition per rule, named after the rule.
+#[cfg(feature = "schema")]
+pub trait RuleOptionsName {
+    /// The name of the definition of the options in the JSON schema.
+    const NAME: &'static str;
+
+    /// The options of the rule.
+    type Options: schemars::JsonSchema;
+}
+
+/// Stands for the options of a rule in the JSON schema, to give them the
+/// name that `N` tells instead of the name of their type.
+#[cfg(feature = "schema")]
+pub struct NamedRuleOptions<N>(std::marker::PhantomData<N>);
+
+#[cfg(feature = "schema")]
+impl<N> Default for NamedRuleOptions<N> {
+    fn default() -> Self {
+        Self(std::marker::PhantomData)
+    }
+}
+
+#[cfg(feature = "schema")]
+impl<N> Merge for NamedRuleOptions<N> {
+    fn merge_with(&mut self, _other: Self) {}
+}
+
+#[cfg(feature = "schema")]
+impl<N: RuleOptionsName> schemars::JsonSchema for NamedRuleOptions<N> {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        std::borrow::Cow::Borrowed(N::NAME)
+    }
+
+    fn json_schema(generator: &mut schemars::generate::SchemaGenerator) -> schemars::Schema {
+        <N::Options as schemars::JsonSchema>::json_schema(generator)
     }
 }
 
@@ -1048,7 +1081,7 @@ pub trait RuleGroupExt: Default + Merge + Debug + From<GroupPlainConfiguration> 
     fn set_recommended(&mut self, value: Option<bool>);
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, untagged)]
 pub enum SeverityOrGroup<G> {
     Plain(GroupPlainConfiguration),
@@ -1106,7 +1139,6 @@ where
     Ord,
     PartialEq,
     PartialOrd,
-    serde::Deserialize,
     serde::Serialize,
     Merge,
 )]
@@ -1249,12 +1281,12 @@ where
 }
 
 impl<G: Deserializable> Deserializable for SeverityOrGroup<G> {
-    fn deserialize(
-        ctx: &mut dyn DeserializationContext,
-        value: &impl DeserializableValue,
+    fn deserialize<V: DeserializableValue>(
+        ctx: &mut dyn DeserializationContext<State = V::State>,
+        value: &V,
         name: &str,
     ) -> Option<Self> {
-        if value.visitable_type()? == DeserializableType::Str {
+        if value.visitable_type(ctx)? == DeserializableType::Str {
             Deserializable::deserialize(ctx, value, name).map(SeverityOrGroup::Plain)
         } else {
             Deserializable::deserialize(ctx, value, name).map(SeverityOrGroup::<G>::Group)

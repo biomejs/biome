@@ -1,0 +1,131 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+assertion_line: 274
+expression: snapshot
+---
+
+## Input
+
+```js
+super.foo
+super[bar]
+super[foo][bar]
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        JsExpressionStatement {
+            expression: JsStaticMemberExpression {
+                object: JsSuperExpression {
+                    super_token: SUPER_KW@0..5 "super" [] [],
+                },
+                operator_token: DOT@5..6 "." [] [],
+                member: JsName {
+                    value_token: IDENT@6..9 "foo" [] [],
+                },
+            },
+            semicolon_token: missing (optional),
+        },
+        JsExpressionStatement {
+            expression: JsComputedMemberExpression {
+                object: JsSuperExpression {
+                    super_token: SUPER_KW@9..15 "super" [Newline("\n")] [],
+                },
+                optional_chain_token: missing (optional),
+                l_brack_token: L_BRACK@15..16 "[" [] [],
+                member: JsIdentifierExpression {
+                    name: JsReferenceIdentifier {
+                        value_token: IDENT@16..19 "bar" [] [],
+                    },
+                },
+                r_brack_token: R_BRACK@19..20 "]" [] [],
+            },
+            semicolon_token: missing (optional),
+        },
+        JsExpressionStatement {
+            expression: JsComputedMemberExpression {
+                object: JsComputedMemberExpression {
+                    object: JsSuperExpression {
+                        super_token: SUPER_KW@20..26 "super" [Newline("\n")] [],
+                    },
+                    optional_chain_token: missing (optional),
+                    l_brack_token: L_BRACK@26..27 "[" [] [],
+                    member: JsIdentifierExpression {
+                        name: JsReferenceIdentifier {
+                            value_token: IDENT@27..30 "foo" [] [],
+                        },
+                    },
+                    r_brack_token: R_BRACK@30..31 "]" [] [],
+                },
+                optional_chain_token: missing (optional),
+                l_brack_token: L_BRACK@31..32 "[" [] [],
+                member: JsIdentifierExpression {
+                    name: JsReferenceIdentifier {
+                        value_token: IDENT@32..35 "bar" [] [],
+                    },
+                },
+                r_brack_token: R_BRACK@35..36 "]" [] [],
+            },
+            semicolon_token: missing (optional),
+        },
+    ],
+    eof_token: EOF@36..37 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..37
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..36
+    0: JS_EXPRESSION_STATEMENT@0..9
+      0: JS_STATIC_MEMBER_EXPRESSION@0..9
+        0: JS_SUPER_EXPRESSION@0..5
+          0: SUPER_KW@0..5 "super" [] []
+        1: DOT@5..6 "." [] []
+        2: JS_NAME@6..9
+          0: IDENT@6..9 "foo" [] []
+      1: (empty)
+    1: JS_EXPRESSION_STATEMENT@9..20
+      0: JS_COMPUTED_MEMBER_EXPRESSION@9..20
+        0: JS_SUPER_EXPRESSION@9..15
+          0: SUPER_KW@9..15 "super" [Newline("\n")] []
+        1: (empty)
+        2: L_BRACK@15..16 "[" [] []
+        3: JS_IDENTIFIER_EXPRESSION@16..19
+          0: JS_REFERENCE_IDENTIFIER@16..19
+            0: IDENT@16..19 "bar" [] []
+        4: R_BRACK@19..20 "]" [] []
+      1: (empty)
+    2: JS_EXPRESSION_STATEMENT@20..36
+      0: JS_COMPUTED_MEMBER_EXPRESSION@20..36
+        0: JS_COMPUTED_MEMBER_EXPRESSION@20..31
+          0: JS_SUPER_EXPRESSION@20..26
+            0: SUPER_KW@20..26 "super" [Newline("\n")] []
+          1: (empty)
+          2: L_BRACK@26..27 "[" [] []
+          3: JS_IDENTIFIER_EXPRESSION@27..30
+            0: JS_REFERENCE_IDENTIFIER@27..30
+              0: IDENT@27..30 "foo" [] []
+          4: R_BRACK@30..31 "]" [] []
+        1: (empty)
+        2: L_BRACK@31..32 "[" [] []
+        3: JS_IDENTIFIER_EXPRESSION@32..35
+          0: JS_REFERENCE_IDENTIFIER@32..35
+            0: IDENT@32..35 "bar" [] []
+        4: R_BRACK@35..36 "]" [] []
+      1: (empty)
+  4: EOF@36..37 "" [Newline("\n")] []
+
+```

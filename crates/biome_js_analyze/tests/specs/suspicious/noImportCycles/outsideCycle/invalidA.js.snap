@@ -1,0 +1,36 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidA.js
+---
+# Input
+```js
+/* should generate diagnostics */
+import { b } from "./invalidB.js";
+
+export const a = b;
+
+```
+
+# Diagnostics
+```
+invalidA.js:2:19 lint/suspicious/noImportCycles ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is part of a cycle.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ import { b } from "./invalidB.js";
+      │                   ^^^^^^^^^^^^^^^
+    3 │ 
+    4 │ export const a = b;
+  
+  i This import resolves to tests/specs/suspicious/noImportCycles/outsideCycle/invalidB.js
+        ... which imports tests/specs/suspicious/noImportCycles/outsideCycle/invalidC.js
+        ... which imports tests/specs/suspicious/noImportCycles/outsideCycle/invalidA.js
+        ... which is the file we're importing from.
+  
+  i Modules in a cycle can be loaded in an unexpected order, so values they import may still be uninitialized when they are used. Cycles also make dependencies harder to follow.
+  
+  i Break the cycle, for example by moving the shared code into a separate module that the files import instead.
+  
+
+```

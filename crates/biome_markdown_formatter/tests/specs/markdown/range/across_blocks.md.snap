@@ -1,0 +1,33 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/range/across_blocks.md
+---
+
+# Input
+
+```md
+#    Untouched   heading
+
+__bold text__ in a paragraph
+
+*   first item
+*   second item
+
+__untouched bold__
+
+```
+
+
+# Formatted
+
+```md
+#    Untouched   heading
+
+**bold text** in a paragraph
+
+-   first item
+-   second item
+
+__untouched bold__
+
+```

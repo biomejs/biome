@@ -2,10 +2,11 @@ use crate::cli_options::{CliOptions, CliReporter};
 use biome_configuration::analyzer::AnalyzerSelector;
 use biome_console::MarkupBuf;
 use biome_diagnostics::Category;
-use biome_fs::BiomePath;
+use biome_flags::{CiProvider, Environment};
+use biome_fs::FileSystem;
 use biome_service::configuration::ProjectScanComputer;
 use biome_service::workspace::{
-    FeatureName, FeaturesSupported, FixFileMode, PatternId, ScanKind, SearchLanguage, SupportKind,
+    FixFileMode, ScanKind, TraversalMode, TraversalOptions, TraversalPlan,
 };
 use biome_service::{Workspace, WorkspaceError};
 use camino::{Utf8Path, Utf8PathBuf};
@@ -13,14 +14,35 @@ use std::time::Duration;
 use tracing::info;
 
 pub(crate) trait Execution: Send + Sync + std::panic::RefUnwindSafe {
-    /// The features that this command requires to be enabled.
-    fn wanted_features(&self) -> FeatureName;
+    fn traversal_mode(&self) -> TraversalMode {
+        if self.is_format() {
+            TraversalMode::Format
+        } else if self.is_lint() {
+            TraversalMode::Lint
+        } else if self.is_ci() {
+            TraversalMode::Ci
+        } else {
+            TraversalMode::Check
+        }
+    }
 
-    /// The features that this command should be disabled.
-    fn not_requested_features(&self) -> FeatureName;
-
-    /// Whether this command can handle the incoming file given its features.
-    fn can_handle(&self, features: FeaturesSupported) -> bool;
+    fn traversal_plan(&self) -> TraversalPlan {
+        let AnalyzerSelectors { only, skip } = self.analyzer_selectors();
+        TraversalPlan::Process(TraversalOptions {
+            mode: self.traversal_mode(),
+            only,
+            skip,
+            fix_file_mode: self.as_fix_file_mode(),
+            suppression_reason: if self.is_lint() {
+                self.fix_suppression_reason()
+            } else {
+                None
+            },
+            write: self.requires_write_access(),
+            enforce_assist: self.should_enforce_assist(),
+            skip_parse_errors: self.should_skip_parse_errors(),
+        })
+    }
 
     /// Hook used after the crawling, and before processing the final output.
     fn on_post_crawl(&self, _workspace: &dyn Workspace) -> Result<(), WorkspaceError> {
@@ -45,9 +67,6 @@ pub(crate) trait Execution: Send + Sync + std::panic::RefUnwindSafe {
     /// Whether this command should be aware of the VCS integration
     fn is_vcs_targeted(&self) -> bool;
 
-    /// Used by [crate::runner::ProcessFile::execute] to determine which kind of support kind the file has
-    fn supports_kind(&self, file_features: &FeaturesSupported) -> Option<SupportKind>;
-
     /// Returns the value of `--stdin-file-path` for commands that support standard input.
     fn get_stdin_file_path(&self) -> Option<&str>;
 
@@ -59,20 +78,24 @@ pub(crate) trait Execution: Send + Sync + std::panic::RefUnwindSafe {
     fn compute_scan_kind(
         &self,
         target_known_paths: &[String],
-        working_dir: &Utf8Path,
+        fs: &dyn FileSystem,
         scan_kind: ScanKind,
     ) -> ScanKind {
+        let target_paths = || {
+            target_known_paths
+                .iter()
+                .map(|path| fs.biome_path(Utf8Path::new(path)))
+                .collect()
+        };
         match scan_kind {
-            ScanKind::KnownFiles => {
-                let target_paths = target_known_paths
-                    .iter()
-                    .map(|path| BiomePath::new(working_dir.join(path)))
-                    .collect();
-                ScanKind::TargetedKnownFiles {
-                    target_paths,
-                    descend_from_targets: true,
-                }
-            }
+            ScanKind::KnownFiles => ScanKind::TargetedKnownFiles {
+                target_paths: target_paths(),
+                descend_from_targets: true,
+            },
+            ScanKind::ReferencedFiles => ScanKind::TargetedReferencedFiles {
+                target_paths: target_paths(),
+                descend_from_targets: true,
+            },
             _ => scan_kind,
         }
     }
@@ -159,13 +182,18 @@ pub(crate) trait Execution: Send + Sync + std::panic::RefUnwindSafe {
         false
     }
 
-    /// The search target language
-    fn search_language(&self) -> Option<SearchLanguage> {
-        None
-    }
-    /// The search pattern to search for.
-    fn search_pattern(&self) -> Option<&PatternId> {
-        None
+    fn fix_suppression_reason(&self) -> Option<String> {
+        self.as_fix_file_mode().map(|_| {
+            self.suppression_reason()
+                .unwrap_or_else(|| {
+                    if self.suppress() {
+                        "ignored using `--suppress`"
+                    } else {
+                        "<explanation>"
+                    }
+                })
+                .to_string()
+        })
     }
 
     /// Used when printing summary
@@ -219,4 +247,20 @@ impl From<(bool, bool)> for VcsTargeted {
 #[derive(Debug, Clone, Copy)]
 pub enum ExecutionEnvironment {
     GitHub,
+}
+
+impl ExecutionEnvironment {
+    /// Returns the CI environment whose reporter `biome ci` enables
+    /// automatically, or `None` when no such environment is detected.
+    pub(crate) fn from_environment(environment: &dyn Environment) -> Option<Self> {
+        match CiProvider::from_environment(environment)? {
+            CiProvider::GithubActions => Some(Self::GitHub),
+            CiProvider::Gitlab
+            | CiProvider::Circleci
+            | CiProvider::AzurePipelines
+            | CiProvider::Buildkite
+            | CiProvider::Jenkins
+            | CiProvider::Other => None,
+        }
+    }
 }

@@ -254,7 +254,7 @@ invalid.ts:25:1 lint/style/useConsistentTypeDefinitions  FIXABLE  ━━━━�
     23 23 │   };
     24 24 │   
     25    │ - type·Comments·/*·comment·1·*/·=·/*·comment·2·*/·{·/*·comment·3·*/
-       25 │ + interface·Comments·/*·comment·1·*/·{
+       25 │ + interface·Comments·/*·comment·1·*/·/*·comment·2·*/·{·/*·comment·3·*/
     26 26 │       /* comment 4 */ lorem: /* comment 5 */ boolean; /* comment 6 */
     27    │ - /*·comment·7·*/·};
        27 │ + /*·comment·7·*/·}

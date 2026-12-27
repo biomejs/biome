@@ -125,6 +125,10 @@ impl Rule for NoConsole {
                 token(T!['}']),
             );
             mutation.replace_element(call_expression.clone().into(), new_body.into());
+        } else {
+            // An action without edits never resolves the diagnostic, so applying all
+            // fixes would repeat it forever.
+            return None;
         }
 
         Some(JsRuleAction::new(

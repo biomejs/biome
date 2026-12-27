@@ -1,0 +1,75 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidOptionalChaining.ts
+---
+# Input
+```ts
+const pathRegex = /^a(.+)$/;
+
+export const fromUndefined = (value: string | undefined) => value?.match(pathRegex);
+export const fromNull = (value: string | null) => value?.match(pathRegex);
+export const fromNullOrUndefined = (value: string | null | undefined) => value?.match(pathRegex);
+
+```
+
+# Diagnostics
+```
+invalidOptionalChaining.ts:3:61 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    1 │ const pathRegex = /^a(.+)$/;
+    2 │ 
+  > 3 │ export const fromUndefined = (value: string | undefined) => value?.match(pathRegex);
+      │                                                             ^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ export const fromNull = (value: string | null) => value?.match(pathRegex);
+    5 │ export const fromNullOrUndefined = (value: string | null | undefined) => value?.match(pathRegex);
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidOptionalChaining.ts:4:51 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    3 │ export const fromUndefined = (value: string | undefined) => value?.match(pathRegex);
+  > 4 │ export const fromNull = (value: string | null) => value?.match(pathRegex);
+      │                                                   ^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ export const fromNullOrUndefined = (value: string | null | undefined) => value?.match(pathRegex);
+    6 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidOptionalChaining.ts:5:74 lint/nursery/useRegexpExec ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This call uses String#match() with a regular expression.
+  
+    3 │ export const fromUndefined = (value: string | undefined) => value?.match(pathRegex);
+    4 │ export const fromNull = (value: string | null) => value?.match(pathRegex);
+  > 5 │ export const fromNullOrUndefined = (value: string | null | undefined) => value?.match(pathRegex);
+      │                                                                          ^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ 
+  
+  i RegExp#exec() communicates the regex operation more directly and keeps this pattern consistent.
+  
+  i Use RegExp#exec() instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

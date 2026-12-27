@@ -106,6 +106,7 @@ impl DeriveInput {
                                     ident,
                                     key,
                                     required: attrs.required,
+                                    transport_only: attrs.transport_only,
                                     validate: attrs.validate,
                                 })
                             })
@@ -199,6 +200,7 @@ pub struct DeserializableFieldData {
     ident: Ident,
     key: String,
     required: bool,
+    transport_only: bool,
     validate: Option<Path>,
 }
 
@@ -254,7 +256,7 @@ fn generate_deserializable_enum(
 
     let validator = if data.with_validator {
         quote! {
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
                 return None;
             }
         }
@@ -266,9 +268,9 @@ fn generate_deserializable_enum(
 
     quote! {
         impl #generics biome_deserialize::Deserializable for #ident #generics #trait_bounds{
-            fn deserialize(
-                ctx: &mut dyn biome_deserialize::DeserializationContext,
-                value: &impl biome_deserialize::DeserializableValue,
+            fn deserialize<__V: biome_deserialize::DeserializableValue>(
+                ctx: &mut dyn biome_deserialize::DeserializationContext<State = __V::State>,
+                value: &__V,
                 name: &str,
             ) -> Option<Self> {
                 let mut result = match biome_deserialize::Text::deserialize(ctx, value, name)?.text() {
@@ -297,7 +299,7 @@ fn generate_deserializable_newtype(
 ) -> TokenStream {
     let validator = if data.with_validator {
         quote! {
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
                 return None;
             }
         }
@@ -310,9 +312,9 @@ fn generate_deserializable_newtype(
 
     quote! {
         impl #generics biome_deserialize::Deserializable for #ident #generics #trait_bounds {
-            fn deserialize(
-                ctx: &mut dyn biome_deserialize::DeserializationContext,
-                value: &impl biome_deserialize::DeserializableValue,
+            fn deserialize<__V: biome_deserialize::DeserializableValue>(
+                ctx: &mut dyn biome_deserialize::DeserializationContext<State = __V::State>,
+                value: &__V,
                 name: &str,
             ) -> Option<Self> {
                 let result = biome_deserialize::Deserializable::deserialize(ctx, value, name).map(Self)?;
@@ -332,7 +334,7 @@ fn generate_deserializable_struct(
         .fields
         .iter()
         // It's not helpful to report deprecated keys as valid alternative.
-        .filter(|data| data.deprecated.is_none())
+        .filter(|data| data.deprecated.is_none() && !data.transport_only)
         .map(|DeserializableFieldData { key, .. }| quote! { #key })
         .collect();
 
@@ -377,7 +379,7 @@ fn generate_deserializable_struct(
 
             let validate = field_data.validate.map(|path| {
                 quote! {
-                    .filter(|v| #path(ctx, v, #key, value.range()))
+                    .filter(|v| ctx.is_transport() || #path(ctx, v, #key, value.range()))
                 }
             });
 
@@ -387,8 +389,12 @@ fn generate_deserializable_struct(
                 quote! { {} }
             };
 
+            let guard = field_data
+                .transport_only
+                .then(|| quote! { if ctx.is_transport() });
+
             quote! {
-                #key => {
+                #key #guard => {
                     #mark_seen
                     ctx.enter_property(key_text.text(), key.range(), value.range());
                     let deserialized = Deserializable::deserialize(ctx, &value, &key_text)#validate;
@@ -440,7 +446,7 @@ fn generate_deserializable_struct(
     let validator = if data.with_validator {
         quote! {
             #validator
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, range) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, range) {
                 return None;
             }
         }
@@ -484,26 +490,27 @@ fn generate_deserializable_struct(
 
     let tuple_type = generate_generics_tuple(&generics);
     let trait_bounds = generate_trait_bounds(&generics);
+    let visitor_generics = generate_visitor_generics(&generics);
     let generics = generate_generics_without_trait_bounds(&generics);
 
     quote! {
         impl #generics biome_deserialize::Deserializable for #ident #generics #trait_bounds {
-            fn deserialize(
-                ctx: &mut dyn biome_deserialize::DeserializationContext,
-                value: &impl biome_deserialize::DeserializableValue,
+            fn deserialize<__V: biome_deserialize::DeserializableValue>(
+                ctx: &mut dyn biome_deserialize::DeserializationContext<State = __V::State>,
+                value: &__V,
                 name: &str,
             ) -> Option<Self> {
                 use std::marker::PhantomData;
                 struct Visitor #generics (PhantomData< #tuple_type >);
-                impl #generics biome_deserialize::DeserializationVisitor for Visitor #generics #trait_bounds {
+                impl #visitor_generics biome_deserialize::DeserializationVisitor<__S> for Visitor #generics #trait_bounds {
                     type Output = #ident #generics;
 
                     const EXPECTED_TYPE: biome_deserialize::DeserializableTypes = biome_deserialize::DeserializableTypes::MAP;
 
                     fn visit_map(
                         self,
-                        ctx: &mut dyn biome_deserialize::DeserializationContext,
-                        members: &mut biome_deserialize::MapMembers<'_>,
+                        ctx: &mut dyn biome_deserialize::DeserializationContext<State = __S>,
+                        members: &mut biome_deserialize::MapMembers<'_, __S>,
                         range: biome_deserialize::TextRange,
                         name: &str,
                     ) -> Option<Self::Output> {
@@ -540,7 +547,7 @@ fn generate_deserializable_from(
     let from = data.from;
     let validator = if data.with_validator {
         quote! {
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
                 return None;
             }
         }
@@ -549,9 +556,9 @@ fn generate_deserializable_from(
     };
     quote! {
         impl #generics biome_deserialize::Deserializable for #ident #generics #trait_bounds {
-            fn deserialize(
-                ctx: &mut dyn biome_deserialize::DeserializationContext,
-                value: &impl biome_deserialize::DeserializableValue,
+            fn deserialize<__V: biome_deserialize::DeserializableValue>(
+                ctx: &mut dyn biome_deserialize::DeserializationContext<State = __V::State>,
+                value: &__V,
                 name: &str,
             ) -> Option<Self> {
                 let result: #from = biome_deserialize::Deserializable::deserialize(ctx, value, name)?;
@@ -573,7 +580,7 @@ fn generate_deserializable_try_from(
     let try_from = data.try_from;
     let validator = if data.with_validator {
         quote! {
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
                 return None;
             }
         }
@@ -582,9 +589,9 @@ fn generate_deserializable_try_from(
     };
     quote! {
         impl #generics biome_deserialize::Deserializable for #ident #generics #trait_bounds {
-            fn deserialize(
-                ctx: &mut dyn biome_deserialize::DeserializationContext,
-                value: &impl biome_deserialize::DeserializableValue,
+            fn deserialize<__V: biome_deserialize::DeserializableValue>(
+                ctx: &mut dyn biome_deserialize::DeserializationContext<State = __V::State>,
+                value: &__V,
                 name: &str,
             ) -> Option<Self> {
                 let mut result: #try_from = biome_deserialize::Deserializable::deserialize(ctx, value, name)?;
@@ -623,6 +630,21 @@ fn generate_generics_without_trait_bounds(generics: &Generics) -> TokenStream {
         quote! {
             < #(#params),* >
         }
+    }
+}
+
+/// Returns the generics of the visitor's implementation: the state of the deserialization
+/// context, followed by `generics` without their trait bounds.
+fn generate_visitor_generics(generics: &Generics) -> TokenStream {
+    let params = generics.params.iter().map(|param| match param {
+        GenericParam::Type(ty) => {
+            let ident = &ty.ident;
+            quote! { #ident }
+        }
+        _ => abort!(generics, "Unsupported generic parameter"),
+    });
+    quote! {
+        < __S, #(#params),* >
     }
 }
 

@@ -287,6 +287,21 @@ use syn::{DeriveInput, parse_macro_input};
 /// }
 /// ```
 ///
+/// ### `transport_only`
+///
+/// If present, the field is only read when another program serialized the value,
+/// which is when `DeserializationContext::is_transport()` returns `true`. In a
+/// file, the key is unknown.
+///
+/// ```no_test
+/// #[derive(Default, Deserializable)]
+/// pub struct StructWithComputedPath {
+///     pub name: String,
+///     #[deserializable(transport_only)]
+///     pub computed_path: Option<String>,
+/// }
+/// ```
+///
 /// ### `validate`
 ///
 /// Like the `with_validator` annotation, this allows the invocation of a

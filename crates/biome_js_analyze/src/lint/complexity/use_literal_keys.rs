@@ -13,6 +13,7 @@ use biome_js_syntax::{
 use biome_rowan::{AstNode, BatchMutationExt, SyntaxNodeOptionExt, TextRange, declare_node_union};
 use biome_rule_options::use_literal_keys::UseLiteralKeysOptions;
 use biome_unicode_table::is_js_ident;
+use std::borrow::Cow;
 
 declare_lint_rule! {
     /// Enforce the usage of a literal access to properties over computed property access.
@@ -95,14 +96,15 @@ impl Rule for UseLiteralKeys {
                     return None;
                 }
                 // A computed property `["something"]` can always be simplified to a string literal "something",
-                // unless it is a template literal inside that contains unescaped new line characters:
+                // unless it is a template literal that contains an unescaped line break.
+                // A string literal cannot contain a raw LF or CR:
                 //
                 // const a = {
                 //   [`line1
                 //   line2`]: true
                 // }
                 //
-                if (is_computed_member_name && !has_unescaped_new_line(&value))
+                if (is_computed_member_name && !has_unescaped_line_break(&value))
                     || is_js_ident(&value)
                 {
                     return Some((inner_expression.range(), token, is_computed_member_name));
@@ -176,11 +178,18 @@ impl Rule for UseLiteralKeys {
                 let name_token = if token.kind() == JsSyntaxKind::JS_NUMBER_LITERAL {
                     token.clone()
                 } else {
-                    let identifier = inner_string_text(token);
-                    if ctx.preferred_quote().is_double() {
-                        make::js_string_literal(&identifier)
+                    let key = inner_string_text(token);
+                    let double_quotes = ctx.preferred_quote().is_double();
+                    // `key` still contains the source escape sequences. Escape the
+                    // chosen quote only when a backslash does not already escape it.
+                    let escaped = escape_string_delimiter(
+                        key.text(),
+                        if double_quotes { b'"' } else { b'\'' },
+                    );
+                    if double_quotes {
+                        make::js_string_literal(&escaped)
                     } else {
-                        make::js_string_literal_single_quotes(&identifier)
+                        make::js_string_literal_single_quotes(&escaped)
                     }
                 };
                 if member.syntax().parent().kind() == Some(JsSyntaxKind::TS_ENUM_MEMBER) {
@@ -214,18 +223,48 @@ declare_node_union! {
     pub AnyJsMember = AnyJsComputedMember | JsComputedMemberName
 }
 
-fn has_unescaped_new_line(text: &str) -> bool {
+/// Returns `true` when `text` contains a raw LF or CR outside a source escape.
+///
+/// String literals cannot contain those characters.
+fn has_unescaped_line_break(text: &str) -> bool {
     let mut iter = text.as_bytes().iter();
     while let Some(c) = iter.next() {
         match c {
             b'\\' => {
                 iter.next();
             }
-            b'\n' => {
+            b'\n' | b'\r' => {
                 return true;
             }
             _ => {}
         }
     }
     false
+}
+
+/// Insert a backslash before `delimiter` when the source text does not already escape it.
+///
+/// Each backslash consumes the next byte. `a\"b` is unchanged, and `a\\"b` becomes `a\\\"b`.
+fn escape_string_delimiter(text: &str, delimiter: u8) -> Cow<'_, str> {
+    let mut escaped = String::new();
+    let mut bytes = text.bytes().enumerate();
+    let mut last_copied = 0;
+    while let Some((index, byte)) = bytes.next() {
+        if byte == b'\\' {
+            bytes.next();
+        } else if byte == delimiter {
+            if escaped.is_empty() {
+                escaped.reserve(text.len() + 1);
+            }
+            escaped.push_str(&text[last_copied..index]);
+            escaped.push('\\');
+            last_copied = index;
+        }
+    }
+    if escaped.is_empty() {
+        Cow::Borrowed(text)
+    } else {
+        escaped.push_str(&text[last_copied..]);
+        Cow::Owned(escaped)
+    }
 }

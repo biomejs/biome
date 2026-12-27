@@ -84,7 +84,7 @@ declare_lint_rule! {
         sources: &[RuleSource::EslintTypeScript("prefer-function-type").same()],
         recommended: true,
         severity: Severity::Information,
-        fix_kind: FixKind::Safe,
+        fix_kind: FixKind::Unsafe,
     }
 }
 

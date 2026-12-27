@@ -86,7 +86,7 @@ invalidUnaryExpression.js:4:1 lint/style/useExponentiationOperator  FIXABLE  ━
      2  2 │   Math.pow(+a, b)
      3  3 │   Math.pow(a, +b)
      4    │ - Math.pow(-a,·b)
-        4 │ + (-a)·**·b
+        4 │ + ;(-a)·**·b
      5  5 │   Math.pow(a, -b)
      6  6 │   Math.pow(-2, 3)
   
@@ -138,7 +138,7 @@ invalidUnaryExpression.js:6:1 lint/style/useExponentiationOperator  FIXABLE  ━
      4  4 │   Math.pow(-a, b)
      5  5 │   Math.pow(a, -b)
      6    │ - Math.pow(-2,·3)
-        6 │ + (-2)·**·3
+        6 │ + ;(-2)·**·3
      7  7 │   Math.pow(2, -3)
      8  8 │   async () => Math.pow(await a, b)
   

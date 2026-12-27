@@ -15,7 +15,5 @@ info: css/range/selector_list.css
 ```css
 .foo,
 .bar:first-child,
-DIV {
-	color: blue;
-}
+DIV {color: blue}
 ```

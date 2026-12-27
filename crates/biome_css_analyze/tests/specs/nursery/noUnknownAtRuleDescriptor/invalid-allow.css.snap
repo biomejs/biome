@@ -1,0 +1,64 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: invalid-allow.css
+---
+# Input
+```css
+/* should generate diagnostics */
+@font-face {
+	font-family: "Example";
+	font-loading-hint: eager;
+	font-loading-hints: eager;
+}
+
+@property --size {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+	custom-descriptors: 1;
+}
+
+```
+
+# Diagnostics
+```
+invalid-allow.css:5:2 lint/nursery/noUnknownAtRuleDescriptor ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown descriptor font-loading-hints in the @font-face at-rule.
+  
+    3 │ 	font-family: "Example";
+    4 │ 	font-loading-hint: eager;
+  > 5 │ 	font-loading-hints: eager;
+      │ 	^^^^^^^^^^^^^^^^^^
+    6 │ }
+    7 │ 
+  
+  i Browsers ignore descriptors that the at-rule does not define, so this declaration has no effect.
+  
+  i Fix the descriptor name if it is a typo, or remove the declaration.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid-allow.css:12:2 lint/nursery/noUnknownAtRuleDescriptor ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown descriptor custom-descriptors in the @property at-rule.
+  
+    10 │ 	inherits: false;
+    11 │ 	initial-value: 0px;
+  > 12 │ 	custom-descriptors: 1;
+       │ 	^^^^^^^^^^^^^^^^^^
+    13 │ }
+    14 │ 
+  
+  i Browsers ignore descriptors that the at-rule does not define, so this declaration has no effect.
+  
+  i Fix the descriptor name if it is a typo, or remove the declaration.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

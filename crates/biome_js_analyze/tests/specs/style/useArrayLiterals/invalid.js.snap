@@ -35,6 +35,12 @@ var xs = globalThis.Array();
 
 var xs = window.Array();
 
+var xs = Array(x, ...args);
+
+var xs = new Array(...a, ...b);
+
+var xs = Array(x, y, ...args);
+
 ```
 
 # Diagnostics
@@ -87,7 +93,7 @@ invalid.js:3:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━�
 ```
 
 ```
-invalid.js:5:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:5:10 lint/style/useArrayLiterals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Use an array literal instead of the Array constructor.
   
@@ -99,15 +105,6 @@ invalid.js:5:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━�
     7 │ var xs = new Array;
   
   i The Array constructor is misleading because it can be used to preallocate an array of a given length or to create an array with a given list of elements.
-  
-  i Safe fix: Use an array literal.
-  
-     3  3 │   var xs = Array(0, 1, 2);
-     4  4 │   
-     5    │ - var·xs·=·Array(...args);
-        5 │ + var·xs·=·[...args];
-     6  6 │   
-     7  7 │   var xs = new Array;
   
 
 ```
@@ -191,7 +188,7 @@ invalid.js:11:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━�
 ```
 
 ```
-invalid.js:13:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:13:10 lint/style/useArrayLiterals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i Use an array literal instead of the Array constructor.
   
@@ -203,15 +200,6 @@ invalid.js:13:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━�
     15 │ var xs = /**A*/ new /**B*/ Array /**C*/ ( /**D*/ 0 /**E*/, /**F*/ 1 /**G*/) /**H*/;
   
   i The Array constructor is misleading because it can be used to preallocate an array of a given length or to create an array with a given list of elements.
-  
-  i Safe fix: Use an array literal.
-  
-    11 11 │   var xs = new Array(0, 1, 2);
-    12 12 │   
-    13    │ - var·xs·=·new·Array(...args);
-       13 │ + var·xs·=·[...args];
-    14 14 │   
-    15 15 │   var xs = /**A*/ new /**B*/ Array /**C*/ ( /**D*/ 0 /**E*/, /**F*/ 1 /**G*/) /**H*/;
   
 
 ```
@@ -355,6 +343,7 @@ invalid.js:30:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━�
   > 30 │ var xs = window.Array();
        │          ^^^^^^^^^^^^^^
     31 │ 
+    32 │ var xs = Array(x, ...args);
   
   i The Array constructor is misleading because it can be used to preallocate an array of a given length or to create an array with a given list of elements.
   
@@ -365,6 +354,65 @@ invalid.js:30:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━�
     30    │ - var·xs·=·window.Array();
        30 │ + var·xs·=·[];
     31 31 │   
+    32 32 │   var xs = Array(x, ...args);
+  
+
+```
+
+```
+invalid.js:32:10 lint/style/useArrayLiterals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use an array literal instead of the Array constructor.
+  
+    30 │ var xs = window.Array();
+    31 │ 
+  > 32 │ var xs = Array(x, ...args);
+       │          ^^^^^^^^^^^^^^^^^
+    33 │ 
+    34 │ var xs = new Array(...a, ...b);
+  
+  i The Array constructor is misleading because it can be used to preallocate an array of a given length or to create an array with a given list of elements.
+  
+
+```
+
+```
+invalid.js:34:10 lint/style/useArrayLiterals ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use an array literal instead of the Array constructor.
+  
+    32 │ var xs = Array(x, ...args);
+    33 │ 
+  > 34 │ var xs = new Array(...a, ...b);
+       │          ^^^^^^^^^^^^^^^^^^^^^
+    35 │ 
+    36 │ var xs = Array(x, y, ...args);
+  
+  i The Array constructor is misleading because it can be used to preallocate an array of a given length or to create an array with a given list of elements.
+  
+
+```
+
+```
+invalid.js:36:10 lint/style/useArrayLiterals  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use an array literal instead of the Array constructor.
+  
+    34 │ var xs = new Array(...a, ...b);
+    35 │ 
+  > 36 │ var xs = Array(x, y, ...args);
+       │          ^^^^^^^^^^^^^^^^^^^^
+    37 │ 
+  
+  i The Array constructor is misleading because it can be used to preallocate an array of a given length or to create an array with a given list of elements.
+  
+  i Safe fix: Use an array literal.
+  
+    34 34 │   var xs = new Array(...a, ...b);
+    35 35 │   
+    36    │ - var·xs·=·Array(x,·y,·...args);
+       36 │ + var·xs·=·[x,·y,·...args];
+    37 37 │   
   
 
 ```

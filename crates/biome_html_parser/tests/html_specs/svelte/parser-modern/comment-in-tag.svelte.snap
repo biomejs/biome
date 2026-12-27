@@ -1,0 +1,197 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<div
+	data-one="1"
+	// this is a line comment
+	data-two="2"
+	/* this is a
+		m
+		u
+		l
+		t
+		i
+		l
+		i
+		n
+		e
+		comment
+	*/
+	// oh look another line comment
+	// (two, in fact)
+	data-three="3"
+></div>
+
+<span /* inline */ /* another inline */ data-one="1"></span>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: DIV_KW@1..4 "div" [] [],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@4..14 "data-one" [Newline("\n"), Whitespace("\t")] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@14..15 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@15..18 "\"1\"" [] [],
+                            },
+                        },
+                    },
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@18..55 "data-two" [Newline("\n"), Whitespace("\t"), Comments("// this is a line com ..."), Newline("\n"), Whitespace("\t")] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@55..56 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@56..59 "\"2\"" [] [],
+                            },
+                        },
+                    },
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@59..187 "data-three" [Newline("\n"), Whitespace("\t"), Comments("/* this is a\n\t\tm\n\t\tu\n ..."), Newline("\n"), Whitespace("\t"), Comments("// oh look another li ..."), Newline("\n"), Whitespace("\t"), Comments("// (two, in fact)"), Newline("\n"), Whitespace("\t")] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@187..188 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@188..191 "\"3\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@191..193 ">" [Newline("\n")] [],
+            },
+            children: HtmlElementList [],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@193..194 "<" [] [],
+                slash_token: SLASH@194..195 "/" [] [],
+                name: HtmlTagName {
+                    value_token: DIV_KW@195..198 "div" [] [],
+                },
+                r_angle_token: R_ANGLE@198..199 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@199..202 "<" [Newline("\n"), Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: SPAN_KW@202..241 "span" [] [Whitespace(" "), Comments("/* inline */"), Whitespace(" "), Comments("/* another inline */"), Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@241..249 "data-one" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@249..250 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@250..253 "\"1\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@253..254 ">" [] [],
+            },
+            children: HtmlElementList [],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@254..255 "<" [] [],
+                slash_token: SLASH@255..256 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SPAN_KW@256..260 "span" [] [],
+                },
+                r_angle_token: R_ANGLE@260..261 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@261..262 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..262
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..261
+    0: HTML_ELEMENT@0..199
+      0: HTML_OPENING_ELEMENT@0..193
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..4
+          0: DIV_KW@1..4 "div" [] []
+        2: HTML_ATTRIBUTE_LIST@4..191
+          0: HTML_ATTRIBUTE@4..18
+            0: HTML_ATTRIBUTE_NAME@4..14
+              0: HTML_LITERAL@4..14 "data-one" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@14..18
+              0: EQ@14..15 "=" [] []
+              1: HTML_STRING@15..18
+                0: HTML_STRING_LITERAL@15..18 "\"1\"" [] []
+          1: HTML_ATTRIBUTE@18..59
+            0: HTML_ATTRIBUTE_NAME@18..55
+              0: HTML_LITERAL@18..55 "data-two" [Newline("\n"), Whitespace("\t"), Comments("// this is a line com ..."), Newline("\n"), Whitespace("\t")] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@55..59
+              0: EQ@55..56 "=" [] []
+              1: HTML_STRING@56..59
+                0: HTML_STRING_LITERAL@56..59 "\"2\"" [] []
+          2: HTML_ATTRIBUTE@59..191
+            0: HTML_ATTRIBUTE_NAME@59..187
+              0: HTML_LITERAL@59..187 "data-three" [Newline("\n"), Whitespace("\t"), Comments("/* this is a\n\t\tm\n\t\tu\n ..."), Newline("\n"), Whitespace("\t"), Comments("// oh look another li ..."), Newline("\n"), Whitespace("\t"), Comments("// (two, in fact)"), Newline("\n"), Whitespace("\t")] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@187..191
+              0: EQ@187..188 "=" [] []
+              1: HTML_STRING@188..191
+                0: HTML_STRING_LITERAL@188..191 "\"3\"" [] []
+        3: R_ANGLE@191..193 ">" [Newline("\n")] []
+      1: HTML_ELEMENT_LIST@193..193
+      2: HTML_CLOSING_ELEMENT@193..199
+        0: L_ANGLE@193..194 "<" [] []
+        1: SLASH@194..195 "/" [] []
+        2: HTML_TAG_NAME@195..198
+          0: DIV_KW@195..198 "div" [] []
+        3: R_ANGLE@198..199 ">" [] []
+    1: HTML_ELEMENT@199..261
+      0: HTML_OPENING_ELEMENT@199..254
+        0: L_ANGLE@199..202 "<" [Newline("\n"), Newline("\n")] []
+        1: HTML_TAG_NAME@202..241
+          0: SPAN_KW@202..241 "span" [] [Whitespace(" "), Comments("/* inline */"), Whitespace(" "), Comments("/* another inline */"), Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@241..253
+          0: HTML_ATTRIBUTE@241..253
+            0: HTML_ATTRIBUTE_NAME@241..249
+              0: HTML_LITERAL@241..249 "data-one" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@249..253
+              0: EQ@249..250 "=" [] []
+              1: HTML_STRING@250..253
+                0: HTML_STRING_LITERAL@250..253 "\"1\"" [] []
+        3: R_ANGLE@253..254 ">" [] []
+      1: HTML_ELEMENT_LIST@254..254
+      2: HTML_CLOSING_ELEMENT@254..261
+        0: L_ANGLE@254..255 "<" [] []
+        1: SLASH@255..256 "/" [] []
+        2: HTML_TAG_NAME@256..260
+          0: SPAN_KW@256..260 "span" [] []
+        3: R_ANGLE@260..261 ">" [] []
+  3: EOF@261..262 "" [Newline("\n")] []
+
+```

@@ -1,0 +1,25 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: yaml/range/sequence_items.yaml
+---
+
+# Input
+
+```yaml
+-    untouched
+-    { a:   1 }
+-    { b:   2 }
+-    untouched
+
+```
+
+
+# Formatted
+
+```yaml
+-    untouched
+- { a: 1 }
+- { b: 2 }
+-    untouched
+
+```

@@ -897,7 +897,7 @@ invalid.js:49:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━�
     47 47 │   
     48 48 │   // doesn't put extra parens
     49    │ - Math.pow((a·+·b),·(c·+·d))
-       49 │ + (a·+·b)·**·(c·+·d)
+       49 │ + ;(a·+·b)·**·(c·+·d)
     50 50 │   
     51 51 │   // tokens that can be adjacent
   

@@ -173,3 +173,19 @@ function f(foo: Record<string, any>): void {}
 // Merges latter 2 type parameters into 1
 function fizzbuzz([a]: SomeType<string>, { c }: Record<"c", void>): void;
 function fizzbuzz([a]: SomeType<string>, { c }: Record<"c", number>): void;
+
+// Parenthesizes function types in the union.
+declare function on(handler: () => void): void;
+declare function on(handler: (event: string) => void): void;
+
+// Parenthesizes constructor types in the union.
+declare function make(ctor: new () => object): void;
+declare function make(ctor: new (x: string) => object): void;
+
+// Parenthesizes conditional types in the union.
+declare function cond<T>(x: T extends string ? "a" : "b"): void;
+declare function cond<T>(x: T extends number ? "c" : "d"): void;
+
+// Does not add parentheses to already parenthesized types.
+declare function paren(handler: (() => void)): void;
+declare function paren(handler: (event: string) => void): void;

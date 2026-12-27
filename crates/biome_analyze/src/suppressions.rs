@@ -113,6 +113,13 @@ impl TopLevelSuppression {
             .values()
             .any(|filters| filters.contains(filter))
     }
+
+    fn is_empty(&self) -> bool {
+        self.suppressed_categories.is_empty()
+            && self.filters_by_category.is_empty()
+            && !self.suppress_all_plugins
+            && self.plugins.is_empty()
+    }
 }
 
 /// Single entry for a suppression comment in the `line_suppressions` buffer
@@ -446,6 +453,10 @@ impl<'registry> Suppressions<'registry> {
         signal_instances: &[Box<str>],
         text_range: TextRange,
     ) -> bool {
+        if matches!(rule, SignalRuleKey::Internal) {
+            return false;
+        }
+
         if self
             .top_level_suppression
             .suppressed_categories
@@ -468,6 +479,7 @@ impl<'registry> Suppressions<'registry> {
                         .range_suppressions
                         .suppress_plugin(plugin.as_ref(), &text_range)
             }
+            SignalRuleKey::Internal => false,
         };
         if is_suppressed {
             return true;
@@ -520,6 +532,21 @@ impl<'registry> Suppressions<'registry> {
         }
 
         is_fully_suppressed
+    }
+
+    /// Returns whether a suppression can apply to a signal in `range`,
+    /// whichever rule emits it.
+    pub(crate) fn covers(&self, range: TextRange) -> bool {
+        !self.top_level_suppression.is_empty()
+            || self
+                .range_suppressions
+                .suppressions
+                .iter()
+                .any(|suppression| suppression.suppression_range.intersect(range).is_some())
+            || self
+                .line_suppressions
+                .iter()
+                .any(|suppression| suppression.text_range.intersect(range).is_some())
     }
 
     fn push_line_suppression(

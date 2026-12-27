@@ -1,0 +1,4 @@
+-    untouched
+-    <<<ROME_RANGE_START>>>{ a:   1 }
+-    { b:   2 }<<<ROME_RANGE_END>>>
+-    untouched

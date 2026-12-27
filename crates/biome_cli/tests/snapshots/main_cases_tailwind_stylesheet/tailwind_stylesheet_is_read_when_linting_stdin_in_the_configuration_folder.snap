@@ -1,0 +1,44 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --write --unsafe --only=nursery/useTailwindSortedClasses --stdin-file-path App.jsx
+```
+
+## `biome.json`
+
+```json
+{
+  "tailwind": { "stylesheet": "./styles/app.css" },
+  "linter": { "rules": { "nursery": { "useTailwindSortedClasses": "error" } } }
+}
+```
+
+## `styles/app.css`
+
+```css
+@import "./theme.css";
+```
+
+## `styles/theme.css`
+
+```css
+@theme { --color-brand: #00f; }
+```
+
+# Input messages
+
+```block
+export const a = <div className="bg-brand flex" />;
+
+```
+
+# Emitted Messages
+
+```block
+export const a = <div className="flex bg-brand" />;
+
+```

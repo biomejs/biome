@@ -89,7 +89,7 @@ invalidBaseExponentLowerPrecedence.js:4:1 lint/style/useExponentiationOperator  
      2  2 │   Math.pow(a * b, c)
      3  3 │   Math.pow(a, b * c)
      4    │ - Math.pow(a·/·b,·c)
-        4 │ + (a·/·b)·**·c
+        4 │ + ;(a·/·b)·**·c
      5  5 │   Math.pow(a, b / c)
      6  6 │   Math.pow(a + b, 3)
   
@@ -141,7 +141,7 @@ invalidBaseExponentLowerPrecedence.js:6:1 lint/style/useExponentiationOperator  
      4  4 │   Math.pow(a / b, c)
      5  5 │   Math.pow(a, b / c)
      6    │ - Math.pow(a·+·b,·3)
-        6 │ + (a·+·b)·**·3
+        6 │ + ;(a·+·b)·**·3
      7  7 │   Math.pow(2, a - b)
      8  8 │   Math.pow(a + b, c + d)
   
@@ -193,7 +193,7 @@ invalidBaseExponentLowerPrecedence.js:8:1 lint/style/useExponentiationOperator  
      6  6 │   Math.pow(a + b, 3)
      7  7 │   Math.pow(2, a - b)
      8    │ - Math.pow(a·+·b,·c·+·d)
-        8 │ + (a·+·b)·**·(c·+·d)
+        8 │ + ;(a·+·b)·**·(c·+·d)
      9  9 │   Math.pow(a = b, c = d)
     10 10 │   Math.pow(a += b, c -= d)
   
@@ -219,7 +219,7 @@ invalidBaseExponentLowerPrecedence.js:9:1 lint/style/useExponentiationOperator  
      7  7 │   Math.pow(2, a - b)
      8  8 │   Math.pow(a + b, c + d)
      9    │ - Math.pow(a·=·b,·c·=·d)
-        9 │ + (a·=·b)·**·(c·=·d)
+        9 │ + ;(a·=·b)·**·(c·=·d)
     10 10 │   Math.pow(a += b, c -= d)
     11 11 │   Math.pow((a, b), (c, d))
   
@@ -245,7 +245,7 @@ invalidBaseExponentLowerPrecedence.js:10:1 lint/style/useExponentiationOperator 
      8  8 │   Math.pow(a + b, c + d)
      9  9 │   Math.pow(a = b, c = d)
     10    │ - Math.pow(a·+=·b,·c·-=·d)
-       10 │ + (a·+=·b)·**·(c·-=·d)
+       10 │ + ;(a·+=·b)·**·(c·-=·d)
     11 11 │   Math.pow((a, b), (c, d))
     12 12 │   function *f() { Math.pow(yield, yield) }
   
@@ -271,7 +271,7 @@ invalidBaseExponentLowerPrecedence.js:11:1 lint/style/useExponentiationOperator 
      9  9 │   Math.pow(a = b, c = d)
     10 10 │   Math.pow(a += b, c -= d)
     11    │ - Math.pow((a,·b),·(c,·d))
-       11 │ + (a,·b)·**·(c,·d)
+       11 │ + ;(a,·b)·**·(c,·d)
     12 12 │   function *f() { Math.pow(yield, yield) }
     13 13 │   
   

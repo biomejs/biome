@@ -54,3 +54,21 @@ const Component7 = () => {
         </div>
     );
 }
+
+const Component8 = ({ data }) => {
+    return (
+        <script>
+            var DATA = {data};
+        </script>
+    );
+}
+
+const Component9 = ({ css }) => {
+    return (
+        <div>
+            <style>
+                {css};
+            </style>
+        </div>
+    );
+}

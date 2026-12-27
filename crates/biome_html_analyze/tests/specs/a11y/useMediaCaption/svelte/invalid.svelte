@@ -15,3 +15,5 @@
 <video><track kind="" /></video>
 <!-- muted audio still requires captions -->
 <audio muted></audio>
+<!-- a spread attribute cannot provide a caption track -->
+<audio {...rest}></audio>

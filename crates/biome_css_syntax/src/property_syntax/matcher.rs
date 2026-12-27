@@ -36,7 +36,7 @@ impl PropertySyntax {
                 .is_some_and(|identifier| {
                     let identifier = decode_css_identifier(identifier.text());
                     BASIC_KEYWORDS
-                        .binary_search(&identifier.to_ascii_lowercase_cow().as_ref())
+                        .binary_search_by(|item| item.cmp_ignore_ascii_case(&identifier))
                         .is_ok()
                 })
         {
@@ -82,7 +82,7 @@ impl PropertySyntax {
                 value.identifier_text().is_some_and(|identifier| {
                     let identifier = decode_css_identifier(identifier.text());
                     BASIC_KEYWORDS
-                        .binary_search(&identifier.to_ascii_lowercase_cow().as_ref())
+                        .binary_search_by(|item| item.cmp_ignore_ascii_case(&identifier))
                         .is_ok()
                 })
             })
@@ -301,7 +301,7 @@ fn is_computationally_independent_value(value: &AnyCssValue) -> bool {
         let identifier = decode_css_identifier(identifier.text());
         identifier.eq_ignore_ascii_case("currentcolor")
             || BASIC_KEYWORDS
-                .binary_search(&identifier.to_ascii_lowercase_cow().as_ref())
+                .binary_search_by(|item| item.cmp_ignore_ascii_case(&identifier))
                 .is_ok()
     }) {
         return false;
@@ -439,7 +439,7 @@ fn matches_type(syntax_type: PropertySyntaxType, value: &AnyCssValue) -> bool {
                 || value.identifier_text().is_some_and(|identifier| {
                     let identifier = decode_css_identifier(identifier.text());
                     COLOR_KEYWORDS
-                        .binary_search(&identifier.to_ascii_lowercase_cow().as_ref())
+                        .binary_search_by(|item| item.cmp_ignore_ascii_case(&identifier))
                         .is_ok()
                 })
                 || value.matches_function(COLOR_FUNCTIONS)
@@ -448,7 +448,7 @@ fn matches_type(syntax_type: PropertySyntaxType, value: &AnyCssValue) -> bool {
             let identifier = decode_css_identifier(identifier.text());
             !identifier.eq_ignore_ascii_case("default")
                 && BASIC_KEYWORDS
-                    .binary_search(&identifier.to_ascii_lowercase_cow().as_ref())
+                    .binary_search_by(|item| item.cmp_ignore_ascii_case(&identifier))
                     .is_err()
         }),
         PropertySyntaxType::Image => value.matches_url() || value.matches_function(IMAGE_FUNCTIONS),
@@ -492,9 +492,8 @@ fn matches_environment_function(
     }
 
     let name = decode_css_identifier(name_token.text_trimmed());
-    let name = name.to_ascii_lowercase_cow();
     if LENGTH_ENVIRONMENT_VARIABLES
-        .binary_search(&name.as_ref())
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(&name))
         .is_ok()
     {
         return Some(matches!(
@@ -503,7 +502,7 @@ fn matches_environment_function(
         ));
     }
     if NUMBER_ENVIRONMENT_VARIABLES
-        .binary_search(&name.as_ref())
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(&name))
         .is_ok()
     {
         return Some(syntax_type == PropertySyntaxType::Number);

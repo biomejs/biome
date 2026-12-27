@@ -180,6 +180,22 @@ function f(foo: Record<string, any>): void {}
 function fizzbuzz([a]: SomeType<string>, { c }: Record<"c", void>): void;
 function fizzbuzz([a]: SomeType<string>, { c }: Record<"c", number>): void;
 
+// Parenthesizes function types in the union.
+declare function on(handler: () => void): void;
+declare function on(handler: (event: string) => void): void;
+
+// Parenthesizes constructor types in the union.
+declare function make(ctor: new () => object): void;
+declare function make(ctor: new (x: string) => object): void;
+
+// Parenthesizes conditional types in the union.
+declare function cond<T>(x: T extends string ? "a" : "b"): void;
+declare function cond<T>(x: T extends number ? "c" : "d"): void;
+
+// Does not add parentheses to already parenthesized types.
+declare function paren(handler: (() => void)): void;
+declare function paren(handler: (event: string) => void): void;
+
 ```
 
 # Diagnostics
@@ -1066,6 +1082,126 @@ invalid.ts:174:1 lint/style/useUnifiedTypeSignatures  FIXABLE  ━━━━━�
         173 │ + //·Merges·latter·2·type·parameters·into·1
         174 │ + function·fizzbuzz([a]:·SomeType<string>,·{·c·}:·Record<"c",·number>·|·Record<"c",·void>):·void;
     176 175 │   
+    177 176 │   // Parenthesizes function types in the union.
+  
+
+```
+
+```
+invalid.ts:178:1 lint/style/useUnifiedTypeSignatures  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This overload signature can be combined with a similar one.
+  
+    177 │ // Parenthesizes function types in the union.
+  > 178 │ declare function on(handler: () => void): void;
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    179 │ declare function on(handler: (event: string) => void): void;
+    180 │ 
+  
+  i Multiple similar overload signatures are hard to read and maintain.
+  
+  i Unsafe fix: Combine overloads using a type union.
+  
+    174 174 │   function fizzbuzz([a]: SomeType<string>, { c }: Record<"c", void>): void;
+    175 175 │   function fizzbuzz([a]: SomeType<string>, { c }: Record<"c", number>): void;
+    176     │ - 
+    177     │ - //·Parenthesizes·function·types·in·the·union.
+    178     │ - declare·function·on(handler:·()·=>·void):·void;
+    179     │ - declare·function·on(handler:·(event:·string)·=>·void):·void;
+        176 │ + 
+        177 │ + //·Parenthesizes·function·types·in·the·union.
+        178 │ + declare·function·on(handler:·((event:·string)·=>·void)·|·(()·=>·void)):·void;
+    180 179 │   
+    181 180 │   // Parenthesizes constructor types in the union.
+  
+
+```
+
+```
+invalid.ts:182:1 lint/style/useUnifiedTypeSignatures  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This overload signature can be combined with a similar one.
+  
+    181 │ // Parenthesizes constructor types in the union.
+  > 182 │ declare function make(ctor: new () => object): void;
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    183 │ declare function make(ctor: new (x: string) => object): void;
+    184 │ 
+  
+  i Multiple similar overload signatures are hard to read and maintain.
+  
+  i Unsafe fix: Combine overloads using a type union.
+  
+    178 178 │   declare function on(handler: () => void): void;
+    179 179 │   declare function on(handler: (event: string) => void): void;
+    180     │ - 
+    181     │ - //·Parenthesizes·constructor·types·in·the·union.
+    182     │ - declare·function·make(ctor:·new·()·=>·object):·void;
+    183     │ - declare·function·make(ctor:·new·(x:·string)·=>·object):·void;
+        180 │ + 
+        181 │ + //·Parenthesizes·constructor·types·in·the·union.
+        182 │ + declare·function·make(ctor:·(new·(x:·string)·=>·object)·|·(new·()·=>·object)):·void;
+    184 183 │   
+    185 184 │   // Parenthesizes conditional types in the union.
+  
+
+```
+
+```
+invalid.ts:186:1 lint/style/useUnifiedTypeSignatures  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This overload signature can be combined with a similar one.
+  
+    185 │ // Parenthesizes conditional types in the union.
+  > 186 │ declare function cond<T>(x: T extends string ? "a" : "b"): void;
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    187 │ declare function cond<T>(x: T extends number ? "c" : "d"): void;
+    188 │ 
+  
+  i Multiple similar overload signatures are hard to read and maintain.
+  
+  i Unsafe fix: Combine overloads using a type union.
+  
+    182 182 │   declare function make(ctor: new () => object): void;
+    183 183 │   declare function make(ctor: new (x: string) => object): void;
+    184     │ - 
+    185     │ - //·Parenthesizes·conditional·types·in·the·union.
+    186     │ - declare·function·cond<T>(x:·T·extends·string·?·"a"·:·"b"):·void;
+    187     │ - declare·function·cond<T>(x:·T·extends·number·?·"c"·:·"d"):·void;
+        184 │ + 
+        185 │ + //·Parenthesizes·conditional·types·in·the·union.
+        186 │ + declare·function·cond<T>(x:·(T·extends·number·?·"c"·:·"d")·|·(T·extends·string·?·"a"·:·"b")):·void;
+    188 187 │   
+    189 188 │   // Does not add parentheses to already parenthesized types.
+  
+
+```
+
+```
+invalid.ts:190:1 lint/style/useUnifiedTypeSignatures  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This overload signature can be combined with a similar one.
+  
+    189 │ // Does not add parentheses to already parenthesized types.
+  > 190 │ declare function paren(handler: (() => void)): void;
+        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    191 │ declare function paren(handler: (event: string) => void): void;
+    192 │ 
+  
+  i Multiple similar overload signatures are hard to read and maintain.
+  
+  i Unsafe fix: Combine overloads using a type union.
+  
+    186 186 │   declare function cond<T>(x: T extends string ? "a" : "b"): void;
+    187 187 │   declare function cond<T>(x: T extends number ? "c" : "d"): void;
+    188     │ - 
+    189     │ - //·Does·not·add·parentheses·to·already·parenthesized·types.
+    190     │ - declare·function·paren(handler:·(()·=>·void)):·void;
+    191     │ - declare·function·paren(handler:·(event:·string)·=>·void):·void;
+        188 │ + 
+        189 │ + //·Does·not·add·parentheses·to·already·parenthesized·types.
+        190 │ + declare·function·paren(handler:·((event:·string)·=>·void)·|·(()·=>·void)):·void;
+    192 191 │   
   
 
 ```

@@ -1,0 +1,60 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidScript.cjs
+---
+# Input
+```cjs
+/* should generate diagnostics */
+function script(bar) {
+	const result = 1;
+	if (!bar) {
+		return;
+	}
+	console.log(result);
+}
+
+```
+
+# Diagnostics
+```
+invalidScript.cjs:3:8 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    1 │ /* should generate diagnostics */
+    2 │ function script(bar) {
+  > 3 │ 	const result = 1;
+      │ 	      ^^^^^^
+    4 │ 	if (!bar) {
+    5 │ 		return;
+  
+  i This if statement can exit early.
+  
+    2 │ function script(bar) {
+    3 │ 	const result = 1;
+  > 4 │ 	if (!bar) {
+      │ 	^^
+    5 │ 		return;
+    6 │ 	}
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    1 1 │   /* should generate diagnostics */
+    2 2 │   function script(bar) {
+    3   │ - → const·result·=·1;
+    4   │ - → if·(!bar)·{
+    5   │ - → → return;
+    6   │ - → }
+      3 │ + → if·(!bar)·{
+      4 │ + → → return;
+      5 │ + → }
+      6 │ + → const·result·=·1;
+    7 7 │     console.log(result);
+    8 8 │   }
+  
+
+```

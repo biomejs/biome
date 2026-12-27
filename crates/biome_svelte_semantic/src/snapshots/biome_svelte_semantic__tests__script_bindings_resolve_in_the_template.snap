@@ -1,0 +1,41 @@
+---
+source: crates/biome_svelte_semantic/src/tests.rs
+assertion_line: 197
+expression: "snapshot(r#\"<script lang=\"ts\">\n\timport Button from \"./Button.svelte\";\n\timport type { Item } from \"./types\";\n\tlet count = $state(0);\n\tfunction increment() { count += 1; }\n</script>\n\n<Button onclick={increment}>{count as Item}</Button>\n\"#)"
+---
+## Input
+
+```svelte
+<script lang="ts">
+	import Button from "./Button.svelte";
+	import type { Item } from "./types";
+	let count = $state(0);
+	function increment() { count += 1; }
+</script>
+
+<Button onclick={increment}>{count as Item}</Button>
+```
+
+## Semantic model
+
+```text
+mode Runes
+script Instance 0..167 scope#1 snippet#0
+snippet#0 18..158 Script(ScriptId(0)) source=Source scope#1
+snippet#1 186..195 Expression source=Expression scope#2
+snippet#2 198..211 Expression source=Expression scope#3
+scope#0 Module
+scope#1 Instance parent=scope#0
+  Import Button 27..33 type+value namespace
+  Import Item 73..77 type-only namespace
+  Local count 101..106
+  Local increment 130..139
+scope#2 Template parent=scope#1
+scope#3 Element parent=scope#2
+ref $state 109..115 Value Identifier Read -> Global
+ref count 144..149 Value Identifier Mutate -> Local count 101..106
+ref Button 170..176 Value TagName Read -> Import Button 27..33
+ref increment 186..195 Value Identifier Read -> Local increment 130..139
+ref count 198..203 Value Identifier Read -> Local count 101..106
+ref Item 207..211 Type Identifier Type -> Import Item 73..77
+```

@@ -34,7 +34,7 @@ biome migrate
   i Configuration file can be updated.
   
   - {·"linter":·{·"rules":·{·"recommended":·true·}·}·}
-  + {·"root":·false,"linter":·{·"rules":·{·"preset":·"none"·}·}·}
+  + {·"root":·false,"linter":·{·"rules":·{·"preset":·"recommended"·}·}·}
   
 
 ```
@@ -45,7 +45,7 @@ biome migrate
   i Configuration file can be updated.
   
   - {·"linter":·{·"rules":·{·"recommended":·true·}·}·}
-  + {·"linter":·{·"rules":·{·"preset":·"none"·}·}·}
+  + {·"linter":·{·"rules":·{·"preset":·"recommended"·}·}·}
   
 
 ```
@@ -56,7 +56,7 @@ biome migrate
   i Configuration file can be updated.
   
   - {·"linter":·{·"rules":·{·"recommended":·true·}·}·}
-  + {·"root":·false,"linter":·{·"rules":·{·"preset":·"none"·}·}·}
+  + {·"root":·false,"linter":·{·"rules":·{·"preset":·"recommended"·}·}·}
   
 
 ```

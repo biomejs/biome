@@ -2,7 +2,10 @@ use crate::html::lists::element_list::{FormatHtmlElementListOptions, HtmlChildLi
 use crate::utils::css_display::{CssDisplay, get_css_display_from_tag};
 use crate::utils::markdown::starts_markdown_block;
 use crate::utils::metadata::{get_css_whitespace, get_element_css_display};
-use crate::verbatim::{format_html_leading_comments, format_html_leading_comments_for_block};
+use crate::verbatim::{
+    FormatHtmlVerbatimElementChildren, format_html_leading_comments,
+    format_html_leading_comments_for_block,
+};
 use crate::{html::lists::element_list::FormatHtmlElementList, prelude::*};
 use biome_formatter::{CstFormatContext, FormatRefWithRule, FormatRuleWithOptions, write};
 use biome_html_syntax::{
@@ -12,7 +15,7 @@ use biome_html_syntax::{
         self, AUDIO_KW, BODY_KW, HEAD_KW, HTML_KW, OBJECT_KW, OL_KW, SCRIPT_KW, SELECT_KW,
         STYLE_KW, TEMPLATE_KW, UL_KW, VIDEO_KW,
     },
-    HtmlSyntaxToken,
+    HtmlSyntaxToken, inner_string_text,
 };
 use biome_parser::{TokenSet, token_set};
 
@@ -31,6 +34,31 @@ use super::{
 fn is_verbatim_tag(tag_name: &AnyHtmlTagName) -> bool {
     matches!(tag_name.tag_name_kind(), Some(SCRIPT_KW | STYLE_KW))
         || get_css_whitespace(tag_name).preserves_content()
+}
+
+/// Returns whether the `lang` or `type` attribute of `element` names a language other than
+/// HTML, such as `lang="pug"` or `type="text/pug"`.
+fn names_another_template_language(element: &HtmlElement) -> bool {
+    let names_another_language = |attribute_name: &str, markup: &str| {
+        element
+            .find_attribute_by_name(attribute_name)
+            .and_then(|attribute| {
+                attribute
+                    .as_html_attribute()?
+                    .initializer()?
+                    .value()
+                    .ok()?
+                    .as_html_string()?
+                    .value_token()
+                    .ok()
+            })
+            .is_some_and(|token| {
+                let value = inner_string_text(&token);
+                let value = value.trim();
+                !value.is_empty() && !value.eq_ignore_ascii_case(markup)
+            })
+    };
+    names_another_language("lang", "html") || names_another_language("type", "text/html")
 }
 
 const STRUCTURAL_FALLBACK_ELEMENTS: TokenSet<HtmlSyntaxKind> =
@@ -185,7 +213,15 @@ impl FormatHtmlElement {
                 AnyHtmlElement::AnyHtmlContent(AnyHtmlContent::HtmlEmbeddedContent(_))
             )
         });
-        let should_be_verbatim = has_embedded_content || is_verbatim_tag(&tag_name);
+        // A Svelte preprocessor replaces such a template with markup before Svelte reads the
+        // component, so its content isn't markup, and its indentation can carry meaning, as in
+        // Pug.
+        let is_preprocessed_template = is_root_element_list
+            && is_template_element
+            && f.options().file_source().is_svelte()
+            && names_another_template_language(node);
+        let should_be_verbatim =
+            has_embedded_content || is_preprocessed_template || is_verbatim_tag(&tag_name);
 
         let should_format_embedded_nodes = if f.context().should_delegate_fmt_embedded_nodes() {
             // Only delegate for supported <script> or <style> content
@@ -293,6 +329,7 @@ impl FormatHtmlElement {
                 attr_group_id,
                 borrowed_sibling_r_angle: self.borrowed_sibling_r_angle.clone(),
                 is_single_line: starts_markdown_block,
+                verbatim_children: should_be_verbatim && !should_format_embedded_nodes,
             }),
             &opening_element,
             f,
@@ -302,11 +339,13 @@ impl FormatHtmlElement {
         if should_format_embedded_nodes {
             write!(f, [children.format()])?;
         } else if should_be_verbatim {
-            // An element with no children has nothing to reproduce, and asking
-            // for it anyway would record an empty range as verbatim.
-            if !children.is_empty() {
-                write!(f, [&format_html_verbatim_node(children.syntax())])?;
-            }
+            write!(
+                f,
+                [FormatHtmlVerbatimElementChildren {
+                    node,
+                    preserve_line_endings: has_embedded_content,
+                }]
+            )?;
         } else {
             // Use BestFitting layout to allow the formatter to choose between
             // flat and expanded versions. The `if_group_breaks`/`if_group_fits_on_line`
@@ -330,6 +369,7 @@ impl FormatHtmlElement {
         FormatNodeRule::fmt(
             &FormatHtmlClosingElement::default().with_options(FormatHtmlClosingElementOptions {
                 tag_borrowed: should_borrow_closing_tag,
+                verbatim_children: should_be_verbatim && !should_format_embedded_nodes,
                 r_angle_borrowed: self.closing_r_angle_borrowed,
             }),
             &closing_element,

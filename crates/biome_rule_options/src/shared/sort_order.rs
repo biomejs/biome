@@ -5,7 +5,6 @@
     Default,
     Eq,
     PartialEq,
-    serde::Deserialize,
     serde::Serialize,
     biome_deserialize_macros::Deserializable,
     biome_deserialize_macros::Merge,

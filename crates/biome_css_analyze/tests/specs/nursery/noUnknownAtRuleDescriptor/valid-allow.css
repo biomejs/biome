@@ -1,0 +1,13 @@
+/* should not generate diagnostics */
+@font-face {
+	font-family: "Example";
+	font-loading-hint: eager;
+	FONT-LOADING-HINT: eager;
+}
+
+@property --size {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+	custom-descriptor: 1;
+}

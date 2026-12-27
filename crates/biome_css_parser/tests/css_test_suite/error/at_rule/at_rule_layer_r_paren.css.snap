@@ -1,0 +1,400 @@
+---
+source: crates/biome_css_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```css
+@layer){}
+@layer a b){}
+@layer a b);
+.a {}
+@layer)
+@media all { @layer) } .b {}
+
+```
+
+
+## AST
+
+```
+CssRoot {
+    bom_token: missing (optional),
+    items: CssRootItemList [
+        CssAtRule {
+            at_token: AT@0..1 "@" [] [],
+            rule: CssLayerAtRule {
+                layer_token: LAYER_KW@1..6 "layer" [] [],
+                layer: CssBogusLayer {
+                    items: [
+                        CssLayerReferenceList [],
+                    ],
+                },
+            },
+        },
+        CssBogusRule {
+            items: [
+                R_PAREN@6..7 ")" [] [],
+                L_CURLY@7..8 "{" [] [],
+                R_CURLY@8..9 "}" [] [],
+            ],
+        },
+        CssAtRule {
+            at_token: AT@9..11 "@" [Newline("\n")] [],
+            rule: CssLayerAtRule {
+                layer_token: LAYER_KW@11..17 "layer" [] [Whitespace(" ")],
+                layer: CssBogusLayer {
+                    items: [
+                        CssLayerReferenceList [
+                            CssLayerNameList [
+                                CssIdentifier {
+                                    value_token: IDENT@17..19 "a" [] [Whitespace(" ")],
+                                },
+                                missing separator,
+                                CssIdentifier {
+                                    value_token: IDENT@19..20 "b" [] [],
+                                },
+                            ],
+                        ],
+                    ],
+                },
+            },
+        },
+        CssBogusRule {
+            items: [
+                R_PAREN@20..21 ")" [] [],
+                L_CURLY@21..22 "{" [] [],
+                R_CURLY@22..23 "}" [] [],
+            ],
+        },
+        CssAtRule {
+            at_token: AT@23..25 "@" [Newline("\n")] [],
+            rule: CssLayerAtRule {
+                layer_token: LAYER_KW@25..31 "layer" [] [Whitespace(" ")],
+                layer: CssBogusLayer {
+                    items: [
+                        CssLayerReferenceList [
+                            CssLayerNameList [
+                                CssIdentifier {
+                                    value_token: IDENT@31..33 "a" [] [Whitespace(" ")],
+                                },
+                                missing separator,
+                                CssIdentifier {
+                                    value_token: IDENT@33..34 "b" [] [],
+                                },
+                            ],
+                        ],
+                    ],
+                },
+            },
+        },
+        CssBogusRule {
+            items: [
+                R_PAREN@34..35 ")" [] [],
+                SEMICOLON@35..36 ";" [] [],
+            ],
+        },
+        CssQualifiedRule {
+            prelude: CssSelectorList [
+                CssCompoundSelector {
+                    nesting_selectors: CssNestedSelectorList [],
+                    simple_selector: missing (optional),
+                    sub_selectors: CssSubSelectorList [
+                        CssClassSelector {
+                            dot_token: DOT@36..38 "." [Newline("\n")] [],
+                            name: CssCustomIdentifier {
+                                value_token: IDENT@38..40 "a" [] [Whitespace(" ")],
+                            },
+                        },
+                    ],
+                },
+            ],
+            block: CssDeclarationOrRuleBlock {
+                l_curly_token: L_CURLY@40..41 "{" [] [],
+                items: CssDeclarationOrRuleList [],
+                r_curly_token: R_CURLY@41..42 "}" [] [],
+            },
+        },
+        CssAtRule {
+            at_token: AT@42..44 "@" [Newline("\n")] [],
+            rule: CssLayerAtRule {
+                layer_token: LAYER_KW@44..49 "layer" [] [],
+                layer: CssBogusLayer {
+                    items: [
+                        CssLayerReferenceList [],
+                    ],
+                },
+            },
+        },
+        CssBogusRule {
+            items: [
+                R_PAREN@49..50 ")" [] [],
+            ],
+        },
+        CssAtRule {
+            at_token: AT@50..52 "@" [Newline("\n")] [],
+            rule: CssMediaAtRule {
+                declarator: CssMediaAtRuleDeclarator {
+                    media_token: MEDIA_KW@52..58 "media" [] [Whitespace(" ")],
+                    queries: CssMediaQueryList [
+                        CssMediaTypeQuery {
+                            modifier: missing (optional),
+                            ty: CssMediaType {
+                                value: CssIdentifier {
+                                    value_token: IDENT@58..62 "all" [] [Whitespace(" ")],
+                                },
+                            },
+                        },
+                    ],
+                },
+                block: CssRuleBlock {
+                    l_curly_token: L_CURLY@62..64 "{" [] [Whitespace(" ")],
+                    rules: CssRuleList [
+                        CssAtRule {
+                            at_token: AT@64..65 "@" [] [],
+                            rule: CssLayerAtRule {
+                                layer_token: LAYER_KW@65..70 "layer" [] [],
+                                layer: CssBogusLayer {
+                                    items: [
+                                        CssLayerReferenceList [],
+                                    ],
+                                },
+                            },
+                        },
+                        CssBogusRule {
+                            items: [
+                                R_PAREN@70..72 ")" [] [Whitespace(" ")],
+                            ],
+                        },
+                    ],
+                    r_curly_token: R_CURLY@72..74 "}" [] [Whitespace(" ")],
+                },
+            },
+        },
+        CssQualifiedRule {
+            prelude: CssSelectorList [
+                CssCompoundSelector {
+                    nesting_selectors: CssNestedSelectorList [],
+                    simple_selector: missing (optional),
+                    sub_selectors: CssSubSelectorList [
+                        CssClassSelector {
+                            dot_token: DOT@74..75 "." [] [],
+                            name: CssCustomIdentifier {
+                                value_token: IDENT@75..77 "b" [] [Whitespace(" ")],
+                            },
+                        },
+                    ],
+                },
+            ],
+            block: CssDeclarationOrRuleBlock {
+                l_curly_token: L_CURLY@77..78 "{" [] [],
+                items: CssDeclarationOrRuleList [],
+                r_curly_token: R_CURLY@78..79 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@79..80 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: CSS_ROOT@0..80
+  0: (empty)
+  1: CSS_ROOT_ITEM_LIST@0..79
+    0: CSS_AT_RULE@0..6
+      0: AT@0..1 "@" [] []
+      1: CSS_LAYER_AT_RULE@1..6
+        0: LAYER_KW@1..6 "layer" [] []
+        1: CSS_BOGUS_LAYER@6..6
+          0: CSS_LAYER_REFERENCE_LIST@6..6
+    1: CSS_BOGUS_RULE@6..9
+      0: R_PAREN@6..7 ")" [] []
+      1: L_CURLY@7..8 "{" [] []
+      2: R_CURLY@8..9 "}" [] []
+    2: CSS_AT_RULE@9..20
+      0: AT@9..11 "@" [Newline("\n")] []
+      1: CSS_LAYER_AT_RULE@11..20
+        0: LAYER_KW@11..17 "layer" [] [Whitespace(" ")]
+        1: CSS_BOGUS_LAYER@17..20
+          0: CSS_LAYER_REFERENCE_LIST@17..20
+            0: CSS_LAYER_NAME_LIST@17..20
+              0: CSS_IDENTIFIER@17..19
+                0: IDENT@17..19 "a" [] [Whitespace(" ")]
+              1: (empty)
+              2: CSS_IDENTIFIER@19..20
+                0: IDENT@19..20 "b" [] []
+    3: CSS_BOGUS_RULE@20..23
+      0: R_PAREN@20..21 ")" [] []
+      1: L_CURLY@21..22 "{" [] []
+      2: R_CURLY@22..23 "}" [] []
+    4: CSS_AT_RULE@23..34
+      0: AT@23..25 "@" [Newline("\n")] []
+      1: CSS_LAYER_AT_RULE@25..34
+        0: LAYER_KW@25..31 "layer" [] [Whitespace(" ")]
+        1: CSS_BOGUS_LAYER@31..34
+          0: CSS_LAYER_REFERENCE_LIST@31..34
+            0: CSS_LAYER_NAME_LIST@31..34
+              0: CSS_IDENTIFIER@31..33
+                0: IDENT@31..33 "a" [] [Whitespace(" ")]
+              1: (empty)
+              2: CSS_IDENTIFIER@33..34
+                0: IDENT@33..34 "b" [] []
+    5: CSS_BOGUS_RULE@34..36
+      0: R_PAREN@34..35 ")" [] []
+      1: SEMICOLON@35..36 ";" [] []
+    6: CSS_QUALIFIED_RULE@36..42
+      0: CSS_SELECTOR_LIST@36..40
+        0: CSS_COMPOUND_SELECTOR@36..40
+          0: CSS_NESTED_SELECTOR_LIST@36..36
+          1: (empty)
+          2: CSS_SUB_SELECTOR_LIST@36..40
+            0: CSS_CLASS_SELECTOR@36..40
+              0: DOT@36..38 "." [Newline("\n")] []
+              1: CSS_CUSTOM_IDENTIFIER@38..40
+                0: IDENT@38..40 "a" [] [Whitespace(" ")]
+      1: CSS_DECLARATION_OR_RULE_BLOCK@40..42
+        0: L_CURLY@40..41 "{" [] []
+        1: CSS_DECLARATION_OR_RULE_LIST@41..41
+        2: R_CURLY@41..42 "}" [] []
+    7: CSS_AT_RULE@42..49
+      0: AT@42..44 "@" [Newline("\n")] []
+      1: CSS_LAYER_AT_RULE@44..49
+        0: LAYER_KW@44..49 "layer" [] []
+        1: CSS_BOGUS_LAYER@49..49
+          0: CSS_LAYER_REFERENCE_LIST@49..49
+    8: CSS_BOGUS_RULE@49..50
+      0: R_PAREN@49..50 ")" [] []
+    9: CSS_AT_RULE@50..74
+      0: AT@50..52 "@" [Newline("\n")] []
+      1: CSS_MEDIA_AT_RULE@52..74
+        0: CSS_MEDIA_AT_RULE_DECLARATOR@52..62
+          0: MEDIA_KW@52..58 "media" [] [Whitespace(" ")]
+          1: CSS_MEDIA_QUERY_LIST@58..62
+            0: CSS_MEDIA_TYPE_QUERY@58..62
+              0: (empty)
+              1: CSS_MEDIA_TYPE@58..62
+                0: CSS_IDENTIFIER@58..62
+                  0: IDENT@58..62 "all" [] [Whitespace(" ")]
+        1: CSS_RULE_BLOCK@62..74
+          0: L_CURLY@62..64 "{" [] [Whitespace(" ")]
+          1: CSS_RULE_LIST@64..72
+            0: CSS_AT_RULE@64..70
+              0: AT@64..65 "@" [] []
+              1: CSS_LAYER_AT_RULE@65..70
+                0: LAYER_KW@65..70 "layer" [] []
+                1: CSS_BOGUS_LAYER@70..70
+                  0: CSS_LAYER_REFERENCE_LIST@70..70
+            1: CSS_BOGUS_RULE@70..72
+              0: R_PAREN@70..72 ")" [] [Whitespace(" ")]
+          2: R_CURLY@72..74 "}" [] [Whitespace(" ")]
+    10: CSS_QUALIFIED_RULE@74..79
+      0: CSS_SELECTOR_LIST@74..77
+        0: CSS_COMPOUND_SELECTOR@74..77
+          0: CSS_NESTED_SELECTOR_LIST@74..74
+          1: (empty)
+          2: CSS_SUB_SELECTOR_LIST@74..77
+            0: CSS_CLASS_SELECTOR@74..77
+              0: DOT@74..75 "." [] []
+              1: CSS_CUSTOM_IDENTIFIER@75..77
+                0: IDENT@75..77 "b" [] [Whitespace(" ")]
+      1: CSS_DECLARATION_OR_RULE_BLOCK@77..79
+        0: L_CURLY@77..78 "{" [] []
+        1: CSS_DECLARATION_OR_RULE_LIST@78..78
+        2: R_CURLY@78..79 "}" [] []
+  2: EOF@79..80 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+at_rule_layer_r_paren.css:1:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `;` but instead found `)`
+  
+  > 1 │ @layer){}
+      │       ^
+    2 │ @layer a b){}
+    3 │ @layer a b);
+  
+  i Remove )
+  
+at_rule_layer_r_paren.css:2:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `.` but instead found `b`
+  
+    1 │ @layer){}
+  > 2 │ @layer a b){}
+      │          ^
+    3 │ @layer a b);
+    4 │ .a {}
+  
+  i Remove b
+  
+at_rule_layer_r_paren.css:2:11 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `;` but instead found `)`
+  
+    1 │ @layer){}
+  > 2 │ @layer a b){}
+      │           ^
+    3 │ @layer a b);
+    4 │ .a {}
+  
+  i Remove )
+  
+at_rule_layer_r_paren.css:3:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `.` but instead found `b`
+  
+    1 │ @layer){}
+    2 │ @layer a b){}
+  > 3 │ @layer a b);
+      │          ^
+    4 │ .a {}
+    5 │ @layer)
+  
+  i Remove b
+  
+at_rule_layer_r_paren.css:3:11 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `;` but instead found `)`
+  
+    1 │ @layer){}
+    2 │ @layer a b){}
+  > 3 │ @layer a b);
+      │           ^
+    4 │ .a {}
+    5 │ @layer)
+  
+  i Remove )
+  
+at_rule_layer_r_paren.css:5:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `;` but instead found `)`
+  
+    3 │ @layer a b);
+    4 │ .a {}
+  > 5 │ @layer)
+      │       ^
+    6 │ @media all { @layer) } .b {}
+    7 │ 
+  
+  i Remove )
+  
+at_rule_layer_r_paren.css:6:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `;` but instead found `)`
+  
+    4 │ .a {}
+    5 │ @layer)
+  > 6 │ @media all { @layer) } .b {}
+      │                    ^
+    7 │ 
+  
+  i Remove )
+  
+```

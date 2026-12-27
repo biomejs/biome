@@ -1,6 +1,6 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize)]
+use serde::Serialize;
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseExportTypeOptions {
@@ -10,18 +10,7 @@ pub struct UseExportTypeOptions {
 }
 
 /// Rule's options.
-#[derive(
-    Debug,
-    Default,
-    Copy,
-    Clone,
-    Deserializable,
-    Merge,
-    Eq,
-    PartialEq,
-    serde::Deserialize,
-    serde::Serialize,
-)]
+#[derive(Debug, Default, Copy, Clone, Deserializable, Merge, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Style {
     /// Use the best fitting style according to the situation.

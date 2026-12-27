@@ -74,9 +74,7 @@ interface FixFileParams {
 	shouldFormat: boolean;
 }
 export type FixFileMode =
-	| "safeFixes"
-	| "safeAndUnsafeFixes"
-	| "applySuppressions";
+	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
 interface FixFileResult {
 	/**
 	 * New source code for the file with all fixes applied
