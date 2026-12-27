@@ -851,9 +851,48 @@ fn infer_type_of_getter_signatures_without_optional_wrapper() {
         }
         other => panic!("expected local resolved return type, got {other:?}"),
     };
+    let TypeData::Union(union) = resolved_return else {
+        panic!(
+            "expected explicit `| undefined` return type to be preserved, got {resolved_return:?}"
+        );
+    };
+    let union_types: Vec<_> = union
+        .types()
+        .iter()
+        .map(|ty| match ty {
+            TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(id)) => {
+                collector.types.get_by_id(*id)
+            }
+            other => panic!("expected local resolved union member, got {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        union_types.len(),
+        2,
+        "expected `Promise<void> | undefined` union to have 2 members, got {union_types:?}"
+    );
     assert!(
-        matches!(resolved_return, TypeData::Union(_)),
-        "expected explicit `| undefined` return type to be preserved, got {resolved_return:?}"
+        union_types
+            .iter()
+            .any(|ty| matches!(ty, TypeData::Undefined)),
+        "expected explicit `TypeData::Undefined` member in union, got {union_types:?}"
+    );
+    assert!(
+        union_types.iter().any(|ty| matches!(
+            ty,
+            TypeData::InstanceOf(instance)
+                if matches!(
+                    &instance.ty,
+                    TypeReference::Qualifier(qualifier)
+                        if qualifier.is_promise()
+                            && matches!(
+                                qualifier.type_parameters.as_ref(),
+                                [TypeReference::Resolved(biome_js_type_info::RawTypeId::Local(id))]
+                                    if matches!(collector.types.get_by_id(*id), TypeData::VoidKeyword)
+                            )
+                )
+        )),
+        "expected `Promise<void>` member in union, got {union_types:?}"
     );
 
     const TYPE_LITERAL_CODE: &str = "type Client = { get value(): Promise<void> };";
