@@ -21,6 +21,7 @@ pub(crate) mod each_binding_clause;
 pub(crate) mod each_block;
 pub(crate) mod each_closing_block;
 pub(crate) mod each_index;
+pub(crate) mod each_key;
 pub(crate) mod each_keyed_item;
 pub(crate) mod each_opening_block;
 pub(crate) mod else_clause;

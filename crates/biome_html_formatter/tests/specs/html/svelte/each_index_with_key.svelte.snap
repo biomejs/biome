@@ -1,0 +1,31 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: svelte/each_index_with_key.svelte
+---
+
+# Input
+
+```svelte
+{#each items,i   (i)}
+<p>{i}</p>
+{/each}
+
+{#each { length: 3 }, i ( i )}
+<p>{i}</p>
+{/each}
+
+```
+
+
+# Formatted
+
+```svelte
+{#each items, i (i)}
+	<p>{i}</p>
+{/each}
+
+{#each { length: 3 }, i (i)}
+	<p>{i}</p>
+{/each}
+
+```
