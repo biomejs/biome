@@ -110,9 +110,8 @@ pub(crate) fn run_server(
         }
     });
 
-    // Stop the watcher before the runtime is dropped. Dropping the runtime
-    // waits for the blocking task that runs the watcher, so a server that
-    // couldn't listen, because another one already does, would never exit.
+    // Stops the watcher. The runtime waits for the watcher's blocking task
+    // when it is dropped, so this lets the process exit.
     drop(instruction_channel);
 
     result
