@@ -14257,7 +14257,6 @@ export interface NoUnknownAtRuleDescriptorOptions {
 export interface NoUnknownMediaFeatureValueOptions {
 	/**
 	 * Additional values to allow for each media feature (case-insensitive).
-	 *
 	 * Each key is the name of a media feature, without a `min-`, `max-`, or vendor prefix.
 	 */
 	allow?: Record<string, string[]>;
