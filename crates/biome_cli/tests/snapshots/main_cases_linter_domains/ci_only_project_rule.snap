@@ -8,12 +8,6 @@ expression: redactor(content)
 biome ci --error-on-warnings --only=suspicious/noImportCycles '<TEMP_DIR>/ci_only_project_rule'
 ```
 
-## `biome.json`
-
-```json
-{}
-```
-
 ## `a.js`
 
 ```js
@@ -88,6 +82,6 @@ b.js:1:19 lint/suspicious/noImportCycles ━━━━━━━━━━━━━
 ```
 
 ```block
-Checked 3 files in <TIME>. No fixes applied.
+Checked 2 files in <TIME>. No fixes applied.
 Found 2 warnings.
 ```
