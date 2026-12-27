@@ -181,3 +181,28 @@ fn test_collects_module_directives() {
     let directives: Vec<_> = info.directives.iter().map(|text| text.text()).collect();
     assert_eq!(directives, ["use strict", "use node"]);
 }
+
+#[test]
+fn module_only_scans_keep_imports_inside_expressions_and_static_bindings() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            import { run as start } from "./runner";
+            export const load = () => start(import("./lazy"));
+        "#,
+    );
+
+    for infer_types in [false, true] {
+        let kind = resolve_js_module_kind_for_test(&fs, "/src/index.ts", infer_types);
+        let info = kind.as_js_module_info().unwrap();
+        let paths: Vec<_> = info
+            .all_import_paths()
+            .map(|import| import.specifier.to_string())
+            .collect();
+        assert_eq!(paths, ["./runner", "./lazy"]);
+        assert!(info.static_imports.contains_key("start"));
+        assert!(info.exports.contains_key("load"));
+        assert_eq!(!info.raw_expressions.is_empty(), infer_types);
+    }
+}
