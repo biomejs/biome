@@ -39,13 +39,6 @@ static DRIZZLE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("suspicious", "noDrizzleUpdateWithoutWhere"),
     ]
 });
-static GITHUB_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
-    vec![
-        RuleFilter::Rule("nursery", "useGithubActionsWorkflowJobName"),
-        RuleFilter::Rule("nursery", "useGithubActionsWorkflowName"),
-        RuleFilter::Rule("nursery", "useGithubActionsWorkflowStepName"),
-    ]
-});
 static NEXT_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
     vec![
         RuleFilter::Rule("correctness", "noBeforeInteractiveScriptOutsideDocument"),
@@ -94,12 +87,10 @@ static PROJECT_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "noUndeclaredClasses"),
         RuleFilter::Rule("nursery", "noUndeclaredCustomProperties"),
         RuleFilter::Rule("nursery", "noUnresolvedDefaultImport"),
-        RuleFilter::Rule("nursery", "noUnusedClasses"),
         RuleFilter::Rule("nursery", "noUselessReExportAll"),
         RuleFilter::Rule("nursery", "useValidNamespaceImports"),
         RuleFilter::Rule("suspicious", "noDeprecatedImports"),
         RuleFilter::Rule("suspicious", "noImportCycles"),
-        RuleFilter::Rule("suspicious", "noUntrustedLicenses"),
     ]
 });
 static QWIK_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
@@ -440,7 +431,6 @@ impl DomainSelector {
             "biomePlugin" => BIOMEPLUGIN_FILTERS.clone(),
             "convex" => CONVEX_FILTERS.clone(),
             "drizzle" => DRIZZLE_FILTERS.clone(),
-            "github" => GITHUB_FILTERS.clone(),
             "next" => NEXT_FILTERS.clone(),
             "playwright" => PLAYWRIGHT_FILTERS.clone(),
             "project" => PROJECT_FILTERS.clone(),
@@ -476,9 +466,6 @@ impl DomainSelector {
                 .iter()
                 .any(|filter| filter.match_rule_name(group_name, rule_name)),
             "drizzle" => DRIZZLE_FILTERS
-                .iter()
-                .any(|filter| filter.match_rule_name(group_name, rule_name)),
-            "github" => GITHUB_FILTERS
                 .iter()
                 .any(|filter| filter.match_rule_name(group_name, rule_name)),
             "next" => NEXT_FILTERS

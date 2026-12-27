@@ -26,21 +26,6 @@ struct LintRulesVisitor {
     domains: BTreeMap<&'static str, BTreeSet<(&'static str, &'static str)>>,
 }
 
-impl LintRulesVisitor {
-    fn record_metadata(&mut self, group: &'static str, metadata: RuleMetadata) {
-        for domain in metadata.domains {
-            self.domains
-                .entry(domain.as_str())
-                .or_default()
-                .insert((group, metadata.name));
-        }
-        self.groups
-            .entry(group)
-            .or_default()
-            .insert(metadata.name, metadata);
-    }
-}
-
 impl RegistryVisitor<JsLanguage> for LintRulesVisitor {
     fn record_category<C: GroupCategory<Language = JsLanguage>>(&mut self) {
         if matches!(C::CATEGORY, RuleCategory::Lint) {
@@ -52,7 +37,17 @@ impl RegistryVisitor<JsLanguage> for LintRulesVisitor {
     where
         R: Rule<Options: Default, Query: Queryable<Language = JsLanguage, Output: Clone>> + 'static,
     {
-        self.record_metadata(<R::Group as RuleGroup>::NAME, R::METADATA);
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
+
+        for domain in R::METADATA.domains.iter() {
+            self.domains
+                .entry(domain.as_str())
+                .or_default()
+                .insert((<R::Group as RuleGroup>::NAME, R::METADATA.name));
+        }
     }
 }
 
@@ -68,7 +63,10 @@ impl RegistryVisitor<JsonLanguage> for LintRulesVisitor {
         R: Rule<Options: Default, Query: Queryable<Language = JsonLanguage, Output: Clone>>
             + 'static,
     {
-        self.record_metadata(<R::Group as RuleGroup>::NAME, R::METADATA);
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
     }
 }
 
@@ -84,7 +82,10 @@ impl RegistryVisitor<CssLanguage> for LintRulesVisitor {
         R: Rule<Options: Default, Query: Queryable<Language = CssLanguage, Output: Clone>>
             + 'static,
     {
-        self.record_metadata(<R::Group as RuleGroup>::NAME, R::METADATA);
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
     }
 }
 
@@ -100,7 +101,10 @@ impl RegistryVisitor<GraphqlLanguage> for LintRulesVisitor {
         R: Rule<Options: Default, Query: Queryable<Language = GraphqlLanguage, Output: Clone>>
             + 'static,
     {
-        self.record_metadata(<R::Group as RuleGroup>::NAME, R::METADATA);
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
     }
 }
 
@@ -116,7 +120,17 @@ impl RegistryVisitor<HtmlLanguage> for LintRulesVisitor {
         R: Rule<Options: Default, Query: Queryable<Language = HtmlLanguage, Output: Clone>>
             + 'static,
     {
-        self.record_metadata(<R::Group as RuleGroup>::NAME, R::METADATA);
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
+
+        for domain in R::METADATA.domains.iter() {
+            self.domains
+                .entry(domain.as_str())
+                .or_default()
+                .insert((<R::Group as RuleGroup>::NAME, R::METADATA.name));
+        }
     }
 }
 
@@ -132,7 +146,10 @@ impl RegistryVisitor<MarkdownLanguage> for LintRulesVisitor {
         R: Rule<Options: Default, Query: Queryable<Language = MarkdownLanguage, Output: Clone>>
             + 'static,
     {
-        self.record_metadata(<R::Group as RuleGroup>::NAME, R::METADATA);
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
     }
 }
 
@@ -148,7 +165,10 @@ impl RegistryVisitor<YamlLanguage> for LintRulesVisitor {
         R: Rule<Options: Default, Query: Queryable<Language = YamlLanguage, Output: Clone>>
             + 'static,
     {
-        self.record_metadata(<R::Group as RuleGroup>::NAME, R::METADATA);
+        self.groups
+            .entry(<R::Group as RuleGroup>::NAME)
+            .or_default()
+            .insert(R::METADATA.name, R::METADATA);
     }
 }
 

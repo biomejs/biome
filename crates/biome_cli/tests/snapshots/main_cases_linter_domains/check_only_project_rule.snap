@@ -1,0 +1,93 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome check --error-on-warnings --only=suspicious/noImportCycles '<TEMP_DIR>/check_only_project_rule'
+```
+
+## `biome.json`
+
+```json
+{}
+```
+
+## `a.js`
+
+```js
+import { b } from "./b.js";
+
+export const a = () => b;
+
+```
+
+## `b.js`
+
+```js
+import { a } from "./a.js";
+
+export const b = () => a;
+
+```
+
+# Termination Message
+
+```block
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some warnings were emitted while running checks.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
+a.js:1:19 lint/suspicious/noImportCycles ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is part of a cycle.
+  
+  > 1 │ import { b } from "./b.js";
+      │                   ^^^^^^^^
+    2 │ 
+    3 │ export const a = () => b;
+  
+  i This import resolves to <TEMP_DIR>/check_only_project_rule/b.js
+        ... which imports <TEMP_DIR>/check_only_project_rule/a.js
+        ... which is the file we're importing from.
+  
+  i Modules in a cycle can be loaded in an unexpected order, so values they import may still be uninitialized when they are used. Cycles also make dependencies harder to follow.
+  
+  i Break the cycle, for example by moving the shared code into a separate module that the files import instead.
+  
+
+```
+
+```block
+b.js:1:19 lint/suspicious/noImportCycles ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is part of a cycle.
+  
+  > 1 │ import { a } from "./a.js";
+      │                   ^^^^^^^^
+    2 │ 
+    3 │ export const b = () => a;
+  
+  i This import resolves to <TEMP_DIR>/check_only_project_rule/a.js
+        ... which imports <TEMP_DIR>/check_only_project_rule/b.js
+        ... which is the file we're importing from.
+  
+  i Modules in a cycle can be loaded in an unexpected order, so values they import may still be uninitialized when they are used. Cycles also make dependencies harder to follow.
+  
+  i Break the cycle, for example by moving the shared code into a separate module that the files import instead.
+  
+
+```
+
+```block
+Checked 3 files in <TIME>. No fixes applied.
+Found 2 warnings.
+```

@@ -58,7 +58,7 @@ struct CiExecution {
 }
 
 impl Execution for CiExecution {
-    fn scan_kind_computer(&self, computer: ProjectScanComputer) -> ScanKind {
+    fn scan_kind(&self, computer: ProjectScanComputer) -> ScanKind {
         computer
             .with_rule_selectors(self.skip.as_ref(), self.only.as_ref())
             .compute()
@@ -248,38 +248,5 @@ impl TraversalCommand for CiCommandPayload {
             ));
         }
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use biome_configuration::analyzer::RuleSelector;
-
-    #[test]
-    fn skipping_import_cycles_avoids_a_project_scan() {
-        let execution = CiExecution {
-            environment: None,
-            vcs_targeted: VcsTargeted::default(),
-            enforce_assist: false,
-            skip_parse_errors: false,
-            only: vec![],
-            skip: vec![RuleSelector::Rule("suspicious", "noImportCycles").into()],
-        };
-        let configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
-            r#"{"linter":{"rules":{"suspicious":{"noImportCycles":"error"}}}}"#,
-            Default::default(),
-            "",
-        )
-        .into_deserialized()
-        .unwrap();
-        assert_eq!(
-            ProjectScanComputer::new(&configuration).compute(),
-            ScanKind::Project
-        );
-        assert_eq!(
-            execution.scan_kind_computer(ProjectScanComputer::new(&configuration)),
-            ProjectScanComputer::new(&Configuration::default()).compute()
-        );
     }
 }

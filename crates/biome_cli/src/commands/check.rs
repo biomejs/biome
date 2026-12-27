@@ -80,7 +80,7 @@ struct CheckExecution {
 }
 
 impl Execution for CheckExecution {
-    fn scan_kind_computer(&self, computer: ProjectScanComputer) -> ScanKind {
+    fn scan_kind(&self, computer: ProjectScanComputer) -> ScanKind {
         computer
             .with_rule_selectors(self.skip.as_ref(), self.only.as_ref())
             .compute()
@@ -334,31 +334,5 @@ impl TraversalCommand for CheckCommandPayload {
         }
 
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use biome_configuration::analyzer::RuleSelector;
-
-    #[test]
-    fn only_import_cycles_requires_a_project_scan() {
-        let execution = CheckExecution {
-            fix_file_mode: None,
-            stdin_file_path: None,
-            profile_rules: false,
-            type_inference_profile: None,
-            vcs_targeted: VcsTargeted::default(),
-            enforce_assist: false,
-            skip_parse_errors: false,
-            only: vec![RuleSelector::Rule("suspicious", "noImportCycles").into()],
-            skip: vec![],
-        };
-        let configuration = Configuration::default();
-        assert_eq!(
-            execution.scan_kind_computer(ProjectScanComputer::new(&configuration)),
-            ScanKind::Project
-        );
     }
 }

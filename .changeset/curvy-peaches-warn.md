@@ -2,4 +2,4 @@
 "@biomejs/biome": patch
 ---
 
-Fixed how `biome check` and `biome ci` choose which files to scan with `--only` and `--skip`. Selecting a project rule now loads its dependencies, and skipping the last enabled project rule avoids an unnecessary project scan.
+Fixed `biome check` and `biome ci` ignoring `--only` and `--skip` when deciding whether to scan the project. For example, `biome check --only=suspicious/noImportCycles` now reports import cycles, and skipping the only enabled project rule no longer triggers a project scan.

@@ -1,8 +1,8 @@
 use crate::TestArgs as Args;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot};
-use crate::{run_cli, run_cli_with_server_workspace};
+use crate::{run_cli, run_cli_with_dyn_fs, run_cli_with_server_workspace};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{MemoryFileSystem, TemporaryFs};
 use camino::Utf8Path;
 
 #[test]
@@ -816,6 +816,135 @@ fn unrelated_override_rule_does_not_enable_rules_from_disabled_domain() {
         module_path!(),
         "unrelated_override_rule_does_not_enable_rules_from_disabled_domain",
         fs,
+        console,
+        result,
+    ));
+}
+
+fn import_cycle_fs(name: &str, config: &str) -> TemporaryFs {
+    let mut fs = TemporaryFs::new(name);
+    fs.create_file("biome.json", config);
+    fs.create_file(
+        "a.js",
+        "import { b } from \"./b.js\";\n\nexport const a = () => b;\n",
+    );
+    fs.create_file(
+        "b.js",
+        "import { a } from \"./a.js\";\n\nexport const b = () => a;\n",
+    );
+    fs
+}
+
+const IMPORT_CYCLES_ENABLED: &str = r#"{
+	"linter": {
+		"rules": {
+			"suspicious": {
+				"noImportCycles": "error"
+			}
+		}
+	}
+}
+"#;
+
+#[test]
+fn check_only_project_rule() {
+    let fs = import_cycle_fs("check_only_project_rule", "{}\n");
+    let mut console = BufferConsole::default();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "check",
+                "--error-on-warnings",
+                "--only=suspicious/noImportCycles",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "check_only_project_rule",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn check_skip_project_rule() {
+    let fs = import_cycle_fs("check_skip_project_rule", IMPORT_CYCLES_ENABLED);
+    let mut console = BufferConsole::default();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(["check", "--skip=suspicious/noImportCycles", fs.cli_path()].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "check_skip_project_rule",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn ci_only_project_rule() {
+    let fs = import_cycle_fs("ci_only_project_rule", "{}\n");
+    let mut console = BufferConsole::default();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "ci",
+                "--error-on-warnings",
+                "--only=suspicious/noImportCycles",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "ci_only_project_rule",
+        fs.create_mem(),
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn ci_skip_project_rule() {
+    let fs = import_cycle_fs("ci_skip_project_rule", IMPORT_CYCLES_ENABLED);
+    let mut console = BufferConsole::default();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(["ci", "--skip=suspicious/noImportCycles", fs.cli_path()].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "ci_skip_project_rule",
+        fs.create_mem(),
         console,
         result,
     ));

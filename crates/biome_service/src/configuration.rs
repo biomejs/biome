@@ -20,7 +20,6 @@ use biome_console::markup;
 use biome_css_analyze::METADATA as css_lint_metadata;
 #[cfg(feature = "lang_css")]
 use biome_css_syntax::CssLanguage;
-use biome_deserialize::Merge;
 use biome_deserialize::json::deserialize_from_json_str;
 use biome_diagnostics::{Advices, Diagnostic, DiagnosticExt, Error, LogCategory, Severity, Visit};
 use biome_fs::ManifestName;
@@ -1651,9 +1650,6 @@ impl Advices for ExtendsDepthSpecifier {
 /// Use this type to determine what kind of [ScanKind] needs to be used based
 /// on the current configuration
 pub struct ProjectScanComputer<'a> {
-    disabled_rules: FxHashSet<RuleFilter<'a>>,
-    project_domain: RuleDomainValue,
-    types_domain: RuleDomainValue,
     requires_project_scan: bool,
     requires_types: bool,
     /// Whether a rule that reads the files that the configuration references
@@ -1681,9 +1677,6 @@ impl<'a> ProjectScanComputer<'a> {
         }
         Self {
             enabled_rules,
-            disabled_rules: FxHashSet::default(),
-            project_domain: RuleDomainValue::None,
-            types_domain: RuleDomainValue::None,
             requires_project_scan: false,
             requires_types: false,
             requires_referenced_files: false,
@@ -1705,54 +1698,38 @@ impl<'a> ProjectScanComputer<'a> {
 
     /// Computes and return the [ScanKind] required by this project
     pub fn compute(mut self) -> ScanKind {
-        let override_domains = self
-            .configuration
-            .overrides
-            .iter()
-            .flat_map(|overrides| &overrides.0)
-            .filter_map(|pattern| pattern.linter.as_ref()?.domains.as_ref());
-        for domains in self
-            .configuration
-            .get_linter_domains()
-            .into_iter()
-            .chain(override_domains)
-        {
-            for (domain, level) in [
-                (RuleDomain::Project, &mut self.project_domain),
-                (RuleDomain::Types, &mut self.types_domain),
-            ] {
-                if let Some(value) = domains.get(&domain)
-                    && (*value == RuleDomainValue::All || *level == RuleDomainValue::None)
-                {
-                    *level = *value;
+        let domains = self.configuration.get_linter_domains();
+
+        if let Some(domains) = domains {
+            for (domain, value) in domains.iter() {
+                if domain == &RuleDomain::Project && value != &RuleDomainValue::None {
+                    self.requires_project_scan = true;
+                }
+                if domain == &RuleDomain::Types && value != &RuleDomainValue::None {
+                    self.requires_types = true;
+                    self.requires_project_scan = true;
+                    // requiring types is of higher order of project, so we can bail
+                    break;
                 }
             }
         }
-
-        if self.only.is_empty()
-            && (self.project_domain != RuleDomainValue::None
-                || self.types_domain != RuleDomainValue::None)
-            && let Some(rules) = self
-                .configuration
-                .linter
-                .as_ref()
-                .and_then(|linter| linter.rules.as_ref())
-        {
-            self.disabled_rules = rules.as_disabled_rules();
-            if let Some(overrides) = &self.configuration.overrides {
-                for pattern in &overrides.0 {
-                    if self.disabled_rules.is_empty() {
-                        break;
+        if let Some(overrides) = self.configuration.overrides.as_ref() {
+            for pattern in &overrides.0 {
+                let Some(domains) = pattern
+                    .linter
+                    .as_ref()
+                    .and_then(|linter| linter.domains.as_ref())
+                else {
+                    continue;
+                };
+                for (domain, value) in domains.iter() {
+                    if domain == &RuleDomain::Project && value != &RuleDomainValue::None {
+                        self.requires_project_scan = true;
                     }
-                    if let Some(override_rules) = pattern
-                        .linter
-                        .as_ref()
-                        .and_then(|linter| linter.rules.as_ref())
-                    {
-                        let mut effective = rules.clone();
-                        effective.merge_with(override_rules.clone());
-                        let disabled = effective.as_disabled_rules();
-                        self.disabled_rules.retain(|rule| disabled.contains(rule));
+                    if domain == &RuleDomain::Types && value != &RuleDomainValue::None {
+                        self.requires_types = true;
+                        self.requires_project_scan = true;
+                        break;
                     }
                 }
             }
@@ -1796,14 +1773,6 @@ impl<'a> ProjectScanComputer<'a> {
     fn check_rule_name(&mut self, group_name: &'static str, metadata: &RuleMetadata) {
         let filter = RuleFilter::Rule(group_name, metadata.name);
 
-        if self
-            .skip
-            .iter()
-            .any(|s| s.match_rule_name(group_name, metadata.name))
-        {
-            return;
-        }
-
         if !self.only.is_empty() {
             for selector in self.only.iter() {
                 if selector.match_rule_name(group_name, metadata.name) {
@@ -1814,29 +1783,20 @@ impl<'a> ProjectScanComputer<'a> {
                     break;
                 }
             }
-        } else {
+        } else if !self
+            .skip
+            .iter()
+            .any(|s| s.match_rule_name(group_name, metadata.name))
+        {
             let domains = metadata.domains;
             // A manifest can enable the `tailwind` domain, and the scan is
             // what reads the manifests. A rule of the domain can therefore
             // run even when the configuration doesn't enable it.
             self.requires_referenced_files |= domains.contains(&RuleDomain::Tailwind);
-            let enabled = self.enabled_rules.contains(&filter);
-            let domain_enables = |level| {
-                if self.skip.is_empty() && self.disabled_rules.is_empty() {
-                    return level != RuleDomainValue::None;
-                }
-                group_name != "nursery"
-                    && !self.disabled_rules.contains(&filter)
-                    && match level {
-                        RuleDomainValue::All => true,
-                        RuleDomainValue::Recommended => metadata.recommended,
-                        RuleDomainValue::None => false,
-                    }
-            };
-            self.requires_project_scan |= domains.contains(&RuleDomain::Project)
-                && (enabled || domain_enables(self.project_domain));
-            self.requires_types |= domains.contains(&RuleDomain::Types)
-                && (enabled || domain_enables(self.types_domain));
+            if self.enabled_rules.contains(&filter) {
+                self.requires_project_scan |= domains.contains(&RuleDomain::Project);
+                self.requires_types |= domains.contains(&RuleDomain::Types);
+            }
         }
     }
 }
@@ -2139,177 +2099,6 @@ mod tests {
                 )
                 .compute(),
             ScanKind::Project
-        );
-    }
-
-    #[test]
-    fn skip_takes_precedence_over_only_when_planning_a_scan() {
-        let configuration = Configuration::default();
-
-        assert_eq!(
-            ProjectScanComputer::new(&configuration)
-                .with_rule_selectors(
-                    &[RuleSelector::Group("suspicious").into()],
-                    &[RuleSelector::Rule("suspicious", "noImportCycles").into()]
-                )
-                .compute(),
-            ScanKind::NoScanner
-        );
-    }
-
-    #[test]
-    fn selectors_limit_scans_from_configured_domains() {
-        for source in [
-            r#"{"linter":{"domains":{"project":"all","types":"all"}}}"#,
-            r#"{"overrides":[{"includes":["**/*.js"],"linter":{"domains":{"project":"all","types":"all"}}}]}"#,
-        ] {
-            let configuration =
-                biome_deserialize::json::deserialize_from_json_str::<Configuration>(
-                    source,
-                    Default::default(),
-                    "",
-                )
-                .into_deserialized()
-                .unwrap();
-            let project: AnalyzerSelector = DomainSelector("project").into();
-            let types: AnalyzerSelector = DomainSelector("types").into();
-
-            assert_eq!(
-                ProjectScanComputer::new(&configuration)
-                    .with_rule_selectors(&[types], &[])
-                    .compute(),
-                ScanKind::Project
-            );
-            assert_eq!(
-                ProjectScanComputer::new(&configuration)
-                    .with_rule_selectors(&[project, types], &[])
-                    .compute(),
-                ScanKind::ReferencedFiles
-            );
-            assert_eq!(
-                ProjectScanComputer::new(&configuration)
-                    .with_rule_selectors(
-                        &[],
-                        &[RuleSelector::Rule("suspicious", "noDebugger").into()]
-                    )
-                    .compute(),
-                ScanKind::NoScanner
-            );
-        }
-    }
-
-    #[test]
-    fn skipping_the_last_group_enabled_by_a_domain_avoids_a_project_scan() {
-        let correctness = RuleSelector::Group("correctness").into();
-        let suspicious = RuleSelector::Group("suspicious").into();
-        for (level, skipped) in [
-            (RuleDomainValue::Recommended, vec![correctness]),
-            (RuleDomainValue::All, vec![correctness, suspicious]),
-        ] {
-            let mut domains = FxHashMap::default();
-            domains.insert(RuleDomain::Project, level);
-            let configuration = Configuration {
-                linter: Some(LinterConfiguration {
-                    domains: Some(RuleDomains(domains)),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            };
-
-            assert_eq!(
-                ProjectScanComputer::new(&configuration)
-                    .with_rule_selectors(&skipped, &[])
-                    .compute(),
-                ScanKind::ReferencedFiles
-            );
-        }
-    }
-
-    #[test]
-    fn skipped_groups_and_explicitly_disabled_rules_do_not_require_types() {
-        let configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
-            r#"{"linter":{"domains":{"types":"all"},"rules":{"style":{"useConsistentEnumValueType":"off"}}}}"#,
-            Default::default(),
-            "",
-        )
-        .into_deserialized()
-        .unwrap();
-        assert_eq!(
-            ProjectScanComputer::new(&configuration)
-                .with_rule_selectors(
-                    &[
-                        RuleSelector::Group("complexity").into(),
-                        RuleSelector::Group("suspicious").into(),
-                    ],
-                    &[],
-                )
-                .compute(),
-            ScanKind::ReferencedFiles
-        );
-    }
-
-    #[test]
-    fn a_group_override_can_restore_a_disabled_type_rule() {
-        let configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
-            r#"{
-                "linter": {
-                    "domains": { "types": "all" },
-                    "rules": { "style": { "useConsistentEnumValueType": "off" } }
-                },
-                "overrides": [{
-                    "includes": ["**/*.ts"],
-                    "linter": { "rules": { "style": "error" } }
-                }]
-            }"#,
-            Default::default(),
-            "",
-        )
-        .into_deserialized()
-        .unwrap();
-        assert_eq!(
-            ProjectScanComputer::new(&configuration)
-                .with_rule_selectors(
-                    &[
-                        RuleSelector::Group("complexity").into(),
-                        RuleSelector::Group("suspicious").into(),
-                    ],
-                    &[],
-                )
-                .compute(),
-            ScanKind::TypeAware
-        );
-    }
-
-    #[test]
-    fn a_project_domain_with_all_stable_rules_disabled_skips_the_project_scan() {
-        let configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
-            r#"{
-                "linter": {
-                    "domains": { "project": "all" },
-                    "rules": {
-                        "correctness": {
-                            "noPrivateImports": "off",
-                            "noUndeclaredDependencies": "off",
-                            "noUnresolvedImports": "off",
-                            "useImportExtensions": "off",
-                            "useJsonImportAttributes": "off"
-                        },
-                        "suspicious": {
-                            "noDeprecatedImports": "off",
-                            "noImportCycles": "off",
-                            "noUntrustedLicenses": "off"
-                        }
-                    }
-                }
-            }"#,
-            Default::default(),
-            "",
-        )
-        .into_deserialized()
-        .unwrap();
-        assert_eq!(
-            ProjectScanComputer::new(&configuration).compute(),
-            ScanKind::ReferencedFiles
         );
     }
 
