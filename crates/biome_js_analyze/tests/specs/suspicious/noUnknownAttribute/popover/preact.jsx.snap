@@ -1,0 +1,10 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: preact.jsx
+---
+# Input
+```jsx
+/* should not generate diagnostics */
+<input type="button" popoverTarget="menu" popoverTargetAction="show" />;
+
+```

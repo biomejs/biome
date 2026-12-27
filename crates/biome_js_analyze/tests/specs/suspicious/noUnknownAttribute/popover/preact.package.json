@@ -1,0 +1,6 @@
+{
+  "name": "no-unknown-attribute",
+  "dependencies": {
+    "preact": "^10.0.0"
+  }
+}
