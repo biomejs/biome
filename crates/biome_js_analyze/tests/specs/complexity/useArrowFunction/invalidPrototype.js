@@ -54,3 +54,7 @@ new (discarded, Foo)();
 // The condition of a conditional expression isn't constructed
 const usedAsTest = function () {};
 new (usedAsTest ? Foo : Bar)();
+
+// A function is truthy, so the left operand of `&&` is never its value
+const usedBeforeAnd = function () {};
+new (usedBeforeAnd && Other)();

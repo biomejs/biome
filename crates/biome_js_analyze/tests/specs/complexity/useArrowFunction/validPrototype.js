@@ -76,3 +76,7 @@ new (sideEffect(), constructedSequence)();
 // The function is the result of a sequence expression
 const sequence = (sideEffect(), function () {});
 new sequence();
+
+// The right operand of `&&` is its value
+const constructedAnd = function () {};
+new (Other && constructedAnd)();

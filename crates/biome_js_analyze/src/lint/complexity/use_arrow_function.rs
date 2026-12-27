@@ -11,11 +11,12 @@ use biome_js_syntax::{
     JsAssignmentExpression, JsComputedMemberAssignment, JsConditionalExpression,
     JsConstructorClassMember, JsFunctionBody, JsFunctionDeclaration,
     JsFunctionExportDefaultDeclaration, JsFunctionExpression, JsGetterClassMember,
-    JsGetterObjectMember, JsInitializerClause, JsInstanceofExpression, JsMethodClassMember,
-    JsMethodObjectMember, JsModule, JsNewExpression, JsNewTargetExpression, JsReferenceIdentifier,
-    JsScript, JsSequenceExpression, JsSetterClassMember, JsSetterObjectMember,
-    JsStaticInitializationBlockClassMember, JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode,
-    JsThisExpression, JsVariableDeclarator, T,
+    JsGetterObjectMember, JsInitializerClause, JsInstanceofExpression, JsLogicalExpression,
+    JsLogicalOperator, JsMethodClassMember, JsMethodObjectMember, JsModule, JsNewExpression,
+    JsNewTargetExpression, JsReferenceIdentifier, JsScript, JsSequenceExpression,
+    JsSetterClassMember, JsSetterObjectMember, JsStaticInitializationBlockClassMember,
+    JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode, JsThisExpression, JsVariableDeclarator,
+    T,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
@@ -276,8 +277,8 @@ impl Rule for UseArrowFunction {
 
 /// Returns the outermost expression that evaluates to the value of `node`, looking through the
 /// nodes that pass it on unchanged: parentheses, TypeScript type-only wrappers, the branches of a
-/// conditional expression, the operands of a logical expression, and the last operand of a
-/// sequence expression.
+/// conditional expression, the operands of a logical expression (except the left one of `&&`),
+/// and the last operand of a sequence expression.
 ///
 /// e.g. `cond ? function() {} : g` for the function in `const f = cond ? function() {} : g;`
 fn outermost_value(mut node: JsSyntaxNode) -> JsSyntaxNode {
@@ -288,8 +289,13 @@ fn outermost_value(mut node: JsSyntaxNode) -> JsSyntaxNode {
             | JsSyntaxKind::TS_SATISFIES_EXPRESSION
             | JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION
             | JsSyntaxKind::TS_TYPE_ASSERTION_EXPRESSION
-            | JsSyntaxKind::TS_INSTANTIATION_EXPRESSION
-            | JsSyntaxKind::JS_LOGICAL_EXPRESSION => true,
+            | JsSyntaxKind::TS_INSTANTIATION_EXPRESSION => true,
+            // A function is truthy, so the left operand of `&&` is never the resulting value.
+            JsSyntaxKind::JS_LOGICAL_EXPRESSION => JsLogicalExpression::cast_ref(&parent)
+                .is_some_and(|logical| {
+                    logical.operator() != Ok(JsLogicalOperator::LogicalAnd)
+                        || logical.right().is_ok_and(|right| right.syntax() == &node)
+                }),
             JsSyntaxKind::JS_CONDITIONAL_EXPRESSION => JsConditionalExpression::cast_ref(&parent)
                 .is_some_and(|conditional| {
                     conditional.test().is_ok_and(|test| test.syntax() != &node)

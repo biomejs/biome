@@ -61,6 +61,10 @@ new (discarded, Foo)();
 const usedAsTest = function () {};
 new (usedAsTest ? Foo : Bar)();
 
+// A function is truthy, so the left operand of `&&` is never its value
+const usedBeforeAnd = function () {};
+new (usedBeforeAnd && Other)();
+
 ```
 
 # Diagnostics
@@ -411,6 +415,31 @@ invalidPrototype.js:55:20 lint/complexity/useArrowFunction  FIXABLE  ━━━�
        55 │ + const·usedAsTest·=·()·=>·{};
     56 56 │   new (usedAsTest ? Foo : Bar)();
     57 57 │   
+  
+
+```
+
+```
+invalidPrototype.js:59:23 lint/complexity/useArrowFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This function expression can be turned into an arrow function.
+  
+    58 │ // A function is truthy, so the left operand of `&&` is never its value
+  > 59 │ const usedBeforeAnd = function () {};
+       │                       ^^^^^^^^^^^^^^
+    60 │ new (usedBeforeAnd && Other)();
+    61 │ 
+  
+  i Function expressions that don't use this can be turned into arrow functions.
+  
+  i Safe fix: Use an arrow function instead.
+  
+    57 57 │   
+    58 58 │   // A function is truthy, so the left operand of `&&` is never its value
+    59    │ - const·usedBeforeAnd·=·function·()·{};
+       59 │ + const·usedBeforeAnd·=·()·=>·{};
+    60 60 │   new (usedBeforeAnd && Other)();
+    61 61 │   
   
 
 ```

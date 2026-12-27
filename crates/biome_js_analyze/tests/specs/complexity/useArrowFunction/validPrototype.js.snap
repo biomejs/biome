@@ -83,4 +83,8 @@ new (sideEffect(), constructedSequence)();
 const sequence = (sideEffect(), function () {});
 new sequence();
 
+// The right operand of `&&` is its value
+const constructedAnd = function () {};
+new (Other && constructedAnd)();
+
 ```
