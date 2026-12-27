@@ -1,13 +1,17 @@
 use crate::projects::ProjectKey;
 use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
-use crate::workspace::{FileContent, OpenFileParams, PullDiagnosticsParams, UpdateSettingsParams};
+use crate::workspace::{
+    FileContent, FixFileMode, FixFileParams, OpenFileParams, PullDiagnosticsParams,
+    UpdateSettingsParams,
+};
 use crate::{LocalWorkspace, Workspace};
 use biome_analyze::RuleCategoriesBuilder;
-use biome_configuration::{Configuration, HtmlConfiguration};
+use biome_configuration::{Configuration, HtmlConfiguration, analyzer::AnalyzerSelector};
 use biome_diagnostics::{Diagnostic, PrintDescription, Severity};
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_parser::prelude::ParseDiagnostic;
+use biome_rowan::TextRange;
 use camino::{Utf8Path, Utf8PathBuf};
 
 fn prepare_workspace(file: &str, content: &str) -> (LocalWorkspace, ProjectKey) {
@@ -261,6 +265,38 @@ let id: Id = 1;
 }
 
 #[test]
+fn svelte_typescript_applies_to_scripts_with_an_empty_or_missing_lang() {
+    const FILE_PATH: &str = "/project/file.svelte";
+    assert_no_syntax_errors(
+        FILE_PATH,
+        r#"<script module>export const id: number = 1;</script>
+<script lang="typescript"></script>
+<p>{id satisfies number}</p>"#,
+    );
+    assert_no_syntax_errors(
+        FILE_PATH,
+        r#"<script module lang="TypeScript">export type Id = number;</script>
+<script lang="">const id: Id = 1;</script>
+<p>{id satisfies Id}</p>"#,
+    );
+}
+
+#[test]
+fn svelte_javascript_component_reports_top_level_type_annotations() {
+    for content in [
+        r#"<p>café</p>
+<script module lang="javascript">export const first: number = 1;</script>
+<p>東京</p>
+<script>const second: number = 2;</script>"#,
+        r#"<script module lang="js">export const id: number = 1;</script>
+<script lang="ts"></script>"#,
+    ] {
+        let diagnostics = pull_all_diagnostics("/project/file.svelte", content);
+        assert_host_ranges(&diagnostics, "parse", content, ": number");
+    }
+}
+
+#[test]
 fn svelte_script_in_another_language_is_not_parsed_as_typescript() {
     assert_no_syntax_errors(
         "/project/file.svelte",
@@ -312,6 +348,166 @@ fn svelte_await_binding_diagnostics_use_host_ranges() {
     assert_diagnostic_text(FILE_PATH, "{#await p then value = a}{/await}", "=");
     assert_diagnostic_text(FILE_PATH, "{#await p}{:then value, index}{/await}", ",");
     assert_diagnostic_text(FILE_PATH, "{#await p}{:catch error?}{/await}", "?");
+}
+
+#[test]
+fn vue_css_bindings_report_references_in_host_coordinates() {
+    assert_undeclared_references(
+        "/project/file.vue",
+        r#"<template><p>café {{ missing }}</p></template>
+<script setup>const accent = "red";</script>
+<style scoped>
+  .été {
+    color: v-bind( missing );
+    background: v-bind("missing.background");
+    width: calc(100% - 2px);
+    border-color: v-bind(accent);
+  }
+</style>
+<style>
+  .東京 {
+    color: var(--accent, v-bind('missing.color'));
+    background: v-bind();
+    border-color: v-bind("");
+  }
+</style>"#,
+    );
+}
+
+#[test]
+fn vue_css_binding_parse_errors_point_inside_the_expressions() {
+    let content = r#"<template><p>café</p></template>
+<style>
+  .été { width: v-bind( size + * 2 ); }
+  .東京 { height: v-bind("size + * 2"); }
+</style>"#;
+    let diagnostics = pull_all_diagnostics("/project/file.vue", content);
+    assert_host_ranges(&diagnostics, "parse", content, "*");
+}
+
+#[test]
+fn vue_template_uses_tsx_from_both_scripts() {
+    assert_undeclared_references(
+        "/project/file.vue",
+        r#"<script lang="tsx">export const title: string = "café";</script>
+<script setup lang="tsx">const label = <b>{title}</b>;</script>
+<template><Card :render="() => <span>{missing as string}</span>" /></template>"#,
+    );
+}
+
+#[test]
+fn svelte_typescript_directives_report_references_in_host_coordinates() {
+    assert_undeclared_references(
+        "/project/file.svelte",
+        r#"<script lang="typescript">let value: string = "";</script>
+<p>café {missing as string}</p>
+<input bind:value={() => missing as string, (next: string) => value = missing(next)} />
+<div {...missing} {@attach (node: HTMLElement) => missing(node)}>東京</div>"#,
+    );
+}
+
+fn assert_host_ranges(
+    diagnostics: &[biome_diagnostics::serde::Diagnostic],
+    category: &str,
+    content: &str,
+    text: &str,
+) {
+    let expected: Vec<_> = content
+        .match_indices(text)
+        .map(|(start, text)| TextRange::try_from((start, start + text.len())).unwrap())
+        .collect();
+    assert!(!expected.is_empty());
+    let mut ranges = Vec::new();
+    for diagnostic in diagnostics {
+        assert_eq!(
+            diagnostic.category().unwrap().name(),
+            category,
+            "{diagnostic:#?}"
+        );
+        ranges.push(diagnostic.location().span.unwrap());
+    }
+    ranges.sort_unstable();
+    assert_eq!(ranges, expected, "{diagnostics:#?}");
+}
+
+fn assert_undeclared_references(file: &str, content: &str) {
+    let (workspace, project_key) = prepare_workspace(file, content);
+    let rule = "lint/correctness/noUndeclaredVariables";
+    let selector = rule.parse::<AnalyzerSelector>().unwrap();
+    let diagnostics = workspace
+        .pull_diagnostics(PullDiagnosticsParams {
+            project_key,
+            path: BiomePath::new(file),
+            categories: RuleCategoriesBuilder::default()
+                .with_syntax()
+                .with_lint()
+                .build(),
+            only: vec![selector],
+            skip: vec![],
+            enabled_rules: vec![selector],
+            include_code_fix: false,
+            inline_config: None,
+            max_diagnostics: None,
+            diagnostic_level: Severity::Hint,
+            enforce_assist: false,
+        })
+        .unwrap()
+        .diagnostics;
+    assert_host_ranges(&diagnostics, rule, content, "missing");
+}
+
+#[test]
+fn vue_fixes_script_and_template_but_preserves_css_bindings() {
+    let content = r#"<template><p>café {{ 'r' + 'ed' }}</p></template>
+<script setup>const color = 'r' + 'ed';</script>
+<style scoped>
+  .東京 { color: v-bind("'r' + 'ed'"); background: v-bind('r' + 'ed'); }
+</style>"#;
+    assert_concat_fixes(
+        "/project/file.vue",
+        content,
+        r#"<template><p>café {{ "red" }}</p></template>
+<script setup>const color = "red";</script>
+<style scoped>
+  .東京 { color: v-bind("'r' + 'ed'"); background: v-bind('r' + 'ed'); }
+</style>"#,
+    );
+}
+
+#[test]
+fn svelte_fixes_typed_script_and_template_but_preserves_literal_text() {
+    let content = r#"<script module lang="typescript"></script>
+<script lang="">const label: string = 'ca' + 'fé';</script>
+<p title="東京">{label} {'a' + 'b'}</p>
+<style>p::before { content: "'a' + 'b'"; }</style>"#;
+    let expected = r#"<script module lang="typescript"></script>
+<script lang="">const label: string = "café";</script>
+<p title="東京">{label} {"ab"}</p>
+<style>p::before { content: "'a' + 'b'"; }</style>"#;
+    assert_concat_fixes("/project/file.svelte", content, expected);
+}
+
+fn assert_concat_fixes(file: &str, content: &str, expected: &str) {
+    let (workspace, project_key) = prepare_workspace(file, content);
+    let selector = "lint/complexity/noUselessStringConcat"
+        .parse::<AnalyzerSelector>()
+        .unwrap();
+    let result = workspace
+        .fix_file(FixFileParams {
+            project_key,
+            path: BiomePath::new(file),
+            fix_file_mode: FixFileMode::SafeFixes,
+            should_format: false,
+            only: vec![selector],
+            skip: vec![],
+            enabled_rules: vec![selector],
+            rule_categories: RuleCategoriesBuilder::default().with_lint().build(),
+            suppression_reason: None,
+            inline_config: None,
+        })
+        .unwrap();
+    assert_eq!(result.code, expected);
+    assert_eq!(result.actions.len(), 2);
 }
 
 #[test]
