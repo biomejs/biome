@@ -20,6 +20,7 @@ use biome_console::markup;
 use biome_css_analyze::METADATA as css_lint_metadata;
 #[cfg(feature = "lang_css")]
 use biome_css_syntax::CssLanguage;
+use biome_deserialize::Merge;
 use biome_deserialize::json::deserialize_from_json_str;
 use biome_diagnostics::{Advices, Diagnostic, DiagnosticExt, Error, LogCategory, Severity, Visit};
 use biome_fs::ManifestName;
@@ -1738,6 +1739,23 @@ impl<'a> ProjectScanComputer<'a> {
                 .and_then(|linter| linter.rules.as_ref())
         {
             self.disabled_rules = rules.as_disabled_rules();
+            if let Some(overrides) = &self.configuration.overrides {
+                for pattern in &overrides.0 {
+                    if self.disabled_rules.is_empty() {
+                        break;
+                    }
+                    if let Some(override_rules) = pattern
+                        .linter
+                        .as_ref()
+                        .and_then(|linter| linter.rules.as_ref())
+                    {
+                        let mut effective = rules.clone();
+                        effective.merge_with(override_rules.clone());
+                        let disabled = effective.as_disabled_rules();
+                        self.disabled_rules.retain(|rule| disabled.contains(rule));
+                    }
+                }
+            }
         }
 
         #[cfg(feature = "lang_graphql")]
@@ -2227,6 +2245,38 @@ mod tests {
                 )
                 .compute(),
             ScanKind::ReferencedFiles
+        );
+    }
+
+    #[test]
+    fn a_group_override_can_restore_a_disabled_type_rule() {
+        let configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
+            r#"{
+                "linter": {
+                    "domains": { "types": "all" },
+                    "rules": { "style": { "useConsistentEnumValueType": "off" } }
+                },
+                "overrides": [{
+                    "includes": ["**/*.ts"],
+                    "linter": { "rules": { "style": "error" } }
+                }]
+            }"#,
+            Default::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap();
+        assert_eq!(
+            ProjectScanComputer::new(&configuration)
+                .with_rule_selectors(
+                    &[
+                        RuleSelector::Group("complexity").into(),
+                        RuleSelector::Group("suspicious").into(),
+                    ],
+                    &[],
+                )
+                .compute(),
+            ScanKind::TypeAware
         );
     }
 
