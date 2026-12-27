@@ -1,5 +1,14 @@
 {
   "dependencies": {
     "buffer": "latest"
+  },
+  "devDependencies": {
+    "fs": "latest"
+  },
+  "peerDependencies": {
+    "os": "latest"
+  },
+  "optionalDependencies": {
+    "path": "latest"
   }
 }
