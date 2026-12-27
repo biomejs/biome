@@ -214,6 +214,55 @@ fn scanner_skips_dependency_folders_behind_symlinks() {
 }
 
 #[test]
+fn collects_dependency_folders_only_when_watching() {
+    for watch in [false, true] {
+        let mut fs = biome_fs::TemporaryFs::new("collects_dependency_folders_only_when_watching");
+        let root = fs.working_directory.clone();
+        let (workspace, project_key) =
+            setup_workspace_and_open_project(fs.create_os(), root.as_str());
+        workspace
+            .scan_project(ScanProjectParams {
+                project_key,
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::Project,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
+            })
+            .unwrap();
+
+        // The files are created after the project scan, so only
+        // `scan_dependencies()` can index them.
+        fs.create_file("lib/index.ts", "export { value } from '../shared/value';");
+        fs.create_file("shared/value.ts", "export const value = 1;");
+        let file = root.join("lib/index.ts");
+        let dependency = root.join("shared/value.ts");
+        let trigger = super::IndexTrigger::InitialScan;
+        let options = super::ScanOptions {
+            scan_kind: ScanKind::Project,
+            force: false,
+            verbose: false,
+            watch,
+        };
+        let (folders, _) = workspace.scanner.run_scan_phase(
+            &workspace,
+            project_key,
+            trigger,
+            super::IndexRequestKind::Explicit(trigger),
+            &options,
+            |ctx| super::scan_dependencies(&root, [file.clone()].into_iter().collect(), ctx).1,
+        );
+        for path in [&file, &dependency] {
+            assert!(workspace.is_indexed(path));
+            assert_eq!(folders.contains(path.parent().unwrap()), watch);
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[test]
 fn scanner_does_not_watch_dependency_folders_without_watching() {
     let mut fs =
         biome_fs::TemporaryFs::new("scanner_does_not_watch_dependency_folders_without_watching");

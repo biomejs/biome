@@ -709,6 +709,7 @@ impl Scanner {
             scan_kind: scan_options.scan_kind.clone(),
             trigger,
             request_kind,
+            watch_dependencies: scan_options.watch,
             watch_traversed_folders: scan_options.watches_traversed_folders(),
             dependencies: Default::default(),
             // Only a project scan indexes with this trigger.
@@ -1498,8 +1499,10 @@ fn scan_dependencies<W: WorkspaceScannerBridge>(
 
     // First collect all the folders of the given dependencies.
     let mut folders = FxHashSet::default();
-    for dependency_path in &dependencies {
-        collect_folders(&mut folders, dependency_path);
+    if ctx.watch_dependencies {
+        for dependency_path in &dependencies {
+            collect_folders(&mut folders, dependency_path);
+        }
     }
 
     let scheduled = HashSet::new();
@@ -1514,7 +1517,9 @@ fn scan_dependencies<W: WorkspaceScannerBridge>(
             let path = ctx.workspace.fs().biome_path(&dependency_path);
             let dependencies = open_file(ctx, path, ctx.trigger);
             ctx.record_indexed();
-            ctx.dependencies.lock().extend(dependencies.clone());
+            if ctx.watch_dependencies {
+                ctx.dependencies.lock().extend(dependencies.clone());
+            }
 
             for dependency_path in dependencies {
                 let is_ignored = ctx
@@ -1623,6 +1628,9 @@ pub(crate) struct ScanContext<'app, W: WorkspaceScannerBridge> {
 
     /// The policy used to select paths during traversal.
     request_kind: IndexRequestKind,
+
+    /// Whether to collect folders for the dependency watcher.
+    watch_dependencies: bool,
 
     /// Whether the folders that the scan traverses need to be watched.
     watch_traversed_folders: bool,
