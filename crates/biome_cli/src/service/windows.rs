@@ -8,9 +8,7 @@ use std::{
     fs::read_dir,
     io::{self, ErrorKind},
     mem::swap,
-    os::windows::process::CommandExt,
     pin::Pin,
-    process::Command,
     sync::Arc,
     task::{Context, Poll},
     time::Duration,
@@ -18,6 +16,7 @@ use std::{
 use tokio::{
     io::{AsyncRead, AsyncWrite, ReadBuf},
     net::windows::named_pipe::{ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions},
+    process::{Child, Command},
     time,
 };
 use tracing::Instrument;
@@ -72,7 +71,7 @@ fn spawn_daemon(
     stop_on_disconnect: bool,
     watcher_options: WatcherOptions,
     log_options: LogOptions,
-) -> io::Result<()> {
+) -> io::Result<Child> {
     let binary = env::current_exe()?;
 
     let mut cmd = Command::new(binary);
@@ -97,9 +96,7 @@ fn spawn_daemon(
 
     cmd.creation_flags(CREATE_NEW_PROCESS_GROUP);
 
-    cmd.spawn()?;
-
-    Ok(())
+    cmd.spawn()
 }
 
 /// Open a connection to the daemon server process, returning [None] if the
@@ -191,25 +188,40 @@ pub(crate) async fn ensure_daemon(
     watcher_options: WatcherOptions,
     log_options: LogOptions,
 ) -> io::Result<bool> {
-    let mut did_spawn = false;
+    let mut current_child: Option<Child> = None;
 
     loop {
-        match open_socket().await {
-            Ok(Some(_)) => break,
-            Ok(None) => {
-                spawn_daemon(
-                    stop_on_disconnect,
-                    watcher_options.clone(),
-                    log_options.clone(),
-                )?;
-                did_spawn = true;
-                time::sleep(Duration::from_millis(50)).await;
+        if open_socket().await?.is_some() {
+            return Ok(current_child.is_some());
+        }
+
+        // Start a single server, then wait for its pipe. Starting can take
+        // longer than one round of this loop.
+        let Some(child) = &mut current_child else {
+            current_child = Some(spawn_daemon(
+                stop_on_disconnect,
+                watcher_options.clone(),
+                log_options.clone(),
+            )?);
+            continue;
+        };
+
+        tokio::select! {
+            status = child.wait() => {
+                let status = status?;
+                // Our server exits when one started by another client got the
+                // pipe first. That one is as good as ours.
+                if open_socket().await?.is_some() {
+                    return Ok(true);
+                }
+                return Err(io::Error::new(
+                    ErrorKind::ConnectionReset,
+                    format!("the server process exited before the connection could be established ({status})"),
+                ));
             }
-            Err(err) => return Err(err),
+            () = time::sleep(Duration::from_millis(50)) => {}
         }
     }
-
-    Ok(did_spawn)
 }
 
 /// Ensure the server daemon is running and ready to receive connections and

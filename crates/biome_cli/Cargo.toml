@@ -119,6 +119,7 @@ tokio = { workspace = true, features = ["process"] }
 # Not used directly; pins the allocator version pulled in by mimalloc.
 libmimalloc-sys = { workspace = true }
 mimalloc        = { workspace = true }
+tokio           = { workspace = true, features = ["process"] }
 
 [lints]
 workspace = true
