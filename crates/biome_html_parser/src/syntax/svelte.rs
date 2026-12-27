@@ -249,7 +249,10 @@ fn parse_each_key(p: &mut HtmlParser) -> ParsedSyntax {
     }
 
     let m = p.start();
-    p.bump_with_context(T!['('], HtmlLexContext::restricted_expression(RestrictedExpressionStopAt::ClosingParen));
+    p.bump_with_context(
+        T!['('],
+        HtmlLexContext::restricted_expression(RestrictedExpressionStopAt::ClosingParen),
+    );
 
     parse_single_text_expression_content(p).or_add_diagnostic(p, |p, range| {
         p.err_builder("Expected a key expression after '('", range)
