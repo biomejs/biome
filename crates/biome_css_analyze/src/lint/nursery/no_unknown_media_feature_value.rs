@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "This rule compares values that can span multiple tokens.")]
+
 use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -65,6 +67,39 @@ declare_lint_rule! {
     /// @media (min-width: 768px) {}
     /// @media (400px <= width <= calc(50rem + 1px)) {}
     /// @media (aspect-ratio: 16 / 9) {}
+    /// ```
+    ///
+    /// ## Options
+    ///
+    /// ### `allow`
+    ///
+    /// Type: `Record<string, string[]>`
+    ///
+    /// Default: `{}`
+    ///
+    /// Additional values to allow for each media feature, without regard to letter case. Use this
+    /// for values that a browser or tool supports but that this rule does not know yet.
+    ///
+    /// Each key is the name of a media feature, without a `min-`, `max-`, or vendor prefix. For
+    /// example, `width` also applies to `min-width` and `max-width`. Write each value as it appears
+    /// in the media query. A value without a vendor prefix also allows its prefixed forms.
+    ///
+    /// ```json,options
+    /// {
+    ///   "options": {
+    ///     "allow": {
+    ///       "prefers-color-scheme": ["sepia"],
+    ///       "width": ["var(--breakpoint)"]
+    ///     }
+    ///   }
+    /// }
+    /// ```
+    ///
+    /// #### Valid
+    ///
+    /// ```css,use_options
+    /// @media (prefers-color-scheme: sepia) {}
+    /// @media (min-width: var(--breakpoint)) {}
     /// ```
     ///
     pub NoUnknownMediaFeatureValue {
@@ -138,7 +173,10 @@ impl Rule for NoUnknownMediaFeatureValue {
             .into_iter()
             .flatten()
             .filter_map(|value| AnyCssValue::cast(value.into_syntax()))
-            .filter(|value| accepts_value(feature, value, source, &root) == Some(false))
+            .filter(|value| {
+                accepts_value(feature, value, source, &root) == Some(false)
+                    && !is_allowed(ctx.options(), feature, value)
+            })
             .map(|value| UnknownMediaFeatureValue {
                 name: name.clone(),
                 feature,
@@ -208,6 +246,17 @@ fn find_media_feature(name: &str) -> Option<&'static MediaFeature> {
         }
         find(name).filter(|feature| feature.is_range)
     })
+}
+
+/// Returns whether the `allow` option contains `value` for `feature`, with or without its vendor prefix.
+fn is_allowed(
+    options: &NoUnknownMediaFeatureValueOptions,
+    feature: &MediaFeature,
+    value: &AnyCssValue,
+) -> bool {
+    let value = value.to_trimmed_text();
+    options.allows(feature.name, &value)
+        || options.allows(feature.name, strip_vendor_prefix_ignore_ascii_case(&value))
 }
 
 /// Returns whether `feature` accepts `value`, or `None` if `value` can't be checked.

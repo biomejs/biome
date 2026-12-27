@@ -1,0 +1,19 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: validAllow.css
+---
+# Input
+```css
+/* should not generate diagnostics */
+@media (prefers-color-scheme: sepia) {}
+@media (prefers-color-scheme: SEPIA) {}
+@media (prefers-color-scheme: dark) {}
+@media (width: 768) {}
+@media (MIN-WIDTH: 768) {}
+@media (max-width: var(--breakpoint)) {}
+@media (768 <= width <= var(--breakpoint)) {}
+@media (-webkit-min-aspect-ratio: wide) {}
+@media (prefers-color-scheme: -webkit-sepia) {}
+@media (hover: -moz-pointer) {}
+
+```

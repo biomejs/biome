@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "linter": {
+    "rules": {
+      "nursery": {
+        "noUnknownMediaFeatureValue": {
+          "level": "error",
+          "options": {
+            "allow": {
+              "prefers-color-scheme": [
+                "sepia"
+              ],
+              "WIDTH": [
+                "768",
+                "var(--breakpoint)"
+              ],
+              "aspect-ratio": [
+                "wide"
+              ],
+              "hover": [
+                "-moz-pointer"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
