@@ -59,3 +59,20 @@ assignedConditional.prototype;
 
 // Directly constructed through a conditional
 new (cond ? function () {} : fallback)();
+
+// Used through a conditional, logical, or sequence expression
+const constructedLogical = function () {};
+new (constructedLogical || Fallback)();
+
+const constructedConditional = function () {};
+new (cond ? constructedConditional : Fallback)();
+
+const extendedLogical = function () {};
+class DerivedLogical extends (extendedLogical ?? Fallback) {}
+
+const constructedSequence = function () {};
+new (sideEffect(), constructedSequence)();
+
+// The function is the result of a sequence expression
+const sequence = (sideEffect(), function () {});
+new sequence();

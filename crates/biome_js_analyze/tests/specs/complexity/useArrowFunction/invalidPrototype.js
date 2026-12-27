@@ -43,3 +43,14 @@ conditionTest.prototype;
 // A conditional initializer whose binding doesn't need a `prototype`
 const conditionalName = cond ? function () {} : fallback;
 conditionalName.name;
+
+// Only the last operand of a sequence expression is its value
+const sequenceLeft = (function () {}, Foo);
+new sequenceLeft();
+
+const discarded = function () {};
+new (discarded, Foo)();
+
+// The condition of a conditional expression isn't constructed
+const usedAsTest = function () {};
+new (usedAsTest ? Foo : Bar)();

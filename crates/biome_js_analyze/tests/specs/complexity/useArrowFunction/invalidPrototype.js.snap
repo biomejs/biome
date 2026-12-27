@@ -50,6 +50,17 @@ conditionTest.prototype;
 const conditionalName = cond ? function () {} : fallback;
 conditionalName.name;
 
+// Only the last operand of a sequence expression is its value
+const sequenceLeft = (function () {}, Foo);
+new sequenceLeft();
+
+const discarded = function () {};
+new (discarded, Foo)();
+
+// The condition of a conditional expression isn't constructed
+const usedAsTest = function () {};
+new (usedAsTest ? Foo : Bar)();
+
 ```
 
 # Diagnostics
@@ -324,6 +335,82 @@ invalidPrototype.js:44:32 lint/complexity/useArrowFunction  FIXABLE  ━━━�
        44 │ + const·conditionalName·=·cond·?·(()·=>·{})·:·fallback;
     45 45 │   conditionalName.name;
     46 46 │   
+  
+
+```
+
+```
+invalidPrototype.js:48:23 lint/complexity/useArrowFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This function expression can be turned into an arrow function.
+  
+    47 │ // Only the last operand of a sequence expression is its value
+  > 48 │ const sequenceLeft = (function () {}, Foo);
+       │                       ^^^^^^^^^^^^^^
+    49 │ new sequenceLeft();
+    50 │ 
+  
+  i Function expressions that don't use this can be turned into arrow functions.
+  
+  i Safe fix: Use an arrow function instead.
+  
+    46 46 │   
+    47 47 │   // Only the last operand of a sequence expression is its value
+    48    │ - const·sequenceLeft·=·(function·()·{},·Foo);
+       48 │ + const·sequenceLeft·=·(()·=>·{},·Foo);
+    49 49 │   new sequenceLeft();
+    50 50 │   
+  
+
+```
+
+```
+invalidPrototype.js:51:19 lint/complexity/useArrowFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This function expression can be turned into an arrow function.
+  
+    49 │ new sequenceLeft();
+    50 │ 
+  > 51 │ const discarded = function () {};
+       │                   ^^^^^^^^^^^^^^
+    52 │ new (discarded, Foo)();
+    53 │ 
+  
+  i Function expressions that don't use this can be turned into arrow functions.
+  
+  i Safe fix: Use an arrow function instead.
+  
+    49 49 │   new sequenceLeft();
+    50 50 │   
+    51    │ - const·discarded·=·function·()·{};
+       51 │ + const·discarded·=·()·=>·{};
+    52 52 │   new (discarded, Foo)();
+    53 53 │   
+  
+
+```
+
+```
+invalidPrototype.js:55:20 lint/complexity/useArrowFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This function expression can be turned into an arrow function.
+  
+    54 │ // The condition of a conditional expression isn't constructed
+  > 55 │ const usedAsTest = function () {};
+       │                    ^^^^^^^^^^^^^^
+    56 │ new (usedAsTest ? Foo : Bar)();
+    57 │ 
+  
+  i Function expressions that don't use this can be turned into arrow functions.
+  
+  i Safe fix: Use an arrow function instead.
+  
+    53 53 │   
+    54 54 │   // The condition of a conditional expression isn't constructed
+    55    │ - const·usedAsTest·=·function·()·{};
+       55 │ + const·usedAsTest·=·()·=>·{};
+    56 56 │   new (usedAsTest ? Foo : Bar)();
+    57 57 │   
   
 
 ```

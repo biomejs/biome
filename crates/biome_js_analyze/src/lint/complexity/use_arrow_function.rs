@@ -13,9 +13,9 @@ use biome_js_syntax::{
     JsFunctionExportDefaultDeclaration, JsFunctionExpression, JsGetterClassMember,
     JsGetterObjectMember, JsInitializerClause, JsInstanceofExpression, JsMethodClassMember,
     JsMethodObjectMember, JsModule, JsNewExpression, JsNewTargetExpression, JsReferenceIdentifier,
-    JsScript, JsSetterClassMember, JsSetterObjectMember, JsStaticInitializationBlockClassMember,
-    JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode, JsThisExpression, JsVariableDeclarator,
-    T,
+    JsScript, JsSequenceExpression, JsSetterClassMember, JsSetterObjectMember,
+    JsStaticInitializationBlockClassMember, JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode,
+    JsThisExpression, JsVariableDeclarator, T,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
@@ -145,8 +145,9 @@ impl Rule for UseArrowFunction {
             // Ignore functions that explicitly declare a `this` type.
             return None;
         }
-        let requires_prototype =
-            value_parent(function_expression.syntax()).is_some_and(|ancestor| {
+        let requires_prototype = outermost_value(function_expression.syntax().clone())
+            .parent()
+            .is_some_and(|ancestor| {
                 matches!(
                     ancestor.kind(),
                     JsSyntaxKind::JS_NEW_EXPRESSION | JsSyntaxKind::JS_EXTENDS_CLAUSE
@@ -273,15 +274,14 @@ impl Rule for UseArrowFunction {
     }
 }
 
-/// Returns the first ancestor of `node` that uses its value, skipping the nodes that pass it on
-/// unchanged: parentheses, TypeScript type-only wrappers, the branches of a conditional
-/// expression, and the operands of a logical expression.
+/// Returns the outermost expression that evaluates to the value of `node`, looking through the
+/// nodes that pass it on unchanged: parentheses, TypeScript type-only wrappers, the branches of a
+/// conditional expression, the operands of a logical expression, and the last operand of a
+/// sequence expression.
 ///
-/// e.g. the initializer clause in `const f = cond ? function() {} : g;`
-fn value_parent(node: &JsSyntaxNode) -> Option<JsSyntaxNode> {
-    let mut node = node.clone();
-    loop {
-        let parent = node.parent()?;
+/// e.g. `cond ? function() {} : g` for the function in `const f = cond ? function() {} : g;`
+fn outermost_value(mut node: JsSyntaxNode) -> JsSyntaxNode {
+    while let Some(parent) = node.parent() {
         let passes_value = match parent.kind() {
             JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION
             | JsSyntaxKind::TS_AS_EXPRESSION
@@ -294,13 +294,18 @@ fn value_parent(node: &JsSyntaxNode) -> Option<JsSyntaxNode> {
                 .is_some_and(|conditional| {
                     conditional.test().is_ok_and(|test| test.syntax() != &node)
                 }),
+            JsSyntaxKind::JS_SEQUENCE_EXPRESSION => JsSequenceExpression::cast_ref(&parent)
+                .is_some_and(|sequence| {
+                    sequence.right().is_ok_and(|right| right.syntax() == &node)
+                }),
             _ => false,
         };
         if !passes_value {
-            return Some(parent);
+            break;
         }
         node = parent;
     }
+    node
 }
 
 /// Returns `true` if `parent` binds a function expression to a variable that is used
@@ -340,28 +345,13 @@ fn is_prototype_of_binding_used(parent: &JsSyntaxNode, model: &SemanticModel) ->
 /// Returns `true` if the reference `reference` is used in a way that requires a `prototype`:
 /// `f.prototype`, `f["prototype"]`, `new f()`, `class extends f {}`, or `x instanceof f`.
 ///
-/// Parentheses and TypeScript type-only wrappers around the reference are ignored,
-/// e.g. `new (f as any)()`.
+/// Expressions that pass the value of the reference on are looked through,
+/// e.g. `new (f as any)()` or `new (f || g)()`.
 fn is_prototype_required_by(reference: &JsSyntaxNode) -> bool {
     let Some(expression) = reference.parent() else {
         return false;
     };
-    let expression = expression
-        .ancestors()
-        .take_while(|node| {
-            node == &expression
-                || matches!(
-                    node.kind(),
-                    JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION
-                        | JsSyntaxKind::TS_AS_EXPRESSION
-                        | JsSyntaxKind::TS_SATISFIES_EXPRESSION
-                        | JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION
-                        | JsSyntaxKind::TS_TYPE_ASSERTION_EXPRESSION
-                        | JsSyntaxKind::TS_INSTANTIATION_EXPRESSION
-                )
-        })
-        .last()
-        .unwrap_or(expression);
+    let expression = outermost_value(expression);
     let Some(parent) = expression.parent() else {
         return false;
     };
