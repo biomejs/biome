@@ -1,5 +1,3 @@
-#![expect(clippy::disallowed_methods, reason = "This rule compares values that can span multiple tokens.")]
-
 use biome_analyze::{
     AddVisitor, Phases, QueryMatch, Queryable, Rule, RuleDiagnostic, RuleSource, ServiceBag,
     Visitor, VisitorContext, context::RuleContext, declare_lint_rule,
@@ -11,7 +9,8 @@ use biome_css_syntax::keywords::{
 };
 use biome_css_syntax::{
     AnyCssFunction, AnyCssQueryFeature, AnyCssRoot, AnyCssValue, CssIfMediaTest, CssLanguage,
-    CssMediaFeatureInParens, CssNumber, CssSyntaxNode, CssSyntaxToken, CssValueAtRule, decode_css_identifier,
+    CssMediaFeatureInParens, CssNumber, CssSyntaxNode, CssSyntaxToken, CssValueAtRule,
+    decode_css_identifier,
 };
 use biome_diagnostics::Severity;
 use biome_languages::CssFileSource;
@@ -82,15 +81,20 @@ declare_lint_rule! {
     /// for values that a browser or tool supports but that this rule does not know yet.
     ///
     /// Each key is the name of a media feature, without a `min-`, `max-`, or vendor prefix. For
-    /// example, `width` also applies to `min-width` and `max-width`. Write each value as it appears
-    /// in the media query. A value without a vendor prefix also allows its prefixed forms.
+    /// example, `width` also applies to `min-width` and `max-width`.
+    ///
+    /// Each value is one of the following:
+    ///
+    /// - A keyword, such as `sepia`. A keyword without a vendor prefix also allows its prefixed forms.
+    /// - A number, such as `768`, or a number with a unit, such as `10px`.
+    /// - `*`, which allows any value. Use it to allow functions and ratios.
     ///
     /// ```json,options
     /// {
     ///   "options": {
     ///     "allow": {
     ///       "prefers-color-scheme": ["sepia"],
-    ///       "width": ["var(--breakpoint)"]
+    ///       "width": ["*"]
     ///     }
     ///   }
     /// }
@@ -312,15 +316,40 @@ fn find_media_feature(name: &str) -> Option<&'static MediaFeature> {
     })
 }
 
-/// Returns whether the `allow` option contains `value` for `feature`, with or without its vendor prefix.
+/// Returns whether the `allow` option accepts `value` for `feature`.
 fn is_allowed(
     options: &NoUnknownMediaFeatureValueOptions,
     feature: &MediaFeature,
     value: &AnyCssValue,
 ) -> bool {
-    let value = value.to_trimmed_text();
-    options.allows(feature.name, &value)
-        || options.allows(feature.name, strip_vendor_prefix_ignore_ascii_case(&value))
+    options
+        .allow
+        .iter()
+        .flatten()
+        .filter(|(name, _)| name.eq_ignore_ascii_case(feature.name))
+        .flat_map(|(_, allowed_values)| allowed_values)
+        .any(|allowed| allowed.as_ref() == "*" || matches_allowed_value(value, allowed))
+}
+
+/// Returns whether `value` is the identifier, number, or dimension `allowed`.
+fn matches_allowed_value(value: &AnyCssValue, allowed: &str) -> bool {
+    if let Some(identifier) = value.identifier_text() {
+        let identifier = decode_css_identifier(identifier.text());
+        return identifier.eq_ignore_ascii_case(allowed)
+            || strip_vendor_prefix_ignore_ascii_case(&identifier).eq_ignore_ascii_case(allowed);
+    }
+
+    match value {
+        // A dimension consists of two tokens. Comparing characters avoids joining them into a
+        // string.
+        AnyCssValue::CssNumber(_) | AnyCssValue::AnyCssDimension(_) => value
+            .syntax()
+            .text_trimmed()
+            .chars()
+            .map(|c| c.to_ascii_lowercase())
+            .eq(allowed.chars().map(|c| c.to_ascii_lowercase())),
+        _ => false,
+    }
 }
 
 /// Returns whether `feature` accepts `value`, or `None` if `value` can't be checked.
@@ -345,9 +374,7 @@ fn accepts_value(
     }
 
     match value {
-        AnyCssValue::AnyCssFunction(function) => {
-            accepts_function(feature, function, value, source)
-        }
+        AnyCssValue::AnyCssFunction(function) => accepts_function(feature, function, value, source),
         AnyCssValue::CssNumber(number) => Some(match feature.value_type {
             Some(MediaFeatureValueType::Boolean) => {
                 number.is_integer() && number_value(number).is_some_and(|n| n == 0.0 || n == 1.0)
@@ -399,9 +426,7 @@ fn accepts_function(
         let name = decode_css_identifier(name.text_trimmed());
         // Custom and vendor-prefixed functions start with a hyphen. The value of `env()` is only
         // known to the browser.
-        if name.starts_with('-')
-            || name.eq_ignore_ascii_case("env")
-            || !is_function_keyword(&name)
+        if name.starts_with('-') || name.eq_ignore_ascii_case("env") || !is_function_keyword(&name)
         {
             return None;
         }

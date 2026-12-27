@@ -7,13 +7,19 @@ expression: validAllow.css
 /* should not generate diagnostics */
 @media (prefers-color-scheme: sepia) {}
 @media (prefers-color-scheme: SEPIA) {}
+@media (prefers-color-scheme: -webkit-sepia) {}
 @media (prefers-color-scheme: dark) {}
+@media (hover: -moz-pointer) {}
 @media (width: 768) {}
 @media (MIN-WIDTH: 768) {}
-@media (max-width: var(--breakpoint)) {}
-@media (768 <= width <= var(--breakpoint)) {}
+@media (768 <= width <= 1024px) {}
+@media (resolution: 10PX) {}
 @media (-webkit-min-aspect-ratio: wide) {}
-@media (prefers-color-scheme: -webkit-sepia) {}
-@media (hover: -moz-pointer) {}
+/* The wildcard allows any value. */
+@media (height: 768) {}
+@media (height: tall) {}
+@media (height: 16 / 9) {}
+@media (min-height: var(--breakpoint)) {}
+@media (768 <= height <= var(--breakpoint)) {}
 
 ```

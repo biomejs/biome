@@ -7998,7 +7998,7 @@
 			"type": "object",
 			"properties": {
 				"allow": {
-					"description": "Additional values to allow for each media feature (case-insensitive).\nEach key is the name of a media feature, without a `min-`, `max-`, or vendor prefix.",
+					"description": "Additional values to allow for each media feature (case-insensitive).\nEach key is the name of a media feature, without a `min-`, `max-`, or vendor prefix.\nThe value `*` allows any value.",
 					"type": ["object", "null"],
 					"additionalProperties": {
 						"type": "array",
