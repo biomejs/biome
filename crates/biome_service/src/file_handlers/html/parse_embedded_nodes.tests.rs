@@ -188,6 +188,20 @@ fn svelte_each_with_incorrect_method_call_key() {
 }
 
 #[test]
+fn svelte_each_with_incorrect_key() {
+    const FILE_PATH: &str = "/project/file.svelte";
+    const FILE_CONTENT: &str = r#"<script lang="ts">
+    const numbers = [1, 2, 3, 4];
+</script>
+{#each numbers, index (index + )}
+  <p>{number}</p>
+{/each}
+"#;
+
+    assert_diagnostics(FILE_PATH, FILE_CONTENT);
+}
+
+#[test]
 fn svelte_each_advanced_binding_parsing() {
     const FILE_PATH: &str = "/project/file.svelte";
     const FILE_CONTENT: &str = r#"<script lang="ts">

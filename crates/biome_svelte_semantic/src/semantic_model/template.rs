@@ -332,6 +332,12 @@ impl TemplateVisitor<'_> {
                             {
                                 self.declare_markup_name(&token, SymbolKind::EachIndex, body);
                             }
+
+                            if let Some(key) = item.key()
+                                && let Ok(expression) = key.expression()
+                            {
+                                self.expect(&expression, SnippetHost::Expression, body);
+                            }
                         }
                         None => {}
                     }
