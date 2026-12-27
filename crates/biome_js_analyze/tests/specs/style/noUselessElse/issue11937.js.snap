@@ -1,0 +1,145 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue11937.js
+---
+# Input
+```js
+function g(a) {
+    const v = 1;
+    if (a) {
+        return v;
+    } else {
+        const v = 2;
+        return v;
+    }
+}
+
+function shadow(flag, value) {
+    if (flag) {
+        return value;
+    } else {
+        let { value } = flag;
+        return value;
+    }
+}
+
+function localClass(flag, Item) {
+    if (flag) {
+        return Item;
+    } else {
+        class Item {}
+        return Item;
+    }
+}
+
+function localFunction(flag, fn) {
+    if (flag) {
+        return fn;
+    } else {
+        function fn() {}
+        return fn;
+    }
+}
+
+```
+
+# Diagnostics
+```
+issue11937.js:5:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+     3 │     if (a) {
+     4 │         return v;
+   > 5 │     } else {
+       │       ^^^^^^
+   > 6 │         const v = 2;
+   > 7 │         return v;
+   > 8 │     }
+       │     ^
+     9 │ }
+    10 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    5 │ ····}·else·{
+      │      ------ 
+
+```
+
+```
+issue11937.js:14:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    12 │     if (flag) {
+    13 │         return value;
+  > 14 │     } else {
+       │       ^^^^^^
+  > 15 │         let { value } = flag;
+  > 16 │         return value;
+  > 17 │     }
+       │     ^
+    18 │ }
+    19 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    14 │ ····}·else·{
+       │      ------ 
+
+```
+
+```
+issue11937.js:23:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    21 │     if (flag) {
+    22 │         return Item;
+  > 23 │     } else {
+       │       ^^^^^^
+  > 24 │         class Item {}
+  > 25 │         return Item;
+  > 26 │     }
+       │     ^
+    27 │ }
+    28 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    23 │ ····}·else·{
+       │      ------ 
+
+```
+
+```
+issue11937.js:32:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    30 │     if (flag) {
+    31 │         return fn;
+  > 32 │     } else {
+       │       ^^^^^^
+  > 33 │         function fn() {}
+  > 34 │         return fn;
+  > 35 │     }
+       │     ^
+    36 │ }
+    37 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    32 │ ····}·else·{
+       │      ------ 
+
+```
