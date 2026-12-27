@@ -1,0 +1,14 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: validNestedValueAtRule.css
+---
+# Input
+```css
+/* should not generate diagnostics */
+@layer base {
+	@value small: 320px;
+}
+
+@media (min-width: small) {}
+
+```

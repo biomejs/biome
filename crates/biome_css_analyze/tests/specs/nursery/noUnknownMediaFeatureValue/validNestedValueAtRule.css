@@ -1,0 +1,6 @@
+/* should not generate diagnostics */
+@layer base {
+	@value small: 320px;
+}
+
+@media (min-width: small) {}

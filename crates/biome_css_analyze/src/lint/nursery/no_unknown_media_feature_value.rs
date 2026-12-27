@@ -1,7 +1,8 @@
 #![expect(clippy::disallowed_methods, reason = "This rule compares values that can span multiple tokens.")]
 
 use biome_analyze::{
-    Ast, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    AddVisitor, Phases, QueryMatch, Queryable, Rule, RuleDiagnostic, RuleSource, ServiceBag,
+    Visitor, VisitorContext, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_css_syntax::keywords::{
@@ -9,12 +10,12 @@ use biome_css_syntax::keywords::{
     TYPED_MATH_FUNCTIONS,
 };
 use biome_css_syntax::{
-    AnyCssFunction, AnyCssQueryFeature, AnyCssRoot, AnyCssValue, CssIfMediaTest,
-    CssMediaFeatureInParens, CssNumber, CssSyntaxToken, decode_css_identifier,
+    AnyCssFunction, AnyCssQueryFeature, AnyCssRoot, AnyCssValue, CssIfMediaTest, CssLanguage,
+    CssMediaFeatureInParens, CssNumber, CssSyntaxNode, CssSyntaxToken, CssValueAtRule, decode_css_identifier,
 };
 use biome_diagnostics::Severity;
 use biome_languages::CssFileSource;
-use biome_rowan::{AstNode, declare_node_union};
+use biome_rowan::{AstNode, SyntaxKindSet, TextRange, WalkEvent, declare_node_union};
 use biome_rule_options::no_unknown_media_feature_value::NoUnknownMediaFeatureValueOptions;
 use biome_string_case::StrLikeExtension;
 
@@ -126,6 +127,69 @@ impl AnyCssMediaFeatureLike {
     }
 }
 
+/// A media feature, with the facts about its file that decide which values can be checked.
+#[derive(Clone)]
+pub struct MediaFeatureQuery {
+    node: AnyCssMediaFeatureLike,
+    /// Whether the file contains an `@value` rule.
+    has_value_at_rule: bool,
+}
+
+impl QueryMatch for MediaFeatureQuery {
+    fn text_range(&self) -> TextRange {
+        self.node.range()
+    }
+}
+
+impl Queryable for MediaFeatureQuery {
+    type Input = Self;
+    type Language = CssLanguage;
+    type Output = Self;
+    type Services = ();
+
+    fn build_visitor(analyzer: &mut impl AddVisitor<Self::Language>, _: &AnyCssRoot) {
+        analyzer.add_visitor(Phases::Syntax, MediaFeatureVisitor::default);
+    }
+
+    fn unwrap_match(_: &ServiceBag, query: &Self::Input) -> Self::Output {
+        query.clone()
+    }
+}
+
+#[derive(Default)]
+struct MediaFeatureVisitor {
+    /// Caches [`has_value_at_rule`], because it scans the whole file. Files without media features
+    /// never compute it.
+    has_value_at_rule: Option<bool>,
+}
+
+impl Visitor for MediaFeatureVisitor {
+    type Language = CssLanguage;
+
+    fn visited_kinds(
+        &self,
+        _: Option<SyntaxKindSet<CssLanguage>>,
+    ) -> Option<SyntaxKindSet<CssLanguage>> {
+        Some(AnyCssMediaFeatureLike::KIND_SET)
+    }
+
+    fn visit(&mut self, event: &WalkEvent<CssSyntaxNode>, mut ctx: VisitorContext<CssLanguage>) {
+        let WalkEvent::Enter(node) = event else {
+            return;
+        };
+        let Some(node) = AnyCssMediaFeatureLike::cast_ref(node) else {
+            return;
+        };
+        let has_value_at_rule = *self
+            .has_value_at_rule
+            .get_or_insert_with(|| has_value_at_rule(ctx.root));
+        ctx.match_query(MediaFeatureQuery {
+            node,
+            has_value_at_rule,
+        });
+    }
+}
+
 pub struct UnknownMediaFeatureValue {
     name: CssSyntaxToken,
     feature: &'static MediaFeature,
@@ -133,13 +197,14 @@ pub struct UnknownMediaFeatureValue {
 }
 
 impl Rule for NoUnknownMediaFeatureValue {
-    type Query = Ast<AnyCssMediaFeatureLike>;
+    type Query = MediaFeatureQuery;
     type State = UnknownMediaFeatureValue;
     type Signals = Vec<Self::State>;
     type Options = NoUnknownMediaFeatureValueOptions;
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
-        let Some(query_feature) = ctx.query().feature() else {
+        let query = ctx.query();
+        let Some(query_feature) = query.node.feature() else {
             return Vec::new();
         };
         let (name, values) = match query_feature {
@@ -168,13 +233,12 @@ impl Rule for NoUnknownMediaFeatureValue {
         };
 
         let source = ctx.source_type::<CssFileSource>();
-        let root = ctx.root();
         values
             .into_iter()
             .flatten()
             .filter_map(|value| AnyCssValue::cast(value.into_syntax()))
             .filter(|value| {
-                accepts_value(feature, value, source, &root) == Some(false)
+                accepts_value(feature, value, source, query.has_value_at_rule) == Some(false)
                     && !is_allowed(ctx.options(), feature, value)
             })
             .map(|value| UnknownMediaFeatureValue {
@@ -264,7 +328,7 @@ fn accepts_value(
     feature: &MediaFeature,
     value: &AnyCssValue,
     source: &CssFileSource,
-    root: &AnyCssRoot,
+    has_value_at_rule: bool,
 ) -> Option<bool> {
     if let Some(identifier) = value.identifier_text() {
         let identifier = decode_css_identifier(identifier.text());
@@ -277,7 +341,7 @@ fn accepts_value(
             return Some(true);
         }
         // The identifier may be the name of a value that `@value` declares or imports.
-        return (!has_value_at_rule(root)).then_some(false);
+        return (!has_value_at_rule).then_some(false);
     }
 
     match value {
@@ -364,11 +428,8 @@ fn number_value(number: &CssNumber) -> Option<f64> {
 }
 
 fn has_value_at_rule(root: &AnyCssRoot) -> bool {
-    root.as_css_root().is_some_and(|root| {
-        root.items().into_iter().any(|item| {
-            item.as_any_css_rule()
-                .and_then(|rule| rule.as_css_at_rule()?.rule().ok())
-                .is_some_and(|rule| rule.as_css_value_at_rule().is_some())
-        })
-    })
+    root.syntax()
+        .preorder_of_kinds(CssValueAtRule::KIND_SET)
+        .next()
+        .is_some()
 }
