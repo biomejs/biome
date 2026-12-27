@@ -1,0 +1,42 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid-shebang.js
+---
+# Input
+```js
+#!/usr/bin/env node
+/* @license MIT */
+
+import unused from "./app";
+run();
+
+```
+
+# Diagnostics
+```
+invalid-shebang.js:4:8 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is unused.
+  
+    2 │ /* @license MIT */
+    3 │ 
+  > 4 │ import unused from "./app";
+      │        ^^^^^^
+    5 │ run();
+    6 │ 
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    1 1 │   #!/usr/bin/env node
+    2   │ - /*·@license·MIT·*/
+    3   │ - 
+    4   │ - import·unused·from·"./app";
+      2 │ + /*·@license·MIT·*/
+      3 │ + 
+    5 4 │   run();
+    6 5 │   
+  
+
+```

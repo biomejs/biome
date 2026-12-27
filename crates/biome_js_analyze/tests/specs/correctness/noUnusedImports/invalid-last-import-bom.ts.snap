@@ -1,0 +1,36 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid-last-import-bom.ts
+---
+# Input
+```ts
+﻿import type { Unused } from "./types";
+
+declare global {
+    interface Window { ready: boolean }
+}
+
+```
+
+# Diagnostics
+```
+invalid-last-import-bom.ts:1:14 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is unused.
+  
+  > 1 │ �import type { Unused } from "./types";
+      │              ^^^^^^^^^^
+    2 │ 
+    3 │ declare global {
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    1   │ - �import·type·{·Unused·}·from·"./types";
+      1 │ + �export·{}
+    2 2 │   
+    3 3 │   declare global {
+  
+
+```
