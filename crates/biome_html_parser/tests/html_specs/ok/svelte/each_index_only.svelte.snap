@@ -34,6 +34,7 @@ HtmlRoot {
                             ident_token: IDENT@14..15 "i" [] [],
                         },
                     },
+                    key: missing (optional),
                 },
                 r_curly_token: R_CURLY@15..16 "}" [] [],
             },
@@ -99,6 +100,7 @@ HtmlRoot {
             0: COMMA@12..14 "," [] [Whitespace(" ")]
             1: SVELTE_NAME@14..15
               0: IDENT@14..15 "i" [] []
+          1: (empty)
         4: R_CURLY@15..16 "}" [] []
       1: HTML_ELEMENT_LIST@16..38
         0: HTML_ELEMENT@16..38

@@ -216,7 +216,7 @@ fn parse_each_binding_clause(p: &mut HtmlParser) -> ParsedSyntax {
     Present(m.complete(p, SVELTE_EACH_BINDING_CLAUSE))
 }
 
-/// Parses the ", index" part for index-only syntax (without 'as').
+/// Parses the ", index (key)" part for index-only syntax (without 'as').
 fn parse_each_keyed_item(p: &mut HtmlParser) -> ParsedSyntax {
     if !p.at(T![,]) {
         return Absent;
@@ -224,6 +224,7 @@ fn parse_each_keyed_item(p: &mut HtmlParser) -> ParsedSyntax {
 
     let m = p.start();
     parse_each_index(p).ok();
+    parse_each_key(p).ok();
     Present(m.complete(p, SVELTE_EACH_KEYED_ITEM))
 }
 
@@ -239,6 +240,26 @@ fn parse_each_index(p: &mut HtmlParser) -> ParsedSyntax {
         p.err_builder("Expected an index binding after ','", range)
     });
     Present(m.complete(p, SVELTE_EACH_INDEX))
+}
+
+/// Parses the "(key)" part for index-only syntax (without 'as').
+fn parse_each_key(p: &mut HtmlParser) -> ParsedSyntax {
+    if !p.at(T!['(']) {
+        return Absent;
+    }
+
+    let m = p.start();
+    p.bump_with_context(T!['('], HtmlLexContext::restricted_expression(RestrictedExpressionStopAt::ClosingParen));
+
+    parse_single_text_expression_content(p).or_add_diagnostic(p, |p, range| {
+        p.err_builder("Expected a key expression after '('", range)
+    });
+
+    p.re_lex(HtmlReLexContext::Svelte);
+
+    p.expect_with_context(T![')'], HtmlLexContext::Svelte);
+
+    Present(m.complete(p, SVELTE_EACH_KEY))
 }
 
 fn parse_svelte_block_item(p: &mut HtmlParser) -> ParsedSyntax {
