@@ -1,0 +1,6 @@
+or {
+    "\"return\"",
+    "\"C:\\\\temp\\\\new\"",
+    "\"\$return\"",
+    "`first\nreturn`"
+}
