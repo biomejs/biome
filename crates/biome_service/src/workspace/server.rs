@@ -2665,7 +2665,32 @@ impl WorkspaceServerWithDb<'_> {
             UpdateKind::AddedOrChanged(_, root) => {
                 let db = self.get_db();
 
-                'resolve: {
+                #[cfg(all(feature = "lang_css", feature = "lang_html", feature = "lang_js"))]
+                let module_source = match &root {
+                    AnalyzedSource::Source(source) if self.db_state.is_reused_by_later_scans() => {
+                        db.module_source(*source, infer_types)
+                    }
+                    _ => None,
+                };
+                #[cfg(not(all(feature = "lang_css", feature = "lang_html", feature = "lang_js")))]
+                let module_source: Option<biome_module_graph::ModuleSource> = None;
+                // An unchanged module is kept, so a rescan doesn't parse its
+                // text again. Its imports may resolve differently.
+                if let Some(module_source) = &module_source
+                    && let Some(module) = db.module_for_path(path.as_path())
+                    && module.kind(&*db).is_collected_from(module_source)
+                {
+                    let dependencies = module_dependencies(&*db, module).clone();
+                    let diagnostics = match module.kind(&*db) {
+                        ModuleInfoKind::Js(info) => {
+                            info.diagnostics().iter().cloned().map(Into::into).collect()
+                        }
+                        ModuleInfoKind::Css(_) | ModuleInfoKind::Html(_) => Vec::new(),
+                    };
+                    return Ok((dependencies, diagnostics));
+                }
+
+                let resolved = 'resolve: {
                     #[cfg(feature = "lang_js")]
                     if let Some(js_root) = root.clone().into_language_root::<AnyJsRoot>(&*db)
                         && let Some(semantic_model) = js_semantic_model(&*db, &root)
@@ -2705,6 +2730,21 @@ impl WorkspaceServerWithDb<'_> {
 
                     let _ = root;
                     ResolvedModuleGraphUpdate::Noop
+                };
+                match (resolved, module_source) {
+                    (
+                        ResolvedModuleGraphUpdate::Upsert {
+                            kind,
+                            dependencies,
+                            diagnostics,
+                        },
+                        Some(module_source),
+                    ) => ResolvedModuleGraphUpdate::Upsert {
+                        kind: kind.with_source(module_source),
+                        dependencies,
+                        diagnostics,
+                    },
+                    (resolved, _) => resolved,
                 }
             }
             UpdateKind::Removed => ResolvedModuleGraphUpdate::Remove,

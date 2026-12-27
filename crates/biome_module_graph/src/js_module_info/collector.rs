@@ -1088,6 +1088,7 @@ impl JsModuleInfo {
             flow,
             referenced_classes: collector.referenced_classes,
             directives: collector.directives,
+            source: None,
         }))
     }
 }

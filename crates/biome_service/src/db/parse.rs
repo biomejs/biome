@@ -7,9 +7,46 @@ use crate::settings::{
     SettingsEditorState, SettingsHandle, SettingsQuery, SettingsSelectionKey,
     settings_without_overrides,
 };
+#[cfg(all(
+    feature = "lang_css",
+    feature = "lang_html",
+    feature = "lang_js",
+    feature = "module_graph"
+))]
+use biome_css_syntax::CssLanguage;
 use biome_db::Source;
+#[cfg(all(
+    feature = "lang_css",
+    feature = "lang_html",
+    feature = "lang_js",
+    feature = "module_graph"
+))]
+use biome_html_syntax::HtmlLanguage;
+#[cfg(all(
+    feature = "lang_css",
+    feature = "lang_html",
+    feature = "lang_js",
+    feature = "module_graph"
+))]
+use biome_js_syntax::JsLanguage;
 use biome_json_parser::JsonParserOptions;
+#[cfg(all(
+    feature = "lang_css",
+    feature = "lang_html",
+    feature = "lang_js",
+    feature = "module_graph"
+))]
+use biome_languages::css::{
+    CssEmbeddingKind, CssFileSource, EmbeddingHtmlKind, EmbeddingStyleApplicability,
+};
 use biome_languages::{DocumentFileSource, LanguageDb};
+#[cfg(all(
+    feature = "lang_css",
+    feature = "lang_html",
+    feature = "lang_js",
+    feature = "module_graph"
+))]
+use biome_module_graph::{ModuleParserOptions, ModuleSource};
 use biome_parser::db::{ParseDb, SnippetOutput, SourceOutput};
 use biome_rowan::NodeCache;
 use tracing::error;
@@ -168,6 +205,60 @@ impl ParseDb for WorkspaceDb {
 }
 
 impl WorkspaceDb {
+    /// Returns everything that the module information of `source` is derived
+    /// from, without parsing the text.
+    ///
+    /// Returns `None` if `source` can't be a module of a project, or if a
+    /// client published it with an inline configuration.
+    #[cfg(all(
+        feature = "lang_css",
+        feature = "lang_html",
+        feature = "lang_js",
+        feature = "module_graph"
+    ))]
+    pub(crate) fn module_source(&self, source: Source, infer_types: bool) -> Option<ModuleSource> {
+        let path = self.biome_path(source.path(self));
+        if path.is_virtual() || source.configuration_index(self).is_some() {
+            return None;
+        }
+        let project_key = self.find_project_for_path(path.as_path())?;
+        let (_, _, _, settings) =
+            self.get_settings_context_for_path(project_key, path.as_path())?;
+        let settings = settings.as_ref();
+        let file_source = settings.file_source_with_parser_variants(
+            self.source_from_index(source.file_source_index(self))?,
+        );
+        let parser_options = match file_source {
+            DocumentFileSource::Js(_) => {
+                ModuleParserOptions::Js(settings.parse_options::<JsLanguage>(&path, &file_source))
+            }
+            DocumentFileSource::Css(_) => {
+                ModuleParserOptions::Css(settings.parse_options::<CssLanguage>(&path, &file_source))
+            }
+            DocumentFileSource::Html(_) => {
+                // Only the styles of a Vue file distinguish CSS modules that
+                // are enabled from the default.
+                let vue_style = CssFileSource::css().with_embedding_kind(CssEmbeddingKind::Html(
+                    EmbeddingHtmlKind::Vue {
+                        applicability: EmbeddingStyleApplicability::Global,
+                    },
+                ));
+                ModuleParserOptions::Html {
+                    html: settings.parse_options::<HtmlLanguage>(&path, &file_source),
+                    css: settings.parse_options::<CssLanguage>(&path, &vue_style.into()),
+                    js: settings.parse_options::<JsLanguage>(&path, &file_source),
+                }
+            }
+            _ => return None,
+        };
+        Some(ModuleSource {
+            text: source.text(self).clone(),
+            file_source,
+            parser_options,
+            infer_types,
+        })
+    }
+
     /// Returns the parse of an empty document of an unknown file source, for a
     /// text that can't be parsed.
     fn empty_parse(&self) -> SourceOutput {

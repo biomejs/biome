@@ -150,7 +150,7 @@ impl<'src> Parser for HtmlParser<'src> {
     }
 }
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone, Eq, PartialEq)]
 pub struct HtmlParserOptions {
     pub(crate) frontmatter: bool,
     pub(crate) text_expression: Option<TextExpressionKind>,

@@ -731,6 +731,13 @@ impl DbState {
         matches!(self.storage, DbStorage::Owned(_))
     }
 
+    /// Returns whether later scans reuse this database, as in the language
+    /// server. A command that runs without the server scans only once.
+    #[cfg(feature = "module_graph")]
+    pub(crate) fn is_reused_by_later_scans(&self) -> bool {
+        self.is_owned() || self.scanner_changes.is_some()
+    }
+
     /// Starts a project scan. See [ScanSession].
     ///
     /// With Owned storage, this waits for the setter gate. It doesn't announce
