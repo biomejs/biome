@@ -439,7 +439,12 @@ fn random_fn<'a>(
             let end = end.text(&state.files, context.language())?;
             let start = start.parse::<i64>()?;
             let end = end.parse::<i64>()?;
-            // Inclusive range
+            if start > end {
+                return Err(GritPatternError::new(
+                    "random() requires floor to be less than or equal to ceiling",
+                ));
+            }
+
             let value = state.get_rng().gen_range(start..=end);
             Ok(ResolvedPattern::from_constant(Constant::Integer(value)))
         }
@@ -602,4 +607,41 @@ fn resolve<'a>(target_path: Cow<'a, str>, from_file: Cow<'a, str>) -> GritResult
             GritPatternError::new("could not build absolute path from file name {target_path}")
         })?
         .to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::GritQueryEffect;
+    use crate::testing::{compile_js_query, make_js_file};
+
+    #[test]
+    fn random_rejects_reversed_bounds() {
+        let query =
+            compile_js_query("`foo($arg)` where { $arg => random(floor = 5, ceiling = 1) }");
+        let error = query
+            .execute_optimized(make_js_file("foo(name)"))
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "random() requires floor to be less than or equal to ceiling"
+        );
+    }
+
+    #[test]
+    fn random_accepts_valid_bounds_and_no_arguments() {
+        fn rewrite(pattern: &str) -> String {
+            let query = compile_js_query(pattern);
+            let result = query.execute(make_js_file("name")).unwrap();
+            let [GritQueryEffect::Rewrite(rewrite)] = result.effects.as_slice() else {
+                panic!("expected one rewrite, got {:?}", result.effects);
+            };
+            rewrite.rewritten.content.clone()
+        }
+
+        assert_eq!(rewrite("`name` => random(floor = 5, ceiling = 5)"), "5");
+        let integer = rewrite("`name` => random(floor = 1, ceiling = 2)");
+        assert!(matches!(integer.as_str(), "1" | "2"));
+        let float = rewrite("`name` => random()").parse::<f64>().unwrap();
+        assert!((0.0..1.0).contains(&float));
+    }
 }
