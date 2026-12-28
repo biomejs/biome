@@ -1,0 +1,344 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidDestructuring.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+// Numeric properties must still trigger diagnostics whether destructured in parameters, locals, or member accesses.
+import type { ExternalNumbers } from "./external";
+
+function paramNumericPattern({ a, b }: { a: number; b: number }) {
+    return a > b ? a : b;
+}
+
+function localNumericPattern(props: { a: number; b: number }) {
+    const { a, b } = props;
+    return a < b ? a : b;
+}
+
+function memberNumericAccess(props: { a: number; b: number }) {
+    return props.a > props.b ? props.a : props.b;
+}
+
+function computedNumericAccess(props: { a: number; b: number }) {
+    return props["a"] < props["b"] ? props["a"] : props["b"];
+}
+
+function renamedNumericPattern({ a: left, b: right }: { a: number; b: number }) {
+    return left > right ? left : right;
+}
+
+function nestedNumericPattern({
+    bounds: { minVal, maxVal },
+}: { bounds: { minVal: number; maxVal: number } }) {
+    return minVal < maxVal ? minVal : maxVal;
+}
+
+interface NumericPair {
+    x: number;
+    y: Number;
+}
+
+function interfaceNumericPattern({ x, y }: NumericPair) {
+    return x > y ? x : y;
+}
+
+type Score = number;
+type ScoreRange = {
+    low: Score;
+    high: Score;
+};
+
+function aliasNumericMember(range: ScoreRange) {
+    return range.low < range.high ? range.low : range.high;
+}
+
+function tupleNumericPattern([left, right]: [number, number]) {
+    return left > right ? left : right;
+}
+
+function importedOpaquePattern({ a, b }: ExternalNumbers) {
+    return a > b ? a : b;
+}
+
+type NumericUnary = (value: number) => number;
+const clampPositive: NumericUnary = value => value > 0 ? value : 0;
+
+```
+
+# Diagnostics
+```
+invalidDestructuring.ts:6:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    5 │ function paramNumericPattern({ a, b }: { a: number; b: number }) {
+  > 6 │     return a > b ? a : b;
+      │            ^^^^^^^^^^^^^
+    7 │ }
+    8 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+     4  4 │   
+     5  5 │   function paramNumericPattern({ a, b }: { a: number; b: number }) {
+     6    │ - ····return·a·>·b·?·a·:·b;
+        6 │ + ····return·Math.max(a·,·b);
+     7  7 │   }
+     8  8 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:11:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+     9 │ function localNumericPattern(props: { a: number; b: number }) {
+    10 │     const { a, b } = props;
+  > 11 │     return a < b ? a : b;
+       │            ^^^^^^^^^^^^^
+    12 │ }
+    13 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+     9  9 │   function localNumericPattern(props: { a: number; b: number }) {
+    10 10 │       const { a, b } = props;
+    11    │ - ····return·a·<·b·?·a·:·b;
+       11 │ + ····return·Math.min(a·,·b);
+    12 12 │   }
+    13 13 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:15:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    14 │ function memberNumericAccess(props: { a: number; b: number }) {
+  > 15 │     return props.a > props.b ? props.a : props.b;
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    16 │ }
+    17 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    13 13 │   
+    14 14 │   function memberNumericAccess(props: { a: number; b: number }) {
+    15    │ - ····return·props.a·>·props.b·?·props.a·:·props.b;
+       15 │ + ····return·Math.max(props.a·,·props.b);
+    16 16 │   }
+    17 17 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:19:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    18 │ function computedNumericAccess(props: { a: number; b: number }) {
+  > 19 │     return props["a"] < props["b"] ? props["a"] : props["b"];
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    20 │ }
+    21 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+    17 17 │   
+    18 18 │   function computedNumericAccess(props: { a: number; b: number }) {
+    19    │ - ····return·props["a"]·<·props["b"]·?·props["a"]·:·props["b"];
+       19 │ + ····return·Math.min(props["a"]·,·props["b"]);
+    20 20 │   }
+    21 21 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:23:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    22 │ function renamedNumericPattern({ a: left, b: right }: { a: number; b: number }) {
+  > 23 │     return left > right ? left : right;
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    24 │ }
+    25 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    21 21 │   
+    22 22 │   function renamedNumericPattern({ a: left, b: right }: { a: number; b: number }) {
+    23    │ - ····return·left·>·right·?·left·:·right;
+       23 │ + ····return·Math.max(left·,·right);
+    24 24 │   }
+    25 25 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:29:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    27 │     bounds: { minVal, maxVal },
+    28 │ }: { bounds: { minVal: number; maxVal: number } }) {
+  > 29 │     return minVal < maxVal ? minVal : maxVal;
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    30 │ }
+    31 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+    27 27 │       bounds: { minVal, maxVal },
+    28 28 │   }: { bounds: { minVal: number; maxVal: number } }) {
+    29    │ - ····return·minVal·<·maxVal·?·minVal·:·maxVal;
+       29 │ + ····return·Math.min(minVal·,·maxVal);
+    30 30 │   }
+    31 31 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:38:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    37 │ function interfaceNumericPattern({ x, y }: NumericPair) {
+  > 38 │     return x > y ? x : y;
+       │            ^^^^^^^^^^^^^
+    39 │ }
+    40 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    36 36 │   
+    37 37 │   function interfaceNumericPattern({ x, y }: NumericPair) {
+    38    │ - ····return·x·>·y·?·x·:·y;
+       38 │ + ····return·Math.max(x·,·y);
+    39 39 │   }
+    40 40 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:48:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    47 │ function aliasNumericMember(range: ScoreRange) {
+  > 48 │     return range.low < range.high ? range.low : range.high;
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    49 │ }
+    50 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+    46 46 │   
+    47 47 │   function aliasNumericMember(range: ScoreRange) {
+    48    │ - ····return·range.low·<·range.high·?·range.low·:·range.high;
+       48 │ + ····return·Math.min(range.low·,·range.high);
+    49 49 │   }
+    50 50 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:52:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    51 │ function tupleNumericPattern([left, right]: [number, number]) {
+  > 52 │     return left > right ? left : right;
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    53 │ }
+    54 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    50 50 │   
+    51 51 │   function tupleNumericPattern([left, right]: [number, number]) {
+    52    │ - ····return·left·>·right·?·left·:·right;
+       52 │ + ····return·Math.max(left·,·right);
+    53 53 │   }
+    54 54 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:56:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    55 │ function importedOpaquePattern({ a, b }: ExternalNumbers) {
+  > 56 │     return a > b ? a : b;
+       │            ^^^^^^^^^^^^^
+    57 │ }
+    58 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    54 54 │   
+    55 55 │   function importedOpaquePattern({ a, b }: ExternalNumbers) {
+    56    │ - ····return·a·>·b·?·a·:·b;
+       56 │ + ····return·Math.max(a·,·b);
+    57 57 │   }
+    58 58 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:60:46 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    59 │ type NumericUnary = (value: number) => number;
+  > 60 │ const clampPositive: NumericUnary = value => value > 0 ? value : 0;
+       │                                              ^^^^^^^^^^^^^^^^^^^^^
+    61 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    58 58 │   
+    59 59 │   type NumericUnary = (value: number) => number;
+    60    │ - const·clampPositive:·NumericUnary·=·value·=>·value·>·0·?·value·:·0;
+       60 │ + const·clampPositive:·NumericUnary·=·value·=>·Math.max(value·,·0);
+    61 61 │   
+  
+
+```

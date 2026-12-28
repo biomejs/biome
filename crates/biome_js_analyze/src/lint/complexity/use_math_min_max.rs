@@ -8,16 +8,32 @@ use biome_js_factory::{make, syntax::T};
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsArrayElement, AnyJsBinding, AnyJsBindingPattern, AnyJsCallArgument, AnyJsExpression,
-    AnyJsFunction, AnyJsMemberExpression, AnyTsType, JsArrayExpression, JsAssignmentExpression,
+    AnyJsFunction, AnyJsMemberExpression, AnyJsObjectMember, AnyTsTupleTypeElement, AnyTsType,
+    AnyTsTypeMember, JsArrayBindingPatternElementList, JsArrayExpression, JsAssignmentExpression,
     JsBigintLiteralExpression, JsBinaryOperator, JsCallArgumentList, JsCallArguments,
     JsCallExpression, JsConditionalExpression, JsFormalParameter, JsIdentifierExpression,
-    JsImportCallExpression, JsInitializerClause, JsLanguage, JsNewExpression, JsParameterList,
-    JsParameters, JsPostUpdateExpression, JsPreUpdateExpression, JsReferenceIdentifier,
-    JsSyntaxNode, JsSyntaxToken, JsUnaryExpression, JsUnaryOperator, JsVariableDeclarator,
-    WalkEvent, binding_ext::AnyJsBindingDeclaration,
+    JsImportCallExpression, JsInitializerClause, JsLanguage, JsNewExpression, JsObjectExpression,
+    JsParameterList, JsParameters, JsPostUpdateExpression, JsPreUpdateExpression,
+    JsReferenceIdentifier, JsSyntaxNode, JsSyntaxToken, JsUnaryExpression, JsUnaryOperator,
+    JsVariableDeclarator, TsReferenceType, TsTupleType, TsTypeMemberList, WalkEvent,
+    binding_ext::AnyJsBindingDeclaration,
 };
-use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, SyntaxKindSet, SyntaxTriviaPiece};
+use biome_rowan::{
+    AstNode, AstNodeList, AstSeparatedList, BatchMutationExt, SyntaxKindSet, SyntaxResult,
+    SyntaxTriviaPiece,
+};
 use biome_rule_options::use_math_min_max::UseMathMinMaxOptions;
+
+/// Bounds recursive lookup across chained bindings, type aliases, and nested patterns
+/// so cyclic declarations (`const a = b; const b = a;` or `type A = B; type B = A;`) terminate.
+const MAX_RESOLUTION_DEPTH: u8 = 8;
+
+/// Syntax kinds visited by [`MinMaxAnalyzer::contains_bigint`].
+const BIGINT_SEARCH_KINDS: SyntaxKindSet<JsLanguage> = JsBigintLiteralExpression::KIND_SET
+    .union(JsCallExpression::KIND_SET)
+    .union(JsReferenceIdentifier::KIND_SET)
+    .union(JsCallArguments::KIND_SET)
+    .union(AnyJsFunction::KIND_SET);
 
 declare_lint_rule! {
     /// Prefer `Math.min()` and `Math.max()` over ternaries for simple comparisons.
@@ -71,38 +87,17 @@ impl Rule for UseMathMinMax {
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let conditional = ctx.query();
-        let model = ctx.model();
-        let comparison = extract_comparison(conditional)?;
+        let comparison = ComparisonOperands::extract(conditional)?;
+        let analyzer = MinMaxAnalyzer { model: ctx.model() };
 
-        if has_unsupported_operand(model, &comparison.left)
-            || has_unsupported_operand(model, &comparison.right)
-            || has_unsupported_identifier_operand(model, &comparison.left).unwrap_or(false)
-            || has_unsupported_identifier_operand(model, &comparison.right).unwrap_or(false)
-            || has_non_numeric_reduce_parameter(&comparison.left, model).unwrap_or(false)
-            || has_non_numeric_reduce_parameter(&comparison.right, model).unwrap_or(false)
-            || has_shadowed_math(model, conditional)
-        {
+        if analyzer.is_excluded_comparison(&comparison, conditional) {
             return None;
         }
 
-        let left_repeatability = operand_repeatability(&comparison.left)?;
-        let right_repeatability = operand_repeatability(&comparison.right)?;
-
-        if matches!(
-            (left_repeatability, right_repeatability),
-            (OperandRepeatability::DefinitelyNonIdempotent, _)
-                | (_, OperandRepeatability::DefinitelyNonIdempotent)
-        ) {
-            return None;
-        }
-
+        let can_fix = comparison.compute_fixability()?;
         Some(UseMathMinMaxState {
-            preferred_method: classify_method(&comparison, conditional)?,
-            can_fix: !matches!(
-                (left_repeatability, right_repeatability),
-                (OperandRepeatability::MaybeNonIdempotent, _)
-                    | (_, OperandRepeatability::MaybeNonIdempotent)
-            ),
+            preferred_method: comparison.classify_method(conditional)?,
+            can_fix,
         })
     }
 
@@ -141,63 +136,8 @@ impl Rule for UseMathMinMax {
         }
 
         let conditional = ctx.query();
-        let comparison = extract_comparison(conditional)?;
-        let test = conditional.test().ok()?.omit_parentheses();
-        let binary = test.as_js_binary_expression()?;
-        let consequent = conditional.consequent().ok()?;
-        let alternate = conditional.alternate().ok()?;
-        let operator_token = binary.operator_token().ok()?;
-        let question_mark_token = conditional.question_mark_token().ok()?;
-        let colon_token = conditional.colon_token().ok()?;
-
-        let callee = AnyJsExpression::JsStaticMemberExpression(make::js_static_member_expression(
-            make::js_identifier_expression(make::js_reference_identifier(make::ident("Math")))
-                .into(),
-            make::token(T![.]),
-            make::js_name(make::ident(state.preferred_method.as_str())).into(),
-        ));
-
-        let args = {
-            let args = [
-                AnyJsCallArgument::AnyJsExpression(build_argument_expression(
-                    conditional,
-                    &comparison.left,
-                    matching_branch_expression(&comparison.left, &consequent, &alternate)?,
-                    None,
-                    matching_branch_separator_token(
-                        &comparison.left,
-                        &consequent,
-                        &alternate,
-                        &question_mark_token,
-                        &colon_token,
-                    )?,
-                )?),
-                AnyJsCallArgument::AnyJsExpression(build_argument_expression(
-                    conditional,
-                    &comparison.right,
-                    matching_branch_expression(&comparison.right, &consequent, &alternate)?,
-                    Some(&operator_token),
-                    matching_branch_separator_token(
-                        &comparison.right,
-                        &consequent,
-                        &alternate,
-                        &question_mark_token,
-                        &colon_token,
-                    )?,
-                )?),
-            ];
-
-            make::js_call_arguments(
-                make::token(T!['(']),
-                make::js_call_argument_list(args, [make::token_decorated_with_space(T![,])]),
-                make::token(T![')']),
-            )
-        };
-        let replacement =
-            AnyJsExpression::JsCallExpression(make::js_call_expression(callee, args).build());
-        let replacement = replacement
-            .prepend_trivia_pieces(conditional.syntax().first_leading_trivia()?.pieces())?
-            .append_trivia_pieces(conditional.syntax().last_trailing_trivia()?.pieces())?;
+        let builder = ReplacementBuilder::try_new(conditional)?;
+        let replacement = builder.build_replacement(state.preferred_method)?;
 
         let mut mutation = ctx.root().begin();
         mutation.replace_node_discard_trivia(
@@ -223,150 +163,6 @@ pub struct UseMathMinMaxState {
     can_fix: bool,
 }
 
-fn has_shadowed_math(model: &SemanticModel, conditional: &JsConditionalExpression) -> bool {
-    model.scope(conditional.syntax()).ancestors().any(|scope| {
-        scope
-            .get_binding("Math")
-            .is_some_and(|binding| binding.tree().declaration().is_some())
-    })
-}
-
-fn matching_branch_expression<'a>(
-    operand: &AnyJsExpression,
-    consequent: &'a AnyJsExpression,
-    alternate: &'a AnyJsExpression,
-) -> Option<&'a AnyJsExpression> {
-    let operand = unwrap_expression(operand.clone())?;
-    let consequent_unwrapped = unwrap_expression(consequent.clone())?;
-    let alternate_unwrapped = unwrap_expression(alternate.clone())?;
-
-    if is_node_equal(operand.syntax(), consequent_unwrapped.syntax()) {
-        Some(consequent)
-    } else if is_node_equal(operand.syntax(), alternate_unwrapped.syntax()) {
-        Some(alternate)
-    } else {
-        None
-    }
-}
-
-/// Builds a call argument from the operand used in the condition and the matching branch
-/// expression, carrying over comment trivia from both occurrences.
-fn build_argument_expression(
-    conditional: &JsConditionalExpression,
-    condition_expression: &AnyJsExpression,
-    branch_expression: &AnyJsExpression,
-    condition_separator: Option<&JsSyntaxToken>,
-    branch_separator: Option<&JsSyntaxToken>,
-) -> Option<AnyJsExpression> {
-    let argument = clean_argument(condition_expression)?;
-    let leading_comments = separator_comment_pieces(condition_separator)
-        .into_iter()
-        .chain(comment_pieces(
-            conditional,
-            condition_expression,
-            CommentPosition::Leading,
-        ))
-        .chain(separator_comment_pieces(branch_separator))
-        .chain(comment_pieces(
-            conditional,
-            branch_expression,
-            CommentPosition::Leading,
-        ))
-        .collect::<Vec<_>>();
-    let trailing_comments =
-        comment_pieces(conditional, condition_expression, CommentPosition::Trailing)
-            .into_iter()
-            .chain(comment_pieces(
-                conditional,
-                branch_expression,
-                CommentPosition::Trailing,
-            ))
-            .collect::<Vec<_>>();
-
-    let argument = if leading_comments.is_empty() {
-        argument
-    } else {
-        argument.prepend_trivia_pieces(leading_comments)?
-    };
-
-    if trailing_comments.is_empty() {
-        Some(argument)
-    } else {
-        argument.append_trivia_pieces(trailing_comments)
-    }
-}
-
-fn matching_branch_separator_token<'a>(
-    operand: &AnyJsExpression,
-    consequent: &'a AnyJsExpression,
-    alternate: &'a AnyJsExpression,
-    question_mark_token: &'a JsSyntaxToken,
-    colon_token: &'a JsSyntaxToken,
-) -> Option<Option<&'a JsSyntaxToken>> {
-    let operand = unwrap_expression(operand.clone())?;
-    let consequent_unwrapped = unwrap_expression(consequent.clone())?;
-    let alternate_unwrapped = unwrap_expression(alternate.clone())?;
-
-    if is_node_equal(operand.syntax(), consequent_unwrapped.syntax()) {
-        Some(Some(question_mark_token))
-    } else if is_node_equal(operand.syntax(), alternate_unwrapped.syntax()) {
-        Some(Some(colon_token))
-    } else {
-        None
-    }
-}
-
-#[derive(Clone, Copy)]
-enum CommentPosition {
-    Leading,
-    Trailing,
-}
-
-fn comment_pieces(
-    conditional: &JsConditionalExpression,
-    expression: &AnyJsExpression,
-    position: CommentPosition,
-) -> Vec<SyntaxTriviaPiece<biome_js_syntax::JsLanguage>> {
-    let token = match position {
-        CommentPosition::Leading => expression.syntax().first_token(),
-        CommentPosition::Trailing => expression.syntax().last_token(),
-    };
-
-    let is_outer_edge = token.as_ref().is_some_and(|token| match position {
-        CommentPosition::Leading => conditional
-            .syntax()
-            .first_token()
-            .is_some_and(|first| first == *token),
-        CommentPosition::Trailing => conditional
-            .syntax()
-            .last_token()
-            .is_some_and(|last| last == *token),
-    });
-
-    if is_outer_edge {
-        return Vec::new();
-    }
-
-    token
-        .into_iter()
-        .flat_map(|token| match position {
-            CommentPosition::Leading => token.leading_trivia().pieces().collect::<Vec<_>>(),
-            CommentPosition::Trailing => token.trailing_trivia().pieces().collect::<Vec<_>>(),
-        })
-        .filter(|piece| piece.is_comments())
-        .collect()
-}
-
-fn separator_comment_pieces(
-    token: Option<&JsSyntaxToken>,
-) -> Vec<SyntaxTriviaPiece<biome_js_syntax::JsLanguage>> {
-    token
-        .into_iter()
-        .flat_map(|token| token.trailing_trivia().pieces().collect::<Vec<_>>())
-        .filter(|piece| piece.is_comments())
-        .collect()
-}
-
 #[derive(Debug, Clone, Copy)]
 pub enum PreferredMathMethod {
     Min,
@@ -383,272 +179,839 @@ impl PreferredMathMethod {
     }
 }
 
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+enum OperandRepeatability {
+    /// Safe to evaluate once inside `Math.min`/`Math.max` without altering behavior.
+    Idempotent,
+    /// May invoke getters or function calls; report the ternary without auto-fixing.
+    MaybeNonIdempotent,
+    /// Mutates state (assignment, update, `delete`); skip the rule entirely.
+    DefinitelyNonIdempotent,
+}
+
+#[derive(Clone, Copy)]
+enum CommentPosition {
+    Leading,
+    Trailing,
+}
+
+#[derive(Clone, Copy)]
+enum BranchSide {
+    Consequent,
+    Alternate,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+enum AccessStep {
+    Property(String),
+    Index(usize),
+}
+
+enum PatternResolution {
+    Root {
+        declaration: AnyJsBindingDeclaration,
+        steps: Vec<AccessStep>,
+    },
+    KnownUnsupported,
+    Unknown,
+}
+
 struct ComparisonOperands {
     operator: JsBinaryOperator,
     left: AnyJsExpression,
     right: AnyJsExpression,
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
-enum OperandRepeatability {
-    /// The operand is a simple expression that can be safely repeated in the fix.
-    Idempotent,
-    /// The operand may have side effects or be expensive to compute, but we can't be sure. The fix is still correct, but we choose not to apply it automatically.
-    ///
-    /// It's important to note that we do not consider static member accesses (e.g. `obj.prop`) to be in this category, even though they could potentially have side effects via getters. This is because such patterns are common and often still worth fixing, and we don't want to rely on heuristics that attempt to detect getters.
-    MaybeNonIdempotent,
-    /// The operand has clear side effects, so applying the fix would change the behavior of the code. We don't want to apply the fix in this case.
-    DefinitelyNonIdempotent,
-}
-
-/// Extracts the comparison expression, if its present.
-///
-/// ```js
-/// const foo = a > b ? a : b
-/// //          ^^^^^ this part
-/// ```
-fn extract_comparison(conditional: &JsConditionalExpression) -> Option<ComparisonOperands> {
-    let test = conditional.test().ok()?.omit_parentheses();
-    let binary = test.as_js_binary_expression()?;
-    let operator = binary.operator().ok()?;
-
-    if matches!(
-        operator,
-        JsBinaryOperator::GreaterThan
-            | JsBinaryOperator::GreaterThanOrEqual
-            | JsBinaryOperator::LessThan
-            | JsBinaryOperator::LessThanOrEqual
-    ) {
-        Some(ComparisonOperands {
+impl ComparisonOperands {
+    /// Extracts an ordering comparison from a ternary test (`a > b ? a : b`).
+    fn extract(conditional: &JsConditionalExpression) -> Option<Self> {
+        let test = conditional.test().ok()?.omit_parentheses();
+        let binary = test.as_js_binary_expression()?;
+        let operator = binary.operator().ok()?;
+        let is_ordering = matches!(
             operator,
-            left: binary.left().ok()?,
-            right: binary.right().ok()?,
+            JsBinaryOperator::GreaterThan
+                | JsBinaryOperator::GreaterThanOrEqual
+                | JsBinaryOperator::LessThan
+                | JsBinaryOperator::LessThanOrEqual
+        );
+        is_ordering.then(|| {
+            Some(Self {
+                operator,
+                left: binary.left().ok()?,
+                right: binary.right().ok()?,
+            })
+        })?
+    }
+
+    /// Maps the comparison operator and matched ternary branches to `Math.min` or `Math.max`.
+    fn classify_method(
+        &self,
+        conditional: &JsConditionalExpression,
+    ) -> Option<PreferredMathMethod> {
+        let is_greater = match self.operator {
+            JsBinaryOperator::GreaterThan | JsBinaryOperator::GreaterThanOrEqual => true,
+            JsBinaryOperator::LessThan | JsBinaryOperator::LessThanOrEqual => false,
+            _ => return None,
+        };
+        let consequent = unwrap_expression(conditional.consequent().ok()?)?;
+        let alternate = unwrap_expression(conditional.alternate().ok()?)?;
+        let left = unwrap_expression(self.left.clone())?;
+        let right = unwrap_expression(self.right.clone())?;
+
+        let selects_left = is_node_equal(left.syntax(), consequent.syntax())
+            && is_node_equal(right.syntax(), alternate.syntax());
+        let selects_right = !selects_left
+            && is_node_equal(left.syntax(), alternate.syntax())
+            && is_node_equal(right.syntax(), consequent.syntax());
+        if !selects_left && !selects_right {
+            return None;
+        }
+        Some(if selects_left == is_greater {
+            PreferredMathMethod::Max
+        } else {
+            PreferredMathMethod::Min
         })
-    } else {
-        None
     }
-}
 
-/// Determine whether the given comparison is a min or max pattern, and which operand corresponds
-/// to the selected branch of the ternary. The main business logic of this rule.
-fn classify_method(
-    comparison: &ComparisonOperands,
-    conditional: &JsConditionalExpression,
-) -> Option<PreferredMathMethod> {
-    let consequent = unwrap_expression(conditional.consequent().ok()?)?;
-    let alternate = unwrap_expression(conditional.alternate().ok()?)?;
-    let left = unwrap_expression(comparison.left.clone())?;
-    let right = unwrap_expression(comparison.right.clone())?;
+    /// Returns `None` when either operand mutates state, `Some(false)` when side effects
+    /// cannot be ruled out, or `Some(true)` when safe to rewrite.
+    fn compute_fixability(&self) -> Option<bool> {
+        let left = Self::operand_repeatability(&self.left);
+        let right = Self::operand_repeatability(&self.right);
+        if left == OperandRepeatability::DefinitelyNonIdempotent
+            || right == OperandRepeatability::DefinitelyNonIdempotent
+        {
+            return None;
+        }
+        let can_fix = left != OperandRepeatability::MaybeNonIdempotent
+            && right != OperandRepeatability::MaybeNonIdempotent;
+        Some(can_fix)
+    }
 
-    // Upstream compares the unwrapped operands textually so that `a as number` can still match
-    // `a` in the selected branch while non-number assertions remain excluded.
-    let left_matches_consequent = is_node_equal(left.syntax(), consequent.syntax());
-    let left_matches_alternate = is_node_equal(left.syntax(), alternate.syntax());
-    let right_matches_consequent = is_node_equal(right.syntax(), consequent.syntax());
-    let right_matches_alternate = is_node_equal(right.syntax(), alternate.syntax());
-
-    match comparison.operator {
-        JsBinaryOperator::GreaterThan | JsBinaryOperator::GreaterThanOrEqual => {
-            if left_matches_alternate && right_matches_consequent {
-                Some(PreferredMathMethod::Min)
-            } else if left_matches_consequent && right_matches_alternate {
-                Some(PreferredMathMethod::Max)
-            } else {
-                None
+    fn operand_repeatability(expression: &AnyJsExpression) -> OperandRepeatability {
+        let root = expression.syntax().clone();
+        let mut status = OperandRepeatability::Idempotent;
+        for node in std::iter::once(root.clone()).chain(root.descendants()) {
+            match Self::classify_syntax_node(&node) {
+                OperandRepeatability::DefinitelyNonIdempotent => {
+                    return OperandRepeatability::DefinitelyNonIdempotent;
+                }
+                OperandRepeatability::MaybeNonIdempotent => {
+                    status = OperandRepeatability::MaybeNonIdempotent;
+                }
+                OperandRepeatability::Idempotent => {}
             }
         }
-        JsBinaryOperator::LessThan | JsBinaryOperator::LessThanOrEqual => {
-            if left_matches_consequent && right_matches_alternate {
-                Some(PreferredMathMethod::Min)
-            } else if left_matches_alternate && right_matches_consequent {
-                Some(PreferredMathMethod::Max)
-            } else {
-                None
-            }
-        }
-        _ => None,
-    }
-}
-
-fn operand_repeatability(expression: &AnyJsExpression) -> Option<OperandRepeatability> {
-    let root = expression.syntax().clone();
-    let mut has_potential_repeated_evaluation = false;
-
-    for node in std::iter::once(root.clone()).chain(root.descendants()) {
-        if JsAssignmentExpression::can_cast(node.kind())
-            || JsPreUpdateExpression::can_cast(node.kind())
-            || JsPostUpdateExpression::can_cast(node.kind())
-        {
-            return Some(OperandRepeatability::DefinitelyNonIdempotent);
-        }
-
-        if JsUnaryExpression::cast(node.clone())
-            .is_some_and(|expression| expression.operator().ok() == Some(JsUnaryOperator::Delete))
-        {
-            return Some(OperandRepeatability::DefinitelyNonIdempotent);
-        }
-
-        if JsCallExpression::can_cast(node.kind())
-            || JsImportCallExpression::can_cast(node.kind())
-            || JsNewExpression::can_cast(node.kind())
-        {
-            has_potential_repeated_evaluation = true;
-        }
+        status
     }
 
-    Some(if has_potential_repeated_evaluation {
-        OperandRepeatability::MaybeNonIdempotent
-    } else {
+    fn classify_syntax_node(node: &JsSyntaxNode) -> OperandRepeatability {
+        let kind = node.kind();
+        let mutates = JsAssignmentExpression::can_cast(kind)
+            || JsPreUpdateExpression::can_cast(kind)
+            || JsPostUpdateExpression::can_cast(kind);
+        if mutates
+            || JsUnaryExpression::cast_ref(node)
+                .is_some_and(|u| u.operator().ok() == Some(JsUnaryOperator::Delete))
+        {
+            return OperandRepeatability::DefinitelyNonIdempotent;
+        }
+        let may_invoke = JsCallExpression::can_cast(kind)
+            || JsImportCallExpression::can_cast(kind)
+            || JsNewExpression::can_cast(kind);
+        if may_invoke {
+            return OperandRepeatability::MaybeNonIdempotent;
+        }
         OperandRepeatability::Idempotent
-    })
+    }
 }
 
-/// Removes trivia from an operand before inserting it into `Math.min()`/`Math.max()`.
-///
-/// This keeps the replacement call from inheriting leading or trailing comments/whitespace
-/// that belong to the original ternary expression.
-fn clean_argument(expression: &AnyJsExpression) -> Option<AnyJsExpression> {
-    expression
-        .clone()
-        .trim_trivia()?
-        .with_leading_trivia_pieces([])?
-        .with_trailing_trivia_pieces([])
+/// Builds the `Math.min(...)` / `Math.max(...)` replacement call while preserving
+/// comments attached to both the comparison and the selected ternary branches.
+struct ReplacementBuilder<'a> {
+    conditional: &'a JsConditionalExpression,
+    comparison: ComparisonOperands,
+    operator_token: JsSyntaxToken,
+    consequent: AnyJsExpression,
+    alternate: AnyJsExpression,
+    question_mark_token: JsSyntaxToken,
+    colon_token: JsSyntaxToken,
 }
 
-/// Detect whether the expression is obviously not compatible with `Math.min`/`Math.max`,
-/// such as non-number literals, `bigint`, and `Date`.
-fn has_unsupported_operand(model: &SemanticModel, expression: &AnyJsExpression) -> bool {
-    unwrap_expression(expression.clone()).is_none_or(|expr| {
-        is_non_number_literal(&expr) || is_bigint(model, &expr) || is_date_construction(&expr)
-    })
-}
-
-fn has_non_numeric_reduce_parameter(
-    expression: &AnyJsExpression,
-    model: &SemanticModel,
-) -> Option<bool> {
-    let expression = unwrap_expression(expression.clone())?;
-    let reference = expression.as_js_identifier_expression()?.name().ok()?;
-    let binding = model.binding(&reference)?;
-    if binding.all_writes().next().is_some() {
-        return None;
-    }
-    let parameter = JsFormalParameter::cast(binding.syntax().parent()?)?;
-    let parameter_list = parameter.parent::<JsParameterList>()?;
-    let parameters = parameter_list.parent::<JsParameters>()?;
-    let index = parameters
-        .items()
-        .iter()
-        .position(|item| item.is_ok_and(|item| item.syntax() == parameter.syntax()))?;
-    if index > 1 {
-        return Some(false);
+impl<'a> ReplacementBuilder<'a> {
+    fn try_new(conditional: &'a JsConditionalExpression) -> Option<Self> {
+        let comparison = ComparisonOperands::extract(conditional)?;
+        let test = conditional.test().ok()?.omit_parentheses();
+        let binary = test.as_js_binary_expression()?;
+        Some(Self {
+            conditional,
+            comparison,
+            operator_token: binary.operator_token().ok()?,
+            consequent: conditional.consequent().ok()?,
+            alternate: conditional.alternate().ok()?,
+            question_mark_token: conditional.question_mark_token().ok()?,
+            colon_token: conditional.colon_token().ok()?,
+        })
     }
 
-    let function = parameters.parent::<AnyJsFunction>()?;
-    let call = AnyJsExpression::cast_ref(function.syntax())?
-        .outer_expression()?
-        .parent::<JsCallArgumentList>()?
-        .parent::<JsCallArguments>()?
-        .parent::<JsCallExpression>()?;
-    let mut arguments = call.arguments().ok()?.args().iter();
-    let callback_argument = arguments.next()?.ok()?;
-    let callback = callback_argument
-        .as_any_js_expression()?
-        .clone()
-        .omit_type_wrappers()?;
-    if callback.syntax() != function.syntax() {
-        return None;
+    fn build_replacement(&self, method: PreferredMathMethod) -> Option<AnyJsExpression> {
+        let callee = AnyJsExpression::JsStaticMemberExpression(make::js_static_member_expression(
+            make::js_identifier_expression(make::js_reference_identifier(make::ident("Math")))
+                .into(),
+            make::token(T![.]),
+            make::js_name(make::ident(method.as_str())).into(),
+        ));
+        let left_arg = self.build_argument(&self.comparison.left, None)?;
+        let right_arg = self.build_argument(&self.comparison.right, Some(&self.operator_token))?;
+        let args = make::js_call_arguments(
+            make::token(T!['(']),
+            make::js_call_argument_list(
+                [
+                    AnyJsCallArgument::AnyJsExpression(left_arg),
+                    AnyJsCallArgument::AnyJsExpression(right_arg),
+                ],
+                [make::token_decorated_with_space(T![,])],
+            ),
+            make::token(T![')']),
+        );
+        let call =
+            AnyJsExpression::JsCallExpression(make::js_call_expression(callee, args).build());
+        call.prepend_trivia_pieces(self.conditional.syntax().first_leading_trivia()?.pieces())?
+            .append_trivia_pieces(self.conditional.syntax().last_trailing_trivia()?.pieces())
     }
 
-    let member = reduce_member_expression(&call)?;
-    let array = array_from_reduce_receiver(&member.object().ok()?, model)?;
-    Some(match index {
-        0 => match arguments.next() {
-            None => array_has_known_non_numeric_element(&array, model),
-            Some(Ok(initial)) => initial.as_any_js_expression().is_some_and(|initial| {
-                has_non_numeric_reduction_value(initial, model).unwrap_or(false)
-            }),
-            Some(Err(_)) => false,
-        },
-        1 => array_has_known_non_numeric_element(&array, model),
-        _ => false,
-    })
-}
+    fn build_argument(
+        &self,
+        condition_expression: &AnyJsExpression,
+        condition_separator: Option<&JsSyntaxToken>,
+    ) -> Option<AnyJsExpression> {
+        let (branch_expression, branch_separator) = match self.match_branch(condition_expression)? {
+            BranchSide::Consequent => (&self.consequent, &self.question_mark_token),
+            BranchSide::Alternate => (&self.alternate, &self.colon_token),
+        };
+        let cleaned = condition_expression
+            .clone()
+            .trim_trivia()?
+            .with_leading_trivia_pieces([])?
+            .with_trailing_trivia_pieces([])?;
 
-fn array_from_reduce_receiver(
-    receiver: &AnyJsExpression,
-    model: &SemanticModel,
-) -> Option<JsArrayExpression> {
-    let receiver = receiver.clone().omit_type_wrappers()?;
-    if let AnyJsExpression::JsArrayExpression(array) = receiver {
-        return Some(array);
-    }
-    let AnyJsExpression::JsIdentifierExpression(identifier) = receiver else {
-        return None;
-    };
-    let binding = model.binding(&identifier.name().ok()?)?;
-    if binding.is_exported()
-        || binding.all_writes().next().is_some()
-        || !binding
-            .all_reads()
-            .all(|read| is_reduce_receiver_read(&read.syntax()).is_some())
-    {
-        return None;
-    }
+        let leading: Vec<_> = Self::separator_comments(condition_separator)
+            .into_iter()
+            .chain(self.comment_pieces(condition_expression, CommentPosition::Leading))
+            .chain(Self::separator_comments(Some(branch_separator)))
+            .chain(self.comment_pieces(branch_expression, CommentPosition::Leading))
+            .collect();
+        let trailing: Vec<_> = self
+            .comment_pieces(condition_expression, CommentPosition::Trailing)
+            .into_iter()
+            .chain(self.comment_pieces(branch_expression, CommentPosition::Trailing))
+            .collect();
 
-    let declaration = binding.tree().declaration()?;
-    let declaration = declaration
-        .parent_binding_pattern_declaration()
-        .unwrap_or(declaration);
-    let AnyJsBindingDeclaration::JsVariableDeclarator(declarator) = declaration else {
-        return None;
-    };
-    if !matches!(
-        declarator.id().ok()?,
-        AnyJsBindingPattern::AnyJsBinding(AnyJsBinding::JsIdentifierBinding(_))
-    ) || !declarator.declaration()?.is_const()
-    {
-        return None;
-    }
-
-    declarator
-        .initializer()?
-        .expression()
-        .ok()?
-        .omit_type_wrappers()?
-        .as_js_array_expression()
-        .cloned()
-}
-
-fn array_has_known_non_numeric_element(array: &JsArrayExpression, model: &SemanticModel) -> bool {
-    array.elements().iter().any(|element| match element {
-        Ok(AnyJsArrayElement::AnyJsExpression(expression)) => {
-            has_non_numeric_reduction_value(&expression, model).unwrap_or(false)
+        let with_leading = if leading.is_empty() {
+            cleaned
+        } else {
+            cleaned.prepend_trivia_pieces(leading)?
+        };
+        if trailing.is_empty() {
+            Some(with_leading)
+        } else {
+            with_leading.append_trivia_pieces(trailing)
         }
-        _ => false,
-    })
+    }
+
+    fn match_branch(&self, operand: &AnyJsExpression) -> Option<BranchSide> {
+        let operand = unwrap_expression(operand.clone())?;
+        let consequent = unwrap_expression(self.consequent.clone())?;
+        if is_node_equal(operand.syntax(), consequent.syntax()) {
+            return Some(BranchSide::Consequent);
+        }
+        let alternate = unwrap_expression(self.alternate.clone())?;
+        is_node_equal(operand.syntax(), alternate.syntax()).then_some(BranchSide::Alternate)
+    }
+
+    fn comment_pieces(
+        &self,
+        expression: &AnyJsExpression,
+        position: CommentPosition,
+    ) -> Vec<SyntaxTriviaPiece<JsLanguage>> {
+        let (token, outer) = match position {
+            CommentPosition::Leading => (
+                expression.syntax().first_token(),
+                self.conditional.syntax().first_token(),
+            ),
+            CommentPosition::Trailing => (
+                expression.syntax().last_token(),
+                self.conditional.syntax().last_token(),
+            ),
+        };
+        let Some(token) = token else {
+            return Vec::new();
+        };
+        if outer.is_some_and(|edge| edge == token) {
+            return Vec::new();
+        }
+        let trivia = match position {
+            CommentPosition::Leading => token.leading_trivia(),
+            CommentPosition::Trailing => token.trailing_trivia(),
+        };
+        trivia.pieces().filter(|p| p.is_comments()).collect()
+    }
+
+    fn separator_comments(token: Option<&JsSyntaxToken>) -> Vec<SyntaxTriviaPiece<JsLanguage>> {
+        token
+            .into_iter()
+            .flat_map(|t| t.trailing_trivia().pieces().collect::<Vec<_>>())
+            .filter(|piece| piece.is_comments())
+            .collect()
+    }
 }
 
-fn has_non_numeric_reduction_value(
-    expression: &AnyJsExpression,
-    model: &SemanticModel,
-) -> Option<bool> {
-    if has_unsupported_operand(model, expression) {
-        return Some(true);
+/// Evaluates whether ternary operands carry non-numeric syntactic or TypeScript metadata
+/// (literals, `bigint`, `Date`, destructured/member property types, or `reduce` inputs)
+/// where rewriting to `Math.min`/`Math.max` would coerce or break types.
+#[derive(Clone, Copy)]
+struct MinMaxAnalyzer<'a> {
+    model: &'a SemanticModel,
+}
+
+impl<'a> MinMaxAnalyzer<'a> {
+    fn is_excluded_comparison(
+        &self,
+        comparison: &ComparisonOperands,
+        conditional: &JsConditionalExpression,
+    ) -> bool {
+        if self.is_excluded_operand(&comparison.left) || self.is_excluded_operand(&comparison.right)
+        {
+            return true;
+        }
+        self.model
+            .scope(conditional.syntax())
+            .ancestors()
+            .any(|scope| {
+                scope
+                    .get_binding("Math")
+                    .is_some_and(|b| b.tree().declaration().is_some())
+            })
     }
-    let expression = unwrap_expression(expression.clone())?;
-    let reference = expression.as_js_identifier_expression()?.name().ok()?;
-    let binding = model.binding(&reference)?;
-    if binding.all_writes().next().is_some() {
-        return None;
+
+    fn is_excluded_operand(&self, expression: &AnyJsExpression) -> bool {
+        if self.has_unsupported_operand(expression) {
+            return true;
+        }
+        if self
+            .has_unsupported_reference_operand(expression, MAX_RESOLUTION_DEPTH)
+            .unwrap_or(false)
+        {
+            return true;
+        }
+        self.has_non_numeric_reduce_parameter(expression)
+            .unwrap_or(false)
     }
-    has_unsupported_identifier_operand(model, &expression)
+
+    fn has_unsupported_operand(&self, expression: &AnyJsExpression) -> bool {
+        unwrap_expression(expression.clone()).is_none_or(|expr| {
+            is_non_number_literal(&expr)
+                || self.contains_bigint(expr.syntax(), true)
+                || is_date_construction(&expr)
+        })
+    }
+
+    /// Traces identifier bindings and static/literal member access chains (`props.a`,
+    /// `props["a"]`, destructured parameters, and destructured local variables) to
+    /// check whether the resolved leaf property or binding has non-numeric metadata.
+    fn has_unsupported_reference_operand(
+        &self,
+        expression: &AnyJsExpression,
+        depth: u8,
+    ) -> Option<bool> {
+        let next_depth = depth.checked_sub(1)?;
+        let (identifier, member_steps) = extract_reference_and_member_steps(expression)?;
+        let binding = self.model.binding(&identifier.name().ok()?)?;
+        let declaration = binding.tree().declaration()?;
+
+        let (root_decl, mut path) =
+            match self.collect_binding_pattern_path(&declaration, !member_steps.is_empty()) {
+                PatternResolution::Root { declaration, steps } => (declaration, steps),
+                PatternResolution::KnownUnsupported => return Some(true),
+                PatternResolution::Unknown => return Some(false),
+            };
+        path.extend(member_steps);
+
+        if path.is_empty() {
+            return Some(self.direct_declaration_is_unsupported(&root_decl));
+        }
+
+        let is_immutable = binding.all_writes().next().is_none();
+        Some(self.resolved_path_is_unsupported((&root_decl, is_immutable), (&path, next_depth)))
+    }
+
+    /// Walks upward from a bound identifier inside nested object/array destructuring
+    /// patterns until reaching the enclosing parameter or variable declarator.
+    fn collect_binding_pattern_path(
+        &self,
+        declaration: &AnyJsBindingDeclaration,
+        has_trailing_members: bool,
+    ) -> PatternResolution {
+        if !is_binding_pattern_declaration(declaration) {
+            return PatternResolution::Root {
+                declaration: declaration.clone(),
+                steps: Vec::new(),
+            };
+        }
+        let mut steps = Vec::new();
+        for ancestor in declaration.syntax().ancestors() {
+            let Some(decl) = AnyJsBindingDeclaration::cast_ref(&ancestor) else {
+                continue;
+            };
+            if !is_binding_pattern_declaration(&decl) {
+                steps.reverse();
+                return PatternResolution::Root {
+                    declaration: decl,
+                    steps,
+                };
+            }
+            match self.extract_pattern_step(&decl, has_trailing_members) {
+                Ok(Some(step)) => steps.push(step),
+                Ok(None) => {}
+                Err(outcome) => return outcome,
+            }
+        }
+        PatternResolution::Unknown
+    }
+
+    fn extract_pattern_step(
+        &self,
+        decl: &AnyJsBindingDeclaration,
+        has_trailing_members: bool,
+    ) -> Result<Option<AccessStep>, PatternResolution> {
+        let (init, step) = match decl {
+            AnyJsBindingDeclaration::JsObjectBindingPatternShorthandProperty(prop) => {
+                let key = prop
+                    .identifier()
+                    .ok()
+                    .and_then(|b| b.as_js_identifier_binding().cloned())
+                    .and_then(|id| id.name_token().ok())
+                    .map(|t| AccessStep::Property(t.text_trimmed().to_string()));
+                (prop.init(), key)
+            }
+            AnyJsBindingDeclaration::JsObjectBindingPatternProperty(prop) => {
+                let key = prop
+                    .member()
+                    .ok()
+                    .and_then(|m| m.name())
+                    .map(|n| AccessStep::Property(n.text().to_string()));
+                (prop.init(), key)
+            }
+            AnyJsBindingDeclaration::JsArrayBindingPatternElement(elem) => {
+                let idx = elem
+                    .parent::<JsArrayBindingPatternElementList>()
+                    .and_then(|list| {
+                        list.iter()
+                            .position(|item| item.is_ok_and(|i| i.syntax() == elem.syntax()))
+                    })
+                    .map(AccessStep::Index);
+                (elem.init(), idx)
+            }
+            AnyJsBindingDeclaration::JsObjectBindingPatternRest(_)
+            | AnyJsBindingDeclaration::JsArrayBindingPatternRestElement(_) => {
+                return Err(if has_trailing_members {
+                    PatternResolution::Unknown
+                } else {
+                    PatternResolution::KnownUnsupported
+                });
+            }
+            _ => return Ok(None),
+        };
+        if self.is_non_numeric_initializer(init) {
+            return Err(PatternResolution::KnownUnsupported);
+        }
+        step.map(Some).ok_or(PatternResolution::Unknown)
+    }
+
+    fn direct_declaration_is_unsupported(&self, declaration: &AnyJsBindingDeclaration) -> bool {
+        let has_non_numeric_type = declaration_type_annotation(declaration)
+            .is_some_and(|ty| !self.is_supported_numeric_type(&ty, MAX_RESOLUTION_DEPTH));
+        let init = match declaration {
+            AnyJsBindingDeclaration::JsFormalParameter(param) => param.initializer(),
+            AnyJsBindingDeclaration::JsVariableDeclarator(decl) => decl.initializer(),
+            _ => None,
+        };
+        has_non_numeric_type || self.is_non_numeric_initializer(init)
+    }
+
+    /// Evaluates a non-empty property/index access path against a parameter or variable's
+    /// type annotation first, falling back to its initializer expression when unannotated.
+    fn resolved_path_is_unsupported(
+        &self,
+        root: (&AnyJsBindingDeclaration, bool),
+        target: (&[AccessStep], u8),
+    ) -> bool {
+        let (declaration, is_immutable) = root;
+        let (path, depth) = target;
+
+        if let Some(container_ty) = declaration_type_annotation(declaration) {
+            return self
+                .resolve_type_at_path(container_ty, path, depth)
+                .is_some_and(|leaf_ty| !self.is_supported_numeric_type(&leaf_ty, depth));
+        }
+
+        let is_const = matches!(
+            declaration,
+            AnyJsBindingDeclaration::JsVariableDeclarator(d)
+                if d.declaration().is_some_and(|var| var.is_const())
+        );
+        if !is_const && !is_immutable {
+            return false;
+        }
+        let Some(initializer) = declaration_initializer(declaration) else {
+            return false;
+        };
+        self.initializer_path_is_unsupported(&initializer, path, depth)
+    }
+
+    fn initializer_path_is_unsupported(
+        &self,
+        initializer: &AnyJsExpression,
+        path: &[AccessStep],
+        depth: u8,
+    ) -> bool {
+        let asserted_ty = match initializer.clone().omit_parentheses() {
+            AnyJsExpression::TsAsExpression(a) => a.ty().ok(),
+            AnyJsExpression::TsTypeAssertionExpression(a) => a.ty().ok(),
+            _ => None,
+        };
+        if let Some(ty) = asserted_ty {
+            return self
+                .resolve_type_at_path(ty, path, depth)
+                .is_some_and(|leaf_ty| !self.is_supported_numeric_type(&leaf_ty, depth));
+        }
+
+        let stripped = initializer.clone().omit_parentheses();
+        if let Some(leaf_expr) = resolve_literal_container_path(&stripped, path) {
+            return self.has_unsupported_operand(&leaf_expr)
+                || depth
+                    .checked_sub(1)
+                    .and_then(|next| self.has_unsupported_reference_operand(&leaf_expr, next))
+                    .unwrap_or(false);
+        }
+
+        let Some(next_depth) = depth.checked_sub(1) else {
+            return false;
+        };
+        self.follow_reference_initializer(&stripped, path, next_depth)
+    }
+
+    fn follow_reference_initializer(
+        &self,
+        initializer: &AnyJsExpression,
+        trailing_path: &[AccessStep],
+        depth: u8,
+    ) -> bool {
+        let Some((identifier, init_members)) = extract_reference_and_member_steps(initializer)
+        else {
+            return false;
+        };
+        let Some(binding) = identifier
+            .name()
+            .ok()
+            .and_then(|name| self.model.binding(&name))
+        else {
+            return false;
+        };
+        let Some(declaration) = binding.tree().declaration() else {
+            return false;
+        };
+        let (root_decl, mut combined) = match self.collect_binding_pattern_path(&declaration, true)
+        {
+            PatternResolution::Root { declaration, steps } => (declaration, steps),
+            PatternResolution::KnownUnsupported => return true,
+            PatternResolution::Unknown => return false,
+        };
+        combined.extend(init_members);
+        combined.extend(trailing_path.iter().cloned());
+
+        let is_immutable = binding.all_writes().next().is_none();
+        self.resolved_path_is_unsupported((&root_decl, is_immutable), (&combined, depth))
+    }
+
+    fn resolve_type_at_path(
+        &self,
+        mut ty: AnyTsType,
+        path: &[AccessStep],
+        depth: u8,
+    ) -> Option<AnyTsType> {
+        while let AnyTsType::TsParenthesizedType(paren) = ty {
+            ty = paren.ty().ok()?;
+        }
+        let Some((step, rest)) = path.split_first() else {
+            return Some(ty);
+        };
+
+        match ty {
+            AnyTsType::TsObjectType(object_ty) => {
+                let AccessStep::Property(key) = step else {
+                    return None;
+                };
+                let member_ty = find_property_type(&object_ty.members(), key)?;
+                self.resolve_type_at_path(member_ty, rest, depth)
+            }
+            AnyTsType::TsTupleType(tuple_ty) => {
+                let AccessStep::Index(index) = *step else {
+                    return None;
+                };
+                let elem_ty = find_tuple_element_type(&tuple_ty, index)?;
+                self.resolve_type_at_path(elem_ty, rest, depth)
+            }
+            AnyTsType::TsReferenceType(reference) => {
+                self.resolve_referenced_type_path(&reference, path, depth.checked_sub(1)?)
+            }
+            _ => None,
+        }
+    }
+
+    fn resolve_referenced_type_path(
+        &self,
+        reference: &TsReferenceType,
+        path: &[AccessStep],
+        depth: u8,
+    ) -> Option<AnyTsType> {
+        let ref_id = reference.name().ok()?.as_js_reference_identifier()?.clone();
+        match self.model.binding(&ref_id)?.tree().declaration()? {
+            AnyJsBindingDeclaration::TsTypeAliasDeclaration(alias)
+                if alias.type_parameters().is_none() =>
+            {
+                self.resolve_type_at_path(alias.ty().ok()?, path, depth)
+            }
+            AnyJsBindingDeclaration::TsInterfaceDeclaration(interface)
+                if interface.type_parameters().is_none() =>
+            {
+                let (AccessStep::Property(key), rest) = path.split_first()? else {
+                    return None;
+                };
+                let member_ty = find_property_type(&interface.members(), key)?;
+                self.resolve_type_at_path(member_ty, rest, depth)
+            }
+            _ => None,
+        }
+    }
+
+    fn is_supported_numeric_type(&self, annotation: &AnyTsType, depth: u8) -> bool {
+        let mut current = annotation.clone();
+        while let AnyTsType::TsParenthesizedType(paren) = current {
+            let Ok(inner) = paren.ty() else {
+                return false;
+            };
+            current = inner;
+        }
+        if is_supported_numeric_annotation(&current) {
+            return true;
+        }
+        let Some(next_depth) = depth.checked_sub(1) else {
+            return false;
+        };
+        let Some(aliased) = self.resolve_non_generic_alias(&current) else {
+            return false;
+        };
+        self.is_supported_numeric_type(&aliased, next_depth)
+    }
+
+    fn resolve_non_generic_alias(&self, ty: &AnyTsType) -> Option<AnyTsType> {
+        let ref_id = ty
+            .as_ts_reference_type()?
+            .name()
+            .ok()?
+            .as_js_reference_identifier()?
+            .clone();
+        let AnyJsBindingDeclaration::TsTypeAliasDeclaration(alias) =
+            self.model.binding(&ref_id)?.tree().declaration()?
+        else {
+            return None;
+        };
+        alias.type_parameters().is_none().then(|| alias.ty().ok())?
+    }
+
+    fn is_non_numeric_initializer(&self, initializer: Option<JsInitializerClause>) -> bool {
+        initializer
+            .and_then(|clause| clause.expression().ok())
+            .is_some_and(|expr| {
+                is_non_number_literal(&expr)
+                    || self.contains_bigint(expr.syntax(), true)
+                    || is_date_construction(&expr)
+            })
+    }
+
+    fn has_non_numeric_reduce_parameter(&self, expression: &AnyJsExpression) -> Option<bool> {
+        let expression = unwrap_expression(expression.clone())?;
+        let binding = self
+            .model
+            .binding(&expression.as_js_identifier_expression()?.name().ok()?)?;
+        if binding.all_writes().next().is_some() {
+            return None;
+        }
+        let parameter = JsFormalParameter::cast(binding.syntax().parent()?)?;
+        let parameters = parameter
+            .parent::<JsParameterList>()?
+            .parent::<JsParameters>()?;
+        let index = parameters
+            .items()
+            .iter()
+            .position(|item| item.is_ok_and(|i| i.syntax() == parameter.syntax()))?;
+        if index > 1 {
+            return Some(false);
+        }
+
+        let function = parameters.parent::<AnyJsFunction>()?;
+        let call = AnyJsExpression::cast_ref(function.syntax())?
+            .outer_expression()?
+            .parent::<JsCallArgumentList>()?
+            .parent::<JsCallArguments>()?
+            .parent::<JsCallExpression>()?;
+        let mut args = call.arguments().ok()?.args().iter();
+        let callback = args
+            .next()?
+            .ok()?
+            .as_any_js_expression()?
+            .clone()
+            .omit_type_wrappers()?;
+        if callback.syntax() != function.syntax() {
+            return None;
+        }
+
+        let member = reduce_member_expression(&call)?;
+        let array = self.array_from_reduce_receiver(&member.object().ok()?)?;
+        Some(match index {
+            0 => match args.next() {
+                None => self.array_has_known_non_numeric_element(&array),
+                Some(Ok(init)) => init
+                    .as_any_js_expression()
+                    .is_some_and(|e| self.has_non_numeric_reduction_value(e).unwrap_or(false)),
+                Some(Err(_)) => false,
+            },
+            1 => self.array_has_known_non_numeric_element(&array),
+            _ => false,
+        })
+    }
+
+    fn array_from_reduce_receiver(&self, receiver: &AnyJsExpression) -> Option<JsArrayExpression> {
+        let receiver = receiver.clone().omit_type_wrappers()?;
+        if let AnyJsExpression::JsArrayExpression(array) = receiver {
+            return Some(array);
+        }
+        let AnyJsExpression::JsIdentifierExpression(identifier) = receiver else {
+            return None;
+        };
+        let binding = self.model.binding(&identifier.name().ok()?)?;
+        let is_safe_receiver = !binding.is_exported()
+            && binding.all_writes().next().is_none()
+            && binding
+                .all_reads()
+                .all(|read| is_reduce_receiver_read(&read.syntax()).is_some());
+        is_safe_receiver
+            .then(|| const_array_from_declaration(binding.tree().declaration()?))
+            .flatten()
+    }
+
+    fn array_has_known_non_numeric_element(&self, array: &JsArrayExpression) -> bool {
+        array.elements().iter().any(|element| match element {
+            Ok(AnyJsArrayElement::AnyJsExpression(expression)) => self
+                .has_non_numeric_reduction_value(&expression)
+                .unwrap_or(false),
+            _ => false,
+        })
+    }
+
+    fn has_non_numeric_reduction_value(&self, expression: &AnyJsExpression) -> Option<bool> {
+        if self.has_unsupported_operand(expression) {
+            return Some(true);
+        }
+        let expression = unwrap_expression(expression.clone())?;
+        let binding = self
+            .model
+            .binding(&expression.as_js_identifier_expression()?.name().ok()?)?;
+        if binding.all_writes().next().is_some() {
+            return None;
+        }
+        self.has_unsupported_reference_operand(&expression, MAX_RESOLUTION_DEPTH)
+    }
+
+    /// Scans `node` for a `bigint` literal, `BigInt(...)` call, or `const` binding initialized
+    /// with one, without descending into nested function bodies or call arguments.
+    fn contains_bigint(&self, node: &JsSyntaxNode, follow_bindings: bool) -> bool {
+        let mut preorder = node.preorder_of_kinds(BIGINT_SEARCH_KINDS);
+        while let Some(event) = preorder.next() {
+            let WalkEvent::Enter(current) = event else {
+                continue;
+            };
+            if self.node_is_bigint(&current, follow_bindings) {
+                return true;
+            }
+            if !JsCallExpression::can_cast(current.kind())
+                && !JsReferenceIdentifier::can_cast(current.kind())
+            {
+                preorder.skip_subtree();
+            }
+        }
+        false
+    }
+
+    fn node_is_bigint(&self, node: &JsSyntaxNode, follow_bindings: bool) -> bool {
+        if JsBigintLiteralExpression::can_cast(node.kind()) {
+            return true;
+        }
+        if let Some(call) = JsCallExpression::cast_ref(node) {
+            return matches_bare_callee_name(call.callee(), "BigInt")
+                || is_bigint_method_call(&call);
+        }
+        if !follow_bindings {
+            return false;
+        }
+        JsReferenceIdentifier::cast_ref(node)
+            .and_then(|reference| self.const_initializer(&reference))
+            .is_some_and(|init| self.contains_bigint(init.syntax(), false))
+    }
+
+    fn const_initializer(&self, reference: &JsReferenceIdentifier) -> Option<AnyJsExpression> {
+        let AnyJsBindingDeclaration::JsVariableDeclarator(declarator) =
+            self.model.binding(reference)?.tree().declaration()?
+        else {
+            return None;
+        };
+        if !declarator.declaration()?.is_const() {
+            return None;
+        }
+        declarator.initializer()?.expression().ok()
+    }
 }
 
 fn reduce_member_expression(call: &JsCallExpression) -> Option<AnyJsMemberExpression> {
     let member =
         AnyJsMemberExpression::cast(call.callee().ok()?.omit_type_wrappers()?.into_syntax())?;
     matches!(member.member_name()?.text(), "reduce" | "reduceRight").then_some(member)
+}
+
+fn const_array_from_declaration(declaration: AnyJsBindingDeclaration) -> Option<JsArrayExpression> {
+    let root = declaration
+        .parent_binding_pattern_declaration()
+        .unwrap_or(declaration);
+    let AnyJsBindingDeclaration::JsVariableDeclarator(declarator) = root else {
+        return None;
+    };
+    let is_plain_ident = matches!(
+        declarator.id().ok()?,
+        AnyJsBindingPattern::AnyJsBinding(AnyJsBinding::JsIdentifierBinding(_))
+    );
+    (is_plain_ident && declarator.declaration()?.is_const())
+        .then(|| {
+            declarator
+                .initializer()?
+                .expression()
+                .ok()?
+                .omit_type_wrappers()?
+                .as_js_array_expression()
+                .cloned()
+        })
+        .flatten()
 }
 
 fn is_reduce_receiver_read(reference: &JsSyntaxNode) -> Option<()> {
@@ -665,10 +1028,8 @@ fn is_reduce_receiver_read(reference: &JsSyntaxNode) -> Option<()> {
         .then_some(())
 }
 
-/// Strip TS-only wrappers that do not change which value the ternary returns.
-///
-/// Returning `None` here lets the caller reject assertions like `as string`, where
-/// the upstream rule intentionally avoids rewriting non-number comparisons.
+/// Strips TS-only wrappers that do not change which value the ternary returns.
+/// Returning `None` rejects assertions like `as string` where `Math.min`/`Math.max` is unsafe.
 fn unwrap_expression(expression: AnyJsExpression) -> Option<AnyJsExpression> {
     match expression.omit_parentheses() {
         AnyJsExpression::TsAsExpression(assertion) => {
@@ -686,16 +1047,157 @@ fn unwrap_expression(expression: AnyJsExpression) -> Option<AnyJsExpression> {
     }
 }
 
-/// Is the type annotation of a binding a supported numeric type? We want to allow `number` and `Number` annotations.
-///
-/// ```ts
-/// let a: number = 5; // supported
-/// let b: Number = 5; // supported
-/// let c: string = "foo"; // not supported
-/// ```
-///
-/// Ideally, we would use type information if its available, but right now we don't have a way to do that without forcing type information to be required for this rule.
-/// Additionally, this is exactly what the upstream ESLint rule does, so at least we know it's a reasonable heuristic for avoiding common false positives.
+/// Extracts the base identifier and outer-to-inner member chain from an operand
+/// such as `a`, `props.a`, `props["a"]`, or `props.nested.a`.
+fn extract_reference_and_member_steps(
+    expression: &AnyJsExpression,
+) -> Option<(JsIdentifierExpression, Vec<AccessStep>)> {
+    let mut current = unwrap_expression(expression.clone())?;
+    let mut reversed_steps = Vec::new();
+    while let Some(member) =
+        AnyJsMemberExpression::cast(current.clone().omit_parentheses().into_syntax())
+    {
+        let name = member.member_name()?;
+        reversed_steps.push(AccessStep::Property(name.text().to_string()));
+        current = unwrap_expression(member.object().ok()?)?;
+    }
+    let identifier = current.as_js_identifier_expression()?.clone();
+    reversed_steps.reverse();
+    Some((identifier, reversed_steps))
+}
+
+fn is_binding_pattern_declaration(declaration: &AnyJsBindingDeclaration) -> bool {
+    matches!(
+        declaration,
+        AnyJsBindingDeclaration::JsArrayBindingPatternElement(_)
+            | AnyJsBindingDeclaration::JsArrayBindingPatternRestElement(_)
+            | AnyJsBindingDeclaration::JsObjectBindingPatternProperty(_)
+            | AnyJsBindingDeclaration::JsObjectBindingPatternRest(_)
+            | AnyJsBindingDeclaration::JsObjectBindingPatternShorthandProperty(_)
+    )
+}
+
+fn declaration_type_annotation(declaration: &AnyJsBindingDeclaration) -> Option<AnyTsType> {
+    match declaration {
+        AnyJsBindingDeclaration::JsFormalParameter(param) => param.type_annotation()?.ty().ok(),
+        AnyJsBindingDeclaration::JsVariableDeclarator(decl) => decl
+            .variable_annotation()?
+            .as_ts_type_annotation()?
+            .ty()
+            .ok(),
+        _ => None,
+    }
+}
+
+fn declaration_initializer(declaration: &AnyJsBindingDeclaration) -> Option<AnyJsExpression> {
+    match declaration {
+        AnyJsBindingDeclaration::JsFormalParameter(param) => param.initializer()?.expression().ok(),
+        AnyJsBindingDeclaration::JsVariableDeclarator(decl) => {
+            decl.initializer()?.expression().ok()
+        }
+        _ => None,
+    }
+}
+
+/// Walks a property/index path into inline object or array literal initializers
+/// (e.g. `const { a, b } = { a: new Date(), b: new Date() }`).
+fn resolve_literal_container_path(
+    expression: &AnyJsExpression,
+    path: &[AccessStep],
+) -> Option<AnyJsExpression> {
+    let mut current = expression.clone();
+    for step in path {
+        current = match (current.omit_parentheses(), step) {
+            (AnyJsExpression::JsObjectExpression(obj), AccessStep::Property(key)) => {
+                find_object_literal_property(&obj, key)?
+            }
+            (AnyJsExpression::JsArrayExpression(arr), AccessStep::Index(index)) => {
+                find_array_literal_element(&arr, *index)?
+            }
+            _ => return None,
+        };
+    }
+    Some(current)
+}
+
+fn find_object_literal_property(object: &JsObjectExpression, key: &str) -> Option<AnyJsExpression> {
+    for member in object.members().iter().flatten() {
+        let AnyJsObjectMember::JsPropertyObjectMember(prop) = member else {
+            continue;
+        };
+        if prop
+            .name()
+            .ok()
+            .and_then(|n| n.name())
+            .is_some_and(|n| n.text() == key)
+        {
+            return prop.value().ok();
+        }
+    }
+    None
+}
+
+fn find_array_literal_element(array: &JsArrayExpression, index: usize) -> Option<AnyJsExpression> {
+    for (idx, element) in array.elements().iter().enumerate() {
+        let Ok(element) = element else {
+            return None;
+        };
+        if matches!(element, AnyJsArrayElement::JsSpread(_)) {
+            return None;
+        }
+        if idx == index {
+            return element.as_any_js_expression().cloned();
+        }
+    }
+    None
+}
+
+fn find_property_type(members: &TsTypeMemberList, key: &str) -> Option<AnyTsType> {
+    for member in members.iter() {
+        let AnyTsTypeMember::TsPropertySignatureTypeMember(prop) = member else {
+            continue;
+        };
+        if prop
+            .name()
+            .ok()
+            .and_then(|n| n.name())
+            .is_some_and(|n| n.text() == key)
+        {
+            return prop.type_annotation()?.ty().ok();
+        }
+    }
+    None
+}
+
+fn find_tuple_element_type(tuple: &TsTupleType, index: usize) -> Option<AnyTsType> {
+    for (idx, element) in tuple.elements().iter().enumerate() {
+        let Ok(element) = element else {
+            return None;
+        };
+        let is_rest = match &element {
+            AnyTsTupleTypeElement::TsRestTupleTypeElement(_) => true,
+            AnyTsTupleTypeElement::TsNamedTupleTypeElement(named) => {
+                named.dotdotdot_token().is_some()
+            }
+            _ => false,
+        };
+        if is_rest {
+            return None;
+        }
+        if idx == index {
+            return match element {
+                AnyTsTupleTypeElement::AnyTsType(ty) => Some(ty),
+                AnyTsTupleTypeElement::TsNamedTupleTypeElement(named) => named.ty().ok(),
+                AnyTsTupleTypeElement::TsOptionalTupleTypeElement(opt) => opt.ty().ok(),
+                AnyTsTupleTypeElement::TsRestTupleTypeElement(_) => None,
+            };
+        }
+    }
+    None
+}
+
+/// Returns `true` for `number` and `Number` annotations, matching the heuristic of the
+/// upstream ESLint rule without requiring full cross-file type inference.
 fn is_supported_numeric_annotation(annotation: &AnyTsType) -> bool {
     annotation.as_ts_number_type().is_some()
         || annotation
@@ -704,66 +1206,7 @@ fn is_supported_numeric_annotation(annotation: &AnyTsType) -> bool {
             .is_some_and(|name| name.syntax().text_trimmed() == "Number")
 }
 
-/// Returns `true` if the expression contains a `bigint`, either directly or in the initializer of a
-/// `const` variable it uses. Function bodies and call arguments are skipped, except `BigInt()`.
-fn is_bigint(model: &SemanticModel, expression: &AnyJsExpression) -> bool {
-    contains_bigint(expression.syntax(), Some(model))
-}
-
-/// Scans `node` for a `bigint` literal or `BigInt()` call. With a `model`, the initializers of the
-/// `const` variables it uses are scanned too, without following their own variables.
-fn contains_bigint(node: &JsSyntaxNode, model: Option<&SemanticModel>) -> bool {
-    let mut preorder = node.preorder_of_kinds(BIGINT_SEARCH_KINDS);
-    while let Some(event) = preorder.next() {
-        let WalkEvent::Enter(node) = event else {
-            continue;
-        };
-        if JsBigintLiteralExpression::can_cast(node.kind()) {
-            return true;
-        }
-        if let Some(call) = JsCallExpression::cast_ref(&node) {
-            if is_named_call(&call, "BigInt") || is_bigint_method_call(&call) {
-                return true;
-            }
-        } else if let Some(reference) = JsReferenceIdentifier::cast_ref(&node) {
-            if model
-                .and_then(|model| const_initializer(model, &reference))
-                .is_some_and(|initializer| contains_bigint(initializer.syntax(), None))
-            {
-                return true;
-            }
-        } else {
-            preorder.skip_subtree();
-        }
-    }
-    false
-}
-
-/// Returns the initializer of the `const` variable that `reference` refers to.
-fn const_initializer(
-    model: &SemanticModel,
-    reference: &JsReferenceIdentifier,
-) -> Option<AnyJsExpression> {
-    let AnyJsBindingDeclaration::JsVariableDeclarator(declarator) =
-        model.binding(reference)?.tree().declaration()?
-    else {
-        return None;
-    };
-    if !declarator.declaration()?.is_const() {
-        return None;
-    }
-    declarator.initializer()?.expression().ok()
-}
-
-/// The nodes [`contains_bigint`] inspects: `bigint` literals, calls, variable references, and the
-/// function bodies and call arguments it skips.
-const BIGINT_SEARCH_KINDS: SyntaxKindSet<JsLanguage> = JsBigintLiteralExpression::KIND_SET
-    .union(JsCallExpression::KIND_SET)
-    .union(JsReferenceIdentifier::KIND_SET)
-    .union(JsCallArguments::KIND_SET)
-    .union(AnyJsFunction::KIND_SET);
-
-/// Is it a `BigInt.asIntN()` or `BigInt.asUintN()` call?
+/// Returns `true` for `BigInt.asIntN(...)` or `BigInt.asUintN(...)` calls.
 fn is_bigint_method_call(call: &JsCallExpression) -> bool {
     call.callee()
         .ok()
@@ -772,107 +1215,12 @@ fn is_bigint_method_call(call: &JsCallExpression) -> bool {
             member
                 .member_name()
                 .is_some_and(|name| matches!(name.text(), "asIntN" | "asUintN"))
-                && member
-                    .object()
-                    .ok()
-                    .and_then(|object| {
-                        object
-                            .omit_parentheses()
-                            .as_js_identifier_expression()
-                            .cloned()
-                    })
-                    .and_then(|identifier| identifier.name().ok())
-                    .is_some_and(|name| name.name().is_ok_and(|name| name == "BigInt"))
+                && matches_bare_callee_name(member.object(), "BigInt")
         })
 }
 
-/// Checks whether an identifier operand is declared in a way that makes a `Math.min`/`Math.max`
-/// replacement unsafe or misleading.
-///
-/// This mirrors the upstream rule's heuristic approach by inspecting binding syntax instead of
-/// requiring full type information.
-fn has_unsupported_identifier_operand(
-    model: &SemanticModel,
-    expression: &AnyJsExpression,
-) -> Option<bool> {
-    let unwrapped = unwrap_expression(expression.clone())?;
-    let identifier = unwrapped.as_js_identifier_expression()?;
-    let reference = identifier.name().ok()?;
-    let binding = model.binding(&reference)?;
-    let declaration = binding.tree().declaration()?;
-    let pattern_default = match &declaration {
-        AnyJsBindingDeclaration::JsArrayBindingPatternElement(element) => element.init(),
-        AnyJsBindingDeclaration::JsObjectBindingPatternProperty(property) => property.init(),
-        AnyJsBindingDeclaration::JsObjectBindingPatternShorthandProperty(property) => {
-            property.init()
-        }
-        _ => None,
-    };
-
-    Some(
-        match declaration
-            .parent_binding_pattern_declaration()
-            .unwrap_or(declaration)
-        {
-            AnyJsBindingDeclaration::JsFormalParameter(parameter) => {
-                parameter_has_unsupported_metadata(model, &parameter)
-                    || is_non_numeric_initializer(model, pattern_default)
-            }
-            AnyJsBindingDeclaration::JsVariableDeclarator(declarator) => {
-                declarator_has_unsupported_metadata(model, &declarator)
-            }
-            _ => false,
-        },
-    )
-}
-
-/// Returns `true` when a parameter's annotation or default value suggests that it should not be
-/// treated as a numeric operand.
-fn parameter_has_unsupported_metadata(
-    model: &SemanticModel,
-    parameter: &JsFormalParameter,
-) -> bool {
-    parameter
-        .type_annotation()
-        .and_then(|annotation| annotation.ty().ok())
-        .is_some_and(|annotation| !is_supported_numeric_annotation(&annotation))
-        || is_non_numeric_initializer(model, parameter.initializer())
-}
-
-/// Returns `true` when a variable declarator's annotation or initializer suggests that it should
-/// not be treated as a numeric operand.
-fn declarator_has_unsupported_metadata(
-    model: &SemanticModel,
-    declarator: &JsVariableDeclarator,
-) -> bool {
-    declarator.variable_annotation().is_some_and(|annotation| {
-        annotation
-            .as_ts_type_annotation()
-            .and_then(|annotation| annotation.ty().ok())
-            .is_some_and(|annotation| !is_supported_numeric_annotation(&annotation))
-    }) || is_non_numeric_initializer(model, declarator.initializer())
-}
-
-/// Returns `true` when an initializer or default value is clearly not a number.
-fn is_non_numeric_initializer(
-    model: &SemanticModel,
-    initializer: Option<JsInitializerClause>,
-) -> bool {
-    initializer
-        .and_then(|initializer| initializer.expression().ok())
-        .is_some_and(|expression| {
-            is_non_number_literal(&expression)
-                || is_bigint(model, &expression)
-                || is_date_construction(&expression)
-        })
-}
-
-/// Detects literal initializers that are clearly not numbers.
-///
-/// ```js
-/// const a = "text"; // true
-/// const b = 10; // false
-/// ```
+/// Detects literal expressions that are clearly non-numeric (`string`, `boolean`, `null`,
+/// regex, or untagged template literals).
 fn is_non_number_literal(expression: &AnyJsExpression) -> bool {
     let expression = expression.clone().omit_parentheses();
     expression
@@ -883,32 +1231,20 @@ fn is_non_number_literal(expression: &AnyJsExpression) -> bool {
             .is_some_and(|template| template.tag().is_none())
 }
 
-/// Is it a `new Date()`?
+/// Returns `true` when `expression` constructs a `Date` (`new Date(...)`).
 fn is_date_construction(expression: &AnyJsExpression) -> bool {
     expression
         .as_js_new_expression()
-        .is_some_and(|new_expression| is_named_constructor(new_expression, "Date"))
+        .is_some_and(|new_expression| matches_bare_callee_name(new_expression.callee(), "Date"))
 }
 
-/// Checks whether a call expression targets a specific bare identifier, such as `BigInt(...)`.
-fn is_named_call(call: &JsCallExpression, name: &str) -> bool {
-    call.callee()
+/// Matches a bare identifier expression (ignoring parentheses) against `expected`.
+fn matches_bare_callee_name(callee: SyntaxResult<AnyJsExpression>, expected: &str) -> bool {
+    callee
         .ok()
-        .map(|callee| callee.omit_parentheses())
-        .and_then(|callee| callee.as_js_identifier_expression().cloned())
-        .and_then(|identifier| identifier.name().ok())
-        .and_then(|name_token| name_token.value_token().ok())
-        .is_some_and(|token| token.text_trimmed() == name)
-}
-
-/// Checks whether a constructor expression targets a specific bare identifier, such as `new Date(...)`.
-fn is_named_constructor(new_expression: &JsNewExpression, name: &str) -> bool {
-    new_expression
-        .callee()
-        .ok()
-        .map(|callee| callee.omit_parentheses())
-        .and_then(|callee| callee.as_js_identifier_expression().cloned())
-        .and_then(|identifier| identifier.name().ok())
-        .and_then(|name_token| name_token.value_token().ok())
-        .is_some_and(|token| token.text_trimmed() == name)
+        .map(|expr| expr.omit_parentheses())
+        .and_then(|expr| expr.as_js_identifier_expression().cloned())
+        .and_then(|ident| ident.name().ok())
+        .and_then(|name| name.value_token().ok())
+        .is_some_and(|token| token.text_trimmed() == expected)
 }
