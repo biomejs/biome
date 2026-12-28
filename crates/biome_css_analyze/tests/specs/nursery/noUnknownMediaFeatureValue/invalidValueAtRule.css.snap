@@ -6,7 +6,7 @@ expression: invalidValueAtRule.css
 ```css
 /* should generate diagnostics */
 @value small: 320px;
-@media (min-width: 320) {}
+@media (min-width: small) {}
 
 ```
 
@@ -18,8 +18,8 @@ invalidValueAtRule.css:3:20 lint/nursery/noUnknownMediaFeatureValue ━━━━
   
     1 │ /* should generate diagnostics */
     2 │ @value small: 320px;
-  > 3 │ @media (min-width: 320) {}
-      │                    ^^^
+  > 3 │ @media (min-width: small) {}
+      │                    ^^^^^
     4 │ 
   
   i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
