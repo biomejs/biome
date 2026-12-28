@@ -118,18 +118,33 @@ impl CodeBlock {
     }
 }
 
+/// Characters that separate the language tag and attributes of a code block.
+const TOKEN_SEPARATORS: [char; 3] = [',', ' ', '\t'];
+
 impl FromStr for CodeBlock {
     type Err = anyhow::Error;
 
     fn from_str(input: &str) -> Result<Self> {
-        let tokens = input
-            .split([',', ' ', '\t'])
-            .map(str::trim)
-            .filter(|token| !token.is_empty());
-
         let mut code_block = Self::default();
-        for token in tokens {
+        let mut remaining = input;
+        while !remaining.is_empty() {
+            // Blocks without a language tag are silently skipped by the analyzer,
+            // so a marker is only accepted once the tag is known.
+            if !code_block.tag.is_empty()
+                && let Some(rest) = strip_line_marker(remaining)
+            {
+                remaining = rest;
+                continue;
+            }
+
+            let (token, rest) = remaining
+                .split_once(TOKEN_SEPARATORS)
+                .unwrap_or((remaining, ""));
+            remaining = rest;
+
+            let token = token.trim();
             match token {
+                "" => {}
                 "expect_diagnostic" => code_block.expect_diagnostic = true,
                 "expect_diff" => code_block.expect_diff = true,
                 "full_options" => code_block.options = OptionsParsingMode::FullConfiguration,
@@ -167,6 +182,26 @@ impl FromStr for CodeBlock {
     }
 }
 
+/// Strips a leading [line marker], such as `{2}` or `{1, 4-6}`, and returns the
+/// rest of the input.
+///
+/// Line markers only affect how the website highlights a code block. Returns
+/// `None` unless the input starts with a complete, unlabelled marker.
+///
+/// [line marker]: https://starlight.astro.build/guides/authoring-content/#text-markers
+fn strip_line_marker(input: &str) -> Option<&str> {
+    let (lines, rest) = input.strip_prefix('{')?.split_once('}')?;
+    let is_line_marker = lines
+        .split(',')
+        .all(|range| range.trim().splitn(2, '-').all(is_line_number));
+
+    (is_line_marker && (rest.is_empty() || rest.starts_with(TOKEN_SEPARATORS))).then_some(rest)
+}
+
+fn is_line_number(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 /// Normalizes a file path to an absolute path for easier module graph path
 /// resolution.
 pub(crate) fn normalize_file_path(path: &str) -> String {
@@ -187,5 +222,96 @@ mod tests {
             let code_block = CodeBlock::from_str(&format!("js file={path}")).unwrap();
             assert_eq!(code_block.explicit_file_path(), Some("/file.js"));
         }
+    }
+
+    #[test]
+    fn parses_language_tag_and_attributes() {
+        let code_block = CodeBlock::from_str(" ts,\texpect_diagnostic  ignore ").unwrap();
+        assert_eq!(code_block.tag, "ts");
+        assert!(code_block.expect_diagnostic);
+        assert!(code_block.ignore);
+        assert!(!code_block.expect_diff);
+        assert!(!code_block.use_options);
+        assert_eq!(code_block.options, OptionsParsingMode::NoOptions);
+        assert_eq!(code_block.explicit_file_path(), None);
+
+        let code_block = CodeBlock::from_str("js,expect_diff,use_options").unwrap();
+        assert!(code_block.expect_diff);
+        assert!(code_block.use_options);
+
+        for (input, options) in [
+            ("json,options", OptionsParsingMode::RuleOptionsOnly),
+            ("json,full_options", OptionsParsingMode::FullConfiguration),
+        ] {
+            assert_eq!(CodeBlock::from_str(input).unwrap().options, options);
+        }
+    }
+
+    #[test]
+    fn ignores_line_markers() {
+        for (input, input_without_markers) in [
+            ("ts {2-3}", "ts"),
+            ("tsx {10}", "tsx"),
+            ("ts {1,3-5}", "ts"),
+            ("js {1, 4, 7-8}", "js"),
+            ("js\t{ 1,\t4 }\t", "js"),
+            ("js {1} {3-4}", "js"),
+            ("ts,{2-3},expect_diff", "ts,expect_diff"),
+            ("ts,expect_diagnostic {2-3}", "ts,expect_diagnostic"),
+            ("ts {2-3} expect_diagnostic", "ts,expect_diagnostic"),
+            ("js,ignore {1}", "js,ignore"),
+            ("json,options {2}", "json,options"),
+            ("ts,use_options {2,4-6}", "ts,use_options"),
+            ("ts,file=src/a.ts {2-3}", "ts,file=src/a.ts"),
+        ] {
+            let code_block = CodeBlock::from_str(input)
+                .unwrap_or_else(|error| panic!("failed to parse `{input}`: {error}"));
+            let expected = CodeBlock::from_str(input_without_markers).unwrap();
+            assert_eq!(
+                format!("{code_block:?}"),
+                format!("{expected:?}"),
+                "`{input}` should be equivalent to `{input_without_markers}`"
+            );
+        }
+    }
+
+    #[test]
+    fn preserves_braces_in_file_paths() {
+        let code_block = CodeBlock::from_str("ts,file=src/{1}.ts").unwrap();
+        assert_eq!(code_block.explicit_file_path(), Some("/src/{1}.ts"));
+    }
+
+    #[test]
+    fn rejects_invalid_metadata() {
+        for (input, unrecognised) in [
+            ("ts unknown_attribute", "unknown_attribute"),
+            ("ts {abc}", "{abc}"),
+            ("ts {é}", "{é}"),
+            ("ts {}", "{}"),
+            ("ts {2-", "{2-"),
+            ("ts {2-3", "{2-3"),
+            ("ts {2-}", "{2-}"),
+            ("ts {1,}", "{1"),
+            ("ts {1 - 3}", "{1"),
+            ("ts {1-2-3}", "{1-2-3}"),
+            ("ts {2-3}x", "{2-3}x"),
+            ("ts ins={2-3}", "ins={2-3}"),
+            ("{2-3}", "{2-3}"),
+            ("{2-3} ts", "{2-3}"),
+        ] {
+            assert_eq!(
+                CodeBlock::from_str(input).unwrap_err().to_string(),
+                format!("Unrecognised attribute in code block: {unrecognised}")
+            );
+        }
+
+        assert_eq!(
+            CodeBlock::from_str("ts js").unwrap_err().to_string(),
+            "Only one language tag is accepted per code block. Found 'ts' and 'js'"
+        );
+        assert_eq!(
+            CodeBlock::from_str("ts file=").unwrap_err().to_string(),
+            "The 'file' attribute must be followed by a file path"
+        );
     }
 }
