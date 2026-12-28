@@ -124,3 +124,15 @@ function aliasedRequiredNumericMemberDefault(source: { n: number }) {
     const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
     return a > b ? a : b;
 }
+
+function mutableNumericAliasWithWrite() {
+    let a = 0;
+    a = 1;
+    return a > 0 ? a : 0;
+}
+
+function aliasedNumericLiteralDefault() {
+    const fallback = 0;
+    const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+    return a > b ? a : b;
+}

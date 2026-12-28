@@ -5,10 +5,10 @@ use biome_js_syntax::{
     AnyJsArrayElement, AnyJsBindingPattern, AnyJsFunction, AnyJsLiteralExpression,
     AnyJsMemberExpression, AnyJsObjectMember, AnyJsObjectMemberName, AnyTsType,
     JsArrayBindingPatternElement, JsArrayBindingPatternElementList, JsArrayExpression,
-    JsConditionalExpression, JsIdentifierBinding, JsInitializerClause,
-    JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty, JsObjectExpression,
-    JsReferenceIdentifier, JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator,
-    JsVariableDeclarator, binding_ext::AnyJsBindingDeclaration,
+    JsAssignmentExpression, JsAssignmentOperator, JsConditionalExpression, JsIdentifierBinding,
+    JsInitializerClause, JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty,
+    JsObjectExpression, JsReferenceIdentifier, JsSyntaxKind, JsSyntaxNode, JsUnaryExpression,
+    JsUnaryOperator, JsVariableDeclarator, binding_ext::AnyJsBindingDeclaration,
 };
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult, TextRange};
 use std::borrow::Cow;
@@ -135,10 +135,6 @@ impl PathResolver<'_> {
 
     pub(super) fn has_budget(&self) -> bool {
         self.remaining_steps.get() > 0
-    }
-
-    fn resolve_ref(&self, expr: &Expr, depth: u8) -> Option<bool> {
-        self.resolve_ref_mode(expr, (true, depth))
     }
 
     fn resolve_ref_mode(&self, expr: &Expr, mode: (bool, u8)) -> Option<bool> {
@@ -502,7 +498,7 @@ impl PathResolver<'_> {
                     .is_some_and(|e| self.is_direct_non_numeric_init(&e, depth));
         }
         let Some(init) = decl_initializer_expr(decl) else {
-            return false;
+            return nested;
         };
         if self.is_direct_non_numeric_init(&init, depth) {
             return true;
@@ -516,21 +512,79 @@ impl PathResolver<'_> {
             || !self.has_budget()
     }
 
+    /// Resolves an unannotated binding's initializer and any direct `=` reassignments under the
+    /// shared step budget, failing closed on unresolved nested defaults or budget exhaustion.
     fn is_unsupported_aliased_init(&self, binding: &Binding, ctx: (&Expr, bool, u8)) -> bool {
         let (init, nested, depth) = ctx;
-        if !nested && !self.has_no_writes_within_budget(binding) {
-            return false;
-        }
         let range = binding.syntax().text_trimmed_range();
         if self.visited_direct.borrow().contains(&range) {
             return nested;
         }
         self.visited_direct.borrow_mut().push(range);
-        let res = self
-            .resolve_ref_mode(init, (nested, depth))
-            .unwrap_or(false);
+        let res = self.is_unsupported_alias_rhs(init, (nested, depth))
+            || (!nested && !self.are_direct_writes_supported(binding, depth));
         self.visited_direct.borrow_mut().pop();
         res
+    }
+
+    fn is_unsupported_alias_rhs(&self, expr: &Expr, mode: (bool, u8)) -> bool {
+        let (nested, depth) = mode;
+        if self.is_direct_non_numeric_init(expr, depth) {
+            return true;
+        }
+        if let Expr::TsSatisfiesExpression(sat) = strip_parens_and_non_null(expr.clone()) {
+            return sat.ty().ok().is_none_or(|ty| {
+                depth
+                    .checked_sub(1)
+                    .map_or(true, |next| !self.is_numeric_type(&ty, next))
+            });
+        }
+        if self.is_numeric_literal_expr(expr) {
+            return false;
+        }
+        self.resolve_ref_mode(expr, (nested, depth))
+            .unwrap_or(nested)
+    }
+
+    fn is_numeric_literal_expr(&self, expr: &Expr) -> bool {
+        let Some(stripped) = unwrap_expression(expr.clone(), Some(self.analyzer.model)) else {
+            return false;
+        };
+        if is_bare_number_literal(&stripped) {
+            return true;
+        }
+        stripped.as_js_unary_expression().is_some_and(|u| {
+            matches!(
+                u.operator().ok(),
+                Some(JsUnaryOperator::Plus | JsUnaryOperator::Minus)
+            ) && u
+                .argument()
+                .ok()
+                .and_then(|a| unwrap_expression(a, Some(self.analyzer.model)))
+                .is_some_and(|a| is_bare_number_literal(&a))
+        })
+    }
+
+    fn are_direct_writes_supported(&self, binding: &Binding, depth: u8) -> bool {
+        binding.all_references().all(|r| {
+            self.consume_step() && (!r.is_write() || self.is_safe_numeric_write(&r.syntax(), depth))
+        })
+    }
+
+    fn is_safe_numeric_write(&self, node: &JsSyntaxNode, depth: u8) -> bool {
+        let Some(next) = depth.checked_sub(1) else {
+            return false;
+        };
+        let Some(assign) = node.parent().and_then(JsAssignmentExpression::cast) else {
+            return false;
+        };
+        let is_plain_lhs = assign.operator().ok() == Some(JsAssignmentOperator::Assign)
+            && assign.left().ok().is_some_and(|l| l.syntax() == node);
+        is_plain_lhs
+            && assign
+                .right()
+                .ok()
+                .is_some_and(|rhs| !self.is_unsupported_alias_rhs(&rhs, (true, next)))
     }
 
     fn is_unsupported_init_path(&self, init: &Expr, target: PathTarget<'_>) -> bool {
@@ -580,8 +634,7 @@ impl PathResolver<'_> {
         let (rest, depth) = target;
         match leaf {
             LiteralLeaf::Expr(e) if rest.is_empty() => {
-                self.analyzer.has_unsupported_operand(e)
-                    || self.resolve_ref(e, depth).unwrap_or(false)
+                self.is_unsupported_alias_rhs(e, (true, depth))
             }
             LiteralLeaf::Expr(e) => depth
                 .checked_sub(1)
@@ -604,6 +657,13 @@ impl PathResolver<'_> {
         };
         self.eval_binding_path(&b, (rest, next)).unwrap_or(true)
     }
+}
+
+fn is_bare_number_literal(expr: &Expr) -> bool {
+    matches!(
+        expr,
+        Expr::AnyJsLiteralExpression(AnyJsLiteralExpression::JsNumberLiteralExpression(_))
+    )
 }
 
 fn enclosing_function_node(node: &JsSyntaxNode) -> Option<JsSyntaxNode> {

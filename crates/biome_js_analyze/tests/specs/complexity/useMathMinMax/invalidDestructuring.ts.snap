@@ -130,6 +130,18 @@ function aliasedRequiredNumericMemberDefault(source: { n: number }) {
     const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
     return a > b ? a : b;
 }
+
+function mutableNumericAliasWithWrite() {
+    let a = 0;
+    a = 1;
+    return a > 0 ? a : 0;
+}
+
+function aliasedNumericLiteralDefault() {
+    const fallback = 0;
+    const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+    return a > b ? a : b;
+}
 ```
 
 # Diagnostics
@@ -774,6 +786,7 @@ invalidDestructuring.ts:125:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   > 125 │     return a > b ? a : b;
         │            ^^^^^^^^^^^^^
     126 │ }
+    127 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
@@ -784,6 +797,57 @@ invalidDestructuring.ts:125:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
     125     │ - ····return·a·>·b·?·a·:·b;
         125 │ + ····return·Math.max(a·,·b);
     126 126 │   }
+    127 127 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:131:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    129 │     let a = 0;
+    130 │     a = 1;
+  > 131 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    132 │ }
+    133 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    129 129 │       let a = 0;
+    130 130 │       a = 1;
+    131     │ - ····return·a·>·0·?·a·:·0;
+        131 │ + ····return·Math.max(a·,·0);
+    132 132 │   }
+    133 133 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:137:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    135 │     const fallback = 0;
+    136 │     const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+  > 137 │     return a > b ? a : b;
+        │            ^^^^^^^^^^^^^
+    138 │ }
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    135 135 │       const fallback = 0;
+    136 136 │       const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+    137     │ - ····return·a·>·b·?·a·:·b;
+        137 │ + ····return·Math.max(a·,·b);
+    138 138 │   }
   
 
 ```

@@ -348,3 +348,39 @@ function writeScanBudgetExhaustedDestructuredBinding() {
     void (a + a + a + a + a + a + a + a + a + a);
     return a > 0 ? a : 0;
 }
+
+function mutableDateAliasWithWrite(obj: { date: Date }) {
+    let a = obj.date;
+    a = obj.date;
+    return a > 0 ? a : 0;
+}
+
+function mutableAliasOverwrittenWithDate(obj: { date: Date }) {
+    let a = 0;
+    a = obj.date;
+    return a > 0 ? a : 0;
+}
+
+function directAliasExceedingWriteScanBudget() {
+    let a = 0;
+    a = 1;
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    return a > 0 ? a : 0;
+}
+
+function unresolvedLogicalAliasDefault(maybe?: number) {
+    const fallback = maybe ?? undefined;
+    const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+    return a > b ? a : b;
+}
+
+function unresolvedDirectLogicalDefault(maybe?: number) {
+    const { a = maybe ?? undefined, b }: { a?: number; b: number } = { b: 1 };
+    return a > b ? a : b;
+}
