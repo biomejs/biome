@@ -1,0 +1,77 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid-combined-imports.js
+---
+# Input
+```js
+// should generate diagnostics
+import unusedApp, { start as run } from "./app";
+import unusedApi, * as api from "./api";
+import unusedLog, { debug, info } from "./log";
+
+run(api, info);
+
+```
+
+# Diagnostics
+```
+invalid-combined-imports.js:2:8 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These imports are unused.
+  
+    1 │ // should generate diagnostics
+  > 2 │ import unusedApp, { start as run } from "./app";
+      │        ^^^^^^^^^
+    3 │ import unusedApi, * as api from "./api";
+    4 │ import unusedLog, { debug, info } from "./log";
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    2 │ import·unusedApp,·{·start·as·run·}·from·"./app";
+      │        -----------                              
+
+```
+
+```
+invalid-combined-imports.js:3:8 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These imports are unused.
+  
+    1 │ // should generate diagnostics
+    2 │ import unusedApp, { start as run } from "./app";
+  > 3 │ import unusedApi, * as api from "./api";
+      │        ^^^^^^^^^
+    4 │ import unusedLog, { debug, info } from "./log";
+    5 │ 
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    3 │ import·unusedApi,·*·as·api·from·"./api";
+      │        -----------                      
+
+```
+
+```
+invalid-combined-imports.js:4:8 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Several of these imports are unused.
+  
+    2 │ import unusedApp, { start as run } from "./app";
+    3 │ import unusedApi, * as api from "./api";
+  > 4 │ import unusedLog, { debug, info } from "./log";
+      │        ^^^^^^^^^^^^^^^^^^
+    5 │ 
+    6 │ run(api, info);
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    4 │ import·unusedLog,·{·debug,·info·}·from·"./log";
+      │        ----------- -------                     
+
+```

@@ -1,0 +1,35 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid-side-effect-import.ts
+---
+# Input
+```ts
+// should generate diagnostics
+import "./setup";
+import type { Unused } from "./types";
+
+```
+
+# Diagnostics
+```
+invalid-side-effect-import.ts:3:13 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is unused.
+  
+    1 │ // should generate diagnostics
+    2 │ import "./setup";
+  > 3 │ import type { Unused } from "./types";
+      │             ^^^^^^^^^^
+    4 │ 
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    1 1 │   // should generate diagnostics
+    2 2 │   import "./setup";
+    3   │ - import·type·{·Unused·}·from·"./types";
+    4 3 │   
+  
+
+```

@@ -1,0 +1,33 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid-last-import-shebang.ts
+---
+# Input
+```ts
+#!/usr/bin/env node
+import type { Unused } from "./types";
+
+```
+
+# Diagnostics
+```
+invalid-last-import-shebang.ts:2:13 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is unused.
+  
+    1 │ #!/usr/bin/env node
+  > 2 │ import type { Unused } from "./types";
+      │             ^^^^^^^^^^
+    3 │ 
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    1 1 │   #!/usr/bin/env node
+    2   │ - import·type·{·Unused·}·from·"./types";
+      2 │ + export·{}
+    3 3 │   
+  
+
+```
