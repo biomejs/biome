@@ -1,0 +1,40 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: ci.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+name: CI
+on: push
+permissions: "{}"
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Hello"
+
+```
+
+# Diagnostics
+```
+ci.yaml:4:14 lint/nursery/noGithubActionsWorkflowTopLevelPermissions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Invalid top-level permissions value.
+  
+    2 │ name: CI
+    3 │ on: push
+  > 4 │ permissions: "{}"
+      │              ^^^^
+    5 │ jobs:
+    6 │   build:
+  
+  i Accepted values are read-all, write-all, or a map of scopes, so this value doesn't disable the top-level permissions.
+  
+  i Replace the value with {}, without quotes, to explicitly disable all permissions, then set permissions per job.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

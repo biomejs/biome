@@ -773,6 +773,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "noFunctionAssign",
         TypeId::of::<biome_rule_options::no_function_assign::NoFunctionAssignOptions>(),
     ));
+    result.push(("nursery", "noGithubActionsWorkflowTopLevelPermissions", TypeId::of::<biome_rule_options::no_github_actions_workflow_top_level_permissions::NoGithubActionsWorkflowTopLevelPermissionsOptions>()));
     result.push(("nursery", "noGithubActionsWorkflowWildcardPermissions", TypeId::of::<biome_rule_options::no_github_actions_workflow_wildcard_permissions::NoGithubActionsWorkflowWildcardPermissionsOptions>()));
     result.push((
         "suspicious",
