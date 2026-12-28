@@ -3,17 +3,23 @@ use biome_js_semantic::Binding;
 use biome_js_syntax::{
     AnyJsArrayElement, AnyJsMemberExpression, AnyJsObjectMember, AnyJsObjectMemberName,
     AnyTsTupleTypeElement, AnyTsType, JsArrayBindingPatternElementList, JsArrayExpression,
-    JsComputedMemberAssignment, JsIdentifierExpression, JsInitializerClause, JsObjectExpression,
-    JsReferenceIdentifier, JsStaticMemberAssignment, JsSyntaxKind, JsSyntaxNode, JsUnaryExpression,
-    JsUnaryOperator, TsInterfaceDeclaration, TsReferenceType, TsTupleType, TsTypeMemberList,
-    binding_ext::AnyJsBindingDeclaration,
+    JsComputedMemberAssignment, JsIdentifierExpression, JsInitializerClause,
+    JsNumberLiteralExpression, JsObjectExpression, JsReferenceIdentifier, JsStaticMemberAssignment,
+    JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator, TsInterfaceDeclaration,
+    TsReferenceType, TsTupleType, TsTypeMemberList, binding_ext::AnyJsBindingDeclaration,
+    numbers::parse_js_number,
 };
 use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, SyntaxResult};
 use std::borrow::Cow;
+use std::cell::Cell;
 
 type Decl = AnyJsBindingDeclaration;
 type Ty = AnyTsType;
 type PathTarget<'a> = (&'a [AccessStep], u8);
+
+/// Caps total binding/type hops across sibling union and intersection branches so
+/// deeply nested alias diamonds cannot cause exponential linting work.
+const MAX_RESOLUTION_STEPS: u16 = 64;
 
 /// Property or positional index step collected from destructuring patterns and member chains.
 /// The boolean flag records whether a pattern default protects this step from `undefined`.
@@ -70,15 +76,45 @@ enum LiteralLeaf {
 impl MinMaxAnalyzer<'_> {
     /// Traces identifier bindings and static/literal member access chains (`props.a`,
     /// `props["a"]`, `pair[0]`, destructured parameters, and destructured local variables)
-    /// to check whether the resolved leaf property or binding has non-numeric metadata.
+    /// under a shared work budget to detect non-numeric or optional leaf types.
     pub(super) fn is_unsupported_ref(&self, expr: &Expr, depth: u8) -> Option<bool> {
+        let resolver = PathResolver {
+            analyzer: self,
+            remaining_steps: Cell::new(MAX_RESOLUTION_STEPS),
+        };
+        resolver.resolve_ref(expr, depth)
+    }
+}
+
+struct PathResolver<'a> {
+    analyzer: &'a MinMaxAnalyzer<'a>,
+    remaining_steps: Cell<u16>,
+}
+
+impl PathResolver<'_> {
+    fn consume_step(&self) -> bool {
+        let Some(next) = self.remaining_steps.get().checked_sub(1) else {
+            return false;
+        };
+        self.remaining_steps.set(next);
+        true
+    }
+
+    fn has_budget(&self) -> bool {
+        self.remaining_steps.get() > 0
+    }
+
+    fn resolve_ref(&self, expr: &Expr, depth: u8) -> Option<bool> {
         let next = depth.checked_sub(1)?;
         let (ident, steps) = extract_ref_and_steps(expr)?;
-        let binding = self.model.binding(&ident.name().ok()?)?;
+        let binding = self.analyzer.model.binding(&ident.name().ok()?)?;
         self.eval_binding_path(&binding, (&steps, next))
     }
 
     fn eval_binding_path(&self, binding: &Binding, target: PathTarget<'_>) -> Option<bool> {
+        if !self.consume_step() {
+            return None;
+        }
         let (member_steps, depth) = target;
         let decl = binding.tree().declaration()?;
         let (root_decl, mut path) = match self.collect_pattern_path(&decl, target) {
@@ -99,17 +135,7 @@ impl MinMaxAnalyzer<'_> {
     /// patterns until reaching the enclosing parameter or variable declarator, validating
     /// defaults attached to both leaf and enclosing destructuring patterns.
     fn collect_pattern_path(&self, decl: &Decl, target: PathTarget<'_>) -> PatternResolution {
-        let is_pat = |d: &Decl| {
-            matches!(
-                d,
-                Decl::JsArrayBindingPatternElement(_)
-                    | Decl::JsArrayBindingPatternRestElement(_)
-                    | Decl::JsObjectBindingPatternProperty(_)
-                    | Decl::JsObjectBindingPatternRest(_)
-                    | Decl::JsObjectBindingPatternShorthandProperty(_)
-            )
-        };
-        if !is_pat(decl) {
+        if !is_binding_pattern_decl(decl) {
             return PatternResolution::Root(decl.clone(), Vec::new());
         }
         let mut steps = Vec::new();
@@ -117,7 +143,7 @@ impl MinMaxAnalyzer<'_> {
             let Some(cur) = Decl::cast_ref(&ancestor) else {
                 continue;
             };
-            if !is_pat(&cur) {
+            if !is_binding_pattern_decl(&cur) {
                 steps.reverse();
                 return PatternResolution::Root(cur, steps);
             }
@@ -138,40 +164,12 @@ impl MinMaxAnalyzer<'_> {
         let (inner, target) = ctx;
         let (init, step) = match decl {
             Decl::JsObjectBindingPatternShorthandProperty(p) => {
-                let d = p.init().is_some();
-                let s = p
-                    .identifier()
-                    .ok()
-                    .and_then(|b| b.as_js_identifier_binding()?.name_token().ok())
-                    .map(|t| AccessStep::Prop(t.text_trimmed().to_string(), d));
-                (p.init(), s)
+                (p.init(), shorthand_pattern_step(p))
             }
-            Decl::JsObjectBindingPatternProperty(p) => {
-                let d = p.init().is_some();
-                let s = p
-                    .member()
-                    .ok()
-                    .and_then(|m| m.name())
-                    .map(|n| AccessStep::Prop(n.text().to_string(), d));
-                (p.init(), s)
-            }
-            Decl::JsArrayBindingPatternElement(e) => {
-                let d = e.init().is_some();
-                let s = e
-                    .parent::<JsArrayBindingPatternElementList>()
-                    .and_then(|l| {
-                        l.iter()
-                            .position(|i| i.is_ok_and(|n| n.syntax() == e.syntax()))
-                    })
-                    .map(|idx| AccessStep::Index(idx, d));
-                (e.init(), s)
-            }
+            Decl::JsObjectBindingPatternProperty(p) => (p.init(), property_pattern_step(p)),
+            Decl::JsArrayBindingPatternElement(e) => (e.init(), array_pattern_step(e)),
             Decl::JsObjectBindingPatternRest(_) | Decl::JsArrayBindingPatternRestElement(_) => {
-                return Err(if !inner.is_empty() || !target.0.is_empty() {
-                    PatternResolution::Unknown
-                } else {
-                    PatternResolution::KnownUnsupported
-                });
+                return Err(rest_pattern_outcome(inner, target.0));
             }
             _ => return Ok(None),
         };
@@ -198,37 +196,54 @@ impl MinMaxAnalyzer<'_> {
         };
         let mut sub: Vec<AccessStep> = inner.iter().rev().cloned().collect();
         sub.extend(tail.iter().cloned());
-        if sub.is_empty() && self.is_undefined_ident(&expr) {
+        if sub.is_empty() && self.is_undefined_expr(&expr, next) {
             return true;
         }
         self.is_unsupported_init_path(&expr, (&sub, next))
     }
 
-    fn is_undefined_ident(&self, expr: &Expr) -> bool {
-        expr.clone()
-            .omit_parentheses()
+    /// Recognizes bare `undefined`, `void <expr>`, and immutable bindings initialized
+    /// to either so optional defaults like `a = void 0` never count as numeric fallbacks.
+    fn is_undefined_expr(&self, expr: &Expr, depth: u8) -> bool {
+        let stripped = expr.clone().omit_parentheses();
+        if JsUnaryExpression::cast_ref(stripped.syntax())
+            .is_some_and(|u| u.operator().ok() == Some(JsUnaryOperator::Void))
+        {
+            return true;
+        }
+        let Some(name) = stripped
             .as_js_identifier_expression()
             .and_then(|id| id.name().ok())
-            .is_some_and(|n| {
-                self.model.binding(&n).is_none()
-                    && n.value_token()
-                        .ok()
-                        .is_some_and(|t| t.text_trimmed() == "undefined")
-            })
+        else {
+            return false;
+        };
+        let Some(binding) = self.analyzer.model.binding(&name) else {
+            return name
+                .value_token()
+                .ok()
+                .is_some_and(|t| t.text_trimmed() == "undefined");
+        };
+        if binding.all_writes().next().is_some() {
+            return false;
+        }
+        let Some(next) = depth.checked_sub(1) else {
+            return false;
+        };
+        match binding.tree().declaration() {
+            Some(Decl::JsVariableDeclarator(d)) => d
+                .initializer()
+                .and_then(|c| c.expression().ok())
+                .is_some_and(|init| self.is_undefined_expr(&init, next)),
+            _ => false,
+        }
     }
 
     fn is_unsupported_direct_decl(&self, decl: &Decl, depth: u8) -> bool {
         let bad_ty =
             declaration_type_annotation(decl).is_some_and(|ty| !self.is_numeric_type(&ty, depth));
-        let init = match decl {
-            Decl::JsFormalParameter(p) => p.initializer(),
-            Decl::JsVariableDeclarator(d) => d.initializer(),
-            _ => None,
-        };
         bad_ty
-            || init
-                .and_then(|c| c.expression().ok())
-                .is_some_and(|e| self.has_unsupported_operand(&e))
+            || decl_initializer_expr(decl)
+                .is_some_and(|e| self.analyzer.has_unsupported_operand(&e))
     }
 
     /// Evaluates a non-empty property/index access path against a parameter or variable's
@@ -239,16 +254,9 @@ impl MinMaxAnalyzer<'_> {
         if let Some(ty) = declaration_type_annotation(decl) {
             return self.is_unsupported_type_path(ty, target);
         }
-        if !immutable {
-            return false;
-        }
-        let init = match decl {
-            Decl::JsFormalParameter(p) => p.initializer(),
-            Decl::JsVariableDeclarator(d) => d.initializer(),
-            _ => None,
-        };
-        init.and_then(|c| c.expression().ok())
-            .is_some_and(|e| self.is_unsupported_init_path(&e, target))
+        immutable
+            && decl_initializer_expr(decl)
+                .is_some_and(|e| self.is_unsupported_init_path(&e, target))
     }
 
     fn is_unsupported_type_path(&self, ty: Ty, target: PathTarget<'_>) -> bool {
@@ -262,12 +270,7 @@ impl MinMaxAnalyzer<'_> {
     fn is_unsupported_init_path(&self, init: &Expr, target: PathTarget<'_>) -> bool {
         let (path, depth) = target;
         let stripped = init.clone().omit_parentheses();
-        let asserted = match &stripped {
-            Expr::TsAsExpression(a) => a.ty().ok(),
-            Expr::TsTypeAssertionExpression(a) => a.ty().ok(),
-            _ => None,
-        };
-        if let Some(ty) = asserted {
+        if let Some(ty) = asserted_type(&stripped) {
             return self.is_unsupported_type_path(ty, target);
         }
         if let Some((leaf, consumed)) = resolve_literal_path(&stripped, path) {
@@ -278,7 +281,7 @@ impl MinMaxAnalyzer<'_> {
         else {
             return false;
         };
-        let Some(b) = id.name().ok().and_then(|n| self.model.binding(&n)) else {
+        let Some(b) = id.name().ok().and_then(|n| self.analyzer.model.binding(&n)) else {
             return false;
         };
         steps.extend(path.iter().cloned());
@@ -290,22 +293,26 @@ impl MinMaxAnalyzer<'_> {
         let next = depth.checked_sub(1);
         match leaf {
             LiteralLeaf::Expr(e) if rest.is_empty() => {
-                self.has_unsupported_operand(e)
-                    || next
-                        .and_then(|d| self.is_unsupported_ref(e, d))
-                        .unwrap_or(false)
+                self.analyzer.has_unsupported_operand(e)
+                    || next.and_then(|d| self.resolve_ref(e, d)).unwrap_or(false)
             }
             LiteralLeaf::Expr(e) => {
                 next.is_some_and(|d| self.is_unsupported_init_path(e, (rest, d)))
             }
             LiteralLeaf::Shorthand(id) => next
-                .and_then(|d| self.eval_binding_path(&self.model.binding(id)?, (rest, d)))
+                .and_then(|d| {
+                    let b = self.analyzer.model.binding(id)?;
+                    self.eval_binding_path(&b, (rest, d))
+                })
                 .unwrap_or(false),
         }
     }
 
     fn resolve_type_at_path(&self, ty: Ty, target: PathTarget<'_>) -> ResolvedType {
         use ResolvedType as R;
+        if !self.consume_step() {
+            return R::Unknown;
+        }
         let (path, depth) = target;
         let ty = unwrap_type_wrappers(ty);
         let Some((step, rest)) = path.split_first() else {
@@ -316,15 +323,13 @@ impl MinMaxAnalyzer<'_> {
                 R::Type(m) => self.resolve_type_at_path(m, (rest, depth)),
                 other => other,
             },
-            Ty::TsTupleType(t) => match find_tuple_element_type(&t, step) {
-                R::Type(e) => self.resolve_type_at_path(e, (rest, depth)),
-                other => other,
-            },
+            Ty::TsTupleType(t) => self.resolve_tuple_path(&t, target),
             Ty::TsArrayType(a) if step.as_index().is_some() => a
                 .element_type()
                 .map_or(R::Unknown, |e| self.resolve_type_at_path(e, (rest, depth))),
-            Ty::TsUnionType(_) | Ty::TsIntersectionType(_) => {
-                self.resolve_composite_type(&ty, target)
+            Ty::TsUnionType(u) => self.resolve_union_members(u.types().iter().flatten(), target),
+            Ty::TsIntersectionType(i) => {
+                self.resolve_intersection_members(i.types().iter().flatten(), target)
             }
             Ty::TsReferenceType(r) => depth
                 .checked_sub(1)
@@ -333,37 +338,154 @@ impl MinMaxAnalyzer<'_> {
         }
     }
 
-    /// Resolves member paths across locally visible union and intersection constituents,
-    /// preserving the opaque fallback when no constituent exposes type metadata.
-    fn resolve_composite_type(&self, ty: &Ty, target: PathTarget<'_>) -> ResolvedType {
+    /// Resolves tuple elements including trailing or interior rest elements (`[...Date[]]`,
+    /// `[...dates: Date[]]`, `[...number[], Date]`) under the shared work budget.
+    fn resolve_tuple_path(&self, tuple: &TsTupleType, target: PathTarget<'_>) -> ResolvedType {
+        use ResolvedType as R;
+        let (path, depth) = target;
+        let Some((step, rest)) = path.split_first() else {
+            return R::Unknown;
+        };
+        let Some(index) = step.as_index() else {
+            return R::Unknown;
+        };
+        let elements: Vec<_> = tuple.elements().iter().collect();
+        for (idx, item) in elements.iter().enumerate() {
+            let Ok(elem) = item else { return R::Unknown };
+            if let Some(rest_ty) = rest_tuple_inner_type(elem) {
+                let tail = &elements[idx + 1..];
+                return self.resolve_rest_tuple((rest_ty, tail), (index - idx, step, rest, depth));
+            }
+            if idx == index {
+                return match resolve_tuple_element(elem.clone(), step.has_default()) {
+                    R::Type(ty) => self.resolve_type_at_path(ty, (rest, depth)),
+                    other => other,
+                };
+            }
+        }
+        R::Unknown
+    }
+
+    fn resolve_rest_tuple(
+        &self,
+        spec: (Ty, &[SyntaxResult<AnyTsTupleTypeElement>]),
+        ctx: (usize, &AccessStep, &[AccessStep], u8),
+    ) -> ResolvedType {
+        use ResolvedType as R;
+        let (rest_ty, tail) = spec;
+        let (offset, step, rest, depth) = ctx;
+        let Some(next) = depth.checked_sub(1) else {
+            return R::Unknown;
+        };
+        let mut shifted = Vec::with_capacity(rest.len() + 1);
+        shifted.push(AccessStep::Index(offset, step.has_default()));
+        shifted.extend(rest.iter().cloned());
+        if tail.is_empty() {
+            return self.resolve_type_at_path(rest_ty, (&shifted, next));
+        }
+        self.fold_rest_with_tail((rest_ty, tail), ((&shifted, rest), next))
+    }
+
+    fn fold_rest_with_tail(
+        &self,
+        spec: (Ty, &[SyntaxResult<AnyTsTupleTypeElement>]),
+        ctx: ((&[AccessStep], &[AccessStep]), u8),
+    ) -> ResolvedType {
+        use ResolvedType as R;
+        let (rest_ty, tail) = spec;
+        let ((shifted, rest), depth) = ctx;
+        let mut state = UnionAcc::default();
+        if let Some(early) = state.push(self.eval_leaf_outcome(rest_ty, (shifted, depth))) {
+            return early;
+        }
+        for item in tail {
+            if !self.has_budget() {
+                return R::Unknown;
+            }
+            let Ok(elem) = item else { return R::Unknown };
+            let outcome = match resolve_tuple_element(elem.clone(), false) {
+                R::Type(ty) => self.eval_leaf_outcome(ty, (rest, depth)),
+                other => other,
+            };
+            if let Some(early) = state.push(outcome) {
+                return early;
+            }
+        }
+        state.finish()
+    }
+
+    /// Evaluates union variants lazily so the first non-numeric/optional branch or
+    /// exhausted step budget aborts immediately.
+    fn resolve_union_members(
+        &self,
+        members: impl Iterator<Item = Ty>,
+        target: PathTarget<'_>,
+    ) -> ResolvedType {
+        let (path, depth) = target;
+        let Some(next) = depth.checked_sub(1) else {
+            return ResolvedType::Unknown;
+        };
+        let mut state = UnionAcc::default();
+        for member in members {
+            if !self.has_budget() {
+                return ResolvedType::Unknown;
+            }
+            if let Some(early) = state.push(self.eval_leaf_outcome(member, (path, next))) {
+                return early;
+            }
+        }
+        state.finish()
+    }
+
+    /// Evaluates intersection constituents lazily; any non-numeric leaf fails closed,
+    /// while a required numeric member overrides an optional sibling.
+    fn resolve_intersection_members(
+        &self,
+        members: impl Iterator<Item = Ty>,
+        target: PathTarget<'_>,
+    ) -> ResolvedType {
         use ResolvedType as R;
         let (path, depth) = target;
         let Some(next) = depth.checked_sub(1) else {
             return R::Unknown;
         };
-        let (is_union, members): (bool, Vec<Ty>) = match ty {
-            Ty::TsUnionType(u) => (true, u.types().iter().flatten().collect()),
-            Ty::TsIntersectionType(i) => (false, i.types().iter().flatten().collect()),
-            _ => return R::Unknown,
-        };
-        let outcomes: Vec<_> = members
-            .into_iter()
-            .map(|m| match self.resolve_type_at_path(m, (path, next)) {
-                R::Type(leaf) if !self.is_numeric_type(&leaf, next) => R::Unsupported,
-                other => other,
-            })
-            .collect();
-        fold_composite_outcomes(outcomes, is_union)
+        let (mut first_num, mut has_opt) = (None, false);
+        for member in members {
+            if !self.has_budget() {
+                return R::Unknown;
+            }
+            match self.eval_leaf_outcome(member, (path, next)) {
+                R::Unsupported => return R::Unsupported,
+                R::Optional => has_opt = true,
+                R::Type(t) => {
+                    first_num.get_or_insert(t);
+                }
+                R::Unknown => {}
+            }
+        }
+        first_num.map_or(if has_opt { R::Optional } else { R::Unknown }, R::Type)
+    }
+
+    fn eval_leaf_outcome(&self, ty: Ty, target: PathTarget<'_>) -> ResolvedType {
+        match self.resolve_type_at_path(ty, target) {
+            ResolvedType::Type(leaf) if !self.is_numeric_type(&leaf, target.1) => {
+                ResolvedType::Unsupported
+            }
+            other => other,
+        }
     }
 
     fn resolve_ref_type_path(&self, r: &TsReferenceType, target: PathTarget<'_>) -> ResolvedType {
         use ResolvedType as R;
+        if !self.consume_step() {
+            return R::Unknown;
+        }
         if let Some(elem) = self.builtin_array_element(r) {
             return self.resolve_builtin_array_path(elem, target);
         }
         bare_type_ident(r)
             .and_then(|id| {
-                let b = self.model.binding(&id)?;
+                let b = self.analyzer.model.binding(&id)?;
                 Some((b.tree().declaration()?, b))
             })
             .map_or(R::Unknown, |(decl, b)| {
@@ -375,10 +497,9 @@ impl MinMaxAnalyzer<'_> {
         let Some((step, rest)) = target.0.split_first() else {
             return ResolvedType::Unknown;
         };
-        if step.as_index().is_none() {
-            return ResolvedType::Unknown;
-        }
-        self.resolve_type_at_path(elem, (rest, target.1))
+        step.as_index().map_or(ResolvedType::Unknown, |_| {
+            self.resolve_type_at_path(elem, (rest, target.1))
+        })
     }
 
     fn resolve_local_type_decl(
@@ -402,7 +523,7 @@ impl MinMaxAnalyzer<'_> {
     fn builtin_array_element(&self, r: &TsReferenceType) -> Option<Ty> {
         let id = r.name().ok()?.as_js_reference_identifier()?.clone();
         let name = id.value_token().ok()?;
-        let is_builtin = self.model.binding(&id).is_none()
+        let is_builtin = self.analyzer.model.binding(&id).is_none()
             && matches!(name.text_trimmed(), "Array" | "ReadonlyArray");
         if !is_builtin {
             return None;
@@ -446,9 +567,14 @@ impl MinMaxAnalyzer<'_> {
             .iter()
             .filter_map(TsInterfaceDeclaration::extends_clause)
             .flat_map(|ext| ext.types().iter().flatten())
-            .find_map(|p| match self.resolve_ref_type_path(&p, (path, next)) {
-                R::Unknown => None,
-                resolved => Some(resolved),
+            .find_map(|p| {
+                if !self.has_budget() {
+                    return None;
+                }
+                match self.resolve_ref_type_path(&p, (path, next)) {
+                    R::Unknown => None,
+                    resolved => Some(resolved),
+                }
             })
             .unwrap_or(R::Unknown)
     }
@@ -463,22 +589,22 @@ impl MinMaxAnalyzer<'_> {
         };
         let name = id.syntax().text_trimmed().to_string();
         let scope = self
+            .analyzer
             .model
             .scope_hoisted_to(&b.syntax())
             .or_else(|| b.scope().parent())
             .unwrap_or_else(|| b.scope());
         let merged: Vec<_> = scope
             .bindings()
-            .filter_map(|c| match c.tree().declaration()? {
-                Decl::TsInterfaceDeclaration(i)
-                    if i.type_parameters().is_none()
-                        && i.id()
-                            .ok()
-                            .is_some_and(|n| n.syntax().text_trimmed() == name.as_str()) =>
-                {
-                    Some(i)
-                }
-                _ => None,
+            .filter_map(|c| {
+                let Decl::TsInterfaceDeclaration(i) = c.tree().declaration()? else {
+                    return None;
+                };
+                let same_name = i
+                    .id()
+                    .ok()
+                    .is_some_and(|n| n.syntax().text_trimmed() == name.as_str());
+                (i.type_parameters().is_none() && same_name).then_some(i)
             })
             .collect();
         if merged.is_empty() {
@@ -496,22 +622,134 @@ impl MinMaxAnalyzer<'_> {
         let Some(id) = current.as_ts_reference_type().and_then(bare_type_ident) else {
             return false;
         };
-        let Some(b) = self.model.binding(&id) else {
+        let Some(b) = self.analyzer.model.binding(&id) else {
             return id
                 .value_token()
                 .ok()
                 .is_some_and(|t| t.text_trimmed() == "Number");
         };
-        depth.checked_sub(1).is_some_and(|next| {
-            matches!(b.tree().declaration(), Some(Decl::TsTypeAliasDeclaration(a))
-                if a.type_parameters().is_none()
-                    && a.ty().ok().is_some_and(|ty| self.is_numeric_type(&ty, next)))
-        })
+        if !self.consume_step() {
+            return false;
+        }
+        let Some(next) = depth.checked_sub(1) else {
+            return false;
+        };
+        let Some(Decl::TsTypeAliasDeclaration(a)) = b.tree().declaration() else {
+            return false;
+        };
+        a.type_parameters().is_none() && a.ty().ok().is_some_and(|t| self.is_numeric_type(&t, next))
+    }
+}
+
+struct UnionAcc {
+    saw_any: bool,
+    all_num: bool,
+    first_num: Option<Ty>,
+}
+
+impl Default for UnionAcc {
+    fn default() -> Self {
+        Self {
+            saw_any: false,
+            all_num: true,
+            first_num: None,
+        }
+    }
+}
+
+impl UnionAcc {
+    fn push(&mut self, outcome: ResolvedType) -> Option<ResolvedType> {
+        self.saw_any = true;
+        match outcome {
+            ResolvedType::Unsupported | ResolvedType::Optional => Some(ResolvedType::Unsupported),
+            ResolvedType::Type(t) => {
+                self.first_num.get_or_insert(t);
+                None
+            }
+            ResolvedType::Unknown => {
+                self.all_num = false;
+                None
+            }
+        }
+    }
+
+    fn finish(self) -> ResolvedType {
+        if self.saw_any && self.all_num {
+            self.first_num
+                .map_or(ResolvedType::Unknown, ResolvedType::Type)
+        } else {
+            ResolvedType::Unknown
+        }
+    }
+}
+
+fn is_binding_pattern_decl(d: &Decl) -> bool {
+    matches!(
+        d,
+        Decl::JsArrayBindingPatternElement(_)
+            | Decl::JsArrayBindingPatternRestElement(_)
+            | Decl::JsObjectBindingPatternProperty(_)
+            | Decl::JsObjectBindingPatternRest(_)
+            | Decl::JsObjectBindingPatternShorthandProperty(_)
+    )
+}
+
+fn shorthand_pattern_step(
+    p: &biome_js_syntax::JsObjectBindingPatternShorthandProperty,
+) -> Option<AccessStep> {
+    let d = p.init().is_some();
+    p.identifier()
+        .ok()?
+        .as_js_identifier_binding()?
+        .name_token()
+        .ok()
+        .map(|t| AccessStep::Prop(t.text_trimmed().to_string(), d))
+}
+
+fn property_pattern_step(
+    p: &biome_js_syntax::JsObjectBindingPatternProperty,
+) -> Option<AccessStep> {
+    let d = p.init().is_some();
+    p.member()
+        .ok()?
+        .name()
+        .map(|n| AccessStep::Prop(n.text().to_string(), d))
+}
+
+fn array_pattern_step(e: &biome_js_syntax::JsArrayBindingPatternElement) -> Option<AccessStep> {
+    let d = e.init().is_some();
+    e.parent::<JsArrayBindingPatternElementList>()?
+        .iter()
+        .position(|i| i.is_ok_and(|n| n.syntax() == e.syntax()))
+        .map(|idx| AccessStep::Index(idx, d))
+}
+
+fn rest_pattern_outcome(inner: &[AccessStep], tail: &[AccessStep]) -> PatternResolution {
+    if !inner.is_empty() || !tail.is_empty() {
+        PatternResolution::Unknown
+    } else {
+        PatternResolution::KnownUnsupported
+    }
+}
+
+fn decl_initializer_expr(decl: &Decl) -> Option<Expr> {
+    match decl {
+        Decl::JsFormalParameter(p) => p.initializer()?.expression().ok(),
+        Decl::JsVariableDeclarator(d) => d.initializer()?.expression().ok(),
+        _ => None,
+    }
+}
+
+fn asserted_type(stripped: &Expr) -> Option<Ty> {
+    match stripped {
+        Expr::TsAsExpression(a) => a.ty().ok(),
+        Expr::TsTypeAssertionExpression(a) => a.ty().ok(),
+        _ => None,
     }
 }
 
 /// Extracts the base identifier and outer-to-inner member chain from an operand
-/// such as `a`, `props.a`, `props["a"]`, `pair[0]`, or `props.nested.a`.
+/// such as `a`, `props.a`, `props["a"]`, `pair[0]`, `pair[0.0]`, or `props.nested.a`.
 fn extract_ref_and_steps(expr: &Expr) -> Option<(JsIdentifierExpression, Vec<AccessStep>)> {
     let mut cur = unwrap_expression(expr.clone(), None)?;
     let mut steps = Vec::new();
@@ -536,15 +774,19 @@ fn extract_member_step(member: &AnyJsMemberExpression) -> Option<AccessStep> {
     let num = mem
         .as_any_js_literal_expression()?
         .as_js_number_literal_expression()?;
-    let raw = num.value_token().ok()?.text_trimmed().replace('_', "");
-    let (digits, radix) = match raw.get(..2) {
-        Some("0x" | "0X") => (&raw[2..], 16),
-        Some("0o" | "0O") => (&raw[2..], 8),
-        Some("0b" | "0B") => (&raw[2..], 2),
-        _ => (raw.as_str(), 10),
-    };
-    let idx = usize::from_str_radix(digits, radix).ok()?;
-    Some(AccessStep::Index(idx, false))
+    Some(AccessStep::Index(parse_js_array_index(num)?, false))
+}
+
+/// Normalizes finite non-negative integral JS numeric literals (`0`, `0.0`, `0e0`, `0x1`,
+/// `1_0`) into canonical array/tuple indices while rejecting fractional or out-of-range values.
+fn parse_js_array_index(num: &JsNumberLiteralExpression) -> Option<usize> {
+    let value = parse_js_number(num.value_token().ok()?.text_trimmed())?;
+    let in_bounds =
+        value.is_finite() && !value.is_sign_negative() && value <= f64::from(u32::MAX - 1);
+    let is_integral = value.trunc().to_bits() == value.to_bits();
+    (in_bounds && is_integral)
+        .then(|| usize::try_from(value as u32).ok())
+        .flatten()
 }
 
 /// Returns `true` when walking upward from a binding read reaches a member assignment
@@ -682,53 +924,6 @@ fn find_array_elem(array: &JsArrayExpression, index: usize) -> Option<Expr> {
     None
 }
 
-/// Combines per-constituent resolution outcomes for union and intersection containers.
-/// Unions fail closed if any branch is non-numeric or optional; intersections allow a
-/// required numeric property to override an optional sibling while preserving non-numeric errors.
-fn fold_composite_outcomes(outcomes: Vec<ResolvedType>, is_union: bool) -> ResolvedType {
-    use ResolvedType as R;
-    if outcomes.is_empty() {
-        return R::Unknown;
-    }
-    let has_bad = outcomes.iter().any(|o| matches!(o, R::Unsupported));
-    let has_opt = outcomes.iter().any(|o| matches!(o, R::Optional));
-    let all_num = outcomes.iter().all(|o| matches!(o, R::Type(_)));
-    let first_num = outcomes.into_iter().find_map(|o| match o {
-        R::Type(t) => Some(t),
-        _ => None,
-    });
-    if is_union {
-        return fold_union_outcomes(first_num, (has_bad || has_opt, all_num));
-    }
-    fold_intersection_outcomes(first_num, (has_bad, has_opt))
-}
-
-fn fold_union_outcomes(first_num: Option<Ty>, flags: (bool, bool)) -> ResolvedType {
-    let (has_incompatible, all_num) = flags;
-    if has_incompatible {
-        return ResolvedType::Unsupported;
-    }
-    all_num
-        .then_some(first_num)
-        .flatten()
-        .map_or(ResolvedType::Unknown, ResolvedType::Type)
-}
-
-fn fold_intersection_outcomes(first_num: Option<Ty>, flags: (bool, bool)) -> ResolvedType {
-    let (has_bad, has_opt) = flags;
-    if has_bad {
-        return ResolvedType::Unsupported;
-    }
-    first_num.map_or(
-        if has_opt {
-            ResolvedType::Optional
-        } else {
-            ResolvedType::Unknown
-        },
-        ResolvedType::Type,
-    )
-}
-
 fn resolve_own_interface_step(
     blocks: &[TsInterfaceDeclaration],
     step: &AccessStep,
@@ -770,22 +965,14 @@ fn find_property_type(members: &TsTypeMemberList, step: &AccessStep) -> Resolved
         .map_or(R::Unknown, R::Type)
 }
 
-fn find_tuple_element_type(tuple: &TsTupleType, step: &AccessStep) -> ResolvedType {
-    use AnyTsTupleTypeElement as E;
-    use ResolvedType as R;
-    let Some(index) = step.as_index() else {
-        return R::Unknown;
-    };
-    for (idx, item) in tuple.elements().iter().enumerate() {
-        let Ok(elem) = item else { return R::Unknown };
-        match elem {
-            E::TsRestTupleTypeElement(_) => return R::Unknown,
-            E::TsNamedTupleTypeElement(n) if n.dotdotdot_token().is_some() => return R::Unknown,
-            other if idx == index => return resolve_tuple_element(other, step.has_default()),
-            _ => {}
+fn rest_tuple_inner_type(element: &AnyTsTupleTypeElement) -> Option<Ty> {
+    match element {
+        AnyTsTupleTypeElement::TsRestTupleTypeElement(r) => r.ty().ok(),
+        AnyTsTupleTypeElement::TsNamedTupleTypeElement(n) if n.dotdotdot_token().is_some() => {
+            n.ty().ok()
         }
+        _ => None,
     }
-    R::Unknown
 }
 
 fn resolve_tuple_element(element: AnyTsTupleTypeElement, has_default: bool) -> ResolvedType {

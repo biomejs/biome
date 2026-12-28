@@ -106,3 +106,15 @@ function genericArrayNumericPattern([first, second]: Array<number>) {
 function optionalObjectPropertyWithDefault({ a = 0, b = 0 }: { a?: number; b?: number }) {
     return a > b ? a : b;
 }
+
+function decimalIndexTupleNumeric(pair: [number, number]) {
+    return pair[0.0] > pair[1.0] ? pair[0.0] : pair[1.0];
+}
+
+function restTupleNumericPattern([first, second]: [...number[]]) {
+    return first > second ? first : second;
+}
+
+function namedRestTupleNumericPattern([first, second]: [...nums: number[]]) {
+    return first < second ? first : second;
+}

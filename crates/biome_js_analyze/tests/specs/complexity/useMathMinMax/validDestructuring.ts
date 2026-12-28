@@ -170,3 +170,31 @@ interface OptionalBounds {
 function optionalInterfacePropertyAccess(bounds: OptionalBounds) {
     return bounds.low < bounds.high ? bounds.low : bounds.high;
 }
+
+function voidZeroDefaultOptionalProperty({ a = void 0, b }: { a?: number; b: number }) {
+    return a > b ? a : b;
+}
+
+const undefinedAlias = undefined;
+function aliasedUndefinedDefaultOptionalProperty({
+    a = undefinedAlias,
+    b,
+}: { a?: number; b: number }) {
+    return a > b ? a : b;
+}
+
+function decimalIndexTupleDate(pair: [Date, Date]) {
+    return pair[0.0] > pair[1.0] ? pair[0.0] : pair[1.0];
+}
+
+function exponentIndexTupleDate(pair: [Date, Date]) {
+    return pair[0e0] < pair[1e0] ? pair[0e0] : pair[1e0];
+}
+
+function restTupleDatePattern([first, second]: [...Date[]]) {
+    return first > second ? first : second;
+}
+
+function namedRestTupleDatePattern([first, second]: [...dates: Date[]]) {
+    return first < second ? first : second;
+}
