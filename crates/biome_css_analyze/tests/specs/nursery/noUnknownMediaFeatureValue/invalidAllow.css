@@ -1,0 +1,14 @@
+/* should generate diagnostics */
+/* The value is allowed for another feature. */
+@media (hover: sepia) {}
+@media (device-height: 768) {}
+/* The value is not in the list. */
+@media (prefers-color-scheme: sepia-dark) {}
+@media (width: 7680) {}
+@media (resolution: 100px) {}
+/* Only one of the two values is allowed. */
+@media (768 <= width <= 1024) {}
+/* The list contains only the prefixed value. */
+@media (hover: pointer) {}
+/* Only the wildcard allows functions. */
+@media (width: var(--breakpoint)) {}

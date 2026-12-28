@@ -3697,6 +3697,11 @@ export interface Nursery {
 	 */
 	noUnknownAtRuleDescriptor?: NoUnknownAtRuleDescriptorConfiguration;
 	/**
+	 * Disallow unknown values for media features.
+	 * See https://biomejs.dev/linter/rules/no-unknown-media-feature-value
+	 */
+	noUnknownMediaFeatureValue?: NoUnknownMediaFeatureValueConfiguration;
+	/**
 	 * Disallow loop conditions whose variables are never modified in the loop.
 	 * See https://biomejs.dev/linter/rules/no-unmodified-loop-condition
 	 */
@@ -7270,6 +7275,8 @@ export type NoUninvokedArrayCallbackConfiguration =
 	RulePlainConfiguration | RuleWithNoUninvokedArrayCallbackOptions;
 export type NoUnknownAtRuleDescriptorConfiguration =
 	RulePlainConfiguration | RuleWithNoUnknownAtRuleDescriptorOptions;
+export type NoUnknownMediaFeatureValueConfiguration =
+	RulePlainConfiguration | RuleWithNoUnknownMediaFeatureValueOptions;
 export type NoUnmodifiedLoopConditionConfiguration =
 	RulePlainConfiguration | RuleWithNoUnmodifiedLoopConditionOptions;
 export type NoUnnecessaryStringTrimConfiguration =
@@ -10395,6 +10402,10 @@ export interface RuleWithNoUninvokedArrayCallbackOptions {
 export interface RuleWithNoUnknownAtRuleDescriptorOptions {
 	level: RulePlainConfiguration;
 	options?: NoUnknownAtRuleDescriptorOptions;
+}
+export interface RuleWithNoUnknownMediaFeatureValueOptions {
+	level: RulePlainConfiguration;
+	options?: NoUnknownMediaFeatureValueOptions;
 }
 export interface RuleWithNoUnmodifiedLoopConditionOptions {
 	level: RulePlainConfiguration;
@@ -14243,6 +14254,14 @@ export interface NoUnknownAtRuleDescriptorOptions {
 	 */
 	allow?: string[];
 }
+export interface NoUnknownMediaFeatureValueOptions {
+	/**
+	 * Additional values to allow for each media feature (case-insensitive).
+	 * Each key is the name of a media feature, without a `min-`, `max-`, or vendor prefix.
+	 * The value `*` allows any value.
+	 */
+	allow?: Record<string, string[]>;
+}
 export type NoUnmodifiedLoopConditionOptions = {};
 export type NoUnnecessaryStringTrimOptions = {};
 export type NoUnreadableForOfExpressionOptions = {};
@@ -16713,6 +16732,7 @@ export type Category =
 	| "lint/nursery/noUndeclaredCustomProperties"
 	| "lint/nursery/noUninvokedArrayCallback"
 	| "lint/nursery/noUnknownAtRuleDescriptor"
+	| "lint/nursery/noUnknownMediaFeatureValue"
 	| "lint/nursery/noUnmodifiedLoopCondition"
 	| "lint/nursery/noUnnecessaryStringTrim"
 	| "lint/nursery/noUnreadableForOfExpression"
@@ -16873,8 +16893,8 @@ export type Category =
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
 	| "lint/nursery/useFormMethod"
-	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowJobName"
+	| "lint/nursery/useGithubActionsWorkflowName"
 	| "lint/nursery/useGithubActionsWorkflowStepName"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"
