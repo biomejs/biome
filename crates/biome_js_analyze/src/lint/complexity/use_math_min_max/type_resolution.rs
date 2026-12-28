@@ -1,71 +1,80 @@
-use super::{Expr, MinMaxAnalyzer, bare_type_ident, unwrap_expression};
-use biome_js_semantic::Binding;
+use super::{Expr, MinMaxAnalyzer, unwrap_expression};
+use biome_js_semantic::{Binding, SemanticModel};
 use biome_js_syntax::{
-    AnyJsArrayElement, AnyJsMemberExpression, AnyJsObjectMember, AnyJsObjectMemberName,
-    AnyTsTupleTypeElement, AnyTsType, JsArrayBindingPatternElementList, JsArrayExpression,
-    JsComputedMemberAssignment, JsIdentifierExpression, JsInitializerClause,
-    JsNumberLiteralExpression, JsObjectExpression, JsReferenceIdentifier, JsStaticMemberAssignment,
-    JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator, TsInterfaceDeclaration,
-    TsReferenceType, TsTupleType, TsTypeMemberList, binding_ext::AnyJsBindingDeclaration,
-    numbers::parse_js_number,
+    AnyJsArrayElement, AnyJsBindingPattern, AnyJsFunction, AnyJsMemberExpression,
+    AnyJsObjectMember, AnyJsObjectMemberName, AnyTsType, JsArrayBindingPatternElement,
+    JsArrayBindingPatternElementList, JsArrayExpression, JsConditionalExpression,
+    JsIdentifierBinding, JsInitializerClause, JsObjectBindingPatternProperty,
+    JsObjectBindingPatternShorthandProperty, JsObjectExpression, JsReferenceIdentifier,
+    JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator, JsVariableDeclarator,
+    binding_ext::AnyJsBindingDeclaration, numbers::parse_js_number,
 };
-use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, SyntaxResult};
+use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult};
 use std::borrow::Cow;
 use std::cell::Cell;
 
 type Decl = AnyJsBindingDeclaration;
 type Ty = AnyTsType;
-type PathTarget<'a> = (&'a [AccessStep], u8);
+pub(super) type PathTarget<'a> = (&'a [AccessStep], u8);
 
 /// Caps total binding/type hops across sibling union and intersection branches so
 /// deeply nested alias diamonds cannot cause exponential linting work.
 const MAX_RESOLUTION_STEPS: u16 = 64;
 
+/// Maximum exact IEEE-754 integer magnitude (`Number.MAX_SAFE_INTEGER`).
+const MAX_SAFE_INT_F64: f64 = 9_007_199_254_740_991.0;
+
 /// Property or positional index step collected from destructuring patterns and member chains.
-/// The boolean flag records whether a pattern default protects this step from `undefined`.
+/// The boolean flag records whether a validated pattern default protects this step from `undefined`.
 #[derive(Clone, PartialEq, Eq)]
-enum AccessStep {
+pub(super) enum AccessStep {
     Prop(String, bool),
     Index(usize, bool),
 }
 
 impl AccessStep {
     /// Converts positional indices and canonical integer property keys (`"0"`, `"1"`)
-    /// into tuple/array indices while rejecting non-canonical keys (`"01"`).
-    fn as_index(&self) -> Option<usize> {
+    /// within ECMAScript's 32-bit array-index range (`< 2^32 - 1`) into tuple/array indices.
+    pub(super) fn as_index(&self) -> Option<usize> {
         match self {
-            Self::Index(idx, _) => Some(*idx),
-            Self::Prop(k, _) => k.parse::<usize>().ok().filter(|n| n.to_string() == *k),
+            Self::Index(idx, _) => u32::try_from(*idx)
+                .ok()
+                .filter(|n| *n < u32::MAX)
+                .map(|_| *idx),
+            Self::Prop(k, _) => k
+                .parse::<u32>()
+                .ok()
+                .filter(|n| *n < u32::MAX && n.to_string() == *k)
+                .and_then(|n| usize::try_from(n).ok()),
         }
     }
 
-    fn as_property_name(&self) -> Cow<'_, str> {
+    pub(super) fn as_property_name(&self) -> Cow<'_, str> {
         match self {
             Self::Prop(k, _) => Cow::Borrowed(k.as_str()),
             Self::Index(idx, _) => Cow::Owned(idx.to_string()),
         }
     }
 
-    fn has_default(&self) -> bool {
+    pub(super) fn has_default(&self) -> bool {
         match self {
             Self::Prop(_, d) | Self::Index(_, d) => *d,
         }
+    }
+
+    pub(super) fn is_length_prop(&self) -> bool {
+        matches!(self, Self::Prop(k, _) if k == "length")
     }
 }
 
 enum PatternResolution {
     Root(Decl, Vec<AccessStep>),
-    KnownUnsupported,
-    Unknown,
+    Unsupported,
 }
 
-/// Distinguishes optional leaves (overridable by required members in intersections)
-/// from definitely non-numeric leaves (`Unsupported`) and opaque external types (`Unknown`).
-enum ResolvedType {
-    Type(Ty),
-    Optional,
-    Unsupported,
-    Unknown,
+enum MemberBase {
+    OptionalChain,
+    Chain(Expr, Vec<AccessStep>),
 }
 
 enum LiteralLeaf {
@@ -73,10 +82,34 @@ enum LiteralLeaf {
     Shorthand(JsReferenceIdentifier),
 }
 
+enum LiteralLookup {
+    Found(LiteralLeaf, usize),
+    DefaultProtected,
+    NotContainer,
+    Unsafe,
+}
+
+enum StepLiteral {
+    Next(LiteralLeaf),
+    Terminal(LiteralLookup),
+}
+
+enum ObjectPropLookup {
+    Found(LiteralLeaf),
+    Absent,
+    Opaque,
+}
+
+struct ContainerEval<'a> {
+    is_container_binding: bool,
+    path: &'a [AccessStep],
+    depth: u8,
+}
+
 impl MinMaxAnalyzer<'_> {
     /// Traces identifier bindings and static/literal member access chains (`props.a`,
     /// `props["a"]`, `pair[0]`, destructured parameters, and destructured local variables)
-    /// under a shared work budget to detect non-numeric or optional leaf types.
+    /// under a shared work budget to detect non-numeric, optional, or opaque leaf types.
     pub(super) fn is_unsupported_ref(&self, expr: &Expr, depth: u8) -> Option<bool> {
         let resolver = PathResolver {
             analyzer: self,
@@ -86,13 +119,13 @@ impl MinMaxAnalyzer<'_> {
     }
 }
 
-struct PathResolver<'a> {
-    analyzer: &'a MinMaxAnalyzer<'a>,
+pub(super) struct PathResolver<'a> {
+    pub(super) analyzer: &'a MinMaxAnalyzer<'a>,
     remaining_steps: Cell<u16>,
 }
 
 impl PathResolver<'_> {
-    fn consume_step(&self) -> bool {
+    pub(super) fn consume_step(&self) -> bool {
         let Some(next) = self.remaining_steps.get().checked_sub(1) else {
             return false;
         };
@@ -100,40 +133,203 @@ impl PathResolver<'_> {
         true
     }
 
-    fn has_budget(&self) -> bool {
+    pub(super) fn has_budget(&self) -> bool {
         self.remaining_steps.get() > 0
     }
 
     fn resolve_ref(&self, expr: &Expr, depth: u8) -> Option<bool> {
         let next = depth.checked_sub(1)?;
-        let (ident, steps) = extract_ref_and_steps(expr)?;
+        let (base, steps) = match peel_member_chain(expr, self.analyzer.model)? {
+            MemberBase::OptionalChain => return Some(true),
+            MemberBase::Chain(base, steps) => (base, steps),
+        };
+        if !steps.is_empty() {
+            if let Some(ty) = asserted_type(&base) {
+                return Some(self.is_unsupported_type_path(ty, (&steps, next)));
+            }
+            if matches!(
+                base,
+                Expr::JsObjectExpression(_) | Expr::JsArrayExpression(_)
+            ) {
+                return Some(self.is_unsupported_init_path(&base, (&steps, next)));
+            }
+        }
+        let unwrapped = unwrap_expression(base, Some(self.analyzer.model))?;
+        let ident = unwrapped.as_js_identifier_expression()?;
         let binding = self.analyzer.model.binding(&ident.name().ok()?)?;
         self.eval_binding_path(&binding, (&steps, next))
     }
 
     fn eval_binding_path(&self, binding: &Binding, target: PathTarget<'_>) -> Option<bool> {
         if !self.consume_step() {
-            return None;
+            return Some(true);
         }
         let (member_steps, depth) = target;
         let decl = binding.tree().declaration()?;
         let (root_decl, mut path) = match self.collect_pattern_path(&decl, target) {
             PatternResolution::Root(d, steps) => (d, steps),
-            PatternResolution::KnownUnsupported => return Some(true),
-            PatternResolution::Unknown => return Some(false),
+            PatternResolution::Unsupported => return Some(true),
         };
         path.extend(member_steps.iter().cloned());
         if path.is_empty() {
             return Some(self.is_unsupported_direct_decl(&root_decl, depth));
         }
-        let immutable = binding.all_writes().next().is_none()
-            && !binding.all_reads().any(|r| read_mutates_member(r.syntax()));
-        Some(self.is_unsupported_path((&root_decl, immutable), (&path, depth)))
+        let ctx = ContainerEval {
+            is_container_binding: !member_steps.is_empty(),
+            path: &path,
+            depth,
+        };
+        Some(self.eval_container_path((binding, &root_decl), ctx))
+    }
+
+    fn eval_container_path(&self, root: (&Binding, &Decl), ctx: ContainerEval<'_>) -> bool {
+        let (binding, root_decl) = root;
+        if let Some(ty) = declaration_type_annotation(root_decl) {
+            return self.is_unsupported_type_path(ty, (ctx.path, ctx.depth));
+        }
+        if binding.all_writes().next().is_some() {
+            return true;
+        }
+        let is_var = matches!(root_decl, Decl::JsVariableDeclarator(_));
+        let init = decl_initializer_expr(root_decl);
+        if ctx.is_container_binding {
+            return self.eval_direct_container(binding, (is_var, init), (ctx.path, ctx.depth));
+        }
+        match init {
+            Some(expr) => self.is_unsupported_init_path(&expr, (ctx.path, ctx.depth)),
+            None => is_var,
+        }
+    }
+
+    fn eval_direct_container(
+        &self,
+        binding: &Binding,
+        decl_state: (bool, Option<Expr>),
+        target: PathTarget<'_>,
+    ) -> bool {
+        let (is_var, init) = decl_state;
+        let Some(expr) = init else {
+            return is_var;
+        };
+        if !self.is_trustworthy_container(binding, target.1) {
+            return true;
+        }
+        self.is_unsupported_init_path(&expr, target)
+    }
+
+    /// Ensures an unannotated container binding never escapes via aliasing, call arguments,
+    /// exports, writes, or member mutations so its literal initializer remains authoritative.
+    fn is_trustworthy_container(&self, binding: &Binding, depth: u8) -> bool {
+        if binding.is_exported() || binding.all_writes().next().is_some() {
+            return false;
+        }
+        let origin_fn = enclosing_function_node(&binding.syntax());
+        binding
+            .all_reads()
+            .all(|r| self.is_safe_container_read((r.syntax(), origin_fn.as_ref()), (false, depth)))
+    }
+
+    fn is_safe_container_read(
+        &self,
+        read_site: (JsSyntaxNode, Option<&JsSyntaxNode>),
+        ctx: (bool, u8),
+    ) -> bool {
+        let (start, origin_fn) = read_site;
+        let (allow_scalar, depth) = ctx;
+        let cur = climb_transparent_wrappers(start);
+        let Some(parent) = cur.parent() else {
+            return false;
+        };
+        if let Some(m) = AnyJsMemberExpression::cast_ref(&parent) {
+            if m.object().ok().is_some_and(|o| o.syntax() == &cur) {
+                let top = climb_member_chain(parent);
+                return self.is_safe_forwarded_value((&top, origin_fn), depth);
+            }
+        }
+        if allow_scalar && self.is_safe_forwarded_value((&cur, origin_fn), depth) {
+            return true;
+        }
+        self.is_safe_declarator_rhs((&cur, origin_fn), depth)
+    }
+
+    fn is_safe_forwarded_value(
+        &self,
+        site: (&JsSyntaxNode, Option<&JsSyntaxNode>),
+        depth: u8,
+    ) -> bool {
+        let (expr_node, origin_fn) = site;
+        let cur = climb_transparent_wrappers(expr_node.clone());
+        let Some(parent) = cur.parent() else {
+            return false;
+        };
+        if is_primitive_operator_parent(&parent)
+            || parent.kind() == JsSyntaxKind::JS_EXPRESSION_STATEMENT
+        {
+            return true;
+        }
+        if parent.kind() == JsSyntaxKind::JS_RETURN_STATEMENT {
+            return enclosing_function_node(&parent).as_ref() == origin_fn;
+        }
+        if let Some(cond) = JsConditionalExpression::cast_ref(&parent) {
+            if cond.test().ok().is_some_and(|t| t.syntax() == &cur) {
+                return true;
+            }
+            let Some(next) = depth.checked_sub(1) else {
+                return false;
+            };
+            return self.is_safe_forwarded_value((&parent, origin_fn), next);
+        }
+        self.is_safe_declarator_rhs((&cur, origin_fn), depth)
+    }
+
+    fn is_safe_declarator_rhs(
+        &self,
+        site: (&JsSyntaxNode, Option<&JsSyntaxNode>),
+        depth: u8,
+    ) -> bool {
+        let (expr_node, origin_fn) = site;
+        let Some(next) = depth.checked_sub(1) else {
+            return false;
+        };
+        let Some(decl) = expr_node
+            .parent()
+            .and_then(JsInitializerClause::cast)
+            .and_then(|init| init.parent::<JsVariableDeclarator>())
+        else {
+            return false;
+        };
+        let Ok(pattern) = decl.id() else {
+            return false;
+        };
+        let allow_scalar = !matches!(pattern, AnyJsBindingPattern::AnyJsBinding(_));
+        let mut ids = pattern
+            .syntax()
+            .descendants()
+            .filter_map(JsIdentifierBinding::cast)
+            .peekable();
+        ids.peek().is_some()
+            && ids.all(|id| self.is_safe_child_binding((&id, origin_fn), (allow_scalar, next)))
+    }
+
+    fn is_safe_child_binding(
+        &self,
+        site: (&JsIdentifierBinding, Option<&JsSyntaxNode>),
+        ctx: (bool, u8),
+    ) -> bool {
+        let (id, origin_fn) = site;
+        let range = id.syntax().text_trimmed_range();
+        let Some(cb) = self.analyzer.model.as_binding_by_range(range) else {
+            return false;
+        };
+        !cb.is_exported()
+            && cb.all_writes().next().is_none()
+            && cb
+                .all_reads()
+                .all(|r| self.is_safe_container_read((r.syntax(), origin_fn), ctx))
     }
 
     /// Walks upward from a bound identifier inside nested object/array destructuring
-    /// patterns until reaching the enclosing parameter or variable declarator, validating
-    /// defaults attached to both leaf and enclosing destructuring patterns.
+    /// patterns until reaching the enclosing parameter or variable declarator.
     fn collect_pattern_path(&self, decl: &Decl, target: PathTarget<'_>) -> PatternResolution {
         if !is_binding_pattern_decl(decl) {
             return PatternResolution::Root(decl.clone(), Vec::new());
@@ -153,7 +349,7 @@ impl PathResolver<'_> {
                 Err(outcome) => return outcome,
             }
         }
-        PatternResolution::Unknown
+        PatternResolution::Unsupported
     }
 
     fn extract_pattern_step(
@@ -169,19 +365,16 @@ impl PathResolver<'_> {
             Decl::JsObjectBindingPatternProperty(p) => (p.init(), property_pattern_step(p)),
             Decl::JsArrayBindingPatternElement(e) => (e.init(), array_pattern_step(e)),
             Decl::JsObjectBindingPatternRest(_) | Decl::JsArrayBindingPatternRestElement(_) => {
-                return Err(rest_pattern_outcome(inner, target.0));
+                return Err(PatternResolution::Unsupported);
             }
             _ => return Ok(None),
         };
         if self.is_bad_pattern_default(init, (inner, target)) {
-            return Err(PatternResolution::KnownUnsupported);
+            return Err(PatternResolution::Unsupported);
         }
-        step.map(Some).ok_or(PatternResolution::Unknown)
+        step.map(Some).ok_or(PatternResolution::Unsupported)
     }
 
-    /// Evaluates leaf and enclosing destructuring defaults under the caller's remaining
-    /// depth budget so self-referential patterns (`{ a = a }`, `{ nested: { a } = a }`)
-    /// terminate cleanly without restarting recursion depth.
     fn is_bad_pattern_default(
         &self,
         init: Option<JsInitializerClause>,
@@ -194,18 +387,20 @@ impl PathResolver<'_> {
         let Some(next) = depth.checked_sub(1) else {
             return false;
         };
-        let mut sub: Vec<AccessStep> = inner.iter().rev().cloned().collect();
-        sub.extend(tail.iter().cloned());
-        if sub.is_empty() && self.is_undefined_expr(&expr, next) {
+        if self.is_undefined_expr(&expr, next) {
             return true;
         }
+        let mut sub: Vec<AccessStep> = inner.iter().rev().cloned().collect();
+        sub.extend(tail.iter().cloned());
         self.is_unsupported_init_path(&expr, (&sub, next))
     }
 
-    /// Recognizes bare `undefined`, `void <expr>`, and immutable bindings initialized
-    /// to either so optional defaults like `a = void 0` never count as numeric fallbacks.
+    /// Recognizes `undefined`, `void <expr>`, uninitialized immutable `let`/`var` bindings,
+    /// and immutable bindings initialized to any of them.
     fn is_undefined_expr(&self, expr: &Expr, depth: u8) -> bool {
-        let stripped = expr.clone().omit_parentheses();
+        let Some(stripped) = expr.clone().omit_type_wrappers() else {
+            return false;
+        };
         if JsUnaryExpression::cast_ref(stripped.syntax())
             .is_some_and(|u| u.operator().ok() == Some(JsUnaryOperator::Void))
         {
@@ -218,24 +413,28 @@ impl PathResolver<'_> {
             return false;
         };
         let Some(binding) = self.analyzer.model.binding(&name) else {
-            return name
-                .value_token()
-                .ok()
-                .is_some_and(|t| t.text_trimmed() == "undefined");
+            return is_undefined_token(&name);
         };
         if binding.all_writes().next().is_some() {
             return false;
         }
+        match binding.tree().declaration() {
+            Some(Decl::JsVariableDeclarator(d)) => self.is_declarator_undefined(&d, depth),
+            _ => false,
+        }
+    }
+
+    fn is_declarator_undefined(&self, decl: &JsVariableDeclarator, depth: u8) -> bool {
+        let Some(clause) = decl.initializer() else {
+            return !is_ambient_declarator(decl) || has_undefined_annotation(decl);
+        };
         let Some(next) = depth.checked_sub(1) else {
             return false;
         };
-        match binding.tree().declaration() {
-            Some(Decl::JsVariableDeclarator(d)) => d
-                .initializer()
-                .and_then(|c| c.expression().ok())
-                .is_some_and(|init| self.is_undefined_expr(&init, next)),
-            _ => false,
-        }
+        clause
+            .expression()
+            .ok()
+            .is_some_and(|init| self.is_undefined_expr(&init, next))
     }
 
     fn is_unsupported_direct_decl(&self, decl: &Decl, depth: u8) -> bool {
@@ -246,46 +445,47 @@ impl PathResolver<'_> {
                 .is_some_and(|e| self.analyzer.has_unsupported_operand(&e))
     }
 
-    /// Evaluates a non-empty property/index access path against a parameter or variable's
-    /// type annotation first, falling back to its initializer only when no writes or member
-    /// mutations affect the container binding.
-    fn is_unsupported_path(&self, root: (&Decl, bool), target: PathTarget<'_>) -> bool {
-        let (decl, immutable) = root;
-        if let Some(ty) = declaration_type_annotation(decl) {
-            return self.is_unsupported_type_path(ty, target);
-        }
-        immutable
-            && decl_initializer_expr(decl)
-                .is_some_and(|e| self.is_unsupported_init_path(&e, target))
-    }
-
-    fn is_unsupported_type_path(&self, ty: Ty, target: PathTarget<'_>) -> bool {
-        match self.resolve_type_at_path(ty, target) {
-            ResolvedType::Type(leaf) => !self.is_numeric_type(&leaf, target.1),
-            ResolvedType::Optional | ResolvedType::Unsupported => true,
-            ResolvedType::Unknown => false,
-        }
-    }
-
     fn is_unsupported_init_path(&self, init: &Expr, target: PathTarget<'_>) -> bool {
+        if !self.has_budget() {
+            return true;
+        }
         let (path, depth) = target;
-        let stripped = init.clone().omit_parentheses();
+        let stripped = strip_parens_and_non_null(init.clone());
         if let Some(ty) = asserted_type(&stripped) {
             return self.is_unsupported_type_path(ty, target);
         }
-        if let Some((leaf, consumed)) = resolve_literal_path(&stripped, path) {
-            return self.is_unsupported_leaf(&leaf, (&path[consumed..], depth));
+        match resolve_literal_path(&stripped, path) {
+            LiteralLookup::Found(leaf, consumed) => {
+                return self.is_unsupported_leaf(&leaf, (&path[consumed..], depth));
+            }
+            LiteralLookup::DefaultProtected => return false,
+            LiteralLookup::Unsafe => return true,
+            LiteralLookup::NotContainer => {}
         }
-        let Some((next, (id, mut steps))) =
-            depth.checked_sub(1).zip(extract_ref_and_steps(&stripped))
+        self.follow_ref_init_path(&stripped, target)
+    }
+
+    fn follow_ref_init_path(&self, stripped: &Expr, target: PathTarget<'_>) -> bool {
+        let (path, depth) = target;
+        let Some(MemberBase::Chain(base, mut steps)) =
+            peel_member_chain(stripped, self.analyzer.model)
         else {
+            return true;
+        };
+        let Some(next) = depth.checked_sub(1) else {
             return false;
         };
-        let Some(b) = id.name().ok().and_then(|n| self.analyzer.model.binding(&n)) else {
-            return false;
+        let Some(name) = base
+            .as_js_identifier_expression()
+            .and_then(|id| id.name().ok())
+        else {
+            return true;
+        };
+        let Some(b) = self.analyzer.model.binding(&name) else {
+            return is_undefined_token(&name);
         };
         steps.extend(path.iter().cloned());
-        self.eval_binding_path(&b, (&steps, next)).unwrap_or(false)
+        self.eval_binding_path(&b, (&steps, next)).unwrap_or(true)
     }
 
     fn is_unsupported_leaf(&self, leaf: &LiteralLeaf, target: PathTarget<'_>) -> bool {
@@ -307,380 +507,69 @@ impl PathResolver<'_> {
                 .unwrap_or(false),
         }
     }
-
-    fn resolve_type_at_path(&self, ty: Ty, target: PathTarget<'_>) -> ResolvedType {
-        use ResolvedType as R;
-        if !self.consume_step() {
-            return R::Unknown;
-        }
-        let (path, depth) = target;
-        let ty = unwrap_type_wrappers(ty);
-        let Some((step, rest)) = path.split_first() else {
-            return R::Type(ty);
-        };
-        match ty {
-            Ty::TsObjectType(o) => match find_property_type(&o.members(), step) {
-                R::Type(m) => self.resolve_type_at_path(m, (rest, depth)),
-                other => other,
-            },
-            Ty::TsTupleType(t) => self.resolve_tuple_path(&t, target),
-            Ty::TsArrayType(a) if step.as_index().is_some() => a
-                .element_type()
-                .map_or(R::Unknown, |e| self.resolve_type_at_path(e, (rest, depth))),
-            Ty::TsUnionType(u) => self.resolve_union_members(u.types().iter().flatten(), target),
-            Ty::TsIntersectionType(i) => {
-                self.resolve_intersection_members(i.types().iter().flatten(), target)
-            }
-            Ty::TsReferenceType(r) => depth
-                .checked_sub(1)
-                .map_or(R::Unknown, |n| self.resolve_ref_type_path(&r, (path, n))),
-            _ => R::Unknown,
-        }
-    }
-
-    /// Resolves tuple elements including trailing or interior rest elements (`[...Date[]]`,
-    /// `[...dates: Date[]]`, `[...number[], Date]`) under the shared work budget.
-    fn resolve_tuple_path(&self, tuple: &TsTupleType, target: PathTarget<'_>) -> ResolvedType {
-        use ResolvedType as R;
-        let (path, depth) = target;
-        let Some((step, rest)) = path.split_first() else {
-            return R::Unknown;
-        };
-        let Some(index) = step.as_index() else {
-            return R::Unknown;
-        };
-        let elements: Vec<_> = tuple.elements().iter().collect();
-        for (idx, item) in elements.iter().enumerate() {
-            let Ok(elem) = item else { return R::Unknown };
-            if let Some(rest_ty) = rest_tuple_inner_type(elem) {
-                let tail = &elements[idx + 1..];
-                return self.resolve_rest_tuple((rest_ty, tail), (index - idx, step, rest, depth));
-            }
-            if idx == index {
-                return match resolve_tuple_element(elem.clone(), step.has_default()) {
-                    R::Type(ty) => self.resolve_type_at_path(ty, (rest, depth)),
-                    other => other,
-                };
-            }
-        }
-        R::Unknown
-    }
-
-    fn resolve_rest_tuple(
-        &self,
-        spec: (Ty, &[SyntaxResult<AnyTsTupleTypeElement>]),
-        ctx: (usize, &AccessStep, &[AccessStep], u8),
-    ) -> ResolvedType {
-        use ResolvedType as R;
-        let (rest_ty, tail) = spec;
-        let (offset, step, rest, depth) = ctx;
-        let Some(next) = depth.checked_sub(1) else {
-            return R::Unknown;
-        };
-        let mut shifted = Vec::with_capacity(rest.len() + 1);
-        shifted.push(AccessStep::Index(offset, step.has_default()));
-        shifted.extend(rest.iter().cloned());
-        if tail.is_empty() {
-            return self.resolve_type_at_path(rest_ty, (&shifted, next));
-        }
-        self.fold_rest_with_tail((rest_ty, tail), ((&shifted, rest), next))
-    }
-
-    fn fold_rest_with_tail(
-        &self,
-        spec: (Ty, &[SyntaxResult<AnyTsTupleTypeElement>]),
-        ctx: ((&[AccessStep], &[AccessStep]), u8),
-    ) -> ResolvedType {
-        use ResolvedType as R;
-        let (rest_ty, tail) = spec;
-        let ((shifted, rest), depth) = ctx;
-        let mut state = UnionAcc::default();
-        if let Some(early) = state.push(self.eval_leaf_outcome(rest_ty, (shifted, depth))) {
-            return early;
-        }
-        for item in tail {
-            if !self.has_budget() {
-                return R::Unknown;
-            }
-            let Ok(elem) = item else { return R::Unknown };
-            let outcome = match resolve_tuple_element(elem.clone(), false) {
-                R::Type(ty) => self.eval_leaf_outcome(ty, (rest, depth)),
-                other => other,
-            };
-            if let Some(early) = state.push(outcome) {
-                return early;
-            }
-        }
-        state.finish()
-    }
-
-    /// Evaluates union variants lazily so the first non-numeric/optional branch or
-    /// exhausted step budget aborts immediately.
-    fn resolve_union_members(
-        &self,
-        members: impl Iterator<Item = Ty>,
-        target: PathTarget<'_>,
-    ) -> ResolvedType {
-        let (path, depth) = target;
-        let Some(next) = depth.checked_sub(1) else {
-            return ResolvedType::Unknown;
-        };
-        let mut state = UnionAcc::default();
-        for member in members {
-            if !self.has_budget() {
-                return ResolvedType::Unknown;
-            }
-            if let Some(early) = state.push(self.eval_leaf_outcome(member, (path, next))) {
-                return early;
-            }
-        }
-        state.finish()
-    }
-
-    /// Evaluates intersection constituents lazily; any non-numeric leaf fails closed,
-    /// while a required numeric member overrides an optional sibling.
-    fn resolve_intersection_members(
-        &self,
-        members: impl Iterator<Item = Ty>,
-        target: PathTarget<'_>,
-    ) -> ResolvedType {
-        use ResolvedType as R;
-        let (path, depth) = target;
-        let Some(next) = depth.checked_sub(1) else {
-            return R::Unknown;
-        };
-        let (mut first_num, mut has_opt) = (None, false);
-        for member in members {
-            if !self.has_budget() {
-                return R::Unknown;
-            }
-            match self.eval_leaf_outcome(member, (path, next)) {
-                R::Unsupported => return R::Unsupported,
-                R::Optional => has_opt = true,
-                R::Type(t) => {
-                    first_num.get_or_insert(t);
-                }
-                R::Unknown => {}
-            }
-        }
-        first_num.map_or(if has_opt { R::Optional } else { R::Unknown }, R::Type)
-    }
-
-    fn eval_leaf_outcome(&self, ty: Ty, target: PathTarget<'_>) -> ResolvedType {
-        match self.resolve_type_at_path(ty, target) {
-            ResolvedType::Type(leaf) if !self.is_numeric_type(&leaf, target.1) => {
-                ResolvedType::Unsupported
-            }
-            other => other,
-        }
-    }
-
-    fn resolve_ref_type_path(&self, r: &TsReferenceType, target: PathTarget<'_>) -> ResolvedType {
-        use ResolvedType as R;
-        if !self.consume_step() {
-            return R::Unknown;
-        }
-        if let Some(elem) = self.builtin_array_element(r) {
-            return self.resolve_builtin_array_path(elem, target);
-        }
-        bare_type_ident(r)
-            .and_then(|id| {
-                let b = self.analyzer.model.binding(&id)?;
-                Some((b.tree().declaration()?, b))
-            })
-            .map_or(R::Unknown, |(decl, b)| {
-                self.resolve_local_type_decl((&b, decl), target)
-            })
-    }
-
-    fn resolve_builtin_array_path(&self, elem: Ty, target: PathTarget<'_>) -> ResolvedType {
-        let Some((step, rest)) = target.0.split_first() else {
-            return ResolvedType::Unknown;
-        };
-        step.as_index().map_or(ResolvedType::Unknown, |_| {
-            self.resolve_type_at_path(elem, (rest, target.1))
-        })
-    }
-
-    fn resolve_local_type_decl(
-        &self,
-        decl: (&Binding, Decl),
-        target: PathTarget<'_>,
-    ) -> ResolvedType {
-        use ResolvedType as R;
-        let (b, d) = decl;
-        match d {
-            Decl::TsTypeAliasDeclaration(a) if a.type_parameters().is_none() => a
-                .ty()
-                .map_or(R::Unknown, |ty| self.resolve_type_at_path(ty, target)),
-            Decl::TsInterfaceDeclaration(i) if i.type_parameters().is_none() => {
-                self.resolve_interface_path((b, &i), target)
-            }
-            _ => R::Unknown,
-        }
-    }
-
-    fn builtin_array_element(&self, r: &TsReferenceType) -> Option<Ty> {
-        let id = r.name().ok()?.as_js_reference_identifier()?.clone();
-        let name = id.value_token().ok()?;
-        let is_builtin = self.analyzer.model.binding(&id).is_none()
-            && matches!(name.text_trimmed(), "Array" | "ReadonlyArray");
-        if !is_builtin {
-            return None;
-        }
-        let mut args = r.type_arguments()?.ts_type_argument_list().iter();
-        let elem = args.next()?.ok()?;
-        args.next().is_none().then_some(elem)
-    }
-
-    /// Searches all merged same-scope `interface` declarations and their `extends` heritage
-    /// clauses so inherited or declaration-merged non-numeric properties are never missed.
-    fn resolve_interface_path(
-        &self,
-        decl: (&Binding, &TsInterfaceDeclaration),
-        target: PathTarget<'_>,
-    ) -> ResolvedType {
-        use ResolvedType as R;
-        let ((binding, primary), (path, depth)) = (decl, target);
-        let Some((step, rest)) = path.split_first() else {
-            return R::Unknown;
-        };
-        let blocks = self.collect_merged_interfaces(binding, primary);
-        match resolve_own_interface_step(&blocks, step) {
-            R::Type(ty) => self.resolve_type_at_path(ty, (rest, depth)),
-            R::Unknown => self.resolve_inherited_interface_path(&blocks, target),
-            other => other,
-        }
-    }
-
-    fn resolve_inherited_interface_path(
-        &self,
-        blocks: &[TsInterfaceDeclaration],
-        target: PathTarget<'_>,
-    ) -> ResolvedType {
-        use ResolvedType as R;
-        let (path, depth) = target;
-        let Some(next) = depth.checked_sub(1) else {
-            return R::Unknown;
-        };
-        blocks
-            .iter()
-            .filter_map(TsInterfaceDeclaration::extends_clause)
-            .flat_map(|ext| ext.types().iter().flatten())
-            .find_map(|p| {
-                if !self.has_budget() {
-                    return None;
-                }
-                match self.resolve_ref_type_path(&p, (path, next)) {
-                    R::Unknown => None,
-                    resolved => Some(resolved),
-                }
-            })
-            .unwrap_or(R::Unknown)
-    }
-
-    fn collect_merged_interfaces(
-        &self,
-        b: &Binding,
-        primary: &TsInterfaceDeclaration,
-    ) -> Vec<TsInterfaceDeclaration> {
-        let Ok(id) = primary.id() else {
-            return vec![primary.clone()];
-        };
-        let name = id.syntax().text_trimmed().to_string();
-        let scope = self
-            .analyzer
-            .model
-            .scope_hoisted_to(&b.syntax())
-            .or_else(|| b.scope().parent())
-            .unwrap_or_else(|| b.scope());
-        let merged: Vec<_> = scope
-            .bindings()
-            .filter_map(|c| {
-                let Decl::TsInterfaceDeclaration(i) = c.tree().declaration()? else {
-                    return None;
-                };
-                let same_name = i
-                    .id()
-                    .ok()
-                    .is_some_and(|n| n.syntax().text_trimmed() == name.as_str());
-                (i.type_parameters().is_none() && same_name).then_some(i)
-            })
-            .collect();
-        if merged.is_empty() {
-            vec![primary.clone()]
-        } else {
-            merged
-        }
-    }
-
-    fn is_numeric_type(&self, annotation: &Ty, depth: u8) -> bool {
-        let current = unwrap_type_wrappers(annotation.clone());
-        if current.as_ts_number_type().is_some() {
-            return true;
-        }
-        let Some(id) = current.as_ts_reference_type().and_then(bare_type_ident) else {
-            return false;
-        };
-        let Some(b) = self.analyzer.model.binding(&id) else {
-            return id
-                .value_token()
-                .ok()
-                .is_some_and(|t| t.text_trimmed() == "Number");
-        };
-        if !self.consume_step() {
-            return false;
-        }
-        let Some(next) = depth.checked_sub(1) else {
-            return false;
-        };
-        let Some(Decl::TsTypeAliasDeclaration(a)) = b.tree().declaration() else {
-            return false;
-        };
-        a.type_parameters().is_none() && a.ty().ok().is_some_and(|t| self.is_numeric_type(&t, next))
-    }
 }
 
-struct UnionAcc {
-    saw_any: bool,
-    all_num: bool,
-    first_num: Option<Ty>,
+fn enclosing_function_node(node: &JsSyntaxNode) -> Option<JsSyntaxNode> {
+    node.ancestors().find(|n| AnyJsFunction::can_cast(n.kind()))
 }
 
-impl Default for UnionAcc {
-    fn default() -> Self {
-        Self {
-            saw_any: false,
-            all_num: true,
-            first_num: None,
-        }
-    }
+fn is_undefined_token(name: &JsReferenceIdentifier) -> bool {
+    name.value_token()
+        .ok()
+        .is_some_and(|t| t.text_trimmed() == "undefined")
 }
 
-impl UnionAcc {
-    fn push(&mut self, outcome: ResolvedType) -> Option<ResolvedType> {
-        self.saw_any = true;
-        match outcome {
-            ResolvedType::Unsupported | ResolvedType::Optional => Some(ResolvedType::Unsupported),
-            ResolvedType::Type(t) => {
-                self.first_num.get_or_insert(t);
-                None
-            }
-            ResolvedType::Unknown => {
-                self.all_num = false;
-                None
-            }
-        }
-    }
+fn is_ambient_declarator(decl: &JsVariableDeclarator) -> bool {
+    decl.syntax()
+        .ancestors()
+        .any(|n| n.kind() == JsSyntaxKind::TS_DECLARE_STATEMENT)
+}
 
-    fn finish(self) -> ResolvedType {
-        if self.saw_any && self.all_num {
-            self.first_num
-                .map_or(ResolvedType::Unknown, ResolvedType::Type)
-        } else {
-            ResolvedType::Unknown
+fn has_undefined_annotation(decl: &JsVariableDeclarator) -> bool {
+    decl.variable_annotation()
+        .and_then(|a| a.as_ts_type_annotation()?.ty().ok())
+        .is_some_and(|ty| ty.syntax().kind() == JsSyntaxKind::TS_UNDEFINED_TYPE)
+}
+
+fn climb_transparent_wrappers(mut cur: JsSyntaxNode) -> JsSyntaxNode {
+    use JsSyntaxKind as K;
+    while let Some(p) = cur.parent() {
+        if !matches!(
+            p.kind(),
+            K::JS_IDENTIFIER_EXPRESSION
+                | K::JS_PARENTHESIZED_EXPRESSION
+                | K::TS_AS_EXPRESSION
+                | K::TS_TYPE_ASSERTION_EXPRESSION
+                | K::TS_NON_NULL_ASSERTION_EXPRESSION
+                | K::TS_SATISFIES_EXPRESSION
+        ) {
+            break;
         }
+        cur = p;
     }
+    cur
+}
+
+fn climb_member_chain(start: JsSyntaxNode) -> JsSyntaxNode {
+    let mut cur = climb_transparent_wrappers(start);
+    while let Some(p) = cur.parent() {
+        let is_obj = AnyJsMemberExpression::cast_ref(&p)
+            .and_then(|m| m.object().ok())
+            .is_some_and(|o| o.syntax() == &cur);
+        if !is_obj {
+            break;
+        }
+        cur = climb_transparent_wrappers(p);
+    }
+    cur
+}
+
+fn is_primitive_operator_parent(parent: &JsSyntaxNode) -> bool {
+    if parent.kind() == JsSyntaxKind::JS_BINARY_EXPRESSION {
+        return true;
+    }
+    JsUnaryExpression::cast_ref(parent)
+        .is_some_and(|u| u.operator().ok() != Some(JsUnaryOperator::Delete))
 }
 
 fn is_binding_pattern_decl(d: &Decl) -> bool {
@@ -694,9 +583,7 @@ fn is_binding_pattern_decl(d: &Decl) -> bool {
     )
 }
 
-fn shorthand_pattern_step(
-    p: &biome_js_syntax::JsObjectBindingPatternShorthandProperty,
-) -> Option<AccessStep> {
+fn shorthand_pattern_step(p: &JsObjectBindingPatternShorthandProperty) -> Option<AccessStep> {
     let d = p.init().is_some();
     p.identifier()
         .ok()?
@@ -706,17 +593,12 @@ fn shorthand_pattern_step(
         .map(|t| AccessStep::Prop(t.text_trimmed().to_string(), d))
 }
 
-fn property_pattern_step(
-    p: &biome_js_syntax::JsObjectBindingPatternProperty,
-) -> Option<AccessStep> {
+fn property_pattern_step(p: &JsObjectBindingPatternProperty) -> Option<AccessStep> {
     let d = p.init().is_some();
-    p.member()
-        .ok()?
-        .name()
-        .map(|n| AccessStep::Prop(n.text().to_string(), d))
+    canonical_member_key(&p.member().ok()?).map(|k| AccessStep::Prop(k, d))
 }
 
-fn array_pattern_step(e: &biome_js_syntax::JsArrayBindingPatternElement) -> Option<AccessStep> {
+fn array_pattern_step(e: &JsArrayBindingPatternElement) -> Option<AccessStep> {
     let d = e.init().is_some();
     e.parent::<JsArrayBindingPatternElementList>()?
         .iter()
@@ -724,117 +606,11 @@ fn array_pattern_step(e: &biome_js_syntax::JsArrayBindingPatternElement) -> Opti
         .map(|idx| AccessStep::Index(idx, d))
 }
 
-fn rest_pattern_outcome(inner: &[AccessStep], tail: &[AccessStep]) -> PatternResolution {
-    if !inner.is_empty() || !tail.is_empty() {
-        PatternResolution::Unknown
-    } else {
-        PatternResolution::KnownUnsupported
-    }
-}
-
 fn decl_initializer_expr(decl: &Decl) -> Option<Expr> {
     match decl {
         Decl::JsFormalParameter(p) => p.initializer()?.expression().ok(),
         Decl::JsVariableDeclarator(d) => d.initializer()?.expression().ok(),
         _ => None,
-    }
-}
-
-fn asserted_type(stripped: &Expr) -> Option<Ty> {
-    match stripped {
-        Expr::TsAsExpression(a) => a.ty().ok(),
-        Expr::TsTypeAssertionExpression(a) => a.ty().ok(),
-        _ => None,
-    }
-}
-
-/// Extracts the base identifier and outer-to-inner member chain from an operand
-/// such as `a`, `props.a`, `props["a"]`, `pair[0]`, `pair[0.0]`, or `props.nested.a`.
-fn extract_ref_and_steps(expr: &Expr) -> Option<(JsIdentifierExpression, Vec<AccessStep>)> {
-    let mut cur = unwrap_expression(expr.clone(), None)?;
-    let mut steps = Vec::new();
-    while let Some(m) = AnyJsMemberExpression::cast(cur.clone().omit_parentheses().into_syntax()) {
-        steps.push(extract_member_step(&m)?);
-        cur = unwrap_expression(m.object().ok()?, None)?;
-    }
-    let ident = cur.as_js_identifier_expression()?.clone();
-    steps.reverse();
-    Some((ident, steps))
-}
-
-fn extract_member_step(member: &AnyJsMemberExpression) -> Option<AccessStep> {
-    if let Some(name) = member.member_name() {
-        return Some(AccessStep::Prop(name.text().to_string(), false));
-    }
-    let c = member.as_js_computed_member_expression()?;
-    if c.optional_chain_token().is_some() {
-        return None;
-    }
-    let mem = c.member().ok()?.omit_parentheses();
-    let num = mem
-        .as_any_js_literal_expression()?
-        .as_js_number_literal_expression()?;
-    Some(AccessStep::Index(parse_js_array_index(num)?, false))
-}
-
-/// Normalizes finite non-negative integral JS numeric literals (`0`, `0.0`, `0e0`, `0x1`,
-/// `1_0`) into canonical array/tuple indices while rejecting fractional or out-of-range values.
-fn parse_js_array_index(num: &JsNumberLiteralExpression) -> Option<usize> {
-    let value = parse_js_number(num.value_token().ok()?.text_trimmed())?;
-    let in_bounds =
-        value.is_finite() && !value.is_sign_negative() && value <= f64::from(u32::MAX - 1);
-    let is_integral = value.trunc().to_bits() == value.to_bits();
-    (in_bounds && is_integral)
-        .then(|| usize::try_from(value as u32).ok())
-        .flatten()
-}
-
-/// Returns `true` when walking upward from a binding read reaches a member assignment
-/// or `delete` operator targeting that object (`o.a = 1`, `o["a"] = 1`, `++o.a`, `delete o.a`).
-fn read_mutates_member(mut prev: JsSyntaxNode) -> bool {
-    use JsSyntaxKind as K;
-    while let Some(parent) = prev.parent() {
-        let is_obj = |r: SyntaxResult<Expr>| r.ok().is_some_and(|o| o.syntax() == &prev);
-        let mutates = JsStaticMemberAssignment::cast_ref(&parent)
-            .is_some_and(|a| is_obj(a.object()))
-            || JsComputedMemberAssignment::cast_ref(&parent).is_some_and(|a| is_obj(a.object()))
-            || JsUnaryExpression::cast_ref(&parent)
-                .is_some_and(|u| u.operator().ok() == Some(JsUnaryOperator::Delete));
-        if mutates {
-            return true;
-        }
-        let wraps = matches!(
-            parent.kind(),
-            K::JS_IDENTIFIER_EXPRESSION
-                | K::JS_PARENTHESIZED_EXPRESSION
-                | K::TS_AS_EXPRESSION
-                | K::TS_TYPE_ASSERTION_EXPRESSION
-                | K::TS_NON_NULL_ASSERTION_EXPRESSION
-        ) || AnyJsMemberExpression::cast_ref(&parent)
-            .is_some_and(|m| is_obj(m.object()));
-        if !wraps {
-            return false;
-        }
-        prev = parent;
-    }
-    false
-}
-
-fn unwrap_type_wrappers(mut ty: Ty) -> Ty {
-    loop {
-        let next = match &ty {
-            Ty::TsParenthesizedType(p) => p.ty().ok(),
-            Ty::TsTypeOperatorType(o)
-                if o.operator_token()
-                    .ok()
-                    .is_some_and(|t| t.text_trimmed() == "readonly") =>
-            {
-                o.ty().ok()
-            }
-            _ => None,
-        };
-        let Some(inner) = next else { return ty };
-        ty = inner;
     }
 }
 
@@ -848,143 +624,249 @@ fn declaration_type_annotation(decl: &Decl) -> Option<Ty> {
     }
 }
 
-/// Walks a property/index path into inline object or array literal initializers,
-/// returning the resolved leaf and the number of path steps consumed so shorthand or
-/// identifier leaves keep their remaining access suffix for follow-up resolution.
-fn resolve_literal_path(expr: &Expr, path: &[AccessStep]) -> Option<(LiteralLeaf, usize)> {
-    let mut cur = LiteralLeaf::Expr(expr.clone());
-    for (idx, step) in path.iter().enumerate() {
-        cur = match cur {
-            LiteralLeaf::Expr(e) => match e.clone().omit_parentheses() {
-                Expr::JsObjectExpression(o) => find_object_prop(&o, &step.as_property_name())?,
-                Expr::JsArrayExpression(a) => {
-                    LiteralLeaf::Expr(find_array_elem(&a, step.as_index()?)?)
-                }
-                _ => return (idx > 0).then_some((LiteralLeaf::Expr(e), idx)),
-            },
-            LiteralLeaf::Shorthand(_) => return Some((cur, idx)),
-        };
-    }
-    Some((cur, path.len()))
-}
-
-/// Resolves the last effective definition of `key` in an object literal, stopping
-/// immediately if a later spread, dynamic computed key, or accessor may overwrite it.
-fn find_object_prop(object: &JsObjectExpression, key: &str) -> Option<LiteralLeaf> {
-    let members: Vec<_> = object.members().iter().collect();
-    for item in members.into_iter().rev() {
-        let Ok(m) = item else { return None };
-        if let Some(found) = inspect_object_member(m, key) {
-            return found;
+fn strip_parens_and_non_null(mut expr: Expr) -> Expr {
+    loop {
+        match expr.omit_parentheses() {
+            Expr::TsNonNullAssertionExpression(a) => {
+                let Ok(inner) = a.expression() else {
+                    return Expr::TsNonNullAssertionExpression(a);
+                };
+                expr = inner;
+            }
+            other => return other,
         }
-    }
-    None
-}
-
-/// Returns `Some(Some(leaf))` on match, `Some(None)` to abort lookup (overwrite hazard),
-/// or `None` to keep scanning earlier properties.
-fn inspect_object_member(member: AnyJsObjectMember, key: &str) -> Option<Option<LiteralLeaf>> {
-    use AnyJsObjectMember as M;
-    let hits = |n: SyntaxResult<AnyJsObjectMemberName>| {
-        n.ok()
-            .and_then(|x| x.name())
-            .is_none_or(|r| r.text() == key)
-    };
-    match member {
-        M::JsPropertyObjectMember(p) => {
-            let Some(n) = p.name().ok().and_then(|x| x.name()) else {
-                return Some(None);
-            };
-            (n.text() == key).then(|| p.value().ok().map(LiteralLeaf::Expr))
-        }
-        M::JsShorthandPropertyObjectMember(s) => {
-            let id = s.name().ok()?;
-            id.value_token()
-                .ok()
-                .is_some_and(|t| t.text_trimmed() == key)
-                .then_some(Some(LiteralLeaf::Shorthand(id)))
-        }
-        M::JsGetterObjectMember(m) => hits(m.name()).then_some(None),
-        M::JsSetterObjectMember(m) => hits(m.name()).then_some(None),
-        M::JsMethodObjectMember(m) => hits(m.name()).then_some(None),
-        M::JsSpread(_) | M::JsBogusMember(_) | M::JsMetavariable(_) => Some(None),
     }
 }
 
-fn find_array_elem(array: &JsArrayExpression, index: usize) -> Option<Expr> {
-    for (idx, item) in array.elements().iter().enumerate() {
-        let Ok(el) = item else { return None };
-        if matches!(el, AnyJsArrayElement::JsSpread(_)) {
-            return None;
-        }
-        if idx == index {
-            return el.as_any_js_expression().cloned();
-        }
-    }
-    None
-}
-
-fn resolve_own_interface_step(
-    blocks: &[TsInterfaceDeclaration],
-    step: &AccessStep,
-) -> ResolvedType {
-    let mut saw_optional = false;
-    for block in blocks {
-        match find_property_type(&block.members(), step) {
-            ResolvedType::Type(ty) => return ResolvedType::Type(ty),
-            ResolvedType::Optional => saw_optional = true,
-            ResolvedType::Unsupported => return ResolvedType::Unsupported,
-            ResolvedType::Unknown => {}
-        }
-    }
-    if saw_optional {
-        ResolvedType::Optional
-    } else {
-        ResolvedType::Unknown
-    }
-}
-
-fn find_property_type(members: &TsTypeMemberList, step: &AccessStep) -> ResolvedType {
-    use ResolvedType as R;
-    let key = step.as_property_name();
-    let Some(prop) = members.iter().find_map(|m| {
-        let p = m.as_ts_property_signature_type_member()?;
-        p.name()
-            .ok()?
-            .name()
-            .is_some_and(|n| n.text() == key.as_ref())
-            .then_some(p)
-    }) else {
-        return R::Unknown;
-    };
-    if prop.optional_token().is_some() && !step.has_default() {
-        return R::Optional;
-    }
-    prop.type_annotation()
-        .and_then(|a| a.ty().ok())
-        .map_or(R::Unknown, R::Type)
-}
-
-fn rest_tuple_inner_type(element: &AnyTsTupleTypeElement) -> Option<Ty> {
-    match element {
-        AnyTsTupleTypeElement::TsRestTupleTypeElement(r) => r.ty().ok(),
-        AnyTsTupleTypeElement::TsNamedTupleTypeElement(n) if n.dotdotdot_token().is_some() => {
-            n.ty().ok()
-        }
+fn asserted_type(stripped: &Expr) -> Option<Ty> {
+    match stripped {
+        Expr::TsAsExpression(a) => a.ty().ok(),
+        Expr::TsTypeAssertionExpression(a) => a.ty().ok(),
+        Expr::TsSatisfiesExpression(s) => s.ty().ok(),
         _ => None,
     }
 }
 
-fn resolve_tuple_element(element: AnyTsTupleTypeElement, has_default: bool) -> ResolvedType {
-    use AnyTsTupleTypeElement as E;
-    use ResolvedType as R;
-    match element {
-        E::AnyTsType(ty) => R::Type(ty),
-        E::TsOptionalTupleTypeElement(o) if has_default => o.ty().map_or(R::Unknown, R::Type),
-        E::TsNamedTupleTypeElement(n) if n.question_mark_token().is_none() || has_default => {
-            n.ty().map_or(R::Unknown, R::Type)
+fn peel_member_chain(expr: &Expr, model: &SemanticModel) -> Option<MemberBase> {
+    let mut cur = unwrap_expression(expr.clone(), Some(model))?;
+    let mut steps = Vec::new();
+    while let Some(m) =
+        AnyJsMemberExpression::cast(strip_parens_and_non_null(cur.clone()).into_syntax())
+    {
+        if m.is_optional_chain() {
+            return Some(MemberBase::OptionalChain);
         }
-        E::TsOptionalTupleTypeElement(_) | E::TsNamedTupleTypeElement(_) => R::Optional,
-        E::TsRestTupleTypeElement(_) => R::Unknown,
+        steps.push(extract_member_step(&m)?);
+        cur = strip_parens_and_non_null(m.object().ok()?);
     }
+    steps.reverse();
+    Some(MemberBase::Chain(cur, steps))
+}
+
+fn extract_member_step(member: &AnyJsMemberExpression) -> Option<AccessStep> {
+    if let Some(name) = member.member_name() {
+        return Some(AccessStep::Prop(name.text().to_string(), false));
+    }
+    let c = member.as_js_computed_member_expression()?;
+    let mem = c.member().ok()?.omit_parentheses();
+    let num_val = extract_numeric_literal_value(&mem)?;
+    Some(AccessStep::Prop(format_js_number_key(num_val), false))
+}
+
+fn extract_numeric_literal_value(expr: &Expr) -> Option<f64> {
+    if let Some(num) = expr
+        .as_any_js_literal_expression()
+        .and_then(|l| l.as_js_number_literal_expression())
+    {
+        return parse_js_number(num.value_token().ok()?.text_trimmed());
+    }
+    let unary = expr.as_js_unary_expression()?;
+    let sign = match unary.operator().ok()? {
+        JsUnaryOperator::Plus => 1.0,
+        JsUnaryOperator::Minus => -1.0,
+        _ => return None,
+    };
+    let arg = unary.argument().ok()?.omit_parentheses();
+    let num = arg
+        .as_any_js_literal_expression()?
+        .as_js_number_literal_expression()?;
+    parse_js_number(num.value_token().ok()?.text_trimmed()).map(|v| sign * v)
+}
+
+/// Normalizes static, string, numeric, and constant-computed property names into canonical
+/// ECMAScript property keys so `1e2`, `0.0`, `4294967295`, and `"100"` match identically.
+pub(super) fn canonical_member_key(name: &AnyJsObjectMemberName) -> Option<String> {
+    let tok = name.name_token()?;
+    if tok.kind() == JsSyntaxKind::JS_NUMBER_LITERAL {
+        return parse_js_number(tok.text_trimmed()).map(format_js_number_key);
+    }
+    name.name().map(|t| t.text().to_string())
+}
+
+/// Formats a parsed JS numeric literal using ECMAScript `Number::toString` property-key
+/// normalization so `4294967295`, `0.0`, `0e0`, and `-0` resolve to canonical property names.
+fn format_js_number_key(value: f64) -> String {
+    if value.is_nan() {
+        return "NaN".to_string();
+    }
+    if !value.is_finite() {
+        let s = if value.is_sign_negative() {
+            "-Infinity"
+        } else {
+            "Infinity"
+        };
+        return s.to_string();
+    }
+    if value.abs().to_bits() == 0 {
+        return "0".to_string();
+    }
+    if value.trunc().to_bits() == value.to_bits() && value.abs() <= MAX_SAFE_INT_F64 {
+        return (value as i64).to_string();
+    }
+    value.to_string()
+}
+
+fn resolve_literal_path(expr: &Expr, path: &[AccessStep]) -> LiteralLookup {
+    if path.is_empty() {
+        return LiteralLookup::Found(LiteralLeaf::Expr(expr.clone()), 0);
+    }
+    let mut cur = LiteralLeaf::Expr(expr.clone());
+    for (idx, step) in path.iter().enumerate() {
+        let LiteralLeaf::Expr(e) = cur else {
+            return LiteralLookup::Found(cur, idx);
+        };
+        match step_into_literal((e, idx), step) {
+            StepLiteral::Next(next) => cur = next,
+            StepLiteral::Terminal(done) => return done,
+        }
+    }
+    LiteralLookup::Found(cur, path.len())
+}
+
+fn step_into_literal(state: (Expr, usize), step: &AccessStep) -> StepLiteral {
+    let (expr, idx) = state;
+    match expr.clone().omit_parentheses() {
+        Expr::JsObjectExpression(o) => map_member_lookup(
+            find_object_prop(&o, &step.as_property_name()),
+            step.has_default(),
+        ),
+        Expr::JsArrayExpression(a) => {
+            map_member_lookup(find_array_elem(&a, step), step.has_default())
+        }
+        _ if idx == 0 => StepLiteral::Terminal(LiteralLookup::NotContainer),
+        _ => StepLiteral::Terminal(LiteralLookup::Found(LiteralLeaf::Expr(expr), idx)),
+    }
+}
+
+fn map_member_lookup(lookup: ObjectPropLookup, has_default: bool) -> StepLiteral {
+    match lookup {
+        ObjectPropLookup::Found(leaf) => StepLiteral::Next(leaf),
+        ObjectPropLookup::Absent if has_default => {
+            StepLiteral::Terminal(LiteralLookup::DefaultProtected)
+        }
+        ObjectPropLookup::Absent | ObjectPropLookup::Opaque => {
+            StepLiteral::Terminal(LiteralLookup::Unsafe)
+        }
+    }
+}
+
+fn find_object_prop(object: &JsObjectExpression, key: &str) -> ObjectPropLookup {
+    let members: Vec<_> = object.members().iter().collect();
+    for item in members.into_iter().rev() {
+        let Ok(m) = item else {
+            return ObjectPropLookup::Opaque;
+        };
+        match inspect_object_member(m, key) {
+            ObjectPropLookup::Absent => {}
+            found_or_opaque => return found_or_opaque,
+        }
+    }
+    ObjectPropLookup::Absent
+}
+
+fn inspect_object_member(member: AnyJsObjectMember, key: &str) -> ObjectPropLookup {
+    use AnyJsObjectMember as M;
+    match member {
+        M::JsPropertyObjectMember(p) => {
+            let Some(k) = p.name().ok().and_then(|n| canonical_member_key(&n)) else {
+                return ObjectPropLookup::Opaque;
+            };
+            if k != key {
+                return ObjectPropLookup::Absent;
+            }
+            p.value().ok().map_or(ObjectPropLookup::Opaque, |v| {
+                ObjectPropLookup::Found(LiteralLeaf::Expr(v))
+            })
+        }
+        M::JsShorthandPropertyObjectMember(s) => inspect_shorthand_member(&s, key),
+        M::JsSpread(sp) => sp
+            .argument()
+            .ok()
+            .and_then(|a| a.omit_parentheses().as_js_object_expression().cloned())
+            .map_or(ObjectPropLookup::Opaque, |inner| {
+                find_object_prop(&inner, key)
+            }),
+        other => inspect_callable_object_member(other, key),
+    }
+}
+
+fn inspect_shorthand_member(
+    shorthand: &biome_js_syntax::JsShorthandPropertyObjectMember,
+    key: &str,
+) -> ObjectPropLookup {
+    let Ok(id) = shorthand.name() else {
+        return ObjectPropLookup::Opaque;
+    };
+    if id
+        .value_token()
+        .ok()
+        .is_some_and(|t| t.text_trimmed() == key)
+    {
+        ObjectPropLookup::Found(LiteralLeaf::Shorthand(id))
+    } else {
+        ObjectPropLookup::Absent
+    }
+}
+
+fn inspect_callable_object_member(member: AnyJsObjectMember, key: &str) -> ObjectPropLookup {
+    use AnyJsObjectMember as M;
+    let matches_or_dynamic = |name: SyntaxResult<AnyJsObjectMemberName>| {
+        name.ok()
+            .and_then(|n| canonical_member_key(&n))
+            .is_none_or(|k| k == key)
+    };
+    let hits = match member {
+        M::JsGetterObjectMember(m) => matches_or_dynamic(m.name()),
+        M::JsSetterObjectMember(m) => matches_or_dynamic(m.name()),
+        M::JsMethodObjectMember(m) => matches_or_dynamic(m.name()),
+        _ => true,
+    };
+    if hits {
+        ObjectPropLookup::Opaque
+    } else {
+        ObjectPropLookup::Absent
+    }
+}
+
+fn find_array_elem(array: &JsArrayExpression, step: &AccessStep) -> ObjectPropLookup {
+    let Some(index) = step.as_index() else {
+        return ObjectPropLookup::Opaque;
+    };
+    for (idx, item) in array.elements().iter().enumerate() {
+        let Ok(el) = item else {
+            return ObjectPropLookup::Opaque;
+        };
+        if matches!(el, AnyJsArrayElement::JsSpread(_)) {
+            return ObjectPropLookup::Opaque;
+        }
+        if idx == index {
+            return el
+                .as_any_js_expression()
+                .cloned()
+                .map_or(ObjectPropLookup::Absent, |e| {
+                    ObjectPropLookup::Found(LiteralLeaf::Expr(e))
+                });
+        }
+    }
+    ObjectPropLookup::Absent
 }

@@ -1,3 +1,4 @@
+mod ts_types;
 mod type_resolution;
 
 use crate::{JsRuleAction, services::semantic::Semantic, utils::is_node_equal};

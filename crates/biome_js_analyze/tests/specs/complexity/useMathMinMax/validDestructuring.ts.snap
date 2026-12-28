@@ -6,6 +6,8 @@ expression: validDestructuring.ts
 ```ts
 /* should not generate diagnostics */
 // Destructuring Date properties in the function body must suppress the rule just like parameter destructuring.
+import type { ExternalContainer } from "./external";
+
 function localDatePattern(props: { a: Date; b: Date }) {
     const { a, b } = props;
     return a > b ? a : b;
@@ -205,4 +207,60 @@ function namedRestTupleDatePattern([first, second]: [...dates: Date[]]) {
     return first < second ? first : second;
 }
 
+function importedOpaqueContainer({ a, b }: ExternalContainer) {
+    return a > b ? a : b;
+}
+
+type GenericBox<T> = {
+    a: T;
+    b: T;
+};
+
+function unresolvedGenericContainer({ a, b }: GenericBox<Date>) {
+    return a > b ? a : b;
+}
+
+let unassignedDefault: number | undefined;
+function uninitializedLetDefaultOptionalProperty({
+    a = unassignedDefault,
+    b,
+}: { a?: number; b: number }) {
+    return a > b ? a : b;
+}
+
+function mutatedConstLiteralObject() {
+    const box = { a: 1, b: 2 };
+    (box as { a: unknown }).a = new Date();
+    return box.a > 0 ? box.a : 0;
+}
+
+function aliasedMutatedLiteralContainer() {
+    const box = { a: 1 };
+    const alias = box;
+    (alias as { a: unknown }).a = new Date();
+    return box.a > 0 ? box.a : 0;
+}
+
+declare function touchContainer(target: unknown): void;
+function escapedLiteralContainer() {
+    const box = { a: 1 };
+    touchContainer(box);
+    return box.a > 0 ? box.a : 0;
+}
+
+function nonArrayIndexNumericPropertyDate(
+    a: { 4294967295: Date },
+    b: { 4294967295: Date },
+) {
+    return a[4294967295] > b[4294967295] ? a[4294967295] : b[4294967295];
+}
+
+function fixedSpreadTupleTailDateElement(tuple: [...[number, number], Date]) {
+    return tuple[2] > 0 ? tuple[2] : 0;
+}
+
+function opaqueSpreadObjectLiteral(extra: { a: Date; b: Date }) {
+    const { a, b } = { a: 1, b: 2, ...extra };
+    return a > b ? a : b;
+}
 ```

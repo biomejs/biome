@@ -1,7 +1,5 @@
 /* should generate diagnostics */
 // Numeric properties must still trigger diagnostics whether destructured in parameters, locals, or member accesses.
-import type { ExternalNumbers } from "./external";
-
 function paramNumericPattern({ a, b }: { a: number; b: number }) {
     return a > b ? a : b;
 }
@@ -52,10 +50,6 @@ function tupleNumericPattern([left, right]: [number, number]) {
     return left > right ? left : right;
 }
 
-function importedOpaquePattern({ a, b }: ExternalNumbers) {
-    return a > b ? a : b;
-}
-
 type NumericUnary = (value: number) => number;
 const clampPositive: NumericUnary = value => value > 0 ? value : 0;
 
@@ -71,10 +65,8 @@ function numericKeyObjectAccess(pair: { 0: number; 1: number }) {
     return pair[0] > pair[1] ? pair[0] : pair[1];
 }
 
-function mutatedConstLiteralObject() {
-    const box = { a: "x", b: "y" };
-    box.a = 1;
-    box.b = 2;
+function trustworthyConstLiteralObject() {
+    const box = { a: 1, b: 2 };
     return box.a > box.b ? box.a : box.b;
 }
 
@@ -117,4 +109,12 @@ function restTupleNumericPattern([first, second]: [...number[]]) {
 
 function namedRestTupleNumericPattern([first, second]: [...nums: number[]]) {
     return first < second ? first : second;
+}
+
+function fixedSpreadTupleNumericElement(tuple: [...[number, number], Date]) {
+    return tuple[0] > 0 ? tuple[0] : 0;
+}
+
+function dateArrayLengthComparison(dates: Date[]) {
+    return dates.length > 0 ? dates.length : 0;
 }

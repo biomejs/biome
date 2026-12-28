@@ -6,8 +6,6 @@ expression: invalidDestructuring.ts
 ```ts
 /* should generate diagnostics */
 // Numeric properties must still trigger diagnostics whether destructured in parameters, locals, or member accesses.
-import type { ExternalNumbers } from "./external";
-
 function paramNumericPattern({ a, b }: { a: number; b: number }) {
     return a > b ? a : b;
 }
@@ -58,10 +56,6 @@ function tupleNumericPattern([left, right]: [number, number]) {
     return left > right ? left : right;
 }
 
-function importedOpaquePattern({ a, b }: ExternalNumbers) {
-    return a > b ? a : b;
-}
-
 type NumericUnary = (value: number) => number;
 const clampPositive: NumericUnary = value => value > 0 ? value : 0;
 
@@ -77,10 +71,8 @@ function numericKeyObjectAccess(pair: { 0: number; 1: number }) {
     return pair[0] > pair[1] ? pair[0] : pair[1];
 }
 
-function mutatedConstLiteralObject() {
-    const box = { a: "x", b: "y" };
-    box.a = 1;
-    box.b = 2;
+function trustworthyConstLiteralObject() {
+    const box = { a: 1, b: 2 };
     return box.a > box.b ? box.a : box.b;
 }
 
@@ -125,383 +117,417 @@ function namedRestTupleNumericPattern([first, second]: [...nums: number[]]) {
     return first < second ? first : second;
 }
 
+function fixedSpreadTupleNumericElement(tuple: [...[number, number], Date]) {
+    return tuple[0] > 0 ? tuple[0] : 0;
+}
+
+function dateArrayLengthComparison(dates: Date[]) {
+    return dates.length > 0 ? dates.length : 0;
+}
 ```
 
 # Diagnostics
 ```
-invalidDestructuring.ts:6:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:4:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    5 │ function paramNumericPattern({ a, b }: { a: number; b: number }) {
-  > 6 │     return a > b ? a : b;
+    2 │ // Numeric properties must still trigger diagnostics whether destructured in parameters, locals, or member accesses.
+    3 │ function paramNumericPattern({ a, b }: { a: number; b: number }) {
+  > 4 │     return a > b ? a : b;
       │            ^^^^^^^^^^^^^
-    7 │ }
-    8 │ 
+    5 │ }
+    6 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-      4   4 │   
-      5   5 │   function paramNumericPattern({ a, b }: { a: number; b: number }) {
-      6     │ - ····return·a·>·b·?·a·:·b;
-          6 │ + ····return·Math.max(a·,·b);
-      7   7 │   }
-      8   8 │   
+      2   2 │   // Numeric properties must still trigger diagnostics whether destructured in parameters, locals, or member accesses.
+      3   3 │   function paramNumericPattern({ a, b }: { a: number; b: number }) {
+      4     │ - ····return·a·>·b·?·a·:·b;
+          4 │ + ····return·Math.max(a·,·b);
+      5   5 │   }
+      6   6 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:11:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:9:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the smaller of the same two operands, which can be simplified.
   
-     9 │ function localNumericPattern(props: { a: number; b: number }) {
-    10 │     const { a, b } = props;
-  > 11 │     return a < b ? a : b;
+     7 │ function localNumericPattern(props: { a: number; b: number }) {
+     8 │     const { a, b } = props;
+   > 9 │     return a < b ? a : b;
        │            ^^^^^^^^^^^^^
-    12 │ }
-    13 │ 
+    10 │ }
+    11 │ 
   
   i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.min() instead.
   
-      9   9 │   function localNumericPattern(props: { a: number; b: number }) {
-     10  10 │       const { a, b } = props;
-     11     │ - ····return·a·<·b·?·a·:·b;
-         11 │ + ····return·Math.min(a·,·b);
-     12  12 │   }
-     13  13 │   
+      7   7 │   function localNumericPattern(props: { a: number; b: number }) {
+      8   8 │       const { a, b } = props;
+      9     │ - ····return·a·<·b·?·a·:·b;
+          9 │ + ····return·Math.min(a·,·b);
+     10  10 │   }
+     11  11 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:15:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:13:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    14 │ function memberNumericAccess(props: { a: number; b: number }) {
-  > 15 │     return props.a > props.b ? props.a : props.b;
+    12 │ function memberNumericAccess(props: { a: number; b: number }) {
+  > 13 │     return props.a > props.b ? props.a : props.b;
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    16 │ }
-    17 │ 
+    14 │ }
+    15 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-     13  13 │   
-     14  14 │   function memberNumericAccess(props: { a: number; b: number }) {
-     15     │ - ····return·props.a·>·props.b·?·props.a·:·props.b;
-         15 │ + ····return·Math.max(props.a·,·props.b);
-     16  16 │   }
-     17  17 │   
+     11  11 │   
+     12  12 │   function memberNumericAccess(props: { a: number; b: number }) {
+     13     │ - ····return·props.a·>·props.b·?·props.a·:·props.b;
+         13 │ + ····return·Math.max(props.a·,·props.b);
+     14  14 │   }
+     15  15 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:19:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:17:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the smaller of the same two operands, which can be simplified.
   
-    18 │ function computedNumericAccess(props: { a: number; b: number }) {
-  > 19 │     return props["a"] < props["b"] ? props["a"] : props["b"];
+    16 │ function computedNumericAccess(props: { a: number; b: number }) {
+  > 17 │     return props["a"] < props["b"] ? props["a"] : props["b"];
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    20 │ }
-    21 │ 
+    18 │ }
+    19 │ 
   
   i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.min() instead.
   
-     17  17 │   
-     18  18 │   function computedNumericAccess(props: { a: number; b: number }) {
-     19     │ - ····return·props["a"]·<·props["b"]·?·props["a"]·:·props["b"];
-         19 │ + ····return·Math.min(props["a"]·,·props["b"]);
-     20  20 │   }
-     21  21 │   
+     15  15 │   
+     16  16 │   function computedNumericAccess(props: { a: number; b: number }) {
+     17     │ - ····return·props["a"]·<·props["b"]·?·props["a"]·:·props["b"];
+         17 │ + ····return·Math.min(props["a"]·,·props["b"]);
+     18  18 │   }
+     19  19 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:23:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:21:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    22 │ function renamedNumericPattern({ a: left, b: right }: { a: number; b: number }) {
-  > 23 │     return left > right ? left : right;
+    20 │ function renamedNumericPattern({ a: left, b: right }: { a: number; b: number }) {
+  > 21 │     return left > right ? left : right;
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    24 │ }
-    25 │ 
+    22 │ }
+    23 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-     21  21 │   
-     22  22 │   function renamedNumericPattern({ a: left, b: right }: { a: number; b: number }) {
-     23     │ - ····return·left·>·right·?·left·:·right;
-         23 │ + ····return·Math.max(left·,·right);
-     24  24 │   }
-     25  25 │   
+     19  19 │   
+     20  20 │   function renamedNumericPattern({ a: left, b: right }: { a: number; b: number }) {
+     21     │ - ····return·left·>·right·?·left·:·right;
+         21 │ + ····return·Math.max(left·,·right);
+     22  22 │   }
+     23  23 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:29:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:27:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the smaller of the same two operands, which can be simplified.
   
-    27 │     bounds: { minVal, maxVal },
-    28 │ }: { bounds: { minVal: number; maxVal: number } }) {
-  > 29 │     return minVal < maxVal ? minVal : maxVal;
+    25 │     bounds: { minVal, maxVal },
+    26 │ }: { bounds: { minVal: number; maxVal: number } }) {
+  > 27 │     return minVal < maxVal ? minVal : maxVal;
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    30 │ }
-    31 │ 
+    28 │ }
+    29 │ 
   
   i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.min() instead.
   
-     27  27 │       bounds: { minVal, maxVal },
-     28  28 │   }: { bounds: { minVal: number; maxVal: number } }) {
-     29     │ - ····return·minVal·<·maxVal·?·minVal·:·maxVal;
-         29 │ + ····return·Math.min(minVal·,·maxVal);
-     30  30 │   }
-     31  31 │   
+     25  25 │       bounds: { minVal, maxVal },
+     26  26 │   }: { bounds: { minVal: number; maxVal: number } }) {
+     27     │ - ····return·minVal·<·maxVal·?·minVal·:·maxVal;
+         27 │ + ····return·Math.min(minVal·,·maxVal);
+     28  28 │   }
+     29  29 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:38:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:36:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    37 │ function interfaceNumericPattern({ x, y }: NumericPair) {
-  > 38 │     return x > y ? x : y;
+    35 │ function interfaceNumericPattern({ x, y }: NumericPair) {
+  > 36 │     return x > y ? x : y;
        │            ^^^^^^^^^^^^^
-    39 │ }
-    40 │ 
+    37 │ }
+    38 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-     36  36 │   
-     37  37 │   function interfaceNumericPattern({ x, y }: NumericPair) {
-     38     │ - ····return·x·>·y·?·x·:·y;
-         38 │ + ····return·Math.max(x·,·y);
-     39  39 │   }
-     40  40 │   
+     34  34 │   
+     35  35 │   function interfaceNumericPattern({ x, y }: NumericPair) {
+     36     │ - ····return·x·>·y·?·x·:·y;
+         36 │ + ····return·Math.max(x·,·y);
+     37  37 │   }
+     38  38 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:48:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:46:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the smaller of the same two operands, which can be simplified.
   
-    47 │ function aliasNumericMember(range: ScoreRange) {
-  > 48 │     return range.low < range.high ? range.low : range.high;
+    45 │ function aliasNumericMember(range: ScoreRange) {
+  > 46 │     return range.low < range.high ? range.low : range.high;
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    49 │ }
-    50 │ 
+    47 │ }
+    48 │ 
   
   i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.min() instead.
   
-     46  46 │   
-     47  47 │   function aliasNumericMember(range: ScoreRange) {
-     48     │ - ····return·range.low·<·range.high·?·range.low·:·range.high;
-         48 │ + ····return·Math.min(range.low·,·range.high);
-     49  49 │   }
-     50  50 │   
+     44  44 │   
+     45  45 │   function aliasNumericMember(range: ScoreRange) {
+     46     │ - ····return·range.low·<·range.high·?·range.low·:·range.high;
+         46 │ + ····return·Math.min(range.low·,·range.high);
+     47  47 │   }
+     48  48 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:52:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:50:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    51 │ function tupleNumericPattern([left, right]: [number, number]) {
-  > 52 │     return left > right ? left : right;
+    49 │ function tupleNumericPattern([left, right]: [number, number]) {
+  > 50 │     return left > right ? left : right;
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    53 │ }
-    54 │ 
+    51 │ }
+    52 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-     50  50 │   
-     51  51 │   function tupleNumericPattern([left, right]: [number, number]) {
-     52     │ - ····return·left·>·right·?·left·:·right;
-         52 │ + ····return·Math.max(left·,·right);
-     53  53 │   }
-     54  54 │   
+     48  48 │   
+     49  49 │   function tupleNumericPattern([left, right]: [number, number]) {
+     50     │ - ····return·left·>·right·?·left·:·right;
+         50 │ + ····return·Math.max(left·,·right);
+     51  51 │   }
+     52  52 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:56:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:54:46 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    55 │ function importedOpaquePattern({ a, b }: ExternalNumbers) {
-  > 56 │     return a > b ? a : b;
-       │            ^^^^^^^^^^^^^
-    57 │ }
-    58 │ 
-  
-  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
-  
-  i Unsafe fix: Use Math.max() instead.
-  
-     54  54 │   
-     55  55 │   function importedOpaquePattern({ a, b }: ExternalNumbers) {
-     56     │ - ····return·a·>·b·?·a·:·b;
-         56 │ + ····return·Math.max(a·,·b);
-     57  57 │   }
-     58  58 │   
-  
-
-```
-
-```
-invalidDestructuring.ts:60:46 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! This ternary is selecting the larger of the same two operands, which can be simplified.
-  
-    59 │ type NumericUnary = (value: number) => number;
-  > 60 │ const clampPositive: NumericUnary = value => value > 0 ? value : 0;
+    53 │ type NumericUnary = (value: number) => number;
+  > 54 │ const clampPositive: NumericUnary = value => value > 0 ? value : 0;
        │                                              ^^^^^^^^^^^^^^^^^^^^^
-    61 │ 
-    62 │ function arrayNumericPattern([first, second]: number[]) {
+    55 │ 
+    56 │ function arrayNumericPattern([first, second]: number[]) {
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-     58  58 │   
-     59  59 │   type NumericUnary = (value: number) => number;
-     60     │ - const·clampPositive:·NumericUnary·=·value·=>·value·>·0·?·value·:·0;
-         60 │ + const·clampPositive:·NumericUnary·=·value·=>·Math.max(value·,·0);
-     61  61 │   
-     62  62 │   function arrayNumericPattern([first, second]: number[]) {
+     52  52 │   
+     53  53 │   type NumericUnary = (value: number) => number;
+     54     │ - const·clampPositive:·NumericUnary·=·value·=>·value·>·0·?·value·:·0;
+         54 │ + const·clampPositive:·NumericUnary·=·value·=>·Math.max(value·,·0);
+     55  55 │   
+     56  56 │   function arrayNumericPattern([first, second]: number[]) {
   
 
 ```
 
 ```
-invalidDestructuring.ts:63:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:57:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    62 │ function arrayNumericPattern([first, second]: number[]) {
-  > 63 │     return first > second ? first : second;
+    56 │ function arrayNumericPattern([first, second]: number[]) {
+  > 57 │     return first > second ? first : second;
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    64 │ }
-    65 │ 
+    58 │ }
+    59 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-     61  61 │   
-     62  62 │   function arrayNumericPattern([first, second]: number[]) {
-     63     │ - ····return·first·>·second·?·first·:·second;
-         63 │ + ····return·Math.max(first·,·second);
-     64  64 │   }
-     65  65 │   
+     55  55 │   
+     56  56 │   function arrayNumericPattern([first, second]: number[]) {
+     57     │ - ····return·first·>·second·?·first·:·second;
+         57 │ + ····return·Math.max(first·,·second);
+     58  58 │   }
+     59  59 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:67:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:61:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the smaller of the same two operands, which can be simplified.
   
-    66 │ function tupleNumericIndexAccess(pair: [number, number]) {
-  > 67 │     return pair[0] < pair[1] ? pair[0] : pair[1];
+    60 │ function tupleNumericIndexAccess(pair: [number, number]) {
+  > 61 │     return pair[0] < pair[1] ? pair[0] : pair[1];
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    68 │ }
-    69 │ 
+    62 │ }
+    63 │ 
   
   i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.min() instead.
   
-     65  65 │   
-     66  66 │   function tupleNumericIndexAccess(pair: [number, number]) {
-     67     │ - ····return·pair[0]·<·pair[1]·?·pair[0]·:·pair[1];
-         67 │ + ····return·Math.min(pair[0]·,·pair[1]);
-     68  68 │   }
-     69  69 │   
+     59  59 │   
+     60  60 │   function tupleNumericIndexAccess(pair: [number, number]) {
+     61     │ - ····return·pair[0]·<·pair[1]·?·pair[0]·:·pair[1];
+         61 │ + ····return·Math.min(pair[0]·,·pair[1]);
+     62  62 │   }
+     63  63 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:71:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:65:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    70 │ function numericKeyObjectAccess(pair: { 0: number; 1: number }) {
-  > 71 │     return pair[0] > pair[1] ? pair[0] : pair[1];
+    64 │ function numericKeyObjectAccess(pair: { 0: number; 1: number }) {
+  > 65 │     return pair[0] > pair[1] ? pair[0] : pair[1];
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    72 │ }
-    73 │ 
+    66 │ }
+    67 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-     69  69 │   
-     70  70 │   function numericKeyObjectAccess(pair: { 0: number; 1: number }) {
-     71     │ - ····return·pair[0]·>·pair[1]·?·pair[0]·:·pair[1];
-         71 │ + ····return·Math.max(pair[0]·,·pair[1]);
-     72  72 │   }
-     73  73 │   
+     63  63 │   
+     64  64 │   function numericKeyObjectAccess(pair: { 0: number; 1: number }) {
+     65     │ - ····return·pair[0]·>·pair[1]·?·pair[0]·:·pair[1];
+         65 │ + ····return·Math.max(pair[0]·,·pair[1]);
+     66  66 │   }
+     67  67 │   
   
 
 ```
 
 ```
-invalidDestructuring.ts:78:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidDestructuring.ts:70:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    76 │     box.a = 1;
-    77 │     box.b = 2;
-  > 78 │     return box.a > box.b ? box.a : box.b;
+    68 │ function trustworthyConstLiteralObject() {
+    69 │     const box = { a: 1, b: 2 };
+  > 70 │     return box.a > box.b ? box.a : box.b;
        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    79 │ }
-    80 │ 
+    71 │ }
+    72 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
-     76  76 │       box.a = 1;
-     77  77 │       box.b = 2;
-     78     │ - ····return·box.a·>·box.b·?·box.a·:·box.b;
-         78 │ + ····return·Math.max(box.a·,·box.b);
-     79  79 │   }
-     80  80 │   
+     68  68 │   function trustworthyConstLiteralObject() {
+     69  69 │       const box = { a: 1, b: 2 };
+     70     │ - ····return·box.a·>·box.b·?·box.a·:·box.b;
+         70 │ + ····return·Math.max(box.a·,·box.b);
+     71  71 │   }
+     72  72 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:75:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    73 │ function spreadOverwrittenObjectLiteral() {
+    74 │     const { a, b } = { a: "x", b: "y", ...{ a: 1, b: 2 } };
+  > 75 │     return a > b ? a : b;
+       │            ^^^^^^^^^^^^^
+    76 │ }
+    77 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+     73  73 │   function spreadOverwrittenObjectLiteral() {
+     74  74 │       const { a, b } = { a: "x", b: "y", ...{ a: 1, b: 2 } };
+     75     │ - ····return·a·>·b·?·a·:·b;
+         75 │ + ····return·Math.max(a·,·b);
+     76  76 │   }
+     77  77 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:79:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    78 │ function optionalTupleWithDefault([first = 0, second = 0]: [number?, number?]) {
+  > 79 │     return first > second ? first : second;
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    80 │ }
+    81 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+     77  77 │   
+     78  78 │   function optionalTupleWithDefault([first = 0, second = 0]: [number?, number?]) {
+     79     │ - ····return·first·>·second·?·first·:·second;
+         79 │ + ····return·Math.max(first·,·second);
+     80  80 │   }
+     81  81 │   
   
 
 ```
@@ -511,9 +537,8 @@ invalidDestructuring.ts:83:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    81 │ function spreadOverwrittenObjectLiteral() {
-    82 │     const { a, b } = { a: "x", b: "y", ...{ a: 1, b: 2 } };
-  > 83 │     return a > b ? a : b;
+    82 │ function selfReferentialLeafDefault({ a = a }) {
+  > 83 │     return a > 0 ? a : 0;
        │            ^^^^^^^^^^^^^
     84 │ }
     85 │ 
@@ -522,10 +547,10 @@ invalidDestructuring.ts:83:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
   
   i Unsafe fix: Use Math.max() instead.
   
-     81  81 │   function spreadOverwrittenObjectLiteral() {
-     82  82 │       const { a, b } = { a: "x", b: "y", ...{ a: 1, b: 2 } };
-     83     │ - ····return·a·>·b·?·a·:·b;
-         83 │ + ····return·Math.max(a·,·b);
+     81  81 │   
+     82  82 │   function selfReferentialLeafDefault({ a = a }) {
+     83     │ - ····return·a·>·0·?·a·:·0;
+         83 │ + ····return·Math.max(a·,·0);
      84  84 │   }
      85  85 │   
   
@@ -537,9 +562,9 @@ invalidDestructuring.ts:87:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    86 │ function optionalTupleWithDefault([first = 0, second = 0]: [number?, number?]) {
-  > 87 │     return first > second ? first : second;
-       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    86 │ function selfReferentialEnclosingDefault({ nested: { a } = a }) {
+  > 87 │     return a > 0 ? a : 0;
+       │            ^^^^^^^^^^^^^
     88 │ }
     89 │ 
   
@@ -548,9 +573,9 @@ invalidDestructuring.ts:87:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
   i Unsafe fix: Use Math.max() instead.
   
      85  85 │   
-     86  86 │   function optionalTupleWithDefault([first = 0, second = 0]: [number?, number?]) {
-     87     │ - ····return·first·>·second·?·first·:·second;
-         87 │ + ····return·Math.max(first·,·second);
+     86  86 │   function selfReferentialEnclosingDefault({ nested: { a } = a }) {
+     87     │ - ····return·a·>·0·?·a·:·0;
+         87 │ + ····return·Math.max(a·,·0);
      88  88 │   }
      89  89 │   
   
@@ -562,8 +587,8 @@ invalidDestructuring.ts:91:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    90 │ function selfReferentialLeafDefault({ a = a }) {
-  > 91 │     return a > 0 ? a : 0;
+    90 │ function intersectionNumericPattern({ a, b }: { a: number } & { b: number }) {
+  > 91 │     return a > b ? a : b;
        │            ^^^^^^^^^^^^^
     92 │ }
     93 │ 
@@ -573,9 +598,9 @@ invalidDestructuring.ts:91:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
   i Unsafe fix: Use Math.max() instead.
   
      89  89 │   
-     90  90 │   function selfReferentialLeafDefault({ a = a }) {
-     91     │ - ····return·a·>·0·?·a·:·0;
-         91 │ + ····return·Math.max(a·,·0);
+     90  90 │   function intersectionNumericPattern({ a, b }: { a: number } & { b: number }) {
+     91     │ - ····return·a·>·b·?·a·:·b;
+         91 │ + ····return·Math.max(a·,·b);
      92  92 │   }
      93  93 │   
   
@@ -587,9 +612,9 @@ invalidDestructuring.ts:95:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    94 │ function selfReferentialEnclosingDefault({ nested: { a } = a }) {
-  > 95 │     return a > 0 ? a : 0;
-       │            ^^^^^^^^^^^^^
+    94 │ function genericArrayNumericPattern([first, second]: Array<number>) {
+  > 95 │     return first > second ? first : second;
+       │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     96 │ }
     97 │ 
   
@@ -598,9 +623,9 @@ invalidDestructuring.ts:95:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
   i Unsafe fix: Use Math.max() instead.
   
      93  93 │   
-     94  94 │   function selfReferentialEnclosingDefault({ nested: { a } = a }) {
-     95     │ - ····return·a·>·0·?·a·:·0;
-         95 │ + ····return·Math.max(a·,·0);
+     94  94 │   function genericArrayNumericPattern([first, second]: Array<number>) {
+     95     │ - ····return·first·>·second·?·first·:·second;
+         95 │ + ····return·Math.max(first·,·second);
      96  96 │   }
      97  97 │   
   
@@ -612,7 +637,7 @@ invalidDestructuring.ts:99:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-     98 │ function intersectionNumericPattern({ a, b }: { a: number } & { b: number }) {
+     98 │ function optionalObjectPropertyWithDefault({ a = 0, b = 0 }: { a?: number; b?: number }) {
    > 99 │     return a > b ? a : b;
         │            ^^^^^^^^^^^^^
     100 │ }
@@ -623,7 +648,7 @@ invalidDestructuring.ts:99:12 lint/complexity/useMathMinMax  FIXABLE  ━━━�
   i Unsafe fix: Use Math.max() instead.
   
      97  97 │   
-     98  98 │   function intersectionNumericPattern({ a, b }: { a: number } & { b: number }) {
+     98  98 │   function optionalObjectPropertyWithDefault({ a = 0, b = 0 }: { a?: number; b?: number }) {
      99     │ - ····return·a·>·b·?·a·:·b;
          99 │ + ····return·Math.max(a·,·b);
     100 100 │   }
@@ -637,9 +662,9 @@ invalidDestructuring.ts:103:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    102 │ function genericArrayNumericPattern([first, second]: Array<number>) {
-  > 103 │     return first > second ? first : second;
-        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    102 │ function decimalIndexTupleNumeric(pair: [number, number]) {
+  > 103 │     return pair[0.0] > pair[1.0] ? pair[0.0] : pair[1.0];
+        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     104 │ }
     105 │ 
   
@@ -648,9 +673,9 @@ invalidDestructuring.ts:103:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   i Unsafe fix: Use Math.max() instead.
   
     101 101 │   
-    102 102 │   function genericArrayNumericPattern([first, second]: Array<number>) {
-    103     │ - ····return·first·>·second·?·first·:·second;
-        103 │ + ····return·Math.max(first·,·second);
+    102 102 │   function decimalIndexTupleNumeric(pair: [number, number]) {
+    103     │ - ····return·pair[0.0]·>·pair[1.0]·?·pair[0.0]·:·pair[1.0];
+        103 │ + ····return·Math.max(pair[0.0]·,·pair[1.0]);
     104 104 │   }
     105 105 │   
   
@@ -662,9 +687,9 @@ invalidDestructuring.ts:107:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    106 │ function optionalObjectPropertyWithDefault({ a = 0, b = 0 }: { a?: number; b?: number }) {
-  > 107 │     return a > b ? a : b;
-        │            ^^^^^^^^^^^^^
+    106 │ function restTupleNumericPattern([first, second]: [...number[]]) {
+  > 107 │     return first > second ? first : second;
+        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     108 │ }
     109 │ 
   
@@ -673,9 +698,9 @@ invalidDestructuring.ts:107:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   i Unsafe fix: Use Math.max() instead.
   
     105 105 │   
-    106 106 │   function optionalObjectPropertyWithDefault({ a = 0, b = 0 }: { a?: number; b?: number }) {
-    107     │ - ····return·a·>·b·?·a·:·b;
-        107 │ + ····return·Math.max(a·,·b);
+    106 106 │   function restTupleNumericPattern([first, second]: [...number[]]) {
+    107     │ - ····return·first·>·second·?·first·:·second;
+        107 │ + ····return·Math.max(first·,·second);
     108 108 │   }
     109 109 │   
   
@@ -685,22 +710,22 @@ invalidDestructuring.ts:107:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
 ```
 invalidDestructuring.ts:111:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
   
-    110 │ function decimalIndexTupleNumeric(pair: [number, number]) {
-  > 111 │     return pair[0.0] > pair[1.0] ? pair[0.0] : pair[1.0];
-        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    110 │ function namedRestTupleNumericPattern([first, second]: [...nums: number[]]) {
+  > 111 │     return first < second ? first : second;
+        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     112 │ }
     113 │ 
   
-  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
   
-  i Unsafe fix: Use Math.max() instead.
+  i Unsafe fix: Use Math.min() instead.
   
     109 109 │   
-    110 110 │   function decimalIndexTupleNumeric(pair: [number, number]) {
-    111     │ - ····return·pair[0.0]·>·pair[1.0]·?·pair[0.0]·:·pair[1.0];
-        111 │ + ····return·Math.max(pair[0.0]·,·pair[1.0]);
+    110 110 │   function namedRestTupleNumericPattern([first, second]: [...nums: number[]]) {
+    111     │ - ····return·first·<·second·?·first·:·second;
+        111 │ + ····return·Math.min(first·,·second);
     112 112 │   }
     113 113 │   
   
@@ -712,9 +737,9 @@ invalidDestructuring.ts:115:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
 
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    114 │ function restTupleNumericPattern([first, second]: [...number[]]) {
-  > 115 │     return first > second ? first : second;
-        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    114 │ function fixedSpreadTupleNumericElement(tuple: [...[number, number], Date]) {
+  > 115 │     return tuple[0] > 0 ? tuple[0] : 0;
+        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     116 │ }
     117 │ 
   
@@ -723,9 +748,9 @@ invalidDestructuring.ts:115:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   i Unsafe fix: Use Math.max() instead.
   
     113 113 │   
-    114 114 │   function restTupleNumericPattern([first, second]: [...number[]]) {
-    115     │ - ····return·first·>·second·?·first·:·second;
-        115 │ + ····return·Math.max(first·,·second);
+    114 114 │   function fixedSpreadTupleNumericElement(tuple: [...[number, number], Date]) {
+    115     │ - ····return·tuple[0]·>·0·?·tuple[0]·:·0;
+        115 │ + ····return·Math.max(tuple[0]·,·0);
     116 116 │   }
     117 117 │   
   
@@ -735,24 +760,22 @@ invalidDestructuring.ts:115:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
 ```
 invalidDestructuring.ts:119:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
-    118 │ function namedRestTupleNumericPattern([first, second]: [...nums: number[]]) {
-  > 119 │     return first < second ? first : second;
-        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    118 │ function dateArrayLengthComparison(dates: Date[]) {
+  > 119 │     return dates.length > 0 ? dates.length : 0;
+        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     120 │ }
-    121 │ 
   
-  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
-  i Unsafe fix: Use Math.min() instead.
+  i Unsafe fix: Use Math.max() instead.
   
     117 117 │   
-    118 118 │   function namedRestTupleNumericPattern([first, second]: [...nums: number[]]) {
-    119     │ - ····return·first·<·second·?·first·:·second;
-        119 │ + ····return·Math.min(first·,·second);
+    118 118 │   function dateArrayLengthComparison(dates: Date[]) {
+    119     │ - ····return·dates.length·>·0·?·dates.length·:·0;
+        119 │ + ····return·Math.max(dates.length·,·0);
     120 120 │   }
-    121 121 │   
   
 
 ```
