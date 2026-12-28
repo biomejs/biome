@@ -7,7 +7,7 @@ use biome_css_syntax::selector_ext::AnyCssPseudoClassFunctionSelector;
 use biome_css_syntax::{
     AnyCssNestedSelector, AnyCssRelativeSelector, AnyCssSelector, CssClassSelector,
     CssNestedQualifiedRule, CssQualifiedRule, CssSyntaxKind, CssSyntaxNode, ScssAtRootAtRule,
-    ScssParentSelector,
+    ScssParentSelector, decode_css_identifier,
 };
 use biome_module_graph::{SymbolFromModuleInfo, is_class_referenced_by_importers};
 use biome_rowan::{
@@ -100,7 +100,10 @@ impl Rule for NoUnusedClasses {
             return Vec::new();
         };
         let is_unused = |class_name: &str| {
-            !is_class_referenced_by_importers(db, SymbolFromModuleInfo::new(db, class_name, module))
+            !is_class_referenced_by_importers(
+                db,
+                SymbolFromModuleInfo::new(db, decode_css_identifier(class_name).as_ref(), module),
+            )
         };
 
         match node {
