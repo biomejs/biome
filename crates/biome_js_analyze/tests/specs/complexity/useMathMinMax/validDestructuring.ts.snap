@@ -428,4 +428,20 @@ function compoundAddAssignOnUnresolvedAccumulator(text: () => string) {
     a += 1;
     return a > 0 ? a : 0;
 }
+
+function unresolvedGlobalContainerDefault({
+    nested: { a, b } = globalThis.fallback,
+}: {
+    nested?: { a: number; b: number };
+}) {
+    return a > b ? a : b;
+}
+
+function prototypeSetterLiteralDefault({
+    nested: { __proto__: a } = { __proto__: 1 },
+}: {
+    nested?: { __proto__: number };
+}) {
+    return a > 0 ? a : 0;
+}
 ```

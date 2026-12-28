@@ -168,3 +168,11 @@ function unresolvedDirectInitializerWithoutWrites(compute: () => number) {
     const a = compute();
     return a > 0 ? a : 0;
 }
+
+function computedProtoOwnNumericDefault({
+    nested: { ["__proto__"]: a } = { ["__proto__"]: 1 },
+}: {
+    nested?: { ["__proto__"]: number };
+}) {
+    return a > 0 ? a : 0;
+}

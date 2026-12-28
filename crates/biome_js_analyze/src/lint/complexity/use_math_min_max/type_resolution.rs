@@ -725,7 +725,7 @@ impl PathResolver<'_> {
             return true;
         };
         let Some(b) = self.analyzer.model.binding(&name) else {
-            return is_undefined_token(&name);
+            return true;
         };
         let Some(next) = depth.checked_sub(1) else {
             return true;
@@ -754,7 +754,7 @@ impl PathResolver<'_> {
     ) -> bool {
         let (rest, depth) = target;
         let Some(b) = self.analyzer.model.binding(id) else {
-            return is_undefined_token(id);
+            return true;
         };
         let Some(next) = depth.checked_sub(1) else {
             return true;
@@ -1024,13 +1024,10 @@ impl PathResolver<'_> {
     fn step_into_literal(&self, state: (Expr, usize), step: &AccessStep) -> StepLiteral {
         let (expr, idx) = state;
         match expr.clone().omit_parentheses() {
-            Expr::JsObjectExpression(o) => map_member_lookup(
-                self.find_object_prop(&o, &step.as_property_name()),
-                step.has_default(),
-            ),
-            Expr::JsArrayExpression(a) => {
-                map_member_lookup(self.find_array_elem(&a, step), step.has_default())
+            Expr::JsObjectExpression(o) => {
+                map_member_lookup(self.find_object_prop(&o, &step.as_property_name()), step)
             }
+            Expr::JsArrayExpression(a) => map_member_lookup(self.find_array_elem(&a, step), step),
             _ if idx == 0 => StepLiteral::Terminal(LiteralLookup::NotContainer),
             _ => StepLiteral::Terminal(LiteralLookup::Found(LiteralLeaf::Expr(expr), idx)),
         }
@@ -1060,9 +1057,16 @@ impl PathResolver<'_> {
         use AnyJsObjectMember as M;
         match member {
             M::JsPropertyObjectMember(p) => {
-                let Some(k) = p.name().ok().and_then(|n| canonical_member_key(&n)) else {
+                let Some((name, k)) = p
+                    .name()
+                    .ok()
+                    .and_then(|n| canonical_member_key(&n).map(|k| (n, k)))
+                else {
                     return ObjectPropLookup::Opaque;
                 };
+                if is_proto_setter(&name, &k) {
+                    return ObjectPropLookup::Opaque;
+                }
                 if k != key {
                     return ObjectPropLookup::Absent;
                 }
@@ -1109,10 +1113,30 @@ impl PathResolver<'_> {
     }
 }
 
-fn map_member_lookup(lookup: ObjectPropLookup, has_default: bool) -> StepLiteral {
+fn is_proto_setter(name: &AnyJsObjectMemberName, canonical_key: &str) -> bool {
+    matches!(name, AnyJsObjectMemberName::JsLiteralMemberName(_)) && canonical_key == "__proto__"
+}
+
+fn is_object_prototype_key(key: &str) -> bool {
+    matches!(
+        key,
+        "__proto__"
+            | "constructor"
+            | "hasOwnProperty"
+            | "isPrototypeOf"
+            | "propertyIsEnumerable"
+            | "toLocaleString"
+            | "toString"
+            | "valueOf"
+    )
+}
+
+fn map_member_lookup(lookup: ObjectPropLookup, step: &AccessStep) -> StepLiteral {
     match lookup {
         ObjectPropLookup::Found(leaf) => StepLiteral::Next(leaf),
-        ObjectPropLookup::Absent if has_default => {
+        ObjectPropLookup::Absent
+            if step.has_default() && !is_object_prototype_key(&step.as_property_name()) =>
+        {
             StepLiteral::Terminal(LiteralLookup::DefaultProtected)
         }
         ObjectPropLookup::Absent | ObjectPropLookup::Opaque => {
