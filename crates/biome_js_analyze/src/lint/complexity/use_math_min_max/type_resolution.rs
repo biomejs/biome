@@ -9,7 +9,6 @@ use biome_js_syntax::{
     JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty, JsObjectExpression,
     JsReferenceIdentifier, JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator,
     JsVariableDeclarator, binding_ext::AnyJsBindingDeclaration,
-    numbers::parse_js_number_with_single_rounding,
 };
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult};
 use std::borrow::Cow;
@@ -137,26 +136,42 @@ impl PathResolver<'_> {
     }
 
     fn resolve_ref(&self, expr: &Expr, depth: u8) -> Option<bool> {
-        let next = depth.checked_sub(1)?;
         let (base, steps) = match peel_member_chain(expr, self.analyzer.model)? {
             MemberBase::OptionalChain => return Some(true),
             MemberBase::Chain(base, steps) => (base, steps),
         };
         if !steps.is_empty() {
-            if let Some(ty) = asserted_type(&base) {
-                return Some(self.is_unsupported_type_path(ty, (&steps, next)));
-            }
-            if matches!(
-                base,
-                Expr::JsObjectExpression(_) | Expr::JsArrayExpression(_)
-            ) {
-                return Some(self.is_unsupported_init_path(&base, (&steps, next)));
+            if let Some(outcome) = self.resolve_inline_member_base(&base, (&steps, depth)) {
+                return Some(outcome);
             }
         }
         let unwrapped = unwrap_expression(base, Some(self.analyzer.model))?;
         let ident = unwrapped.as_js_identifier_expression()?;
         let binding = self.analyzer.model.binding(&ident.name().ok()?)?;
+        let Some(next) = depth.checked_sub(1) else {
+            return Some(true);
+        };
         self.eval_binding_path(&binding, (&steps, next))
+    }
+
+    fn resolve_inline_member_base(&self, base: &Expr, target: PathTarget<'_>) -> Option<bool> {
+        let (steps, depth) = target;
+        if let Some(ty) = asserted_type(base) {
+            return Some(
+                depth
+                    .checked_sub(1)
+                    .map_or(true, |n| self.is_unsupported_type_path(ty, (steps, n))),
+            );
+        }
+        matches!(
+            base,
+            Expr::JsObjectExpression(_) | Expr::JsArrayExpression(_)
+        )
+        .then(|| {
+            depth
+                .checked_sub(1)
+                .map_or(true, |n| self.is_unsupported_init_path(base, (steps, n)))
+        })
     }
 
     fn eval_binding_path(&self, binding: &Binding, target: PathTarget<'_>) -> Option<bool> {
@@ -186,13 +201,13 @@ impl PathResolver<'_> {
         if let Some(ty) = declaration_type_annotation(root_decl) {
             return self.is_unsupported_type_path(ty, (ctx.path, ctx.depth));
         }
-        if binding.all_writes().next().is_some() {
-            return true;
-        }
         let is_var = matches!(root_decl, Decl::JsVariableDeclarator(_));
         let init = decl_initializer_expr(root_decl);
         if ctx.is_container_binding {
             return self.eval_direct_container(binding, (is_var, init), (ctx.path, ctx.depth));
+        }
+        if !self.has_no_writes_within_budget(binding) {
+            return true;
         }
         match init {
             Some(expr) => self.is_unsupported_init_path(&expr, (ctx.path, ctx.depth)),
@@ -208,7 +223,7 @@ impl PathResolver<'_> {
     ) -> bool {
         let (is_var, init) = decl_state;
         let Some(expr) = init else {
-            return is_var;
+            return is_var || !self.has_no_writes_within_budget(binding);
         };
         if !self.is_trustworthy_container(binding, target.1) {
             return true;
@@ -216,16 +231,33 @@ impl PathResolver<'_> {
         self.is_unsupported_init_path(&expr, target)
     }
 
+    fn has_no_writes_within_budget(&self, binding: &Binding) -> bool {
+        binding
+            .all_references()
+            .all(|r| self.consume_step() && !r.is_write())
+    }
+
     /// Ensures an unannotated container binding never escapes via aliasing, call arguments,
     /// exports, writes, or member mutations so its literal initializer remains authoritative.
     fn is_trustworthy_container(&self, binding: &Binding, depth: u8) -> bool {
-        if binding.is_exported() || binding.all_writes().next().is_some() {
+        if binding.is_exported() {
             return false;
         }
         let origin_fn = enclosing_function_node(&binding.syntax());
-        binding
-            .all_reads()
-            .all(|r| self.is_safe_container_read((r.syntax(), origin_fn.as_ref()), (false, depth)))
+        self.are_all_references_safe(binding, (origin_fn.as_ref(), (false, depth)))
+    }
+
+    fn are_all_references_safe(
+        &self,
+        binding: &Binding,
+        spec: (Option<&JsSyntaxNode>, (bool, u8)),
+    ) -> bool {
+        let (origin_fn, ctx) = spec;
+        binding.all_references().all(|r| {
+            self.consume_step()
+                && r.is_read()
+                && self.is_safe_container_read((r.syntax(), origin_fn), ctx)
+        })
     }
 
     fn is_safe_container_read(
@@ -233,9 +265,6 @@ impl PathResolver<'_> {
         read_site: (JsSyntaxNode, Option<&JsSyntaxNode>),
         ctx: (bool, u8),
     ) -> bool {
-        if !self.consume_step() {
-            return false;
-        }
         let (start, origin_fn) = read_site;
         let (allow_scalar, depth) = ctx;
         let cur = climb_transparent_wrappers(start);
@@ -334,11 +363,7 @@ impl PathResolver<'_> {
         let Some(cb) = self.analyzer.model.as_binding_by_range(range) else {
             return false;
         };
-        !cb.is_exported()
-            && cb.all_writes().next().is_none()
-            && cb
-                .all_reads()
-                .all(|r| self.is_safe_container_read((r.syntax(), origin_fn), ctx))
+        !cb.is_exported() && self.are_all_references_safe(&cb, (origin_fn, ctx))
     }
 
     /// Walks upward from a bound identifier inside nested object/array destructuring
@@ -398,7 +423,7 @@ impl PathResolver<'_> {
         };
         let (inner, (tail, depth)) = ctx;
         let Some(next) = depth.checked_sub(1) else {
-            return false;
+            return true;
         };
         if self.is_undefined_expr(&expr, next) {
             return true;
@@ -428,7 +453,7 @@ impl PathResolver<'_> {
         let Some(binding) = self.analyzer.model.binding(&name) else {
             return is_undefined_token(&name);
         };
-        if binding.all_writes().next().is_some() {
+        if !self.has_no_writes_within_budget(&binding) {
             return false;
         }
         match binding.tree().declaration() {
@@ -458,7 +483,9 @@ impl PathResolver<'_> {
             declaration_type_annotation(decl).is_some_and(|ty| !self.is_numeric_type(&ty, depth));
         bad_ty
             || decl_initializer_expr(decl).is_some_and(|e| {
-                self.analyzer.has_unsupported_operand(&e) || self.is_undefined_expr(&e, depth)
+                self.analyzer.has_unsupported_operand(&e)
+                    || self.is_undefined_expr(&e, depth)
+                    || !self.has_budget()
             })
     }
 
@@ -489,9 +516,6 @@ impl PathResolver<'_> {
         else {
             return true;
         };
-        let Some(next) = depth.checked_sub(1) else {
-            return false;
-        };
         let Some(name) = base
             .as_js_identifier_expression()
             .and_then(|id| id.name().ok())
@@ -501,28 +525,40 @@ impl PathResolver<'_> {
         let Some(b) = self.analyzer.model.binding(&name) else {
             return is_undefined_token(&name);
         };
+        let Some(next) = depth.checked_sub(1) else {
+            return true;
+        };
         steps.extend(path.iter().cloned());
         self.eval_binding_path(&b, (&steps, next)).unwrap_or(true)
     }
 
     fn is_unsupported_leaf(&self, leaf: &LiteralLeaf, target: PathTarget<'_>) -> bool {
         let (rest, depth) = target;
-        let next = depth.checked_sub(1);
         match leaf {
             LiteralLeaf::Expr(e) if rest.is_empty() => {
                 self.analyzer.has_unsupported_operand(e)
-                    || next.and_then(|d| self.resolve_ref(e, d)).unwrap_or(false)
+                    || self.resolve_ref(e, depth).unwrap_or(false)
             }
-            LiteralLeaf::Expr(e) => {
-                next.is_some_and(|d| self.is_unsupported_init_path(e, (rest, d)))
-            }
-            LiteralLeaf::Shorthand(id) => next
-                .and_then(|d| {
-                    let b = self.analyzer.model.binding(id)?;
-                    self.eval_binding_path(&b, (rest, d))
-                })
-                .unwrap_or(false),
+            LiteralLeaf::Expr(e) => depth
+                .checked_sub(1)
+                .map_or(true, |d| self.is_unsupported_init_path(e, (rest, d))),
+            LiteralLeaf::Shorthand(id) => self.is_unsupported_shorthand_leaf(id, target),
         }
+    }
+
+    fn is_unsupported_shorthand_leaf(
+        &self,
+        id: &JsReferenceIdentifier,
+        target: PathTarget<'_>,
+    ) -> bool {
+        let (rest, depth) = target;
+        let Some(b) = self.analyzer.model.binding(id) else {
+            return is_undefined_token(id);
+        };
+        let Some(next) = depth.checked_sub(1) else {
+            return true;
+        };
+        self.eval_binding_path(&b, (rest, next)).unwrap_or(true)
     }
 }
 
@@ -712,28 +748,25 @@ fn extract_member_step(member: &AnyJsMemberExpression) -> Option<AccessStep> {
 fn extract_signed_number_key(expr: &Expr) -> Option<String> {
     let unary = expr.as_js_unary_expression()?;
     let op = unary.operator().ok()?;
-    let sign = match op {
-        JsUnaryOperator::Plus => 1.0,
-        JsUnaryOperator::Minus => -1.0,
-        _ => return None,
-    };
+    if !matches!(op, JsUnaryOperator::Plus | JsUnaryOperator::Minus) {
+        return None;
+    }
     let arg = unary.argument().ok()?.omit_parentheses();
     let lit = arg.as_any_js_literal_expression()?;
-    if op == JsUnaryOperator::Minus && lit.as_js_bigint_literal_expression().is_some() {
-        let key = property_key(&lit.value_token().ok()?);
-        return Some(if key.text() == "0" {
-            "0".to_string()
-        } else {
-            format!("-{key}")
-        });
+    let is_num = match lit {
+        AnyJsLiteralExpression::JsNumberLiteralExpression(_) => true,
+        AnyJsLiteralExpression::JsBigintLiteralExpression(_) => op == JsUnaryOperator::Minus,
+        _ => false,
+    };
+    if !is_num {
+        return None;
     }
-    let num = lit.as_js_number_literal_expression()?;
-    let val = sign * parse_js_number_with_single_rounding(num.value_token().ok()?.text_trimmed())?;
-    if val.abs().to_bits() == 0 {
-        return Some("0".to_string());
+    let mag = property_key(&lit.value_token().ok()?);
+    let keep_unsigned = op == JsUnaryOperator::Plus || matches!(mag.text(), "0" | "NaN");
+    if keep_unsigned {
+        return Some(mag.to_string());
     }
-    let mut buf = ryu_js::Buffer::new();
-    Some(buf.format(val).to_string())
+    Some(format!("-{mag}"))
 }
 
 /// Normalizes static, string, numeric, and constant-computed property names into canonical

@@ -79,12 +79,12 @@ function optionalTupleWithDefault([first = 0, second = 0]: [number?, number?]) {
     return first > second ? first : second;
 }
 
-function selfReferentialLeafDefault({ a = a }) {
-    return a > 0 ? a : 0;
-}
-
-function selfReferentialEnclosingDefault({ nested: { a } = a }) {
-    return a > 0 ? a : 0;
+function shortNumericDestructuringChain() {
+    const base = 1;
+    const { a } = { a: base };
+    const { b } = { b: a };
+    const { c } = { c: b };
+    return c > 0 ? c : 0;
 }
 
 function intersectionNumericPattern({ a, b }: { a: number } & { b: number }) {
