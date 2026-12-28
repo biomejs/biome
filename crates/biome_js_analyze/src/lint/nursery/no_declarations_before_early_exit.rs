@@ -5,14 +5,18 @@ use biome_console::markup;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsExpression, AnyJsModuleItem, AnyJsStatement, AnyJsSwitchClause, AnyJsTemplateElement,
-    JsAwaitExpression, JsBlockStatement, JsBreakStatement, JsCallExpression, JsDoWhileStatement,
-    JsExpressionStatement, JsForInStatement, JsForOfStatement, JsForStatement, JsFunctionBody,
-    JsFunctionDeclaration, JsFunctionExportDefaultDeclaration, JsIdentifierAssignment,
-    JsIfStatement, JsLabel, JsLabeledStatement, JsLanguage, JsModule, JsNewExpression,
-    JsReferenceIdentifier, JsScript, JsStaticInitializationBlockClassMember, JsSuperExpression,
-    JsSwitchStatement, JsTemplateExpression, JsThisExpression, JsVariableDeclarator,
-    JsVariableStatement, JsWhileStatement, JsYieldExpression, TsModuleBlock, TsQualifiedName,
-    TsTypeofType, global_identifier,
+    JsAssignmentExpression, JsAwaitExpression, JsBlockStatement, JsBreakStatement,
+    JsCallExpression, JsComputedMemberAssignment, JsComputedMemberExpression,
+    JsDoWhileStatement, JsExpressionStatement, JsForInStatement,
+    JsForOfStatement, JsForStatement, JsFunctionBody, JsFunctionDeclaration,
+    JsFunctionExportDefaultDeclaration, JsIdentifierAssignment, JsIfStatement, JsLabel,
+    JsLabeledStatement, JsLanguage, JsModule, JsNewExpression, JsPostUpdateExpression,
+    JsPreUpdateExpression, JsReferenceIdentifier, JsScript,
+    JsStaticInitializationBlockClassMember, JsStaticMemberAssignment, JsStaticMemberExpression,
+    JsSuperExpression, JsSwitchStatement,
+    JsTemplateExpression, JsThisExpression, JsUnaryExpression, JsUnaryOperator,
+    JsVariableDeclarator, JsVariableStatement, JsWhileStatement, JsYieldExpression,
+    TsModuleBlock, TsQualifiedName, TsTypeofType, global_identifier,
 };
 use biome_rowan::{
     AstNode, AstNodeList, AstSeparatedList, BatchMutationExt, SyntaxKindSet, TextRange, TokenText,
@@ -314,12 +318,19 @@ fn is_only_used_after(
     if !is_adjacent && !is_simple_initializer(initializer.as_ref()) {
         return false;
     }
-    if let Some(initializer) = &initializer
-        && (may_have_side_effects(initializer)
+    if let Some(initializer) = &initializer {
+        // An explicit mutation must still run on the early-exit path, so the
+        // declaration can't move below the guard even when the guard reads
+        // unrelated variables.
+        if has_explicit_side_effect(model, container, initializer) {
+            return false;
+        }
+        if (may_have_side_effects(initializer)
             || guard.test().is_ok_and(|test| may_have_side_effects(&test)))
-        && shares_variable(initializer, guard)
-    {
-        return false;
+            && shares_variable(initializer, guard)
+        {
+            return false;
+        }
     }
 
     let guard_end = guard.syntax().text_trimmed_range().end();
@@ -691,6 +702,87 @@ fn is_simple_initializer(initializer: Option<&AnyJsExpression>) -> bool {
     })
 }
 
+/// Returns `true` if evaluating `initializer` explicitly mutates state outside
+/// the current function, as in `++sequence.current`, `state.current = next()`,
+/// `delete cache[key]`, or assigning to a variable declared in an outer scope.
+/// Mutating a local variable doesn't count: nothing outside the function can
+/// observe it on the early-exit path. Mutations inside a function that
+/// `initializer` creates don't count either, because creating a function
+/// doesn't run it.
+fn has_explicit_side_effect(
+    model: &SemanticModel,
+    container: &AnyJsStatementContainer,
+    initializer: &AnyJsExpression,
+) -> bool {
+    // A binding declared inside the enclosing function (including its
+    // parameters) is local; anything else is observable from outside.
+    let local_range = container
+        .syntax()
+        .ancestors()
+        .find(|ancestor| FUNCTION_KINDS.matches(ancestor.kind()))
+        .map_or_else(
+            || container.syntax().text_trimmed_range(),
+            |function| function.text_trimmed_range(),
+        );
+    let mut preorder = initializer
+        .syntax()
+        .preorder_of_kinds(EXPLICIT_SIDE_EFFECT_SEARCH_KINDS);
+    while let Some(event) = preorder.next() {
+        let WalkEvent::Enter(node) = event else {
+            continue;
+        };
+        if FUNCTION_KINDS.matches(node.kind()) {
+            preorder.skip_subtree();
+            continue;
+        }
+        if let Some(unary) = JsUnaryExpression::cast_ref(&node) {
+            // `delete cache[key]` mutates the object; `delete name` does not
+            // remove a variable binding.
+            if unary.operator() == Ok(JsUnaryOperator::Delete)
+                && unary.argument().is_ok_and(|argument| {
+                    let argument = argument.omit_parentheses();
+                    JsStaticMemberExpression::can_cast(argument.syntax().kind())
+                        || JsComputedMemberExpression::can_cast(argument.syntax().kind())
+                })
+            {
+                return true;
+            }
+            continue;
+        }
+        // Assignment and update expressions: inspect what they mutate.
+        let target = if let Some(assignment) = JsAssignmentExpression::cast_ref(&node) {
+            assignment.left().ok().map(|left| left.syntax().clone())
+        } else if let Some(update) = JsPreUpdateExpression::cast_ref(&node) {
+            update.operand().ok().map(|operand| operand.syntax().clone())
+        } else if let Some(update) = JsPostUpdateExpression::cast_ref(&node) {
+            update.operand().ok().map(|operand| operand.syntax().clone())
+        } else {
+            None
+        };
+        let Some(target) = target else {
+            continue;
+        };
+        for descendant in target.descendants() {
+            if JsStaticMemberAssignment::can_cast(descendant.kind())
+                || JsComputedMemberAssignment::can_cast(descendant.kind())
+            {
+                return true;
+            }
+            if let Some(identifier) = JsIdentifierAssignment::cast_ref(&descendant) {
+                let is_local = model
+                    .binding(&identifier)
+                    .is_some_and(|binding| {
+                        local_range.contains_range(binding.syntax().text_trimmed_range())
+                    });
+                if !is_local {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 /// Returns `true` if `initializer` and `guard` use a variable with the same name.
 fn shares_variable(initializer: &AnyJsExpression, guard: &JsIfStatement) -> bool {
     let names: Vec<_> = variable_names(&initializer.clone().into()).collect();
@@ -772,6 +864,13 @@ const VARIABLE_NAME_KINDS: SyntaxKindSet<JsLanguage> = JsReferenceIdentifier::KI
     .union(JsIdentifierAssignment::KIND_SET)
     .union(JsThisExpression::KIND_SET)
     .union(JsSuperExpression::KIND_SET);
+
+const EXPLICIT_SIDE_EFFECT_SEARCH_KINDS: SyntaxKindSet<JsLanguage> =
+    JsAssignmentExpression::KIND_SET
+        .union(JsPreUpdateExpression::KIND_SET)
+        .union(JsPostUpdateExpression::KIND_SET)
+        .union(JsUnaryExpression::KIND_SET)
+        .union(FUNCTION_KINDS);
 
 const CALL_KINDS: SyntaxKindSet<JsLanguage> = JsCallExpression::KIND_SET
     .union(JsNewExpression::KIND_SET)

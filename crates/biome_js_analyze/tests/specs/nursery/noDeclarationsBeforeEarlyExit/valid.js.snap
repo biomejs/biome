@@ -233,6 +233,49 @@ function incrementInInitializer(items) {
 	console.log(current);
 }
 
+// The initializer mutates state the guard doesn't read, but the mutation
+// must still happen on the early-exit path.
+function incrementBeforeUnrelatedGuard(sequence, eligible) {
+	const ticket = ++sequence.current;
+	if (!eligible) {
+		return;
+	}
+	console.log(ticket);
+}
+
+function assignmentBeforeUnrelatedGuard(state, eligible) {
+	const ticket = (state.current = nextTicket());
+	if (!eligible) {
+		return;
+	}
+	console.log(ticket);
+}
+
+function postIncrementBeforeUnrelatedGuard(sequence, eligible) {
+	const ticket = sequence.current++;
+	if (!eligible) {
+		return;
+	}
+	console.log(ticket);
+}
+
+function deleteBeforeUnrelatedGuard(cache, key, eligible) {
+	const removed = delete cache[key];
+	if (!eligible) {
+		return;
+	}
+	console.log(removed);
+}
+
+let outerCount = 0;
+function incrementOuterBeforeUnrelatedGuard(eligible) {
+	const ticket = ++outerCount;
+	if (!eligible) {
+		return;
+	}
+	console.log(ticket);
+}
+
 function methodCallsOnSameObject(queue) {
 	const next = queue.dequeue();
 	if (queue.isEmpty()) {
