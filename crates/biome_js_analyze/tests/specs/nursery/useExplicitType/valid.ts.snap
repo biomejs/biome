@@ -48,6 +48,7 @@ export default function (): void {}
 // check direct var assertions
 var func = (value: number) => ({ foo: "bar", value }) as const;
 var func = () => x as const;
+var func = () => (x as const);
 
 // check allow expressions
 node.addEventListener("click", () => {});
@@ -304,6 +305,19 @@ const setup = (config = DEFAULT_CONFIG): void => {};
 function fetchData(attempts = MAX_ATTEMPTS): void {}
 const process = (value = someVariable): void => {};
 
+
+// type assertions wrapped in `satisfies`
+type SatisfiesOptions = { m?: number; t?: number };
+export const constSatisfies = { m: 19_456, t: 2 } as const satisfies SatisfiesOptions;
+export const tupleSatisfies = ["a", "b"] as const satisfies readonly string[];
+export const repeatedSatisfies = { m: 1 } as const satisfies SatisfiesOptions satisfies object;
+export const parenthesizedSatisfies = ({ m: 1 } as const) satisfies SatisfiesOptions;
+export const assertionSatisfies = someFunc() as SatisfiesOptions satisfies object;
+export const castSatisfies = <SatisfiesOptions>someFunc() satisfies object;
+export const nestedSatisfies = { inner: someVariable as const satisfies SatisfiesOptions };
+var arrowConstSatisfies = (value: number) => ({ foo: "bar", value }) as const satisfies object;
+var arrowRepeatedSatisfies = () => x as const satisfies object satisfies unknown;
+var arrowParenthesizedSatisfies = (value: number) => ({ foo: "bar", value } as const satisfies object);
 
 ```
 

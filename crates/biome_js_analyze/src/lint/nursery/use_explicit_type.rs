@@ -572,13 +572,15 @@ impl Rule for UseExplicitType {
     }
 }
 
-/// Checks if an arrow function immediately returns an `as const` value.
+/// Checks if an arrow function immediately returns an `as const` value, possibly wrapped in
+/// `satisfies`.
 ///
 /// # Examples
 ///
 /// ```typescript
 /// const func = (value: number) => ({ foo: 'bar', value }) as const;
 /// const func = () => x as const;
+/// const func = () => x as const satisfies Type;
 /// ```
 fn is_direct_const_assertion_in_arrow_functions(func: &AnyJsFunction) -> bool {
     let AnyJsFunction::JsArrowFunctionExpression(arrow_func) = func else {
@@ -589,7 +591,7 @@ fn is_direct_const_assertion_in_arrow_functions(func: &AnyJsFunction) -> bool {
         return false;
     };
 
-    let AnyJsExpression::TsAsExpression(ts_expr) = expr else {
+    let Some(AnyJsExpression::TsAsExpression(ts_expr)) = expr.omit_satisfies() else {
         return false;
     };
 
@@ -1085,9 +1087,13 @@ fn is_allowed_in_untyped_expression(expr: &AnyJsExpression, allow_placeholders: 
     );
     let is_trivial_rhs = expr.has_trivially_inferrable_type()
         || matches!(
-            expr,
+            // A cast wrapped in `satisfies` still sets the type. `satisfies` alone doesn't,
+            // because the type is still inferred from the expression it checks.
+            expr.clone().omit_satisfies(),
             // Casts are already fine, no less clear than annotations.
-            AnyJsExpression::TsAsExpression(_) | AnyJsExpression::TsTypeAssertionExpression(_)
+            Some(
+                AnyJsExpression::TsAsExpression(_) | AnyJsExpression::TsTypeAssertionExpression(_)
+            )
         );
 
     if matches!(

@@ -158,3 +158,12 @@ const wrapped = {
 [function () {}, () => {}];
 
 function greetUser(name, greeting = 'Hello'): string { return `${greeting}, ${name}`; }
+
+// `satisfies` without a type assertion
+type SatisfiesOptions = { m?: number; t?: number };
+export const objectSatisfies = { m: 19_456, t: 2 } satisfies SatisfiesOptions;
+export const literalSatisfies = "B" satisfies "A" | "B";
+export const identifierSatisfies = someVariable satisfies SatisfiesOptions;
+export const nestedSatisfies = { inner: someVariable satisfies SatisfiesOptions };
+const arrowSatisfies = (value: number) => ({ type: "X", value }) satisfies Action;
+const arrowAssertionSatisfies = (value: number) => ({ type: "X", value }) as Action satisfies Action;
