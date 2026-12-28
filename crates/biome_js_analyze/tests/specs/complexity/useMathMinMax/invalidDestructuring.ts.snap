@@ -142,6 +142,33 @@ function aliasedNumericLiteralDefault() {
     const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
     return a > b ? a : b;
 }
+
+function defaultProtectedUndefinedObjectLeaf() {
+    const { a = 1 } = { a: undefined };
+    return a > 0 ? a : 0;
+}
+
+function defaultProtectedUndefinedArrayLeaf() {
+    const [a = 1] = [undefined];
+    return a > 0 ? a : 0;
+}
+
+function satisfiesNumericWrappingLiteral() {
+    const a = 1 satisfies number;
+    return a > 0 ? a : 0;
+}
+
+function compoundSubtractAssignNumericAlias() {
+    let a = 10;
+    a -= 1;
+    return a > 0 ? a : 0;
+}
+
+function compoundAddAssignNumericAlias() {
+    let a = 10;
+    a += 2;
+    return a > 0 ? a : 0;
+}
 ```
 
 # Diagnostics
@@ -838,6 +865,7 @@ invalidDestructuring.ts:137:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   > 137 │     return a > b ? a : b;
         │            ^^^^^^^^^^^^^
     138 │ }
+    139 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
@@ -848,6 +876,135 @@ invalidDestructuring.ts:137:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
     137     │ - ····return·a·>·b·?·a·:·b;
         137 │ + ····return·Math.max(a·,·b);
     138 138 │   }
+    139 139 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:142:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    140 │ function defaultProtectedUndefinedObjectLeaf() {
+    141 │     const { a = 1 } = { a: undefined };
+  > 142 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    143 │ }
+    144 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    140 140 │   function defaultProtectedUndefinedObjectLeaf() {
+    141 141 │       const { a = 1 } = { a: undefined };
+    142     │ - ····return·a·>·0·?·a·:·0;
+        142 │ + ····return·Math.max(a·,·0);
+    143 143 │   }
+    144 144 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:147:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    145 │ function defaultProtectedUndefinedArrayLeaf() {
+    146 │     const [a = 1] = [undefined];
+  > 147 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    148 │ }
+    149 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    145 145 │   function defaultProtectedUndefinedArrayLeaf() {
+    146 146 │       const [a = 1] = [undefined];
+    147     │ - ····return·a·>·0·?·a·:·0;
+        147 │ + ····return·Math.max(a·,·0);
+    148 148 │   }
+    149 149 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:152:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    150 │ function satisfiesNumericWrappingLiteral() {
+    151 │     const a = 1 satisfies number;
+  > 152 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    153 │ }
+    154 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    150 150 │   function satisfiesNumericWrappingLiteral() {
+    151 151 │       const a = 1 satisfies number;
+    152     │ - ····return·a·>·0·?·a·:·0;
+        152 │ + ····return·Math.max(a·,·0);
+    153 153 │   }
+    154 154 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:158:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    156 │     let a = 10;
+    157 │     a -= 1;
+  > 158 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    159 │ }
+    160 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    156 156 │       let a = 10;
+    157 157 │       a -= 1;
+    158     │ - ····return·a·>·0·?·a·:·0;
+        158 │ + ····return·Math.max(a·,·0);
+    159 159 │   }
+    160 160 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:164:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    162 │     let a = 10;
+    163 │     a += 2;
+  > 164 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    165 │ }
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    162 162 │       let a = 10;
+    163 163 │       a += 2;
+    164     │ - ····return·a·>·0·?·a·:·0;
+        164 │ + ····return·Math.max(a·,·0);
+    165 165 │   }
   
 
 ```

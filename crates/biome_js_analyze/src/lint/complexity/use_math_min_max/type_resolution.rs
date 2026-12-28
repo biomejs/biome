@@ -8,7 +8,8 @@ use biome_js_syntax::{
     JsAssignmentExpression, JsAssignmentOperator, JsConditionalExpression, JsIdentifierBinding,
     JsInitializerClause, JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty,
     JsObjectExpression, JsReferenceIdentifier, JsSyntaxKind, JsSyntaxNode, JsUnaryExpression,
-    JsUnaryOperator, JsVariableDeclarator, binding_ext::AnyJsBindingDeclaration,
+    JsUnaryOperator, JsVariableDeclarator, TsSatisfiesExpression,
+    binding_ext::AnyJsBindingDeclaration,
 };
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult, TextRange};
 use std::borrow::Cow;
@@ -159,6 +160,9 @@ impl PathResolver<'_> {
 
     fn resolve_inline_member_base(&self, base: &Expr, target: PathTarget<'_>) -> Option<bool> {
         let (steps, depth) = target;
+        if let Expr::TsSatisfiesExpression(sat) = base {
+            return Some(self.is_unsupported_satisfies_path(sat, target));
+        }
         if let Some(ty) = asserted_type(base) {
             return Some(
                 depth
@@ -452,14 +456,15 @@ impl PathResolver<'_> {
         {
             return true;
         }
-        let Some(name) = stripped
+        stripped
             .as_js_identifier_expression()
             .and_then(|id| id.name().ok())
-        else {
-            return false;
-        };
-        let Some(binding) = self.analyzer.model.binding(&name) else {
-            return is_undefined_token(&name);
+            .is_some_and(|name| self.is_undefined_ident(&name, depth))
+    }
+
+    fn is_undefined_ident(&self, name: &JsReferenceIdentifier, depth: u8) -> bool {
+        let Some(binding) = self.analyzer.model.binding(name) else {
+            return is_undefined_token(name);
         };
         if !self.has_no_writes_within_budget(&binding) {
             return false;
@@ -468,6 +473,14 @@ impl PathResolver<'_> {
             Some(Decl::JsVariableDeclarator(d)) => self.is_declarator_undefined(&d, depth),
             _ => false,
         }
+    }
+
+    fn is_undefined_leaf(&self, leaf: &LiteralLeaf, depth: u8) -> bool {
+        let is_undef = match leaf {
+            LiteralLeaf::Expr(e) => self.is_undefined_expr(e, depth),
+            LiteralLeaf::Shorthand(id) => self.is_undefined_ident(id, depth),
+        };
+        is_undef && self.has_budget()
     }
 
     fn is_declarator_undefined(&self, decl: &JsVariableDeclarator, depth: u8) -> bool {
@@ -533,17 +546,53 @@ impl PathResolver<'_> {
             return true;
         }
         if let Expr::TsSatisfiesExpression(sat) = strip_parens_and_non_null(expr.clone()) {
-            return sat.ty().ok().is_none_or(|ty| {
-                depth
-                    .checked_sub(1)
-                    .map_or(true, |next| !self.is_numeric_type(&ty, next))
-            });
+            return self.is_unsupported_satisfies_alias(&sat, (nested, depth));
         }
         if self.is_numeric_literal_expr(expr) {
             return false;
         }
         self.resolve_ref_mode(expr, (nested, depth))
             .unwrap_or(nested)
+    }
+
+    fn is_unsupported_satisfies_alias(
+        &self,
+        sat: &TsSatisfiesExpression,
+        mode: (bool, u8),
+    ) -> bool {
+        let (nested, depth) = mode;
+        let Some(next) = depth.checked_sub(1) else {
+            return true;
+        };
+        let bad_ty = sat
+            .ty()
+            .ok()
+            .is_none_or(|ty| !self.is_numeric_type(&ty, next));
+        bad_ty
+            || sat
+                .expression()
+                .ok()
+                .is_none_or(|inner| self.is_unsupported_alias_rhs(&inner, (nested, next)))
+    }
+
+    fn is_unsupported_satisfies_path(
+        &self,
+        sat: &TsSatisfiesExpression,
+        target: PathTarget<'_>,
+    ) -> bool {
+        let (path, depth) = target;
+        let Some(next) = depth.checked_sub(1) else {
+            return true;
+        };
+        let bad_ty = sat
+            .ty()
+            .ok()
+            .is_none_or(|ty| self.is_unsupported_type_path(ty, (path, next)));
+        bad_ty
+            || sat
+                .expression()
+                .ok()
+                .is_none_or(|inner| self.is_unsupported_init_path(&inner, (path, next)))
     }
 
     fn is_numeric_literal_expr(&self, expr: &Expr) -> bool {
@@ -578,13 +627,27 @@ impl PathResolver<'_> {
         let Some(assign) = node.parent().and_then(JsAssignmentExpression::cast) else {
             return false;
         };
-        let is_plain_lhs = assign.operator().ok() == Some(JsAssignmentOperator::Assign)
-            && assign.left().ok().is_some_and(|l| l.syntax() == node);
-        is_plain_lhs
-            && assign
-                .right()
-                .ok()
-                .is_some_and(|rhs| !self.is_unsupported_alias_rhs(&rhs, (true, next)))
+        if !assign.left().ok().is_some_and(|l| l.syntax() == node) {
+            return false;
+        }
+        let (Ok(op), Ok(rhs)) = (assign.operator(), assign.right()) else {
+            return false;
+        };
+        self.is_supported_write_rhs(op, (&rhs, next))
+    }
+
+    fn is_supported_write_rhs(&self, op: JsAssignmentOperator, target: (&Expr, u8)) -> bool {
+        use JsAssignmentOperator as Op;
+        let (rhs, depth) = target;
+        match op {
+            Op::Assign | Op::AddAssign => !self.is_unsupported_alias_rhs(rhs, (true, depth)),
+            Op::SubtractAssign
+            | Op::TimesAssign
+            | Op::SlashAssign
+            | Op::RemainderAssign
+            | Op::ExponentAssign => !self.is_unsupported_alias_rhs(rhs, (false, depth)),
+            _ => false,
+        }
     }
 
     fn is_unsupported_init_path(&self, init: &Expr, target: PathTarget<'_>) -> bool {
@@ -593,11 +656,18 @@ impl PathResolver<'_> {
         }
         let (path, depth) = target;
         let stripped = strip_parens_and_non_null(init.clone());
+        if let Expr::TsSatisfiesExpression(sat) = &stripped {
+            return self.is_unsupported_satisfies_path(sat, target);
+        }
         if let Some(ty) = asserted_type(&stripped) {
             return self.is_unsupported_type_path(ty, target);
         }
         match resolve_literal_path(&stripped, path) {
             LiteralLookup::Found(leaf, consumed) => {
+                if is_step_default_protected(path, consumed) && self.is_undefined_leaf(&leaf, depth)
+                {
+                    return false;
+                }
                 return self.is_unsupported_leaf(&leaf, (&path[consumed..], depth));
             }
             LiteralLookup::DefaultProtected => return false,
@@ -657,6 +727,13 @@ impl PathResolver<'_> {
         };
         self.eval_binding_path(&b, (rest, next)).unwrap_or(true)
     }
+}
+
+fn is_step_default_protected(path: &[AccessStep], consumed: usize) -> bool {
+    consumed
+        .checked_sub(1)
+        .and_then(|idx| path.get(idx))
+        .is_some_and(AccessStep::has_default)
 }
 
 fn is_bare_number_literal(expr: &Expr) -> bool {
@@ -809,7 +886,6 @@ fn asserted_type(stripped: &Expr) -> Option<Ty> {
     match stripped {
         Expr::TsAsExpression(a) => a.ty().ok(),
         Expr::TsTypeAssertionExpression(a) => a.ty().ok(),
-        Expr::TsSatisfiesExpression(s) => s.ty().ok(),
         _ => None,
     }
 }

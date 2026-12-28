@@ -390,4 +390,31 @@ function unresolvedDirectLogicalDefault(maybe?: number) {
     const { a = maybe ?? undefined, b }: { a?: number; b: number } = { b: 1 };
     return a > b ? a : b;
 }
+
+function satisfiesNumericWrappingAny(d: any) {
+    const a = d satisfies number;
+    return a > 0 ? a : 0;
+}
+
+function explicitUndefinedObjectLeafWithoutDefault() {
+    const { a } = { a: undefined };
+    return a > 0 ? a : 0;
+}
+
+function explicitUndefinedArrayLeafWithoutDefault() {
+    const [a] = [undefined];
+    return a > 0 ? a : 0;
+}
+
+function compoundAddAssignWithStringMember(source: { label: string }) {
+    let a = 0;
+    a += source.label;
+    return a > 0 ? a : 0;
+}
+
+function compoundAddAssignWithUnresolvedCall(getUnknown: () => unknown) {
+    let a = 0;
+    a += getUnknown();
+    return a > 0 ? a : 0;
+}
 ```

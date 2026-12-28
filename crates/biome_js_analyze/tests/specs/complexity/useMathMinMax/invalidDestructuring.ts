@@ -136,3 +136,30 @@ function aliasedNumericLiteralDefault() {
     const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
     return a > b ? a : b;
 }
+
+function defaultProtectedUndefinedObjectLeaf() {
+    const { a = 1 } = { a: undefined };
+    return a > 0 ? a : 0;
+}
+
+function defaultProtectedUndefinedArrayLeaf() {
+    const [a = 1] = [undefined];
+    return a > 0 ? a : 0;
+}
+
+function satisfiesNumericWrappingLiteral() {
+    const a = 1 satisfies number;
+    return a > 0 ? a : 0;
+}
+
+function compoundSubtractAssignNumericAlias() {
+    let a = 10;
+    a -= 1;
+    return a > 0 ? a : 0;
+}
+
+function compoundAddAssignNumericAlias() {
+    let a = 10;
+    a += 2;
+    return a > 0 ? a : 0;
+}
