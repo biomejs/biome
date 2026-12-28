@@ -118,3 +118,9 @@ function fixedSpreadTupleNumericElement(tuple: [...[number, number], Date]) {
 function dateArrayLengthComparison(dates: Date[]) {
     return dates.length > 0 ? dates.length : 0;
 }
+
+function aliasedRequiredNumericMemberDefault(source: { n: number }) {
+    const fallback = source.n;
+    const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+    return a > b ? a : b;
+}

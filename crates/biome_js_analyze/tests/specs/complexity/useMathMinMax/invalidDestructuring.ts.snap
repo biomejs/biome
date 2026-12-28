@@ -124,6 +124,12 @@ function fixedSpreadTupleNumericElement(tuple: [...[number, number], Date]) {
 function dateArrayLengthComparison(dates: Date[]) {
     return dates.length > 0 ? dates.length : 0;
 }
+
+function aliasedRequiredNumericMemberDefault(source: { n: number }) {
+    const fallback = source.n;
+    const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+    return a > b ? a : b;
+}
 ```
 
 # Diagnostics
@@ -742,6 +748,7 @@ invalidDestructuring.ts:119:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   > 119 │     return dates.length > 0 ? dates.length : 0;
         │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     120 │ }
+    121 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
@@ -752,6 +759,31 @@ invalidDestructuring.ts:119:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
     119     │ - ····return·dates.length·>·0·?·dates.length·:·0;
         119 │ + ····return·Math.max(dates.length·,·0);
     120 120 │   }
+    121 121 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:125:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    123 │     const fallback = source.n;
+    124 │     const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+  > 125 │     return a > b ? a : b;
+        │            ^^^^^^^^^^^^^
+    126 │ }
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    123 123 │       const fallback = source.n;
+    124 124 │       const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+    125     │ - ····return·a·>·b·?·a·:·b;
+        125 │ + ····return·Math.max(a·,·b);
+    126 126 │   }
   
 
 ```

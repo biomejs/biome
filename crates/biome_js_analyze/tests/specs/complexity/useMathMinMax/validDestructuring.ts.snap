@@ -324,4 +324,34 @@ function oversizedSignedHexPropertyKey(
         ? left[-0x100000000000000000000000000000000]
         : right[-0x100000000000000000000000000000000];
 }
+
+function aliasedOptionalMemberDefault(source: { n?: number }) {
+    const fallback = source.n;
+    const { a = fallback, b }: { a?: number; b: number } = { b: 1 };
+    return a > b ? a : b;
+}
+
+function referenceBudgetExhaustedContainer() {
+    const box = { a: 1 };
+    void (box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a);
+    void (box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a);
+    void (box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a);
+    void (box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a);
+    void (box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a);
+    void (box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a);
+    void (box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a + box.a);
+    return box.a > 0 ? box.a : 0;
+}
+
+function writeScanBudgetExhaustedDestructuredBinding() {
+    const { a } = { a: 1 };
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    void (a + a + a + a + a + a + a + a + a + a);
+    return a > 0 ? a : 0;
+}
 ```

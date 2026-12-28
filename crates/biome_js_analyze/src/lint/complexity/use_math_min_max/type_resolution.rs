@@ -10,9 +10,9 @@ use biome_js_syntax::{
     JsReferenceIdentifier, JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator,
     JsVariableDeclarator, binding_ext::AnyJsBindingDeclaration,
 };
-use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult};
+use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult, TextRange};
 use std::borrow::Cow;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 type Decl = AnyJsBindingDeclaration;
 type Ty = AnyTsType;
@@ -112,14 +112,16 @@ impl MinMaxAnalyzer<'_> {
         let resolver = PathResolver {
             analyzer: self,
             remaining_steps: Cell::new(MAX_RESOLUTION_STEPS),
+            visited_direct: RefCell::new(Vec::new()),
         };
-        resolver.resolve_ref(expr, depth)
+        resolver.resolve_ref_mode(expr, (false, depth))
     }
 }
 
 pub(super) struct PathResolver<'a> {
     pub(super) analyzer: &'a MinMaxAnalyzer<'a>,
     remaining_steps: Cell<u16>,
+    visited_direct: RefCell<Vec<TextRange>>,
 }
 
 impl PathResolver<'_> {
@@ -136,6 +138,11 @@ impl PathResolver<'_> {
     }
 
     fn resolve_ref(&self, expr: &Expr, depth: u8) -> Option<bool> {
+        self.resolve_ref_mode(expr, (true, depth))
+    }
+
+    fn resolve_ref_mode(&self, expr: &Expr, mode: (bool, u8)) -> Option<bool> {
+        let (nested, depth) = mode;
         let (base, steps) = match peel_member_chain(expr, self.analyzer.model)? {
             MemberBase::OptionalChain => return Some(true),
             MemberBase::Chain(base, steps) => (base, steps),
@@ -151,7 +158,7 @@ impl PathResolver<'_> {
         let Some(next) = depth.checked_sub(1) else {
             return Some(true);
         };
-        self.eval_binding_path(&binding, (&steps, next))
+        self.eval_binding_mode(&binding, (nested, (&steps, next)))
     }
 
     fn resolve_inline_member_base(&self, base: &Expr, target: PathTarget<'_>) -> Option<bool> {
@@ -175,9 +182,14 @@ impl PathResolver<'_> {
     }
 
     fn eval_binding_path(&self, binding: &Binding, target: PathTarget<'_>) -> Option<bool> {
+        self.eval_binding_mode(binding, (true, target))
+    }
+
+    fn eval_binding_mode(&self, binding: &Binding, spec: (bool, PathTarget<'_>)) -> Option<bool> {
         if !self.consume_step() {
             return Some(true);
         }
+        let (nested, target) = spec;
         let (member_steps, depth) = target;
         let decl = binding.tree().declaration()?;
         let (root_decl, mut path) = match self.collect_pattern_path(&decl, target) {
@@ -186,7 +198,7 @@ impl PathResolver<'_> {
         };
         path.extend(member_steps.iter().cloned());
         if path.is_empty() {
-            return Some(self.is_unsupported_direct_decl(&root_decl, depth));
+            return Some(self.is_unsupported_direct_decl((binding, &root_decl), (nested, depth)));
         }
         let ctx = ContainerEval {
             is_container_binding: !member_steps.is_empty(),
@@ -475,18 +487,50 @@ impl PathResolver<'_> {
             .is_some_and(|init| self.is_undefined_expr(&init, next))
     }
 
-    fn is_unsupported_direct_decl(&self, decl: &Decl, depth: u8) -> bool {
+    fn is_unsupported_direct_decl(&self, root: (&Binding, &Decl), mode: (bool, u8)) -> bool {
+        let (binding, decl) = root;
+        let (nested, depth) = mode;
         if is_optional_uninitialized_param(decl) {
             return true;
         }
-        let bad_ty =
-            declaration_type_annotation(decl).is_some_and(|ty| !self.is_numeric_type(&ty, depth));
-        bad_ty
-            || decl_initializer_expr(decl).is_some_and(|e| {
-                self.analyzer.has_unsupported_operand(&e)
-                    || self.is_undefined_expr(&e, depth)
-                    || !self.has_budget()
-            })
+        if nested && !self.has_no_writes_within_budget(binding) {
+            return true;
+        }
+        if let Some(ty) = declaration_type_annotation(decl) {
+            return !self.is_numeric_type(&ty, depth)
+                || decl_initializer_expr(decl)
+                    .is_some_and(|e| self.is_direct_non_numeric_init(&e, depth));
+        }
+        let Some(init) = decl_initializer_expr(decl) else {
+            return false;
+        };
+        if self.is_direct_non_numeric_init(&init, depth) {
+            return true;
+        }
+        self.is_unsupported_aliased_init(binding, (&init, nested, depth))
+    }
+
+    fn is_direct_non_numeric_init(&self, init: &Expr, depth: u8) -> bool {
+        self.analyzer.has_unsupported_operand(init)
+            || self.is_undefined_expr(init, depth)
+            || !self.has_budget()
+    }
+
+    fn is_unsupported_aliased_init(&self, binding: &Binding, ctx: (&Expr, bool, u8)) -> bool {
+        let (init, nested, depth) = ctx;
+        if !nested && !self.has_no_writes_within_budget(binding) {
+            return false;
+        }
+        let range = binding.syntax().text_trimmed_range();
+        if self.visited_direct.borrow().contains(&range) {
+            return nested;
+        }
+        self.visited_direct.borrow_mut().push(range);
+        let res = self
+            .resolve_ref_mode(init, (nested, depth))
+            .unwrap_or(false);
+        self.visited_direct.borrow_mut().pop();
+        res
     }
 
     fn is_unsupported_init_path(&self, init: &Expr, target: PathTarget<'_>) -> bool {
