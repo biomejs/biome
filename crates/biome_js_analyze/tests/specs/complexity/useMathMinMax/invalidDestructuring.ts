@@ -200,6 +200,11 @@ function backslashPropertyDoesNotShadowPrecedingNumeric() {
 }
 
 function legacyOctalNumericProperty() {
-    const { "\01": a } = { "\01": 1 };
+    const { "\x01": a } = { "\01": 1 };
+    return a > 0 ? a : 0;
+}
+
+function emptyTemplateComputedNumericProperty() {
+    const { [``]: a } = { [``]: 1 };
     return a > 0 ? a : 0;
 }

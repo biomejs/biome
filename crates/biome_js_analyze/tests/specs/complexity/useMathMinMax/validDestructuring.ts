@@ -485,3 +485,13 @@ function emptyTemplateComputedDateProperty() {
     const { [``]: a } = { [``]: new Date(1) };
     return a > 0 ? a : 0;
 }
+
+function distinctLegacyOctalAndHexKeysDoNotCollide() {
+    const { "\x02": a } = { "\x02": new Date(1), "\01": 1 };
+    return a > 0 ? a : 0;
+}
+
+function legacyOctalDoesNotCollideWithPlainDigits() {
+    const { "01": a } = { "01": new Date(1), "\01": 1 };
+    return a > 0 ? a : 0;
+}

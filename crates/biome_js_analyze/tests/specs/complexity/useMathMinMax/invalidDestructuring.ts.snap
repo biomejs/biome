@@ -206,9 +206,15 @@ function backslashPropertyDoesNotShadowPrecedingNumeric() {
 }
 
 function legacyOctalNumericProperty() {
-    const { "\01": a } = { "\01": 1 };
+    const { "\x01": a } = { "\01": 1 };
     return a > 0 ? a : 0;
 }
+
+function emptyTemplateComputedNumericProperty() {
+    const { [``]: a } = { [``]: 1 };
+    return a > 0 ? a : 0;
+}
+
 ```
 
 # Diagnostics
@@ -1212,20 +1218,48 @@ invalidDestructuring.ts:204:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
     202 │ function legacyOctalNumericProperty() {
-    203 │     const { "\01": a } = { "\01": 1 };
+    203 │     const { "\x01": a } = { "\01": 1 };
   > 204 │     return a > 0 ? a : 0;
         │            ^^^^^^^^^^^^^
     205 │ }
+    206 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
   i Unsafe fix: Use Math.max() instead.
   
     202 202 │   function legacyOctalNumericProperty() {
-    203 203 │       const { "\01": a } = { "\01": 1 };
+    203 203 │       const { "\x01": a } = { "\01": 1 };
     204     │ - ····return·a·>·0·?·a·:·0;
         204 │ + ····return·Math.max(a·,·0);
     205 205 │   }
+    206 206 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:209:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    207 │ function emptyTemplateComputedNumericProperty() {
+    208 │     const { [``]: a } = { [``]: 1 };
+  > 209 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    210 │ }
+    211 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    207 207 │   function emptyTemplateComputedNumericProperty() {
+    208 208 │       const { [``]: a } = { [``]: 1 };
+    209     │ - ····return·a·>·0·?·a·:·0;
+        209 │ + ····return·Math.max(a·,·0);
+    210 210 │   }
+    211 211 │   
   
 
 ```

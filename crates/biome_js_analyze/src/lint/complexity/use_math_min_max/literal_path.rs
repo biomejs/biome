@@ -209,9 +209,7 @@ fn extract_computed_expr_step(expr: &Expr) -> MemberStep {
     match &clean {
         Expr::AnyJsLiteralExpression(lit) => extract_literal_computed_step(lit),
         Expr::JsTemplateExpression(tpl) => extract_template_computed_step(tpl),
-        Expr::JsUnaryExpression(_) => {
-            extract_signed_number_key(&clean).map_or(MemberStep::Dynamic, prop_member_step)
-        }
+        Expr::JsUnaryExpression(_) => extract_signed_number_step(&clean),
         _ => MemberStep::Dynamic,
     }
 }
@@ -277,23 +275,45 @@ fn canonical_numeric_token(token: &JsSyntaxToken) -> Option<String> {
     (!unparsed_fallback).then(|| text.to_string())
 }
 
-fn extract_signed_number_key(expr: &Expr) -> Option<String> {
-    let unary = expr.as_js_unary_expression()?;
-    let op = unary.operator().ok()?;
+fn extract_signed_number_step(expr: &Expr) -> MemberStep {
+    let Some(unary) = expr.as_js_unary_expression() else {
+        return MemberStep::Dynamic;
+    };
+    let Ok(op) = unary.operator() else {
+        return MemberStep::Unsupported;
+    };
     if !matches!(op, JsUnaryOperator::Plus | JsUnaryOperator::Minus) {
-        return None;
+        return MemberStep::Dynamic;
     }
-    let arg = unary.argument().ok()?.omit_parentheses();
-    let lit = arg.as_any_js_literal_expression()?;
-    let is_num = match lit {
+    let Ok(arg) = unary.argument() else {
+        return MemberStep::Unsupported;
+    };
+    let Some(lit) = arg
+        .omit_parentheses()
+        .as_any_js_literal_expression()
+        .cloned()
+    else {
+        return MemberStep::Dynamic;
+    };
+    if !is_signed_numeric_literal(&lit, op) {
+        return MemberStep::Dynamic;
+    }
+    lit.value_token()
+        .ok()
+        .and_then(|tok| format_signed_magnitude(&tok, op))
+        .map_or(MemberStep::Unsupported, prop_member_step)
+}
+
+fn is_signed_numeric_literal(lit: &AnyJsLiteralExpression, op: JsUnaryOperator) -> bool {
+    match lit {
         AnyJsLiteralExpression::JsNumberLiteralExpression(_) => true,
         AnyJsLiteralExpression::JsBigintLiteralExpression(_) => op == JsUnaryOperator::Minus,
         _ => false,
-    };
-    if !is_num {
-        return None;
     }
-    let mag = canonical_numeric_token(&lit.value_token().ok()?)?;
+}
+
+fn format_signed_magnitude(token: &JsSyntaxToken, op: JsUnaryOperator) -> Option<String> {
+    let mag = canonical_numeric_token(token)?;
     let keep_unsigned = op == JsUnaryOperator::Plus || matches!(mag.as_str(), "0" | "NaN");
     if keep_unsigned {
         return Some(mag);
