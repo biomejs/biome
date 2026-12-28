@@ -1,8 +1,10 @@
 use crate::prelude::*;
+use crate::removed_parentheses::RemovedParentheses;
 use crate::utils::AnyJsConditional;
 use biome_diagnostics_categories::category;
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
+    TransformSourceMap,
     comments::{
         CommentKind, CommentPlacement, CommentStyle, CommentTextPosition, Comments,
         DecoratedComment, SourceComment,
@@ -73,10 +75,18 @@ impl FormatRule<SourceComment<JsLanguage>> for FormatJsLeadingComment {
     }
 }
 
-#[derive(Eq, PartialEq, Copy, Clone, Debug, Default)]
-pub struct JsCommentStyle;
+#[derive(Clone, Debug, Default)]
+pub struct JsCommentStyle {
+    removed_parentheses: Option<RemovedParentheses>,
+}
 
 impl JsCommentStyle {
+    /// Places comments with the parentheses that the syntax rewriter removed in `source_map`.
+    pub fn with_source_map(mut self, source_map: Option<&TransformSourceMap>) -> Self {
+        self.removed_parentheses = source_map.map(RemovedParentheses::new);
+        self
+    }
+
     pub(crate) fn is_suppression(text: &str) -> bool {
         parse_suppression_comment(text)
             .filter_map(Result::ok)
@@ -109,7 +119,12 @@ impl CommentStyle for JsCommentStyle {
             CommentTextPosition::EndOfLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
-                .or_else(handle_parenthesized_trailing_comment)
+                .or_else(|comment| {
+                    handle_parenthesized_trailing_comment(
+                        comment,
+                        self.removed_parentheses.as_ref(),
+                    )
+                })
                 .or_else(handle_typecast_comment)
                 .or_else(handle_last_binary_operand_comment)
                 .or_else(handle_function_comment)
@@ -136,7 +151,12 @@ impl CommentStyle for JsCommentStyle {
             CommentTextPosition::OwnLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
-                .or_else(handle_parenthesized_trailing_comment)
+                .or_else(|comment| {
+                    handle_parenthesized_trailing_comment(
+                        comment,
+                        self.removed_parentheses.as_ref(),
+                    )
+                })
                 .or_else(handle_member_expression_comment)
                 .or_else(handle_function_comment)
                 .or_else(handle_if_statement_comment)
@@ -158,7 +178,12 @@ impl CommentStyle for JsCommentStyle {
             CommentTextPosition::SameLine => handle_jsx_closing_tag_comment(comment)
                 .or_else(handle_template_tag_comment)
                 .or_else(handle_getter_parens_comment)
-                .or_else(handle_parenthesized_trailing_comment)
+                .or_else(|comment| {
+                    handle_parenthesized_trailing_comment(
+                        comment,
+                        self.removed_parentheses.as_ref(),
+                    )
+                })
                 .or_else(handle_if_statement_comment)
                 .or_else(handle_while_comment)
                 .or_else(handle_for_comment)
@@ -444,12 +469,13 @@ fn handle_getter_parens_comment(
 /// ```
 fn handle_parenthesized_trailing_comment(
     comment: DecoratedComment<JsLanguage>,
+    removed_parentheses: Option<&RemovedParentheses>,
 ) -> CommentPlacement<JsLanguage> {
     let (Some(preceding), None) = (comment.preceding_node(), comment.following_node()) else {
         return CommentPlacement::Default(comment);
     };
 
-    if !comment.is_before_removed_r_paren() {
+    if !removed_parentheses.is_some_and(|parentheses| parentheses.is_before_r_paren(&comment)) {
         return CommentPlacement::Default(comment);
     }
 
