@@ -438,3 +438,26 @@ function prototypeSetterLiteralDefault({
 }) {
     return a > 0 ? a : 0;
 }
+
+function quotedEscapedPrototypeSetter() {
+    const { "\u005f_proto__": a } = { "\u005f_proto__": 1 };
+    return a > 0 ? a : 0;
+}
+
+function identifierEscapedPrototypeSetter() {
+    const { \u005f_proto__: a } = { \u005f_proto__: 1 };
+    return a > 0 ? a : 0;
+}
+
+function legacyLookupGetterInheritedDefault({
+    nested: { __lookupGetter__: a = 1 } = {},
+}: {
+    nested?: { __lookupGetter__?: number };
+}) {
+    return a > 0 ? a : 0;
+}
+
+import { externalRecord } from "./external";
+function importedValueMemberComparison() {
+    return externalRecord.a > externalRecord.b ? externalRecord.a : externalRecord.b;
+}

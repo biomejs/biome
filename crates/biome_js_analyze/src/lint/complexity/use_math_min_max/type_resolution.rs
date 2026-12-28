@@ -1,17 +1,16 @@
+pub(super) use super::literal_path::canonical_member_key;
+use super::literal_path::{LiteralLeaf, LiteralLookup, MemberBase, peel_member_chain};
 use super::{Expr, MinMaxAnalyzer, unwrap_expression};
-use crate::utils::property_key::property_key;
-use biome_js_semantic::{Binding, SemanticModel};
+use biome_js_semantic::Binding;
 use biome_js_syntax::{
-    AnyJsArrayElement, AnyJsBindingPattern, AnyJsFunction, AnyJsLiteralExpression,
-    AnyJsMemberExpression, AnyJsObjectMember, AnyJsObjectMemberName, AnyTsType,
-    JsArrayBindingPatternElement, JsArrayBindingPatternElementList, JsArrayExpression,
-    JsAssignmentExpression, JsAssignmentOperator, JsConditionalExpression, JsIdentifierBinding,
-    JsInitializerClause, JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty,
-    JsObjectExpression, JsReferenceIdentifier, JsSyntaxKind, JsSyntaxNode, JsUnaryExpression,
-    JsUnaryOperator, JsVariableDeclarator, TsSatisfiesExpression,
-    binding_ext::AnyJsBindingDeclaration,
+    AnyJsBindingPattern, AnyJsFunction, AnyJsLiteralExpression, AnyJsMemberExpression, AnyTsType,
+    JsArrayBindingPatternElement, JsArrayBindingPatternElementList, JsAssignmentExpression,
+    JsAssignmentOperator, JsConditionalExpression, JsIdentifierBinding, JsInitializerClause,
+    JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty, JsReferenceIdentifier,
+    JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator, JsVariableDeclarator,
+    TsSatisfiesExpression, binding_ext::AnyJsBindingDeclaration, unescape_js_identifier,
 };
-use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult, TextRange};
+use biome_rowan::{AstNode, AstSeparatedList, TextRange};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 
@@ -72,34 +71,6 @@ enum PatternResolution {
     Unsupported,
 }
 
-enum MemberBase {
-    OptionalChain,
-    Chain(Expr, Vec<AccessStep>),
-}
-
-enum LiteralLeaf {
-    Expr(Expr),
-    Shorthand(JsReferenceIdentifier),
-}
-
-enum LiteralLookup {
-    Found(LiteralLeaf, usize),
-    DefaultProtected,
-    NotContainer,
-    Unsafe,
-}
-
-enum StepLiteral {
-    Next(LiteralLeaf),
-    Terminal(LiteralLookup),
-}
-
-enum ObjectPropLookup {
-    Found(LiteralLeaf),
-    Absent,
-    Opaque,
-}
-
 enum WriteStatus {
     CleanNoWrites,
     CleanWithWrites,
@@ -143,7 +114,7 @@ impl PathResolver<'_> {
         true
     }
 
-    fn consume_member_step(&self) -> bool {
+    pub(super) fn consume_member_step(&self) -> bool {
         let Some(next) = self.remaining_member_steps.get().checked_sub(1) else {
             return false;
         };
@@ -230,17 +201,21 @@ impl PathResolver<'_> {
         if let Some(ty) = declaration_type_annotation(root_decl) {
             return self.is_unsupported_type_path(ty, (ctx.path, ctx.depth));
         }
-        let is_var = matches!(root_decl, Decl::JsVariableDeclarator(_));
+        let is_opaque_uninit = is_uninitialized_or_import_decl(root_decl);
         let init = decl_initializer_expr(root_decl);
         if ctx.is_container_binding {
-            return self.eval_direct_container(binding, (is_var, init), (ctx.path, ctx.depth));
+            return self.eval_direct_container(
+                binding,
+                (is_opaque_uninit, init),
+                (ctx.path, ctx.depth),
+            );
         }
         if !self.has_no_writes_within_budget(binding) {
             return true;
         }
         match init {
             Some(expr) => self.is_unsupported_init_path(&expr, (ctx.path, ctx.depth)),
-            None => is_var,
+            None => is_opaque_uninit,
         }
     }
 
@@ -492,17 +467,17 @@ impl PathResolver<'_> {
         }
     }
 
-    fn is_undefined_leaf(&self, leaf: &LiteralLeaf, depth: u8) -> bool {
-        let is_undef = match leaf {
-            LiteralLeaf::Expr(e) => self.is_undefined_expr(e, depth),
-            LiteralLeaf::Shorthand(id) => self.is_undefined_ident(id, depth),
-        };
-        is_undef && self.has_budget()
-    }
-
     fn is_declarator_undefined(&self, decl: &JsVariableDeclarator, depth: u8) -> bool {
         let Some(clause) = decl.initializer() else {
-            return !is_ambient_declarator(decl) || has_undefined_annotation(decl);
+            let ambient = decl
+                .syntax()
+                .ancestors()
+                .any(|n| n.kind() == JsSyntaxKind::TS_DECLARE_STATEMENT);
+            let undef_ann = decl
+                .variable_annotation()
+                .and_then(|a| a.as_ts_type_annotation()?.ty().ok())
+                .is_some_and(|ty| ty.syntax().kind() == JsSyntaxKind::TS_UNDEFINED_TYPE);
+            return !ambient || undef_ann;
         };
         let Some(next) = depth.checked_sub(1) else {
             return false;
@@ -530,10 +505,8 @@ impl PathResolver<'_> {
         let Some(init) = decl_initializer_expr(decl) else {
             return nested;
         };
-        if self.is_direct_non_numeric_init(&init, depth) {
-            return true;
-        }
-        self.is_unsupported_aliased_init(binding, (&init, nested, depth))
+        self.is_direct_non_numeric_init(&init, depth)
+            || self.is_unsupported_aliased_init(binding, (&init, nested, depth))
     }
 
     fn is_direct_non_numeric_init(&self, init: &Expr, depth: u8) -> bool {
@@ -619,10 +592,16 @@ impl PathResolver<'_> {
     }
 
     fn is_numeric_literal_expr(&self, expr: &Expr) -> bool {
+        let is_num = |e: &Expr| {
+            matches!(
+                e,
+                Expr::AnyJsLiteralExpression(AnyJsLiteralExpression::JsNumberLiteralExpression(_))
+            )
+        };
         let Some(stripped) = unwrap_expression(expr.clone(), Some(self.analyzer.model)) else {
             return false;
         };
-        if is_bare_number_literal(&stripped) {
+        if is_num(&stripped) {
             return true;
         }
         stripped.as_js_unary_expression().is_some_and(|u| {
@@ -633,7 +612,7 @@ impl PathResolver<'_> {
                 .argument()
                 .ok()
                 .and_then(|a| unwrap_expression(a, Some(self.analyzer.model)))
-                .is_some_and(|a| is_bare_number_literal(&a))
+                .is_some_and(|a| is_num(&a))
         })
     }
 
@@ -698,8 +677,7 @@ impl PathResolver<'_> {
         }
         match self.resolve_literal_path(&stripped, path) {
             LiteralLookup::Found(leaf, consumed) => {
-                if is_step_default_protected(path, consumed) && self.is_undefined_leaf(&leaf, depth)
-                {
+                if self.is_protected_undefined_leaf(&leaf, (path, consumed, depth)) {
                     return false;
                 }
                 return self.is_unsupported_leaf(&leaf, (&path[consumed..], depth));
@@ -709,6 +687,26 @@ impl PathResolver<'_> {
             LiteralLookup::NotContainer => {}
         }
         self.follow_ref_init_path(&stripped, target)
+    }
+
+    fn is_protected_undefined_leaf(
+        &self,
+        leaf: &LiteralLeaf,
+        ctx: (&[AccessStep], usize, u8),
+    ) -> bool {
+        let (path, consumed, depth) = ctx;
+        let protected = consumed
+            .checked_sub(1)
+            .and_then(|idx| path.get(idx))
+            .is_some_and(AccessStep::has_default);
+        if !protected {
+            return false;
+        }
+        let undef = match leaf {
+            LiteralLeaf::Expr(e) => self.is_undefined_expr(e, depth),
+            LiteralLeaf::Shorthand(id) => self.is_undefined_ident(id, depth),
+        };
+        undef && self.has_budget()
     }
 
     fn follow_ref_init_path(&self, stripped: &Expr, target: PathTarget<'_>) -> bool {
@@ -763,20 +761,6 @@ impl PathResolver<'_> {
     }
 }
 
-fn is_step_default_protected(path: &[AccessStep], consumed: usize) -> bool {
-    consumed
-        .checked_sub(1)
-        .and_then(|idx| path.get(idx))
-        .is_some_and(AccessStep::has_default)
-}
-
-fn is_bare_number_literal(expr: &Expr) -> bool {
-    matches!(
-        expr,
-        Expr::AnyJsLiteralExpression(AnyJsLiteralExpression::JsNumberLiteralExpression(_))
-    )
-}
-
 fn enclosing_function_node(node: &JsSyntaxNode) -> Option<JsSyntaxNode> {
     node.ancestors().find(|n| AnyJsFunction::can_cast(n.kind()))
 }
@@ -785,18 +769,6 @@ fn is_undefined_token(name: &JsReferenceIdentifier) -> bool {
     name.value_token()
         .ok()
         .is_some_and(|t| t.text_trimmed() == "undefined")
-}
-
-fn is_ambient_declarator(decl: &JsVariableDeclarator) -> bool {
-    decl.syntax()
-        .ancestors()
-        .any(|n| n.kind() == JsSyntaxKind::TS_DECLARE_STATEMENT)
-}
-
-fn has_undefined_annotation(decl: &JsVariableDeclarator) -> bool {
-    decl.variable_annotation()
-        .and_then(|a| a.as_ts_type_annotation()?.ty().ok())
-        .is_some_and(|ty| ty.syntax().kind() == JsSyntaxKind::TS_UNDEFINED_TYPE)
 }
 
 fn climb_transparent_wrappers(mut cur: JsSyntaxNode) -> JsSyntaxNode {
@@ -833,31 +805,43 @@ fn climb_member_chain(start: JsSyntaxNode) -> JsSyntaxNode {
 }
 
 fn is_terminal_safe_parent(parent: &JsSyntaxNode, origin_fn: Option<&JsSyntaxNode>) -> bool {
-    if is_primitive_operator_parent(parent)
-        || parent.kind() == JsSyntaxKind::JS_EXPRESSION_STATEMENT
-    {
+    let is_prim_op = parent.kind() == JsSyntaxKind::JS_BINARY_EXPRESSION
+        || JsUnaryExpression::cast_ref(parent)
+            .is_some_and(|u| u.operator().ok() != Some(JsUnaryOperator::Delete));
+    if is_prim_op || parent.kind() == JsSyntaxKind::JS_EXPRESSION_STATEMENT {
         return true;
     }
     parent.kind() == JsSyntaxKind::JS_RETURN_STATEMENT
         && enclosing_function_node(parent).as_ref() == origin_fn
 }
 
-fn is_primitive_operator_parent(parent: &JsSyntaxNode) -> bool {
-    if parent.kind() == JsSyntaxKind::JS_BINARY_EXPRESSION {
-        return true;
-    }
-    JsUnaryExpression::cast_ref(parent)
-        .is_some_and(|u| u.operator().ok() != Some(JsUnaryOperator::Delete))
+fn is_optional_uninitialized_param(decl: &Decl) -> bool {
+    matches!(decl, Decl::JsFormalParameter(p) if p.question_mark_token().is_some() && p.initializer().is_none())
 }
 
 fn is_binding_pattern_decl(d: &Decl) -> bool {
+    use AnyJsBindingDeclaration as D;
     matches!(
         d,
-        Decl::JsArrayBindingPatternElement(_)
-            | Decl::JsArrayBindingPatternRestElement(_)
-            | Decl::JsObjectBindingPatternProperty(_)
-            | Decl::JsObjectBindingPatternRest(_)
-            | Decl::JsObjectBindingPatternShorthandProperty(_)
+        D::JsArrayBindingPatternElement(_)
+            | D::JsArrayBindingPatternRestElement(_)
+            | D::JsObjectBindingPatternProperty(_)
+            | D::JsObjectBindingPatternRest(_)
+            | D::JsObjectBindingPatternShorthandProperty(_)
+    )
+}
+
+fn is_uninitialized_or_import_decl(decl: &Decl) -> bool {
+    use AnyJsBindingDeclaration as D;
+    matches!(
+        decl,
+        D::JsVariableDeclarator(_)
+            | D::JsNamedImportSpecifier(_)
+            | D::JsShorthandNamedImportSpecifier(_)
+            | D::JsBogusNamedImportSpecifier(_)
+            | D::JsDefaultImportSpecifier(_)
+            | D::JsNamespaceImportSpecifier(_)
+            | D::TsImportEqualsDeclaration(_)
     )
 }
 
@@ -868,7 +852,7 @@ fn shorthand_pattern_step(p: &JsObjectBindingPatternShorthandProperty) -> Option
         .as_js_identifier_binding()?
         .name_token()
         .ok()
-        .map(|t| AccessStep::Prop(t.text_trimmed().to_string(), d))
+        .map(|t| AccessStep::Prop(unescape_js_identifier(t.text_trimmed()).into_owned(), d))
 }
 
 fn property_pattern_step(p: &JsObjectBindingPatternProperty) -> Option<AccessStep> {
@@ -902,7 +886,7 @@ fn declaration_type_annotation(decl: &Decl) -> Option<Ty> {
     }
 }
 
-fn strip_parens_and_non_null(mut expr: Expr) -> Expr {
+pub(super) fn strip_parens_and_non_null(mut expr: Expr) -> Expr {
     loop {
         match expr.omit_parentheses() {
             Expr::TsNonNullAssertionExpression(a) => {
@@ -921,264 +905,5 @@ fn asserted_type(stripped: &Expr) -> Option<Ty> {
         Expr::TsAsExpression(a) => a.ty().ok(),
         Expr::TsTypeAssertionExpression(a) => a.ty().ok(),
         _ => None,
-    }
-}
-
-fn peel_member_chain(expr: &Expr, model: &SemanticModel) -> Option<MemberBase> {
-    let mut cur = unwrap_expression(expr.clone(), Some(model))?;
-    let mut steps = Vec::new();
-    while let Some(m) =
-        AnyJsMemberExpression::cast(strip_parens_and_non_null(cur.clone()).into_syntax())
-    {
-        if m.is_optional_chain() {
-            return Some(MemberBase::OptionalChain);
-        }
-        steps.push(extract_member_step(&m)?);
-        cur = strip_parens_and_non_null(m.object().ok()?);
-    }
-    steps.reverse();
-    Some(MemberBase::Chain(cur, steps))
-}
-
-fn extract_member_step(member: &AnyJsMemberExpression) -> Option<AccessStep> {
-    if let Some(name) = member.member_name() {
-        return Some(AccessStep::Prop(name.text().to_string(), false));
-    }
-    let c = member.as_js_computed_member_expression()?;
-    let mem = c.member().ok()?.omit_parentheses();
-    if let Some(lit) = mem.as_any_js_literal_expression() {
-        if matches!(
-            lit,
-            AnyJsLiteralExpression::JsNumberLiteralExpression(_)
-                | AnyJsLiteralExpression::JsBigintLiteralExpression(_)
-        ) {
-            let tok = lit.value_token().ok()?;
-            return Some(AccessStep::Prop(property_key(&tok).to_string(), false));
-        }
-    }
-    extract_signed_number_key(&mem).map(|k| AccessStep::Prop(k, false))
-}
-
-fn extract_signed_number_key(expr: &Expr) -> Option<String> {
-    let unary = expr.as_js_unary_expression()?;
-    let op = unary.operator().ok()?;
-    if !matches!(op, JsUnaryOperator::Plus | JsUnaryOperator::Minus) {
-        return None;
-    }
-    let arg = unary.argument().ok()?.omit_parentheses();
-    let lit = arg.as_any_js_literal_expression()?;
-    let is_num = match lit {
-        AnyJsLiteralExpression::JsNumberLiteralExpression(_) => true,
-        AnyJsLiteralExpression::JsBigintLiteralExpression(_) => op == JsUnaryOperator::Minus,
-        _ => false,
-    };
-    if !is_num {
-        return None;
-    }
-    let mag = property_key(&lit.value_token().ok()?);
-    let keep_unsigned = op == JsUnaryOperator::Plus || matches!(mag.text(), "0" | "NaN");
-    if keep_unsigned {
-        return Some(mag.to_string());
-    }
-    Some(format!("-{mag}"))
-}
-
-/// Normalizes static, string, numeric, and constant-computed property names into canonical
-/// ECMAScript property keys using `ryu_js` formatting so `1e-7`, `0.0`, and `4294967295` match runtime keys.
-pub(super) fn canonical_member_key(name: &AnyJsObjectMemberName) -> Option<String> {
-    if let Some(tok) = name.name_token() {
-        return Some(property_key(&tok).to_string());
-    }
-    let AnyJsObjectMemberName::JsComputedMemberName(c) = name else {
-        return None;
-    };
-    extract_signed_number_key(&c.expression().ok()?.omit_parentheses())
-}
-
-fn is_optional_uninitialized_param(decl: &Decl) -> bool {
-    matches!(
-        decl,
-        Decl::JsFormalParameter(p)
-            if p.question_mark_token().is_some() && p.initializer().is_none()
-    )
-}
-
-impl PathResolver<'_> {
-    fn resolve_literal_path(&self, expr: &Expr, path: &[AccessStep]) -> LiteralLookup {
-        if path.is_empty() {
-            return LiteralLookup::Found(LiteralLeaf::Expr(expr.clone()), 0);
-        }
-        let mut cur = LiteralLeaf::Expr(expr.clone());
-        for (idx, step) in path.iter().enumerate() {
-            let LiteralLeaf::Expr(e) = cur else {
-                return LiteralLookup::Found(cur, idx);
-            };
-            match self.step_into_literal((e, idx), step) {
-                StepLiteral::Next(next) => cur = next,
-                StepLiteral::Terminal(done) => return done,
-            }
-        }
-        LiteralLookup::Found(cur, path.len())
-    }
-
-    fn step_into_literal(&self, state: (Expr, usize), step: &AccessStep) -> StepLiteral {
-        let (expr, idx) = state;
-        match expr.clone().omit_parentheses() {
-            Expr::JsObjectExpression(o) => {
-                map_member_lookup(self.find_object_prop(&o, &step.as_property_name()), step)
-            }
-            Expr::JsArrayExpression(a) => map_member_lookup(self.find_array_elem(&a, step), step),
-            _ if idx == 0 => StepLiteral::Terminal(LiteralLookup::NotContainer),
-            _ => StepLiteral::Terminal(LiteralLookup::Found(LiteralLeaf::Expr(expr), idx)),
-        }
-    }
-
-    fn find_object_prop(&self, object: &JsObjectExpression, key: &str) -> ObjectPropLookup {
-        let mut members = Vec::new();
-        for item in object.members().iter() {
-            if !self.consume_member_step() {
-                return ObjectPropLookup::Opaque;
-            }
-            members.push(item);
-        }
-        for item in members.into_iter().rev() {
-            let Ok(m) = item else {
-                return ObjectPropLookup::Opaque;
-            };
-            match self.inspect_object_member(m, key) {
-                ObjectPropLookup::Absent => {}
-                found_or_opaque => return found_or_opaque,
-            }
-        }
-        ObjectPropLookup::Absent
-    }
-
-    fn inspect_object_member(&self, member: AnyJsObjectMember, key: &str) -> ObjectPropLookup {
-        use AnyJsObjectMember as M;
-        match member {
-            M::JsPropertyObjectMember(p) => {
-                let Some((name, k)) = p
-                    .name()
-                    .ok()
-                    .and_then(|n| canonical_member_key(&n).map(|k| (n, k)))
-                else {
-                    return ObjectPropLookup::Opaque;
-                };
-                if is_proto_setter(&name, &k) {
-                    return ObjectPropLookup::Opaque;
-                }
-                if k != key {
-                    return ObjectPropLookup::Absent;
-                }
-                p.value().ok().map_or(ObjectPropLookup::Opaque, |v| {
-                    ObjectPropLookup::Found(LiteralLeaf::Expr(v))
-                })
-            }
-            M::JsShorthandPropertyObjectMember(s) => inspect_shorthand_member(&s, key),
-            M::JsSpread(sp) => sp
-                .argument()
-                .ok()
-                .and_then(|a| a.omit_parentheses().as_js_object_expression().cloned())
-                .map_or(ObjectPropLookup::Opaque, |inner| {
-                    self.find_object_prop(&inner, key)
-                }),
-            other => inspect_callable_object_member(other, key),
-        }
-    }
-
-    fn find_array_elem(&self, array: &JsArrayExpression, step: &AccessStep) -> ObjectPropLookup {
-        let Some(index) = step.as_index() else {
-            return ObjectPropLookup::Opaque;
-        };
-        for (idx, item) in array.elements().iter().enumerate() {
-            if !self.consume_member_step() {
-                return ObjectPropLookup::Opaque;
-            }
-            let Ok(el) = item else {
-                return ObjectPropLookup::Opaque;
-            };
-            if matches!(el, AnyJsArrayElement::JsSpread(_)) {
-                return ObjectPropLookup::Opaque;
-            }
-            if idx == index {
-                return el
-                    .as_any_js_expression()
-                    .cloned()
-                    .map_or(ObjectPropLookup::Absent, |e| {
-                        ObjectPropLookup::Found(LiteralLeaf::Expr(e))
-                    });
-            }
-        }
-        ObjectPropLookup::Absent
-    }
-}
-
-fn is_proto_setter(name: &AnyJsObjectMemberName, canonical_key: &str) -> bool {
-    matches!(name, AnyJsObjectMemberName::JsLiteralMemberName(_)) && canonical_key == "__proto__"
-}
-
-fn is_object_prototype_key(key: &str) -> bool {
-    matches!(
-        key,
-        "__proto__"
-            | "constructor"
-            | "hasOwnProperty"
-            | "isPrototypeOf"
-            | "propertyIsEnumerable"
-            | "toLocaleString"
-            | "toString"
-            | "valueOf"
-    )
-}
-
-fn map_member_lookup(lookup: ObjectPropLookup, step: &AccessStep) -> StepLiteral {
-    match lookup {
-        ObjectPropLookup::Found(leaf) => StepLiteral::Next(leaf),
-        ObjectPropLookup::Absent
-            if step.has_default() && !is_object_prototype_key(&step.as_property_name()) =>
-        {
-            StepLiteral::Terminal(LiteralLookup::DefaultProtected)
-        }
-        ObjectPropLookup::Absent | ObjectPropLookup::Opaque => {
-            StepLiteral::Terminal(LiteralLookup::Unsafe)
-        }
-    }
-}
-
-fn inspect_shorthand_member(
-    shorthand: &biome_js_syntax::JsShorthandPropertyObjectMember,
-    key: &str,
-) -> ObjectPropLookup {
-    let Ok(id) = shorthand.name() else {
-        return ObjectPropLookup::Opaque;
-    };
-    if id
-        .value_token()
-        .ok()
-        .is_some_and(|t| t.text_trimmed() == key)
-    {
-        ObjectPropLookup::Found(LiteralLeaf::Shorthand(id))
-    } else {
-        ObjectPropLookup::Absent
-    }
-}
-
-fn inspect_callable_object_member(member: AnyJsObjectMember, key: &str) -> ObjectPropLookup {
-    use AnyJsObjectMember as M;
-    let matches_or_dynamic = |name: SyntaxResult<AnyJsObjectMemberName>| {
-        name.ok()
-            .and_then(|n| canonical_member_key(&n))
-            .is_none_or(|k| k == key)
-    };
-    let hits = match member {
-        M::JsGetterObjectMember(m) => matches_or_dynamic(m.name()),
-        M::JsSetterObjectMember(m) => matches_or_dynamic(m.name()),
-        M::JsMethodObjectMember(m) => matches_or_dynamic(m.name()),
-        _ => true,
-    };
-    if hits {
-        ObjectPropLookup::Opaque
-    } else {
-        ObjectPropLookup::Absent
     }
 }

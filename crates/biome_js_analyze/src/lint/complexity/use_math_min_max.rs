@@ -1,3 +1,4 @@
+mod literal_path;
 mod ts_types;
 mod type_resolution;
 

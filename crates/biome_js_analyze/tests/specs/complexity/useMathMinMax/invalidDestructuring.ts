@@ -176,3 +176,20 @@ function computedProtoOwnNumericDefault({
 }) {
     return a > 0 ? a : 0;
 }
+
+function computedEscapedProtoOwnNumeric() {
+    const { ["\u005f_proto__"]: a } = { ["\u005f_proto__"]: 1 };
+    return a > 0 ? a : 0;
+}
+
+function legacyLookupGetterExplicitOwnNumeric({
+    nested: { __lookupGetter__: a = 1 } = { __lookupGetter__: 1 },
+}: {
+    nested?: { __lookupGetter__?: number };
+}) {
+    return a > 0 ? a : 0;
+}
+
+function directGlobalThisMemberComparison() {
+    return globalThis.foo > 0 ? globalThis.foo : 0;
+}

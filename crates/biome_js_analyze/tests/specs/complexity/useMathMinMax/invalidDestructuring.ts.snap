@@ -182,6 +182,23 @@ function computedProtoOwnNumericDefault({
 }) {
     return a > 0 ? a : 0;
 }
+
+function computedEscapedProtoOwnNumeric() {
+    const { ["\u005f_proto__"]: a } = { ["\u005f_proto__"]: 1 };
+    return a > 0 ? a : 0;
+}
+
+function legacyLookupGetterExplicitOwnNumeric({
+    nested: { __lookupGetter__: a = 1 } = { __lookupGetter__: 1 },
+}: {
+    nested?: { __lookupGetter__?: number };
+}) {
+    return a > 0 ? a : 0;
+}
+
+function directGlobalThisMemberComparison() {
+    return globalThis.foo > 0 ? globalThis.foo : 0;
+}
 ```
 
 # Diagnostics
@@ -1060,6 +1077,7 @@ invalidDestructuring.ts:177:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   > 177 │     return a > 0 ? a : 0;
         │            ^^^^^^^^^^^^^
     178 │ }
+    179 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
@@ -1070,6 +1088,82 @@ invalidDestructuring.ts:177:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
     177     │ - ····return·a·>·0·?·a·:·0;
         177 │ + ····return·Math.max(a·,·0);
     178 178 │   }
+    179 179 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:182:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    180 │ function computedEscapedProtoOwnNumeric() {
+    181 │     const { ["\u005f_proto__"]: a } = { ["\u005f_proto__"]: 1 };
+  > 182 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    183 │ }
+    184 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    180 180 │   function computedEscapedProtoOwnNumeric() {
+    181 181 │       const { ["\u005f_proto__"]: a } = { ["\u005f_proto__"]: 1 };
+    182     │ - ····return·a·>·0·?·a·:·0;
+        182 │ + ····return·Math.max(a·,·0);
+    183 183 │   }
+    184 184 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:190:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    188 │     nested?: { __lookupGetter__?: number };
+    189 │ }) {
+  > 190 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    191 │ }
+    192 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    188 188 │       nested?: { __lookupGetter__?: number };
+    189 189 │   }) {
+    190     │ - ····return·a·>·0·?·a·:·0;
+        190 │ + ····return·Math.max(a·,·0);
+    191 191 │   }
+    192 192 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:194:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    193 │ function directGlobalThisMemberComparison() {
+  > 194 │     return globalThis.foo > 0 ? globalThis.foo : 0;
+        │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    195 │ }
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    192 192 │   
+    193 193 │   function directGlobalThisMemberComparison() {
+    194     │ - ····return·globalThis.foo·>·0·?·globalThis.foo·:·0;
+        194 │ + ····return·Math.max(globalThis.foo·,·0);
+    195 195 │   }
   
 
 ```
