@@ -4,12 +4,12 @@ use crate::utils::property_key::property_key;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
     AnyJsArrayElement, AnyJsLiteralExpression, AnyJsMemberExpression, AnyJsObjectMember,
-    AnyJsObjectMemberName, JsArrayExpression, JsObjectExpression, JsPropertyObjectMember,
-    JsReferenceIdentifier, JsShorthandPropertyObjectMember, JsSyntaxKind, JsSyntaxToken,
-    JsUnaryOperator, inner_string_text, static_value::StaticValue, unescape_js_identifier,
-    unescape_js_string,
+    AnyJsObjectMemberName, AnyJsTemplateElement, JsArrayExpression, JsObjectExpression,
+    JsPropertyObjectMember, JsReferenceIdentifier, JsShorthandPropertyObjectMember, JsSyntaxKind,
+    JsSyntaxToken, JsTemplateExpression, JsUnaryOperator, inner_string_text,
 };
-use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult};
+use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, SyntaxResult};
+use std::fmt::Write as _;
 
 const OBJECT_PROTOTYPE_KEYS: &[&str] = &[
     "__proto__",
@@ -27,8 +27,14 @@ const OBJECT_PROTOTYPE_KEYS: &[&str] = &[
 ];
 
 pub(super) enum MemberBase {
-    OptionalChain,
+    Unsupported,
     Chain(Expr, Vec<AccessStep>),
+}
+
+enum MemberStep {
+    Step(AccessStep),
+    Unsupported,
+    Dynamic,
 }
 
 pub(super) enum LiteralLeaf {
@@ -52,6 +58,12 @@ enum ObjectPropLookup {
     Found(LiteralLeaf),
     Absent,
     Opaque,
+}
+
+struct Utf16Decoder<'a> {
+    chars: std::str::Chars<'a>,
+    allow_octal: bool,
+    units: &'a mut Vec<u16>,
 }
 
 impl PathResolver<'_> {
@@ -154,44 +166,115 @@ pub(super) fn peel_member_chain(expr: &Expr, model: &SemanticModel) -> Option<Me
         AnyJsMemberExpression::cast(strip_parens_and_non_null(cur.clone()).into_syntax())
     {
         if m.is_optional_chain() {
-            return Some(MemberBase::OptionalChain);
+            return Some(MemberBase::Unsupported);
         }
-        steps.push(extract_member_step(&m)?);
+        match extract_member_step(&m) {
+            MemberStep::Step(step) => steps.push(step),
+            MemberStep::Unsupported => return Some(MemberBase::Unsupported),
+            MemberStep::Dynamic => return None,
+        }
         cur = strip_parens_and_non_null(m.object().ok()?);
     }
     steps.reverse();
     Some(MemberBase::Chain(cur, steps))
 }
 
-fn extract_member_step(member: &AnyJsMemberExpression) -> Option<AccessStep> {
-    if let Some(static_mem) = member.as_js_static_member_expression() {
-        let tok = static_mem.member().ok()?.as_js_name()?.value_token().ok()?;
-        let key = unescape_js_identifier(tok.text_trimmed()).into_owned();
-        return Some(AccessStep::Prop(key, false));
-    }
-    if let Some(val) = member.member_name() {
-        let key = match val {
-            StaticValue::String(tok) => unescape_js_string(inner_string_text(&tok)).to_string(),
-            other => other.text().to_string(),
-        };
-        return Some(AccessStep::Prop(key, false));
-    }
-    extract_computed_numeric_key(member).map(|k| AccessStep::Prop(k, false))
+fn prop_member_step(key: String) -> MemberStep {
+    MemberStep::Step(AccessStep::Prop(key, false))
 }
 
-fn extract_computed_numeric_key(member: &AnyJsMemberExpression) -> Option<String> {
-    let c = member.as_js_computed_member_expression()?;
-    let mem = c.member().ok()?.omit_parentheses();
-    if let Some(lit) = mem.as_any_js_literal_expression() {
-        if matches!(
-            lit,
-            AnyJsLiteralExpression::JsNumberLiteralExpression(_)
-                | AnyJsLiteralExpression::JsBigintLiteralExpression(_)
-        ) {
-            return Some(property_key(&lit.value_token().ok()?).to_string());
+fn extract_member_step(member: &AnyJsMemberExpression) -> MemberStep {
+    if let Some(static_mem) = member.as_js_static_member_expression() {
+        let Ok(mem) = static_mem.member() else {
+            return MemberStep::Unsupported;
+        };
+        let Some(js_name) = mem.as_js_name() else {
+            return MemberStep::Dynamic;
+        };
+        return js_name
+            .value_token()
+            .ok()
+            .and_then(|tok| decode_ident_key(tok.text_trimmed()))
+            .map_or(MemberStep::Unsupported, prop_member_step);
+    }
+    let Some(comp) = member.as_js_computed_member_expression() else {
+        return MemberStep::Dynamic;
+    };
+    comp.member()
+        .map_or(MemberStep::Unsupported, |e| extract_computed_expr_step(&e))
+}
+
+fn extract_computed_expr_step(expr: &Expr) -> MemberStep {
+    let clean = expr.clone().omit_parentheses();
+    match &clean {
+        Expr::AnyJsLiteralExpression(lit) => extract_literal_computed_step(lit),
+        Expr::JsTemplateExpression(tpl) => extract_template_computed_step(tpl),
+        Expr::JsUnaryExpression(_) => {
+            extract_signed_number_key(&clean).map_or(MemberStep::Dynamic, prop_member_step)
+        }
+        _ => MemberStep::Dynamic,
+    }
+}
+
+fn extract_literal_computed_step(lit: &AnyJsLiteralExpression) -> MemberStep {
+    use AnyJsLiteralExpression as L;
+    match lit {
+        L::JsStringLiteralExpression(s) => s
+            .value_token()
+            .ok()
+            .and_then(|t| decode_string_like_token(&t))
+            .map_or(MemberStep::Unsupported, prop_member_step),
+        L::JsNumberLiteralExpression(n) => n
+            .value_token()
+            .ok()
+            .and_then(|t| canonical_numeric_token(&t))
+            .map_or(MemberStep::Unsupported, prop_member_step),
+        L::JsBigintLiteralExpression(b) => b
+            .value_token()
+            .ok()
+            .and_then(|t| canonical_numeric_token(&t))
+            .map_or(MemberStep::Unsupported, prop_member_step),
+        L::JsBooleanLiteralExpression(b) => {
+            b.value_token().ok().map_or(MemberStep::Unsupported, |t| {
+                prop_member_step(t.text_trimmed().to_string())
+            })
+        }
+        L::JsNullLiteralExpression(_) => prop_member_step("null".to_string()),
+        L::JsRegexLiteralExpression(_) => MemberStep::Dynamic,
+    }
+}
+
+fn extract_template_computed_step(tpl: &JsTemplateExpression) -> MemberStep {
+    if tpl.tag().is_some() {
+        return MemberStep::Dynamic;
+    }
+    let mut units = Vec::new();
+    for elem in tpl.elements() {
+        let AnyJsTemplateElement::JsTemplateChunkElement(chunk) = elem else {
+            return MemberStep::Dynamic;
+        };
+        let Ok(tok) = chunk.template_chunk_token() else {
+            return MemberStep::Unsupported;
+        };
+        let inner = inner_string_text(&tok);
+        if decode_raw_units(&mut units, (inner.text(), false)).is_none() {
+            return MemberStep::Unsupported;
         }
     }
-    extract_signed_number_key(&mem)
+    prop_member_step(encode_utf16_units(&units))
+}
+
+fn canonical_numeric_token(token: &JsSyntaxToken) -> Option<String> {
+    let key = property_key(token);
+    let text = key.text();
+    let unparsed_fallback = text.is_empty()
+        || text.ends_with('n')
+        || text.contains('_')
+        || text
+            .as_bytes()
+            .get(0..2)
+            .is_some_and(|b| b[0] == b'0' && b[1] != b'.');
+    (!unparsed_fallback).then(|| text.to_string())
 }
 
 fn extract_signed_number_key(expr: &Expr) -> Option<String> {
@@ -210,37 +293,243 @@ fn extract_signed_number_key(expr: &Expr) -> Option<String> {
     if !is_num {
         return None;
     }
-    let mag = property_key(&lit.value_token().ok()?);
-    let keep_unsigned = op == JsUnaryOperator::Plus || matches!(mag.text(), "0" | "NaN");
+    let mag = canonical_numeric_token(&lit.value_token().ok()?)?;
+    let keep_unsigned = op == JsUnaryOperator::Plus || matches!(mag.as_str(), "0" | "NaN");
     if keep_unsigned {
-        return Some(mag.to_string());
+        return Some(mag);
     }
     Some(format!("-{mag}"))
 }
 
 /// Normalizes static, string, numeric, and constant-computed property names into canonical
-/// ECMAScript property keys, decoding Unicode/hex escapes and formatting numbers via `ryu_js`.
+/// UTF-16-preserving property keys without panicking on legacy octal or lone surrogate escapes.
 pub(super) fn canonical_member_key(name: &AnyJsObjectMemberName) -> Option<String> {
-    if let Some(tok) = name.name_token() {
-        let is_computed = matches!(name, AnyJsObjectMemberName::JsComputedMemberName(_));
-        return Some(decode_member_name_token(&tok, is_computed));
+    match name {
+        AnyJsObjectMemberName::JsLiteralMemberName(lit) => {
+            decode_literal_member_token(&lit.value().ok()?)
+        }
+        AnyJsObjectMemberName::JsComputedMemberName(comp) => {
+            match extract_computed_expr_step(&comp.expression().ok()?) {
+                MemberStep::Step(AccessStep::Prop(k, _)) => Some(k),
+                _ => None,
+            }
+        }
+        AnyJsObjectMemberName::JsMetavariable(_) => None,
     }
-    let AnyJsObjectMemberName::JsComputedMemberName(c) = name else {
-        return None;
-    };
-    extract_signed_number_key(&c.expression().ok()?.omit_parentheses())
 }
 
-fn decode_member_name_token(token: &JsSyntaxToken, is_computed: bool) -> String {
+fn decode_literal_member_token(token: &JsSyntaxToken) -> Option<String> {
     use JsSyntaxKind as K;
     match token.kind() {
-        K::JS_NUMBER_LITERAL | K::JS_BIGINT_LITERAL => property_key(token).to_string(),
-        K::JS_STRING_LITERAL | K::JSX_STRING_LITERAL => {
-            unescape_js_string(inner_string_text(token)).to_string()
-        }
-        _ if is_computed => unescape_js_string(inner_string_text(token)).to_string(),
-        _ => unescape_js_identifier(token.text_trimmed()).into_owned(),
+        K::JS_NUMBER_LITERAL | K::JS_BIGINT_LITERAL => canonical_numeric_token(token),
+        K::JS_STRING_LITERAL | K::JSX_STRING_LITERAL => decode_string_like_token(token),
+        _ => decode_ident_key(token.text_trimmed()),
     }
+}
+
+/// Decodes identifier `\uXXXX` and `\u{...}` escapes into Unicode scalar values without panicking.
+pub(super) fn decode_ident_key(raw: &str) -> Option<String> {
+    if !raw.contains(['\\', '\u{FFFD}']) {
+        return Some(raw.to_string());
+    }
+    let mut chars = raw.chars();
+    let mut units = Vec::with_capacity(raw.len());
+    let mut buf = [0u16; 2];
+    while let Some(ch) = chars.next() {
+        let decoded = if ch == '\\' {
+            if chars.next() != Some('u') {
+                return None;
+            }
+            read_ident_unicode_scalar(&mut chars)?
+        } else {
+            ch
+        };
+        units.extend_from_slice(decoded.encode_utf16(&mut buf));
+    }
+    Some(encode_utf16_units(&units))
+}
+
+fn read_ident_unicode_scalar(chars: &mut std::str::Chars<'_>) -> Option<char> {
+    let code = if chars.as_str().starts_with('{') {
+        chars.next();
+        read_braced_hex(chars)?
+    } else {
+        u32::from(read_fixed_hex(chars, 4)?)
+    };
+    char::from_u32(code)
+}
+
+fn decode_string_like_token(token: &JsSyntaxToken) -> Option<String> {
+    let allow_octal = matches!(
+        token.kind(),
+        JsSyntaxKind::JS_STRING_LITERAL | JsSyntaxKind::JSX_STRING_LITERAL
+    );
+    let inner = inner_string_text(token);
+    let raw = inner.text();
+    if !raw.contains(['\\', '\r', '\u{FFFD}']) {
+        return Some(raw.to_string());
+    }
+    let mut units = Vec::with_capacity(raw.len());
+    decode_raw_units(&mut units, (raw, allow_octal))?;
+    Some(encode_utf16_units(&units))
+}
+
+fn decode_raw_units(units: &mut Vec<u16>, input: (&str, bool)) -> Option<()> {
+    let (raw, allow_octal) = input;
+    let mut dec = Utf16Decoder {
+        chars: raw.chars(),
+        allow_octal,
+        units,
+    };
+    dec.decode_all()
+}
+
+impl Utf16Decoder<'_> {
+    fn decode_all(&mut self) -> Option<()> {
+        let mut buf = [0u16; 2];
+        while let Some(ch) = self.chars.next() {
+            match ch {
+                '\\' => self.decode_escape()?,
+                '\r' if !self.allow_octal => {
+                    self.consume_if_char('\n');
+                    self.units.push(0x000A);
+                }
+                other => self.units.extend_from_slice(other.encode_utf16(&mut buf)),
+            }
+        }
+        Some(())
+    }
+
+    fn decode_escape(&mut self) -> Option<()> {
+        let esc = self.chars.next()?;
+        match esc {
+            '\r' => {
+                self.consume_if_char('\n');
+            }
+            '\n' | '\u{2028}' | '\u{2029}' => {}
+            'b' => self.units.push(0x0008),
+            't' => self.units.push(0x0009),
+            'n' => self.units.push(0x000A),
+            'v' => self.units.push(0x000B),
+            'f' => self.units.push(0x000C),
+            'r' => self.units.push(0x000D),
+            'x' => self.units.push(read_fixed_hex(&mut self.chars, 2)?),
+            'u' => self.decode_unicode_escape()?,
+            '0'..='7' => self.decode_octal_escape(esc)?,
+            '8' | '9' if !self.allow_octal => return None,
+            other => {
+                let mut buf = [0u16; 2];
+                self.units.extend_from_slice(other.encode_utf16(&mut buf));
+            }
+        }
+        Some(())
+    }
+
+    fn decode_unicode_escape(&mut self) -> Option<()> {
+        if self.consume_if_char('{') {
+            let cp = read_braced_hex(&mut self.chars)?;
+            push_code_point_utf16(&mut self.units, cp)?;
+            return Some(());
+        }
+        self.units.push(read_fixed_hex(&mut self.chars, 4)?);
+        Some(())
+    }
+
+    fn decode_octal_escape(&mut self, first: char) -> Option<()> {
+        if !self.allow_octal {
+            let followed_by_digit = self
+                .chars
+                .as_str()
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_digit());
+            if first == '0' && !followed_by_digit {
+                self.units.push(0);
+                return Some(());
+            }
+            return None;
+        }
+        let max_extra = if first <= '3' { 2 } else { 1 };
+        let mut val = (first as u16) - u16::from(b'0');
+        for _ in 0..max_extra {
+            let Some(d) = self
+                .chars
+                .as_str()
+                .chars()
+                .next()
+                .filter(|c| ('0'..='7').contains(c))
+            else {
+                break;
+            };
+            self.chars.next();
+            val = val * 8 + ((d as u16) - u16::from(b'0'));
+        }
+        self.units.push(val);
+        Some(())
+    }
+
+    fn consume_if_char(&mut self, expected: char) -> bool {
+        if self.chars.as_str().starts_with(expected) {
+            self.chars.next();
+            return true;
+        }
+        false
+    }
+}
+
+fn read_fixed_hex(chars: &mut std::str::Chars<'_>, count: usize) -> Option<u16> {
+    let mut val = 0u16;
+    for _ in 0..count {
+        let digit = u16::try_from(chars.next()?.to_digit(16)?).ok()?;
+        val = val.checked_mul(16)?.checked_add(digit)?;
+    }
+    Some(val)
+}
+
+fn read_braced_hex(chars: &mut std::str::Chars<'_>) -> Option<u32> {
+    let mut val = 0u32;
+    let mut saw_digit = false;
+    for ch in chars.by_ref() {
+        if ch == '}' {
+            return saw_digit.then_some(val);
+        }
+        saw_digit = true;
+        val = val.checked_mul(16)?.checked_add(ch.to_digit(16)?)?;
+        if val > 0x10_FFFF {
+            return None;
+        }
+    }
+    None
+}
+
+fn push_code_point_utf16(units: &mut Vec<u16>, cp: u32) -> Option<()> {
+    if cp > 0x10_FFFF {
+        return None;
+    }
+    if let Ok(unit) = u16::try_from(cp) {
+        units.push(unit);
+        return Some(());
+    }
+    let adjusted = cp - 0x1_0000;
+    units.push(0xD800 + u16::try_from(adjusted >> 10).ok()?);
+    units.push(0xDC00 + u16::try_from(adjusted & 0x3FF).ok()?);
+    Some(())
+}
+
+/// Encodes an ECMAScript UTF-16 property key into a unique `String`, keeping ordinary keys
+/// human-readable while tagging literal `U+FFFD` and unpaired surrogates without collision.
+fn encode_utf16_units(units: &[u16]) -> String {
+    let mut out = String::with_capacity(units.len());
+    for item in char::decode_utf16(units.iter().copied()) {
+        match item {
+            Ok('\u{FFFD}') => out.push_str("\u{FFFD}U"),
+            Ok(ch) => out.push(ch),
+            Err(err) => {
+                let _ = write!(out, "\u{FFFD}{:04X}", err.unpaired_surrogate());
+            }
+        }
+    }
+    out
 }
 
 fn inspect_data_property(prop: &JsPropertyObjectMember, key: &str) -> ObjectPropLookup {
@@ -250,7 +539,7 @@ fn inspect_data_property(prop: &JsPropertyObjectMember, key: &str) -> ObjectProp
     let Some(k) = canonical_member_key(&name) else {
         return ObjectPropLookup::Opaque;
     };
-    if is_prototype_setter(&name, &k) {
+    if matches!(name, AnyJsObjectMemberName::JsLiteralMemberName(_)) && k == "__proto__" {
         return ObjectPropLookup::Opaque;
     }
     if k != key {
@@ -261,16 +550,9 @@ fn inspect_data_property(prop: &JsPropertyObjectMember, key: &str) -> ObjectProp
     })
 }
 
-fn is_prototype_setter(name: &AnyJsObjectMemberName, canonical_key: &str) -> bool {
-    if !matches!(name, AnyJsObjectMemberName::JsLiteralMemberName(_)) {
-        return false;
-    }
-    canonical_key == "__proto__" || canonical_key.contains('\\')
-}
-
 fn map_member_lookup(lookup: ObjectPropLookup, step: &AccessStep) -> StepLiteral {
     let key = step.as_property_name();
-    let is_proto = key.contains('\\') || OBJECT_PROTOTYPE_KEYS.contains(&key.as_ref());
+    let is_proto = OBJECT_PROTOTYPE_KEYS.contains(&key.as_ref());
     match lookup {
         ObjectPropLookup::Found(leaf) => StepLiteral::Next(leaf),
         ObjectPropLookup::Absent if step.has_default() && !is_proto => {
@@ -289,11 +571,14 @@ fn inspect_shorthand_member(
     let Ok(id) = shorthand.name() else {
         return ObjectPropLookup::Opaque;
     };
-    let hit = id
+    let Some(decoded) = id
         .value_token()
         .ok()
-        .is_some_and(|t| unescape_js_identifier(t.text_trimmed()) == key);
-    if hit {
+        .and_then(|t| decode_ident_key(t.text_trimmed()))
+    else {
+        return ObjectPropLookup::Opaque;
+    };
+    if decoded == key {
         ObjectPropLookup::Found(LiteralLeaf::Shorthand(id))
     } else {
         ObjectPropLookup::Absent

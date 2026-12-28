@@ -178,7 +178,7 @@ function computedProtoOwnNumericDefault({
 }
 
 function computedEscapedProtoOwnNumeric() {
-    const { ["\u005f_proto__"]: a } = { ["\u005f_proto__"]: 1 };
+    const { ["__proto__"]: a } = { ["\u005f_proto__"]: 1 };
     return a > 0 ? a : 0;
 }
 
@@ -192,4 +192,14 @@ function legacyLookupGetterExplicitOwnNumeric({
 
 function directGlobalThisMemberComparison() {
     return globalThis.foo > 0 ? globalThis.foo : 0;
+}
+
+function backslashPropertyDoesNotShadowPrecedingNumeric() {
+    const { c } = { c: 2, "a\\b": 1 };
+    return c > 0 ? c : 0;
+}
+
+function legacyOctalNumericProperty() {
+    const { "\01": a } = { "\01": 1 };
+    return a > 0 ? a : 0;
 }

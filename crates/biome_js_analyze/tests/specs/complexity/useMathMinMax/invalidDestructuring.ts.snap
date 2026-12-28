@@ -184,7 +184,7 @@ function computedProtoOwnNumericDefault({
 }
 
 function computedEscapedProtoOwnNumeric() {
-    const { ["\u005f_proto__"]: a } = { ["\u005f_proto__"]: 1 };
+    const { ["__proto__"]: a } = { ["\u005f_proto__"]: 1 };
     return a > 0 ? a : 0;
 }
 
@@ -198,6 +198,16 @@ function legacyLookupGetterExplicitOwnNumeric({
 
 function directGlobalThisMemberComparison() {
     return globalThis.foo > 0 ? globalThis.foo : 0;
+}
+
+function backslashPropertyDoesNotShadowPrecedingNumeric() {
+    const { c } = { c: 2, "a\\b": 1 };
+    return c > 0 ? c : 0;
+}
+
+function legacyOctalNumericProperty() {
+    const { "\01": a } = { "\01": 1 };
+    return a > 0 ? a : 0;
 }
 ```
 
@@ -1099,7 +1109,7 @@ invalidDestructuring.ts:182:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   ! This ternary is selecting the larger of the same two operands, which can be simplified.
   
     180 │ function computedEscapedProtoOwnNumeric() {
-    181 │     const { ["\u005f_proto__"]: a } = { ["\u005f_proto__"]: 1 };
+    181 │     const { ["__proto__"]: a } = { ["\u005f_proto__"]: 1 };
   > 182 │     return a > 0 ? a : 0;
         │            ^^^^^^^^^^^^^
     183 │ }
@@ -1110,7 +1120,7 @@ invalidDestructuring.ts:182:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   i Unsafe fix: Use Math.max() instead.
   
     180 180 │   function computedEscapedProtoOwnNumeric() {
-    181 181 │       const { ["\u005f_proto__"]: a } = { ["\u005f_proto__"]: 1 };
+    181 181 │       const { ["__proto__"]: a } = { ["\u005f_proto__"]: 1 };
     182     │ - ····return·a·>·0·?·a·:·0;
         182 │ + ····return·Math.max(a·,·0);
     183 183 │   }
@@ -1154,6 +1164,7 @@ invalidDestructuring.ts:194:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   > 194 │     return globalThis.foo > 0 ? globalThis.foo : 0;
         │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     195 │ }
+    196 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
@@ -1164,6 +1175,57 @@ invalidDestructuring.ts:194:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
     194     │ - ····return·globalThis.foo·>·0·?·globalThis.foo·:·0;
         194 │ + ····return·Math.max(globalThis.foo·,·0);
     195 195 │   }
+    196 196 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:199:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    197 │ function backslashPropertyDoesNotShadowPrecedingNumeric() {
+    198 │     const { c } = { c: 2, "a\\b": 1 };
+  > 199 │     return c > 0 ? c : 0;
+        │            ^^^^^^^^^^^^^
+    200 │ }
+    201 │ 
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    197 197 │   function backslashPropertyDoesNotShadowPrecedingNumeric() {
+    198 198 │       const { c } = { c: 2, "a\\b": 1 };
+    199     │ - ····return·c·>·0·?·c·:·0;
+        199 │ + ····return·Math.max(c·,·0);
+    200 200 │   }
+    201 201 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:204:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    202 │ function legacyOctalNumericProperty() {
+    203 │     const { "\01": a } = { "\01": 1 };
+  > 204 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    205 │ }
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    202 202 │   function legacyOctalNumericProperty() {
+    203 203 │       const { "\01": a } = { "\01": 1 };
+    204     │ - ····return·a·>·0·?·a·:·0;
+        204 │ + ····return·Math.max(a·,·0);
+    205 205 │   }
   
 
 ```

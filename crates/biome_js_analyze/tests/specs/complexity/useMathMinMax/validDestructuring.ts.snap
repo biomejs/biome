@@ -467,4 +467,28 @@ import { externalRecord } from "./external";
 function importedValueMemberComparison() {
     return externalRecord.a > externalRecord.b ? externalRecord.a : externalRecord.b;
 }
+
+function loneSurrogateKeyDistinctFromReplacementChar() {
+    const { ["\uD800"]: a } = {
+        "\uD800": new Date(1),
+        "\uFFFD": 1,
+        "�": 1,
+    };
+    return a > 0 ? a : 0;
+}
+
+function legacyOctalKeyDateExcluded() {
+    const { "\01": a } = { "\01": new Date(1) };
+    return a > 0 ? a : 0;
+}
+
+function taggedTemplateComputedProperty(tag: (s: TemplateStringsArray) => string) {
+    const { a } = { a: 1, [tag`a`]: "override" };
+    return a > 0 ? a : 0;
+}
+
+function emptyTemplateComputedDateProperty() {
+    const { [``]: a } = { [``]: new Date(1) };
+    return a > 0 ? a : 0;
+}
 ```

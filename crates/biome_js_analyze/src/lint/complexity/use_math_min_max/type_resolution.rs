@@ -1,5 +1,7 @@
 pub(super) use super::literal_path::canonical_member_key;
-use super::literal_path::{LiteralLeaf, LiteralLookup, MemberBase, peel_member_chain};
+use super::literal_path::{
+    LiteralLeaf, LiteralLookup, MemberBase, decode_ident_key, peel_member_chain,
+};
 use super::{Expr, MinMaxAnalyzer, unwrap_expression};
 use biome_js_semantic::Binding;
 use biome_js_syntax::{
@@ -8,7 +10,7 @@ use biome_js_syntax::{
     JsAssignmentOperator, JsConditionalExpression, JsIdentifierBinding, JsInitializerClause,
     JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty, JsReferenceIdentifier,
     JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator, JsVariableDeclarator,
-    TsSatisfiesExpression, binding_ext::AnyJsBindingDeclaration, unescape_js_identifier,
+    TsSatisfiesExpression, binding_ext::AnyJsBindingDeclaration,
 };
 use biome_rowan::{AstNode, AstSeparatedList, TextRange};
 use std::borrow::Cow;
@@ -129,7 +131,7 @@ impl PathResolver<'_> {
     fn resolve_ref_mode(&self, expr: &Expr, mode: (bool, u8)) -> Option<bool> {
         let (nested, depth) = mode;
         let (base, steps) = match peel_member_chain(expr, self.analyzer.model)? {
-            MemberBase::OptionalChain => return Some(true),
+            MemberBase::Unsupported => return Some(true),
             MemberBase::Chain(base, steps) => (base, steps),
         };
         if !steps.is_empty() {
@@ -847,12 +849,13 @@ fn is_uninitialized_or_import_decl(decl: &Decl) -> bool {
 
 fn shorthand_pattern_step(p: &JsObjectBindingPatternShorthandProperty) -> Option<AccessStep> {
     let d = p.init().is_some();
-    p.identifier()
+    let tok = p
+        .identifier()
         .ok()?
         .as_js_identifier_binding()?
         .name_token()
-        .ok()
-        .map(|t| AccessStep::Prop(unescape_js_identifier(t.text_trimmed()).into_owned(), d))
+        .ok()?;
+    decode_ident_key(tok.text_trimmed()).map(|k| AccessStep::Prop(k, d))
 }
 
 fn property_pattern_step(p: &JsObjectBindingPatternProperty) -> Option<AccessStep> {
