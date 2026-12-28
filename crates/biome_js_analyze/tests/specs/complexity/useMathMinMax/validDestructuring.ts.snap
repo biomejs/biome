@@ -124,4 +124,57 @@ function optionalTuplePattern([first, second]: [number?, number?]) {
     return first > second ? first : second;
 }
 
+function identifierDefaultDate(raw: { a?: unknown }, other: number) {
+    const fallback = new Date();
+    const { a = fallback } = raw;
+    return a > other ? a : other;
+}
+
+function intersectionDatePattern({ a, b }: { a: Date } & { b: Date }) {
+    return a > b ? a : b;
+}
+
+function unionDatePattern({ a, b }: { a: Date; b: Date } | { a: string; b: string }) {
+    return a > b ? a : b;
+}
+
+function genericArrayDatePattern([first, second]: Array<Date>) {
+    return first > second ? first : second;
+}
+
+function readonlyGenericArrayDatePattern([first, second]: ReadonlyArray<Date>) {
+    return first < second ? first : second;
+}
+
+function shorthandNestedObjectDate() {
+    const inner = { t: new Date() };
+    const outer = { inner };
+    const {
+        inner: { t },
+    } = outer;
+    return t > 0 ? t : 0;
+}
+
+function explicitNestedObjectDate() {
+    const inner = { t: new Date() };
+    const outer = { inner: inner };
+    const {
+        inner: { t },
+    } = outer;
+    return t < 0 ? t : 0;
+}
+
+function optionalObjectPropertyPattern({ a, b }: { a?: number; b?: number }) {
+    return a > b ? a : b;
+}
+
+interface OptionalBounds {
+    low?: number;
+    high?: number;
+}
+
+function optionalInterfacePropertyAccess(bounds: OptionalBounds) {
+    return bounds.low < bounds.high ? bounds.low : bounds.high;
+}
+
 ```

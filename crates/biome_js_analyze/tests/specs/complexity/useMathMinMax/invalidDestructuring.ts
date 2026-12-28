@@ -86,3 +86,23 @@ function spreadOverwrittenObjectLiteral() {
 function optionalTupleWithDefault([first = 0, second = 0]: [number?, number?]) {
     return first > second ? first : second;
 }
+
+function selfReferentialLeafDefault({ a = a }) {
+    return a > 0 ? a : 0;
+}
+
+function selfReferentialEnclosingDefault({ nested: { a } = a }) {
+    return a > 0 ? a : 0;
+}
+
+function intersectionNumericPattern({ a, b }: { a: number } & { b: number }) {
+    return a > b ? a : b;
+}
+
+function genericArrayNumericPattern([first, second]: Array<number>) {
+    return first > second ? first : second;
+}
+
+function optionalObjectPropertyWithDefault({ a = 0, b = 0 }: { a?: number; b?: number }) {
+    return a > b ? a : b;
+}
