@@ -17,8 +17,6 @@ const defaultConfig = {
 	embeddedLanguageFormatting: 'off'
 };
 
-const CURSOR_PLACEHOLDER = '<|>';
-
 const PRETTIER_ROOT = path.resolve(process.argv[2], 'tests/format');
 
 async function extractPrettierTests(type, config) {
@@ -42,21 +40,13 @@ function stripSnapshotGutter(content) {
 		.join('\n');
 }
 
-// Prettier's test inputs mark the cursor and the range to format with
-// placeholders, which its test runner removes before formatting. The offsets
-// they mark are read from the snapshot's options instead.
-function stripPlaceholders(text) {
+// Prettier's test inputs mark the range to format with placeholders, which its
+// test runner removes before formatting. The offsets they mark are read from
+// the snapshot's options instead.
+function stripRangePlaceholders(text) {
 	return text
-		.replace(CURSOR_PLACEHOLDER, '')
 		.replace('<<<PRETTIER_RANGE_START>>>', '')
 		.replace('<<<PRETTIER_RANGE_END>>>', '');
-}
-
-// Marks the cursor in the output the way Prettier's snapshots do.
-function insertCursor(text, cursorOffset) {
-	return cursorOffset >= 0
-		? text.slice(0, cursorOffset) + CURSOR_PLACEHOLDER + text.slice(cursorOffset)
-		: text;
 }
 
 // Recursively traverse the test directory to search for snapshots files
@@ -135,7 +125,6 @@ async function traverseDir(dir, input_config) {
 					rangeStart: Number(optionsContent.match(new RegExp(/rangeStart: (\d+)/))?.[1] ?? 0),
 					rangeEnd: Number(optionsContent.match(new RegExp(/rangeEnd: (\d+)/))?.[1] ?? Infinity)
 				};
-				const cursorOffset = Number(optionsContent.match(/cursorOffset: (\d+)/)?.[1] ?? -1);
 
 				const outputStartOffset = outputStart.index + outputStart[0].length;
 				const outputEndOffset = outputEnd.index;
@@ -150,10 +139,9 @@ async function traverseDir(dir, input_config) {
 					// offsets point into the input, and because embedded code
 					// that Prettier's tests formatted stays formatted with
 					// `embeddedLanguageFormatting: off`.
-					const input = stripPlaceholders(await fs.readFile(filePath, 'utf8'));
-					const updatedOptions = { ...rangeOptions, cursorOffset, ...config, filepath: filePath };
-					const result = await prettier.formatWithCursor(input, updatedOptions);
-					snapshotContent = insertCursor(result.formatted, cursorOffset === -1 ? -1 : result.cursorOffset);
+					const input = stripRangePlaceholders(await fs.readFile(filePath, 'utf8'));
+					const updatedOptions = { ...rangeOptions, ...config, filepath: filePath };
+					snapshotContent = await prettier.format(input, updatedOptions);
 				} catch (error) {
 					console.error(`Prettier format error in ${filePath}: ${error}`);
 				}
