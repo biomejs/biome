@@ -163,3 +163,8 @@ function compoundAddAssignNumericAlias() {
     a += 2;
     return a > 0 ? a : 0;
 }
+
+function unresolvedDirectInitializerWithoutWrites(compute: () => number) {
+    const a = compute();
+    return a > 0 ? a : 0;
+}

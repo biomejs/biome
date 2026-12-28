@@ -22,6 +22,7 @@ pub(super) type PathTarget<'a> = (&'a [AccessStep], u8);
 /// Caps total binding, type, pattern, and container-read checks per operand query so
 /// alias diamonds or heavily referenced containers cannot cause quadratic linting work.
 const MAX_RESOLUTION_STEPS: u16 = 64;
+const MAX_LITERAL_MEMBER_STEPS: u16 = 256;
 
 /// Property or positional index step collected from destructuring patterns and member chains.
 /// The boolean flag records whether a validated pattern default protects this step from `undefined`.
@@ -99,6 +100,12 @@ enum ObjectPropLookup {
     Opaque,
 }
 
+enum WriteStatus {
+    CleanNoWrites,
+    CleanWithWrites,
+    Unsupported,
+}
+
 struct ContainerEval<'a> {
     is_container_binding: bool,
     path: &'a [AccessStep],
@@ -113,6 +120,7 @@ impl MinMaxAnalyzer<'_> {
         let resolver = PathResolver {
             analyzer: self,
             remaining_steps: Cell::new(MAX_RESOLUTION_STEPS),
+            remaining_member_steps: Cell::new(MAX_LITERAL_MEMBER_STEPS),
             visited_direct: RefCell::new(Vec::new()),
         };
         resolver.resolve_ref_mode(expr, (false, depth))
@@ -122,6 +130,7 @@ impl MinMaxAnalyzer<'_> {
 pub(super) struct PathResolver<'a> {
     pub(super) analyzer: &'a MinMaxAnalyzer<'a>,
     remaining_steps: Cell<u16>,
+    remaining_member_steps: Cell<u16>,
     visited_direct: RefCell<Vec<TextRange>>,
 }
 
@@ -131,6 +140,14 @@ impl PathResolver<'_> {
             return false;
         };
         self.remaining_steps.set(next);
+        true
+    }
+
+    fn consume_member_step(&self) -> bool {
+        let Some(next) = self.remaining_member_steps.get().checked_sub(1) else {
+            return false;
+        };
+        self.remaining_member_steps.set(next);
         true
     }
 
@@ -525,8 +542,8 @@ impl PathResolver<'_> {
             || !self.has_budget()
     }
 
-    /// Resolves an unannotated binding's initializer and any direct `=` reassignments under the
-    /// shared step budget, failing closed on unresolved nested defaults or budget exhaustion.
+    /// Resolves an unannotated binding's initializer and any reassignments under the shared step
+    /// budget, requiring a proven numeric initializer whenever writes exist.
     fn is_unsupported_aliased_init(&self, binding: &Binding, ctx: (&Expr, bool, u8)) -> bool {
         let (init, nested, depth) = ctx;
         let range = binding.syntax().text_trimmed_range();
@@ -534,10 +551,21 @@ impl PathResolver<'_> {
             return nested;
         }
         self.visited_direct.borrow_mut().push(range);
-        let res = self.is_unsupported_alias_rhs(init, (nested, depth))
-            || (!nested && !self.are_direct_writes_supported(binding, depth));
+        let res = self.eval_aliased_binding(binding, (init, nested, depth));
         self.visited_direct.borrow_mut().pop();
         res
+    }
+
+    fn eval_aliased_binding(&self, binding: &Binding, ctx: (&Expr, bool, u8)) -> bool {
+        let (init, nested, depth) = ctx;
+        if nested {
+            return self.is_unsupported_alias_rhs(init, (true, depth));
+        }
+        match self.scan_direct_writes(binding, depth) {
+            WriteStatus::Unsupported => true,
+            WriteStatus::CleanWithWrites => self.is_unsupported_alias_rhs(init, (true, depth)),
+            WriteStatus::CleanNoWrites => self.is_unsupported_alias_rhs(init, (false, depth)),
+        }
     }
 
     fn is_unsupported_alias_rhs(&self, expr: &Expr, mode: (bool, u8)) -> bool {
@@ -546,7 +574,7 @@ impl PathResolver<'_> {
             return true;
         }
         if let Expr::TsSatisfiesExpression(sat) = strip_parens_and_non_null(expr.clone()) {
-            return self.is_unsupported_satisfies_alias(&sat, (nested, depth));
+            return self.is_unsupported_satisfies_alias(&sat, depth);
         }
         if self.is_numeric_literal_expr(expr) {
             return false;
@@ -555,12 +583,7 @@ impl PathResolver<'_> {
             .unwrap_or(nested)
     }
 
-    fn is_unsupported_satisfies_alias(
-        &self,
-        sat: &TsSatisfiesExpression,
-        mode: (bool, u8),
-    ) -> bool {
-        let (nested, depth) = mode;
+    fn is_unsupported_satisfies_alias(&self, sat: &TsSatisfiesExpression, depth: u8) -> bool {
         let Some(next) = depth.checked_sub(1) else {
             return true;
         };
@@ -572,7 +595,7 @@ impl PathResolver<'_> {
             || sat
                 .expression()
                 .ok()
-                .is_none_or(|inner| self.is_unsupported_alias_rhs(&inner, (nested, next)))
+                .is_none_or(|inner| self.is_unsupported_alias_rhs(&inner, (true, next)))
     }
 
     fn is_unsupported_satisfies_path(
@@ -614,10 +637,21 @@ impl PathResolver<'_> {
         })
     }
 
-    fn are_direct_writes_supported(&self, binding: &Binding, depth: u8) -> bool {
-        binding.all_references().all(|r| {
-            self.consume_step() && (!r.is_write() || self.is_safe_numeric_write(&r.syntax(), depth))
-        })
+    fn scan_direct_writes(&self, binding: &Binding, depth: u8) -> WriteStatus {
+        binding
+            .all_references()
+            .try_fold(false, |saw_write, r| {
+                let ok = self.consume_step()
+                    && (!r.is_write() || self.is_safe_numeric_write(&r.syntax(), depth));
+                ok.then_some(saw_write || r.is_write())
+            })
+            .map_or(WriteStatus::Unsupported, |saw_write| {
+                if saw_write {
+                    WriteStatus::CleanWithWrites
+                } else {
+                    WriteStatus::CleanNoWrites
+                }
+            })
     }
 
     fn is_safe_numeric_write(&self, node: &JsSyntaxNode, depth: u8) -> bool {
@@ -662,7 +696,7 @@ impl PathResolver<'_> {
         if let Some(ty) = asserted_type(&stripped) {
             return self.is_unsupported_type_path(ty, target);
         }
-        match resolve_literal_path(&stripped, path) {
+        match self.resolve_literal_path(&stripped, path) {
             LiteralLookup::Found(leaf, consumed) => {
                 if is_step_default_protected(path, consumed) && self.is_undefined_leaf(&leaf, depth)
                 {
@@ -969,35 +1003,109 @@ fn is_optional_uninitialized_param(decl: &Decl) -> bool {
     )
 }
 
-fn resolve_literal_path(expr: &Expr, path: &[AccessStep]) -> LiteralLookup {
-    if path.is_empty() {
-        return LiteralLookup::Found(LiteralLeaf::Expr(expr.clone()), 0);
-    }
-    let mut cur = LiteralLeaf::Expr(expr.clone());
-    for (idx, step) in path.iter().enumerate() {
-        let LiteralLeaf::Expr(e) = cur else {
-            return LiteralLookup::Found(cur, idx);
-        };
-        match step_into_literal((e, idx), step) {
-            StepLiteral::Next(next) => cur = next,
-            StepLiteral::Terminal(done) => return done,
+impl PathResolver<'_> {
+    fn resolve_literal_path(&self, expr: &Expr, path: &[AccessStep]) -> LiteralLookup {
+        if path.is_empty() {
+            return LiteralLookup::Found(LiteralLeaf::Expr(expr.clone()), 0);
         }
+        let mut cur = LiteralLeaf::Expr(expr.clone());
+        for (idx, step) in path.iter().enumerate() {
+            let LiteralLeaf::Expr(e) = cur else {
+                return LiteralLookup::Found(cur, idx);
+            };
+            match self.step_into_literal((e, idx), step) {
+                StepLiteral::Next(next) => cur = next,
+                StepLiteral::Terminal(done) => return done,
+            }
+        }
+        LiteralLookup::Found(cur, path.len())
     }
-    LiteralLookup::Found(cur, path.len())
-}
 
-fn step_into_literal(state: (Expr, usize), step: &AccessStep) -> StepLiteral {
-    let (expr, idx) = state;
-    match expr.clone().omit_parentheses() {
-        Expr::JsObjectExpression(o) => map_member_lookup(
-            find_object_prop(&o, &step.as_property_name()),
-            step.has_default(),
-        ),
-        Expr::JsArrayExpression(a) => {
-            map_member_lookup(find_array_elem(&a, step), step.has_default())
+    fn step_into_literal(&self, state: (Expr, usize), step: &AccessStep) -> StepLiteral {
+        let (expr, idx) = state;
+        match expr.clone().omit_parentheses() {
+            Expr::JsObjectExpression(o) => map_member_lookup(
+                self.find_object_prop(&o, &step.as_property_name()),
+                step.has_default(),
+            ),
+            Expr::JsArrayExpression(a) => {
+                map_member_lookup(self.find_array_elem(&a, step), step.has_default())
+            }
+            _ if idx == 0 => StepLiteral::Terminal(LiteralLookup::NotContainer),
+            _ => StepLiteral::Terminal(LiteralLookup::Found(LiteralLeaf::Expr(expr), idx)),
         }
-        _ if idx == 0 => StepLiteral::Terminal(LiteralLookup::NotContainer),
-        _ => StepLiteral::Terminal(LiteralLookup::Found(LiteralLeaf::Expr(expr), idx)),
+    }
+
+    fn find_object_prop(&self, object: &JsObjectExpression, key: &str) -> ObjectPropLookup {
+        let mut members = Vec::new();
+        for item in object.members().iter() {
+            if !self.consume_member_step() {
+                return ObjectPropLookup::Opaque;
+            }
+            members.push(item);
+        }
+        for item in members.into_iter().rev() {
+            let Ok(m) = item else {
+                return ObjectPropLookup::Opaque;
+            };
+            match self.inspect_object_member(m, key) {
+                ObjectPropLookup::Absent => {}
+                found_or_opaque => return found_or_opaque,
+            }
+        }
+        ObjectPropLookup::Absent
+    }
+
+    fn inspect_object_member(&self, member: AnyJsObjectMember, key: &str) -> ObjectPropLookup {
+        use AnyJsObjectMember as M;
+        match member {
+            M::JsPropertyObjectMember(p) => {
+                let Some(k) = p.name().ok().and_then(|n| canonical_member_key(&n)) else {
+                    return ObjectPropLookup::Opaque;
+                };
+                if k != key {
+                    return ObjectPropLookup::Absent;
+                }
+                p.value().ok().map_or(ObjectPropLookup::Opaque, |v| {
+                    ObjectPropLookup::Found(LiteralLeaf::Expr(v))
+                })
+            }
+            M::JsShorthandPropertyObjectMember(s) => inspect_shorthand_member(&s, key),
+            M::JsSpread(sp) => sp
+                .argument()
+                .ok()
+                .and_then(|a| a.omit_parentheses().as_js_object_expression().cloned())
+                .map_or(ObjectPropLookup::Opaque, |inner| {
+                    self.find_object_prop(&inner, key)
+                }),
+            other => inspect_callable_object_member(other, key),
+        }
+    }
+
+    fn find_array_elem(&self, array: &JsArrayExpression, step: &AccessStep) -> ObjectPropLookup {
+        let Some(index) = step.as_index() else {
+            return ObjectPropLookup::Opaque;
+        };
+        for (idx, item) in array.elements().iter().enumerate() {
+            if !self.consume_member_step() {
+                return ObjectPropLookup::Opaque;
+            }
+            let Ok(el) = item else {
+                return ObjectPropLookup::Opaque;
+            };
+            if matches!(el, AnyJsArrayElement::JsSpread(_)) {
+                return ObjectPropLookup::Opaque;
+            }
+            if idx == index {
+                return el
+                    .as_any_js_expression()
+                    .cloned()
+                    .map_or(ObjectPropLookup::Absent, |e| {
+                        ObjectPropLookup::Found(LiteralLeaf::Expr(e))
+                    });
+            }
+        }
+        ObjectPropLookup::Absent
     }
 }
 
@@ -1010,46 +1118,6 @@ fn map_member_lookup(lookup: ObjectPropLookup, has_default: bool) -> StepLiteral
         ObjectPropLookup::Absent | ObjectPropLookup::Opaque => {
             StepLiteral::Terminal(LiteralLookup::Unsafe)
         }
-    }
-}
-
-fn find_object_prop(object: &JsObjectExpression, key: &str) -> ObjectPropLookup {
-    let members: Vec<_> = object.members().iter().collect();
-    for item in members.into_iter().rev() {
-        let Ok(m) = item else {
-            return ObjectPropLookup::Opaque;
-        };
-        match inspect_object_member(m, key) {
-            ObjectPropLookup::Absent => {}
-            found_or_opaque => return found_or_opaque,
-        }
-    }
-    ObjectPropLookup::Absent
-}
-
-fn inspect_object_member(member: AnyJsObjectMember, key: &str) -> ObjectPropLookup {
-    use AnyJsObjectMember as M;
-    match member {
-        M::JsPropertyObjectMember(p) => {
-            let Some(k) = p.name().ok().and_then(|n| canonical_member_key(&n)) else {
-                return ObjectPropLookup::Opaque;
-            };
-            if k != key {
-                return ObjectPropLookup::Absent;
-            }
-            p.value().ok().map_or(ObjectPropLookup::Opaque, |v| {
-                ObjectPropLookup::Found(LiteralLeaf::Expr(v))
-            })
-        }
-        M::JsShorthandPropertyObjectMember(s) => inspect_shorthand_member(&s, key),
-        M::JsSpread(sp) => sp
-            .argument()
-            .ok()
-            .and_then(|a| a.omit_parentheses().as_js_object_expression().cloned())
-            .map_or(ObjectPropLookup::Opaque, |inner| {
-                find_object_prop(&inner, key)
-            }),
-        other => inspect_callable_object_member(other, key),
     }
 }
 
@@ -1089,27 +1157,4 @@ fn inspect_callable_object_member(member: AnyJsObjectMember, key: &str) -> Objec
     } else {
         ObjectPropLookup::Absent
     }
-}
-
-fn find_array_elem(array: &JsArrayExpression, step: &AccessStep) -> ObjectPropLookup {
-    let Some(index) = step.as_index() else {
-        return ObjectPropLookup::Opaque;
-    };
-    for (idx, item) in array.elements().iter().enumerate() {
-        let Ok(el) = item else {
-            return ObjectPropLookup::Opaque;
-        };
-        if matches!(el, AnyJsArrayElement::JsSpread(_)) {
-            return ObjectPropLookup::Opaque;
-        }
-        if idx == index {
-            return el
-                .as_any_js_expression()
-                .cloned()
-                .map_or(ObjectPropLookup::Absent, |e| {
-                    ObjectPropLookup::Found(LiteralLeaf::Expr(e))
-                });
-        }
-    }
-    ObjectPropLookup::Absent
 }

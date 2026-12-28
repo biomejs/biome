@@ -417,4 +417,15 @@ function compoundAddAssignWithUnresolvedCall(getUnknown: () => unknown) {
     a += getUnknown();
     return a > 0 ? a : 0;
 }
+
+function satisfiesNumericWrappingUnresolvedCall(make: () => any) {
+    const a = make() satisfies number;
+    return a > 0 ? a : 0;
+}
+
+function compoundAddAssignOnUnresolvedAccumulator(text: () => string) {
+    let a = text();
+    a += 1;
+    return a > 0 ? a : 0;
+}
 ```

@@ -169,6 +169,11 @@ function compoundAddAssignNumericAlias() {
     a += 2;
     return a > 0 ? a : 0;
 }
+
+function unresolvedDirectInitializerWithoutWrites(compute: () => number) {
+    const a = compute();
+    return a > 0 ? a : 0;
+}
 ```
 
 # Diagnostics
@@ -995,6 +1000,7 @@ invalidDestructuring.ts:164:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
   > 164 │     return a > 0 ? a : 0;
         │            ^^^^^^^^^^^^^
     165 │ }
+    166 │ 
   
   i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
   
@@ -1005,6 +1011,31 @@ invalidDestructuring.ts:164:12 lint/complexity/useMathMinMax  FIXABLE  ━━━
     164     │ - ····return·a·>·0·?·a·:·0;
         164 │ + ····return·Math.max(a·,·0);
     165 165 │   }
+    166 166 │   
+  
+
+```
+
+```
+invalidDestructuring.ts:169:12 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    167 │ function unresolvedDirectInitializerWithoutWrites(compute: () => number) {
+    168 │     const a = compute();
+  > 169 │     return a > 0 ? a : 0;
+        │            ^^^^^^^^^^^^^
+    170 │ }
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+    167 167 │   function unresolvedDirectInitializerWithoutWrites(compute: () => number) {
+    168 168 │       const a = compute();
+    169     │ - ····return·a·>·0·?·a·:·0;
+        169 │ + ····return·Math.max(a·,·0);
+    170 170 │   }
   
 
 ```
