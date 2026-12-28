@@ -58,3 +58,31 @@ function importedOpaquePattern({ a, b }: ExternalNumbers) {
 
 type NumericUnary = (value: number) => number;
 const clampPositive: NumericUnary = value => value > 0 ? value : 0;
+
+function arrayNumericPattern([first, second]: number[]) {
+    return first > second ? first : second;
+}
+
+function tupleNumericIndexAccess(pair: [number, number]) {
+    return pair[0] < pair[1] ? pair[0] : pair[1];
+}
+
+function numericKeyObjectAccess(pair: { 0: number; 1: number }) {
+    return pair[0] > pair[1] ? pair[0] : pair[1];
+}
+
+function mutatedConstLiteralObject() {
+    const box = { a: "x", b: "y" };
+    box.a = 1;
+    box.b = 2;
+    return box.a > box.b ? box.a : box.b;
+}
+
+function spreadOverwrittenObjectLiteral() {
+    const { a, b } = { a: "x", b: "y", ...{ a: 1, b: 2 } };
+    return a > b ? a : b;
+}
+
+function optionalTupleWithDefault([first = 0, second = 0]: [number?, number?]) {
+    return first > second ? first : second;
+}
