@@ -1,13 +1,15 @@
 use super::{Expr, MinMaxAnalyzer, unwrap_expression};
+use crate::utils::property_key::property_key;
 use biome_js_semantic::{Binding, SemanticModel};
 use biome_js_syntax::{
-    AnyJsArrayElement, AnyJsBindingPattern, AnyJsFunction, AnyJsMemberExpression,
-    AnyJsObjectMember, AnyJsObjectMemberName, AnyTsType, JsArrayBindingPatternElement,
-    JsArrayBindingPatternElementList, JsArrayExpression, JsConditionalExpression,
-    JsIdentifierBinding, JsInitializerClause, JsObjectBindingPatternProperty,
-    JsObjectBindingPatternShorthandProperty, JsObjectExpression, JsReferenceIdentifier,
-    JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator, JsVariableDeclarator,
-    binding_ext::AnyJsBindingDeclaration, numbers::parse_js_number,
+    AnyJsArrayElement, AnyJsBindingPattern, AnyJsFunction, AnyJsLiteralExpression,
+    AnyJsMemberExpression, AnyJsObjectMember, AnyJsObjectMemberName, AnyTsType,
+    JsArrayBindingPatternElement, JsArrayBindingPatternElementList, JsArrayExpression,
+    JsConditionalExpression, JsIdentifierBinding, JsInitializerClause,
+    JsObjectBindingPatternProperty, JsObjectBindingPatternShorthandProperty, JsObjectExpression,
+    JsReferenceIdentifier, JsSyntaxKind, JsSyntaxNode, JsUnaryExpression, JsUnaryOperator,
+    JsVariableDeclarator, binding_ext::AnyJsBindingDeclaration,
+    numbers::parse_js_number_with_single_rounding,
 };
 use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult};
 use std::borrow::Cow;
@@ -17,12 +19,9 @@ type Decl = AnyJsBindingDeclaration;
 type Ty = AnyTsType;
 pub(super) type PathTarget<'a> = (&'a [AccessStep], u8);
 
-/// Caps total binding/type hops across sibling union and intersection branches so
-/// deeply nested alias diamonds cannot cause exponential linting work.
+/// Caps total binding, type, pattern, and container-read checks per operand query so
+/// alias diamonds or heavily referenced containers cannot cause quadratic linting work.
 const MAX_RESOLUTION_STEPS: u16 = 64;
-
-/// Maximum exact IEEE-754 integer magnitude (`Number.MAX_SAFE_INTEGER`).
-const MAX_SAFE_INT_F64: f64 = 9_007_199_254_740_991.0;
 
 /// Property or positional index step collected from destructuring patterns and member chains.
 /// The boolean flag records whether a validated pattern default protects this step from `undefined`.
@@ -234,6 +233,9 @@ impl PathResolver<'_> {
         read_site: (JsSyntaxNode, Option<&JsSyntaxNode>),
         ctx: (bool, u8),
     ) -> bool {
+        if !self.consume_step() {
+            return false;
+        }
         let (start, origin_fn) = read_site;
         let (allow_scalar, depth) = ctx;
         let cur = climb_transparent_wrappers(start);
@@ -257,29 +259,37 @@ impl PathResolver<'_> {
         site: (&JsSyntaxNode, Option<&JsSyntaxNode>),
         depth: u8,
     ) -> bool {
+        if !self.consume_step() {
+            return false;
+        }
         let (expr_node, origin_fn) = site;
         let cur = climb_transparent_wrappers(expr_node.clone());
         let Some(parent) = cur.parent() else {
             return false;
         };
-        if is_primitive_operator_parent(&parent)
-            || parent.kind() == JsSyntaxKind::JS_EXPRESSION_STATEMENT
-        {
+        if is_terminal_safe_parent(&parent, origin_fn) {
             return true;
         }
-        if parent.kind() == JsSyntaxKind::JS_RETURN_STATEMENT {
-            return enclosing_function_node(&parent).as_ref() == origin_fn;
-        }
         if let Some(cond) = JsConditionalExpression::cast_ref(&parent) {
-            if cond.test().ok().is_some_and(|t| t.syntax() == &cur) {
-                return true;
-            }
-            let Some(next) = depth.checked_sub(1) else {
-                return false;
-            };
-            return self.is_safe_forwarded_value((&parent, origin_fn), next);
+            return self.is_safe_conditional_branch((&cond, &cur), (origin_fn, depth));
         }
         self.is_safe_declarator_rhs((&cur, origin_fn), depth)
+    }
+
+    fn is_safe_conditional_branch(
+        &self,
+        branch: (&JsConditionalExpression, &JsSyntaxNode),
+        ctx: (Option<&JsSyntaxNode>, u8),
+    ) -> bool {
+        let (cond, cur) = branch;
+        let (origin_fn, depth) = ctx;
+        if cond.test().ok().is_some_and(|t| t.syntax() == cur) {
+            return true;
+        }
+        let Some(next) = depth.checked_sub(1) else {
+            return false;
+        };
+        self.is_safe_forwarded_value((cond.syntax(), origin_fn), next)
     }
 
     fn is_safe_declarator_rhs(
@@ -316,6 +326,9 @@ impl PathResolver<'_> {
         site: (&JsIdentifierBinding, Option<&JsSyntaxNode>),
         ctx: (bool, u8),
     ) -> bool {
+        if !self.consume_step() {
+            return false;
+        }
         let (id, origin_fn) = site;
         let range = id.syntax().text_trimmed_range();
         let Some(cb) = self.analyzer.model.as_binding_by_range(range) else {
@@ -369,7 +382,7 @@ impl PathResolver<'_> {
             }
             _ => return Ok(None),
         };
-        if self.is_bad_pattern_default(init, (inner, target)) {
+        if !self.consume_step() || self.is_bad_pattern_default(init, (inner, target)) {
             return Err(PatternResolution::Unsupported);
         }
         step.map(Some).ok_or(PatternResolution::Unsupported)
@@ -438,11 +451,15 @@ impl PathResolver<'_> {
     }
 
     fn is_unsupported_direct_decl(&self, decl: &Decl, depth: u8) -> bool {
+        if is_optional_uninitialized_param(decl) {
+            return true;
+        }
         let bad_ty =
             declaration_type_annotation(decl).is_some_and(|ty| !self.is_numeric_type(&ty, depth));
         bad_ty
-            || decl_initializer_expr(decl)
-                .is_some_and(|e| self.analyzer.has_unsupported_operand(&e))
+            || decl_initializer_expr(decl).is_some_and(|e| {
+                self.analyzer.has_unsupported_operand(&e) || self.is_undefined_expr(&e, depth)
+            })
     }
 
     fn is_unsupported_init_path(&self, init: &Expr, target: PathTarget<'_>) -> bool {
@@ -564,6 +581,16 @@ fn climb_member_chain(start: JsSyntaxNode) -> JsSyntaxNode {
     cur
 }
 
+fn is_terminal_safe_parent(parent: &JsSyntaxNode, origin_fn: Option<&JsSyntaxNode>) -> bool {
+    if is_primitive_operator_parent(parent)
+        || parent.kind() == JsSyntaxKind::JS_EXPRESSION_STATEMENT
+    {
+        return true;
+    }
+    parent.kind() == JsSyntaxKind::JS_RETURN_STATEMENT
+        && enclosing_function_node(parent).as_ref() == origin_fn
+}
+
 fn is_primitive_operator_parent(parent: &JsSyntaxNode) -> bool {
     if parent.kind() == JsSyntaxKind::JS_BINARY_EXPRESSION {
         return true;
@@ -669,61 +696,64 @@ fn extract_member_step(member: &AnyJsMemberExpression) -> Option<AccessStep> {
     }
     let c = member.as_js_computed_member_expression()?;
     let mem = c.member().ok()?.omit_parentheses();
-    let num_val = extract_numeric_literal_value(&mem)?;
-    Some(AccessStep::Prop(format_js_number_key(num_val), false))
+    if let Some(lit) = mem.as_any_js_literal_expression() {
+        if matches!(
+            lit,
+            AnyJsLiteralExpression::JsNumberLiteralExpression(_)
+                | AnyJsLiteralExpression::JsBigintLiteralExpression(_)
+        ) {
+            let tok = lit.value_token().ok()?;
+            return Some(AccessStep::Prop(property_key(&tok).to_string(), false));
+        }
+    }
+    extract_signed_number_key(&mem).map(|k| AccessStep::Prop(k, false))
 }
 
-fn extract_numeric_literal_value(expr: &Expr) -> Option<f64> {
-    if let Some(num) = expr
-        .as_any_js_literal_expression()
-        .and_then(|l| l.as_js_number_literal_expression())
-    {
-        return parse_js_number(num.value_token().ok()?.text_trimmed());
-    }
+fn extract_signed_number_key(expr: &Expr) -> Option<String> {
     let unary = expr.as_js_unary_expression()?;
-    let sign = match unary.operator().ok()? {
+    let op = unary.operator().ok()?;
+    let sign = match op {
         JsUnaryOperator::Plus => 1.0,
         JsUnaryOperator::Minus => -1.0,
         _ => return None,
     };
     let arg = unary.argument().ok()?.omit_parentheses();
-    let num = arg
-        .as_any_js_literal_expression()?
-        .as_js_number_literal_expression()?;
-    parse_js_number(num.value_token().ok()?.text_trimmed()).map(|v| sign * v)
+    let lit = arg.as_any_js_literal_expression()?;
+    if op == JsUnaryOperator::Minus && lit.as_js_bigint_literal_expression().is_some() {
+        let key = property_key(&lit.value_token().ok()?);
+        return Some(if key.text() == "0" {
+            "0".to_string()
+        } else {
+            format!("-{key}")
+        });
+    }
+    let num = lit.as_js_number_literal_expression()?;
+    let val = sign * parse_js_number_with_single_rounding(num.value_token().ok()?.text_trimmed())?;
+    if val.abs().to_bits() == 0 {
+        return Some("0".to_string());
+    }
+    let mut buf = ryu_js::Buffer::new();
+    Some(buf.format(val).to_string())
 }
 
 /// Normalizes static, string, numeric, and constant-computed property names into canonical
-/// ECMAScript property keys so `1e2`, `0.0`, `4294967295`, and `"100"` match identically.
+/// ECMAScript property keys using `ryu_js` formatting so `1e-7`, `0.0`, and `4294967295` match runtime keys.
 pub(super) fn canonical_member_key(name: &AnyJsObjectMemberName) -> Option<String> {
-    let tok = name.name_token()?;
-    if tok.kind() == JsSyntaxKind::JS_NUMBER_LITERAL {
-        return parse_js_number(tok.text_trimmed()).map(format_js_number_key);
+    if let Some(tok) = name.name_token() {
+        return Some(property_key(&tok).to_string());
     }
-    name.name().map(|t| t.text().to_string())
+    let AnyJsObjectMemberName::JsComputedMemberName(c) = name else {
+        return None;
+    };
+    extract_signed_number_key(&c.expression().ok()?.omit_parentheses())
 }
 
-/// Formats a parsed JS numeric literal using ECMAScript `Number::toString` property-key
-/// normalization so `4294967295`, `0.0`, `0e0`, and `-0` resolve to canonical property names.
-fn format_js_number_key(value: f64) -> String {
-    if value.is_nan() {
-        return "NaN".to_string();
-    }
-    if !value.is_finite() {
-        let s = if value.is_sign_negative() {
-            "-Infinity"
-        } else {
-            "Infinity"
-        };
-        return s.to_string();
-    }
-    if value.abs().to_bits() == 0 {
-        return "0".to_string();
-    }
-    if value.trunc().to_bits() == value.to_bits() && value.abs() <= MAX_SAFE_INT_F64 {
-        return (value as i64).to_string();
-    }
-    value.to_string()
+fn is_optional_uninitialized_param(decl: &Decl) -> bool {
+    matches!(
+        decl,
+        Decl::JsFormalParameter(p)
+            if p.question_mark_token().is_some() && p.initializer().is_none()
+    )
 }
 
 fn resolve_literal_path(expr: &Expr, path: &[AccessStep]) -> LiteralLookup {

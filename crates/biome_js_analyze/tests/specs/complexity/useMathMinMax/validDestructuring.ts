@@ -257,3 +257,20 @@ function opaqueSpreadObjectLiteral(extra: { a: Date; b: Date }) {
     const { a, b } = { a: 1, b: 2, ...extra };
     return a > b ? a : b;
 }
+
+function optionalParamAsPatternDefault(maybe?: number) {
+    const { a = maybe, b }: { a?: number; b: number } = { b: 1 };
+    return a > b ? a : b;
+}
+
+type ScientificBox = {
+    "1e-7": Date;
+    "0.0000001": number;
+};
+
+function mixedScientificPropertyKey(
+    { [1e-7]: a }: ScientificBox,
+    { [1e-7]: b }: ScientificBox,
+) {
+    return a > b ? a : b;
+}
