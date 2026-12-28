@@ -1,0 +1,358 @@
+---
+source: crates/biome_markdown_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```
+-     first
+      second
+     paragraph
+-     first
+      second
+  inside
+-     first
+      second
+ outside
+
+```
+
+
+## AST
+
+```
+MdRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    value: MdBlockList [
+        MdBulletListItem {
+            md_bullet_list: MdBulletList [
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [],
+                        marker: MINUS@0..1 "-" [] [],
+                        post_marker_space_token: missing (optional),
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdIndentCodeBlock {
+                            content: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@1..11 "     first" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@11..12 "\n" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@12..13 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@13..14 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@14..15 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@15..16 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@16..17 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@17..18 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@18..24 "second" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@24..25 "\n" [] [],
+                                },
+                            ],
+                        },
+                        MdContinuationIndent {
+                            indent: MdIndentTokenList [
+                                MdIndentToken {
+                                    md_indent_char_token: MD_INDENT_CHAR@25..27 "  " [] [],
+                                },
+                            ],
+                        },
+                        MdParagraph {
+                            list: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@27..28 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@28..29 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@29..30 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@30..39 "paragraph" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@39..40 "\n" [] [],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [],
+                        marker: MINUS@40..41 "-" [] [],
+                        post_marker_space_token: missing (optional),
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdIndentCodeBlock {
+                            content: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@41..51 "     first" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@51..52 "\n" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@52..53 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@53..54 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@54..55 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@55..56 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@56..57 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@57..58 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@58..64 "second" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@64..65 "\n" [] [],
+                                },
+                            ],
+                        },
+                        MdContinuationIndent {
+                            indent: MdIndentTokenList [
+                                MdIndentToken {
+                                    md_indent_char_token: MD_INDENT_CHAR@65..67 "  " [] [],
+                                },
+                            ],
+                        },
+                        MdParagraph {
+                            list: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@67..73 "inside" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@73..74 "\n" [] [],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [],
+                        marker: MINUS@74..75 "-" [] [],
+                        post_marker_space_token: missing (optional),
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdIndentCodeBlock {
+                            content: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@75..85 "     first" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@85..86 "\n" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@86..87 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@87..88 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@88..89 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@89..90 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@90..91 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@91..92 " " [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@92..98 "second" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@98..99 "\n" [] [],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+        MdParagraph {
+            list: MdInlineItemList [
+                MdTextual {
+                    value_token: MD_TEXTUAL_LITERAL@99..100 " " [] [],
+                },
+                MdTextual {
+                    value_token: MD_TEXTUAL_LITERAL@100..107 "outside" [] [],
+                },
+                MdTextual {
+                    value_token: MD_TEXTUAL_LITERAL@107..108 "\n" [] [],
+                },
+            ],
+        },
+    ],
+    eof_token: EOF@108..108 "" [] [],
+}
+```
+
+## CST
+
+```
+0: MD_ROOT@0..108
+  0: (empty)
+  1: (empty)
+  2: MD_BLOCK_LIST@0..108
+    0: MD_BULLET_LIST_ITEM@0..99
+      0: MD_BULLET_LIST@0..99
+        0: MD_BULLET@0..40
+          0: MD_LIST_MARKER_PREFIX@0..1
+            0: MD_INDENT_TOKEN_LIST@0..0
+            1: MINUS@0..1 "-" [] []
+            2: (empty)
+            3: MD_INDENT_TOKEN_LIST@1..1
+          1: MD_BLOCK_LIST@1..40
+            0: MD_INDENT_CODE_BLOCK@1..25
+              0: MD_INLINE_ITEM_LIST@1..25
+                0: MD_TEXTUAL@1..11
+                  0: MD_TEXTUAL_LITERAL@1..11 "     first" [] []
+                1: MD_TEXTUAL@11..12
+                  0: MD_TEXTUAL_LITERAL@11..12 "\n" [] []
+                2: MD_TEXTUAL@12..13
+                  0: MD_TEXTUAL_LITERAL@12..13 " " [] []
+                3: MD_TEXTUAL@13..14
+                  0: MD_TEXTUAL_LITERAL@13..14 " " [] []
+                4: MD_TEXTUAL@14..15
+                  0: MD_TEXTUAL_LITERAL@14..15 " " [] []
+                5: MD_TEXTUAL@15..16
+                  0: MD_TEXTUAL_LITERAL@15..16 " " [] []
+                6: MD_TEXTUAL@16..17
+                  0: MD_TEXTUAL_LITERAL@16..17 " " [] []
+                7: MD_TEXTUAL@17..18
+                  0: MD_TEXTUAL_LITERAL@17..18 " " [] []
+                8: MD_TEXTUAL@18..24
+                  0: MD_TEXTUAL_LITERAL@18..24 "second" [] []
+                9: MD_TEXTUAL@24..25
+                  0: MD_TEXTUAL_LITERAL@24..25 "\n" [] []
+            1: MD_CONTINUATION_INDENT@25..27
+              0: MD_INDENT_TOKEN_LIST@25..27
+                0: MD_INDENT_TOKEN@25..27
+                  0: MD_INDENT_CHAR@25..27 "  " [] []
+            2: MD_PARAGRAPH@27..40
+              0: MD_INLINE_ITEM_LIST@27..40
+                0: MD_TEXTUAL@27..28
+                  0: MD_TEXTUAL_LITERAL@27..28 " " [] []
+                1: MD_TEXTUAL@28..29
+                  0: MD_TEXTUAL_LITERAL@28..29 " " [] []
+                2: MD_TEXTUAL@29..30
+                  0: MD_TEXTUAL_LITERAL@29..30 " " [] []
+                3: MD_TEXTUAL@30..39
+                  0: MD_TEXTUAL_LITERAL@30..39 "paragraph" [] []
+                4: MD_TEXTUAL@39..40
+                  0: MD_TEXTUAL_LITERAL@39..40 "\n" [] []
+        1: MD_BULLET@40..74
+          0: MD_LIST_MARKER_PREFIX@40..41
+            0: MD_INDENT_TOKEN_LIST@40..40
+            1: MINUS@40..41 "-" [] []
+            2: (empty)
+            3: MD_INDENT_TOKEN_LIST@41..41
+          1: MD_BLOCK_LIST@41..74
+            0: MD_INDENT_CODE_BLOCK@41..65
+              0: MD_INLINE_ITEM_LIST@41..65
+                0: MD_TEXTUAL@41..51
+                  0: MD_TEXTUAL_LITERAL@41..51 "     first" [] []
+                1: MD_TEXTUAL@51..52
+                  0: MD_TEXTUAL_LITERAL@51..52 "\n" [] []
+                2: MD_TEXTUAL@52..53
+                  0: MD_TEXTUAL_LITERAL@52..53 " " [] []
+                3: MD_TEXTUAL@53..54
+                  0: MD_TEXTUAL_LITERAL@53..54 " " [] []
+                4: MD_TEXTUAL@54..55
+                  0: MD_TEXTUAL_LITERAL@54..55 " " [] []
+                5: MD_TEXTUAL@55..56
+                  0: MD_TEXTUAL_LITERAL@55..56 " " [] []
+                6: MD_TEXTUAL@56..57
+                  0: MD_TEXTUAL_LITERAL@56..57 " " [] []
+                7: MD_TEXTUAL@57..58
+                  0: MD_TEXTUAL_LITERAL@57..58 " " [] []
+                8: MD_TEXTUAL@58..64
+                  0: MD_TEXTUAL_LITERAL@58..64 "second" [] []
+                9: MD_TEXTUAL@64..65
+                  0: MD_TEXTUAL_LITERAL@64..65 "\n" [] []
+            1: MD_CONTINUATION_INDENT@65..67
+              0: MD_INDENT_TOKEN_LIST@65..67
+                0: MD_INDENT_TOKEN@65..67
+                  0: MD_INDENT_CHAR@65..67 "  " [] []
+            2: MD_PARAGRAPH@67..74
+              0: MD_INLINE_ITEM_LIST@67..74
+                0: MD_TEXTUAL@67..73
+                  0: MD_TEXTUAL_LITERAL@67..73 "inside" [] []
+                1: MD_TEXTUAL@73..74
+                  0: MD_TEXTUAL_LITERAL@73..74 "\n" [] []
+        2: MD_BULLET@74..99
+          0: MD_LIST_MARKER_PREFIX@74..75
+            0: MD_INDENT_TOKEN_LIST@74..74
+            1: MINUS@74..75 "-" [] []
+            2: (empty)
+            3: MD_INDENT_TOKEN_LIST@75..75
+          1: MD_BLOCK_LIST@75..99
+            0: MD_INDENT_CODE_BLOCK@75..99
+              0: MD_INLINE_ITEM_LIST@75..99
+                0: MD_TEXTUAL@75..85
+                  0: MD_TEXTUAL_LITERAL@75..85 "     first" [] []
+                1: MD_TEXTUAL@85..86
+                  0: MD_TEXTUAL_LITERAL@85..86 "\n" [] []
+                2: MD_TEXTUAL@86..87
+                  0: MD_TEXTUAL_LITERAL@86..87 " " [] []
+                3: MD_TEXTUAL@87..88
+                  0: MD_TEXTUAL_LITERAL@87..88 " " [] []
+                4: MD_TEXTUAL@88..89
+                  0: MD_TEXTUAL_LITERAL@88..89 " " [] []
+                5: MD_TEXTUAL@89..90
+                  0: MD_TEXTUAL_LITERAL@89..90 " " [] []
+                6: MD_TEXTUAL@90..91
+                  0: MD_TEXTUAL_LITERAL@90..91 " " [] []
+                7: MD_TEXTUAL@91..92
+                  0: MD_TEXTUAL_LITERAL@91..92 " " [] []
+                8: MD_TEXTUAL@92..98
+                  0: MD_TEXTUAL_LITERAL@92..98 "second" [] []
+                9: MD_TEXTUAL@98..99
+                  0: MD_TEXTUAL_LITERAL@98..99 "\n" [] []
+    1: MD_PARAGRAPH@99..108
+      0: MD_INLINE_ITEM_LIST@99..108
+        0: MD_TEXTUAL@99..100
+          0: MD_TEXTUAL_LITERAL@99..100 " " [] []
+        1: MD_TEXTUAL@100..107
+          0: MD_TEXTUAL_LITERAL@100..107 "outside" [] []
+        2: MD_TEXTUAL@107..108
+          0: MD_TEXTUAL_LITERAL@107..108 "\n" [] []
+  3: EOF@108..108 "" [] []
+
+```
