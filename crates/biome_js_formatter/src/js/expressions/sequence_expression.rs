@@ -7,7 +7,8 @@ use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsExpression, JsSequenceExpression, JsSequenceExpressionFields, JsSyntaxKind,
 };
-use biome_rowan::{AstNode, TextRange, TextSize};
+use biome_rowan::{AstNode, TextRange};
+use std::iter;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsSequenceExpression {
@@ -20,10 +21,6 @@ pub(crate) struct FormatJsSequenceExpression {
 pub(crate) struct ContinuedSequence {
     /// Whether the operands after the first are indented.
     indent: bool,
-
-    /// The start of every sequence in the chain, if the syntax rewriter removed parentheses
-    /// anywhere in the file.
-    start: Option<TextSize>,
 }
 
 impl FormatRuleWithOptions<JsSequenceExpression> for FormatJsSequenceExpression {
@@ -50,17 +47,14 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
                     JsSyntaxKind::JS_EXPRESSION_STATEMENT | JsSyntaxKind::JS_FOR_STATEMENT
                 )
             }),
-            start: f
-                .context()
-                .source_map()
-                .map(|_| node.syntax().text_trimmed_range().start()),
         });
 
         let continued_left = match &left {
             Ok(AnyJsExpression::JsSequenceExpression(sequence))
-                if !chain.start.zip(f.context().source_map()).is_some_and(
-                    |(start, source_map)| is_left_operand_parenthesized(node, start, source_map),
-                ) =>
+                if !f
+                    .context()
+                    .source_map()
+                    .is_some_and(|source_map| is_left_operand_parenthesized(node, source_map)) =>
             {
                 Some(sequence)
             }
@@ -117,12 +111,7 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
         ) else {
             return false;
         };
-        is_left_operand(item, &parent)
-            && is_left_operand_parenthesized(
-                &parent,
-                item.syntax().text_trimmed_range().start(),
-                source_map,
-            )
+        is_left_operand(item, &parent) && is_left_operand_parenthesized(&parent, source_map)
     }
 }
 
@@ -135,22 +124,46 @@ pub(crate) fn is_left_operand(
         .is_ok_and(|left| left.syntax() == operand.syntax())
 }
 
-/// Returns `true` if the source wraps the left operand of `sequence`, which starts at `start`, in
+/// Returns `true` if the left operand of `sequence` is a sequence that the source wraps in
 /// parentheses, as in `(a, b), c`.
+///
+/// Only looks at the end of the left operand, so that checking every sequence of a long chain
+/// takes linear time.
 pub(crate) fn is_left_operand_parenthesized(
     sequence: &JsSequenceExpression,
-    start: TextSize,
     source_map: &TransformSourceMap,
 ) -> bool {
-    let Some(last_token) = sequence
-        .comma_token()
-        .ok()
-        .and_then(|comma| comma.prev_token())
+    let (Ok(AnyJsExpression::JsSequenceExpression(left)), Ok(comma)) =
+        (sequence.left(), sequence.comma_token())
     else {
         return false;
     };
-    let end = last_token.text_trimmed_range().end();
-    start < end && source_map.has_extended_trimmed_range(TextRange::new(start, end))
+    let (Ok(last_operand), Some(last_token)) = (left.right(), comma.prev_token()) else {
+        return false;
+    };
+
+    // The last operand can have parentheses too, as in `a, (b), c`. Only a `)` after those closes
+    // the parentheses around the whole left operand.
+    let last_operand_end = source_map.trimmed_source_range(last_operand.syntax()).end();
+    let last_token_range = last_token.text_trimmed_range();
+    let comma_end = comma.text_trimmed_range().end();
+    iter::once(last_token_range.end())
+        .chain(
+            last_token
+                .trailing_trivia()
+                .pieces()
+                .map(|piece| piece.text_range().end()),
+        )
+        .any(|offset| {
+            // The source has more text here than the tree if the rewriter removed a `)`.
+            let text_end = source_map
+                .source_range(TextRange::new(last_token_range.start(), offset))
+                .end();
+            let next_start = source_map
+                .source_range(TextRange::new(offset, comma_end))
+                .start();
+            text_end < next_start && last_operand_end < next_start
+        })
 }
 
 #[cfg(test)]

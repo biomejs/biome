@@ -27,13 +27,12 @@ impl FormatNodeRule<JsAssignmentExpression> for FormatJsAssignmentExpression {
         ) else {
             return false;
         };
-        let start = sequence.syntax().text_trimmed_range().start();
         while let Some(parent) = sequence.parent::<JsSequenceExpression>() {
             // `needs_parentheses` handles a sequence on the right, as in `a, (b = 1, c)`.
             if !is_left_operand(&sequence, &parent) {
                 return false;
             }
-            if is_left_operand_parenthesized(&parent, start, source_map) {
+            if is_left_operand_parenthesized(&parent, source_map) {
                 return true;
             }
             sequence = parent;
