@@ -1678,6 +1678,7 @@ impl Session {
                 let register_result = self.workspace().open_project(OpenProjectParams {
                     path: project_path.as_path().into(),
                     open_uninitialized: true,
+                    skip_root_search: false,
                 });
                 let OpenProjectResult { project_key } = match register_result {
                     Ok(result) => result,

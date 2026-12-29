@@ -21,6 +21,7 @@ fn workspace_file_borrows_existing_document() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     let path = BiomePath::new(&file_path);
@@ -62,6 +63,7 @@ fn workspace_file_writes_without_updating_document() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     let path = BiomePath::new(&file_path);
@@ -109,6 +111,7 @@ fn process_file_uses_cached_file_features() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     let path = BiomePath::new(&file_path);

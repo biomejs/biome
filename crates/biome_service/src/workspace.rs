@@ -1569,6 +1569,11 @@ pub struct OpenProjectParams {
     /// Whether the folder should be opened as a project, even if no
     /// `biome.json` can be found.
     pub open_uninitialized: bool,
+
+    /// Opens `path` itself as the project, even if a parent folder has a root
+    /// configuration.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_root_search: bool,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]

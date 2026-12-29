@@ -229,6 +229,7 @@ fn traversal_waiting_for_a_setter_does_not_block_the_scanner() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     let params = TraverseParams {

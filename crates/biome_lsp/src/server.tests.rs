@@ -219,6 +219,7 @@ async fn document_lifecycle() -> Result<()> {
             OpenProjectParams {
                 path: BiomePath::new(""),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?
@@ -280,6 +281,7 @@ async fn lifecycle_with_multiple_connections() -> Result<()> {
                 OpenProjectParams {
                     path: BiomePath::new(""),
                     open_uninitialized: true,
+                    skip_root_search: false,
                 },
             )
             .await?
@@ -328,6 +330,7 @@ async fn lifecycle_with_multiple_connections() -> Result<()> {
                 OpenProjectParams {
                     path: BiomePath::new(""),
                     open_uninitialized: true,
+                    skip_root_search: false,
                 },
             )
             .await?
@@ -5105,6 +5108,7 @@ isSpreadAssignment;
             OpenProjectParams {
                 path: BiomePath::new(""),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?
@@ -6100,6 +6104,7 @@ export function bar() {
             OpenProjectParams {
                 path: fs.working_directory.clone().into(),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?
@@ -6308,6 +6313,7 @@ async fn watcher_updates_tailwind_stylesheet() -> Result<()> {
             OpenProjectParams {
                 path: fs.working_directory.clone().into(),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?
@@ -6531,6 +6537,7 @@ export function bar() {
             OpenProjectParams {
                 path: fs.working_directory.clone().into(),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?
@@ -6717,6 +6724,7 @@ async fn should_open_and_update_nested_files() -> Result<()> {
             OpenProjectParams {
                 path: fs.working_directory.clone().into(),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?
@@ -6990,6 +6998,7 @@ async fn scan_project_describes_nested_root_configuration() -> Result<()> {
             OpenProjectParams {
                 path: fs.working_directory.clone().into(),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?
@@ -8345,6 +8354,7 @@ async fn change_document_inverted_range_does_not_panic() -> Result<()> {
             OpenProjectParams {
                 path: BiomePath::new(""),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?
@@ -8983,6 +8993,7 @@ async fn connections_keep_their_own_content() -> Result<()> {
             OpenProjectParams {
                 path: BiomePath::new(""),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?

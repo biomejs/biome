@@ -508,6 +508,7 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/repo/api"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;
@@ -697,6 +698,7 @@ fn reopened_project_starts_from_the_kind_of_its_new_scan() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;

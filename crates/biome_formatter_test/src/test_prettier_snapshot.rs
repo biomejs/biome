@@ -239,6 +239,7 @@ where
             .open_project(OpenProjectParams {
                 path: BiomePath::new(""),
                 open_uninitialized: true,
+                skip_root_search: false,
             })
             .map_err(|error| PrettierSnapshotError::Format(error.to_string()))?;
 

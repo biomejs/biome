@@ -336,6 +336,7 @@ fn shared_ignore_file_refreshes_every_project_when_one_project_fails() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/repo/b"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap()
         .project_key;

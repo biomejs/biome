@@ -42,6 +42,7 @@ pub fn setup_disposable_workspace_and_open_project(
         .open_project(OpenProjectParams {
             path: project_path,
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .expect("can open project");
     (workspace, project_key)
@@ -72,6 +73,7 @@ pub(super) fn setup_workspace_and_open_project_and_get_watcher_instruction_recei
         .open_project(OpenProjectParams {
             path: project_path,
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .expect("can open project");
 

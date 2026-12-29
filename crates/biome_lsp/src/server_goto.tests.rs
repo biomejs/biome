@@ -142,6 +142,7 @@ async fn goto_definition_cross_file(
             OpenProjectParams {
                 path: fs.working_directory.clone().into(),
                 open_uninitialized: true,
+                skip_root_search: false,
             },
         )
         .await?

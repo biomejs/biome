@@ -422,10 +422,16 @@ pub(crate) trait CommandRunner {
         let paths = self.get_files_to_process(fs, &configuration)?;
         let paths = self.validated_paths_for_execution(paths, &working_dir, execution.as_ref())?;
 
-        // Open the project
+        // A separate project keeps the settings of this run away from the other
+        // clients of a shared server. A configuration that extends the root needs
+        // the project of that root.
+        let skip_root_search = cli_options.use_server
+            && cli_options.config_path.is_some()
+            && !configuration.extends_root();
         let open_project_result = workspace.open_project(OpenProjectParams {
             path: fs.biome_path(project_dir),
             open_uninitialized: true,
+            skip_root_search,
         })?;
 
         let stdin = execution.get_stdin_file_path().map(Utf8PathBuf::from);

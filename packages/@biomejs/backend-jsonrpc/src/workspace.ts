@@ -17485,6 +17485,11 @@ export interface OpenProjectParams {
 	 * The path to open
 	 */
 	path: BiomePath;
+	/**
+	 * Opens `path` itself as the project, even if a parent folder has a root
+	 * configuration.
+	 */
+	skipRootSearch?: boolean;
 }
 export interface OpenProjectResult {
 	/**

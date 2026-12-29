@@ -66,6 +66,7 @@ fn local_server_retries_reads_interrupted_by_module_updates() {
         .open_project(OpenProjectParams {
             path: BiomePath::new("/project"),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -158,6 +159,7 @@ fn create_server() -> (Box<dyn Workspace>, ProjectKey) {
         .open_project(OpenProjectParams {
             path: Default::default(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -545,6 +547,7 @@ fn files_loaded_by_the_scanner_are_only_unloaded_when_the_project_is_unregistere
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -629,6 +632,7 @@ fn too_large_files_are_tracked_but_not_parsed() {
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -692,6 +696,7 @@ fn plugins_are_loaded_and_used_during_analysis() {
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -771,6 +776,7 @@ fn failed_plugin_updates_preserve_loaded_plugins() {
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
     workspace
@@ -858,6 +864,7 @@ language css;
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -929,6 +936,7 @@ fn plugins_may_use_invalid_span() {
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -1034,6 +1042,7 @@ const hasOwn = Object.hasOwn({ foo: 'bar' }, 'foo');"#,
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -1158,6 +1167,7 @@ fn correctly_scope_plugin_with_includes() {
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -1393,6 +1403,7 @@ fn debug_module_graph_mixed_project() {
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 
@@ -1477,6 +1488,7 @@ fn debug_module_graph() {
         .open_project(OpenProjectParams {
             path: Utf8PathBuf::from("/project").into(),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .unwrap();
 

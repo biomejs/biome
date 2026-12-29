@@ -260,6 +260,7 @@ fn e2e_open_and_close_files(bencher: Bencher, file_count: usize) {
                 .open_project(OpenProjectParams {
                     path: BiomePath::new(PROJECT_ROOT),
                     open_uninitialized: true,
+                    skip_root_search: false,
                 })
                 .expect("project should be opened")
                 .project_key;
@@ -338,6 +339,7 @@ fn setup_benchmark(
         .open_project(OpenProjectParams {
             path: BiomePath::new(PROJECT_ROOT),
             open_uninitialized: true,
+            skip_root_search: false,
         })
         .expect("project should be opened")
         .project_key;
