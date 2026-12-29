@@ -307,6 +307,25 @@ pub(super) fn convert_statement(
         AnyJsStatement::TsEnumDeclaration(declaration) => Ok(Statement::TSEnumDeclaration(
             convert_ts_enum_declaration(ctx, &declaration)?,
         )),
+        AnyJsStatement::TsDeclareFunctionDeclaration(declaration) => {
+            Ok(Statement::TSDeclareFunction(
+                convert_ts_declare_function_declaration(ctx, &declaration, None)?,
+            ))
+        }
+        AnyJsStatement::TsModuleDeclaration(declaration) => Ok(Statement::TSModuleDeclaration(
+            convert_ts_module_declaration(ctx, &declaration, None)?,
+        )),
+        AnyJsStatement::TsExternalModuleDeclaration(declaration) => {
+            Ok(Statement::TSModuleDeclaration(
+                convert_ts_external_module_declaration(ctx, &declaration, None)?,
+            ))
+        }
+        AnyJsStatement::TsGlobalDeclaration(declaration) => Ok(Statement::TSModuleDeclaration(
+            convert_ts_global_declaration(ctx, &declaration, None)?,
+        )),
+        AnyJsStatement::TsDeclareStatement(statement) => {
+            convert_ts_declare_statement(ctx, &statement)
+        }
         _ => Err(unsupported(statement.syntax())),
     }
 }
@@ -489,6 +508,144 @@ pub(super) fn convert_ts_enum_declaration(
             .collect(),
         declare: None,
         is_const: declaration.const_token().map(|_| true),
+    })
+}
+
+/// Converts TypeScript ambient (`declare ...`) statements and body-less module /
+/// function declarations. These carry no runtime code the React Compiler models,
+/// so their type bodies and parameter signatures are kept as opaque raw nodes.
+fn convert_ts_declare_statement(
+    ctx: &ConvertCtx<'_>,
+    statement: &biome_js_syntax::TsDeclareStatement,
+) -> Result<Statement> {
+    let declaration = statement
+        .declaration()
+        .map_err(|_| missing("TsDeclareStatement", "declaration"))?;
+    match declaration {
+        AnyJsDeclarationClause::JsVariableDeclarationClause(clause) => {
+            let var_decl = clause
+                .declaration()
+                .map_err(|_| missing("JsVariableDeclarationClause", "declaration"))?;
+            let kind = convert_variable_declaration_kind(&var_decl)?;
+            let mut converted = convert_variable_declaration(ctx, &var_decl, kind)?;
+            converted.declare = Some(true);
+            Ok(Statement::VariableDeclaration(converted))
+        }
+        AnyJsDeclarationClause::JsClassDeclaration(class) => {
+            let mut converted = convert_class_declaration(ctx, &class)?;
+            converted.declare = Some(true);
+            Ok(Statement::ClassDeclaration(converted))
+        }
+        AnyJsDeclarationClause::JsFunctionDeclaration(function) => {
+            let mut converted = convert_function_declaration(ctx, &function)?;
+            converted.declare = Some(true);
+            Ok(Statement::FunctionDeclaration(converted))
+        }
+        AnyJsDeclarationClause::TsDeclareFunctionDeclaration(function) => {
+            Ok(Statement::TSDeclareFunction(
+                convert_ts_declare_function_declaration(ctx, &function, Some(true))?,
+            ))
+        }
+        AnyJsDeclarationClause::TsTypeAliasDeclaration(decl) => {
+            let mut converted = convert_ts_type_alias_declaration(ctx, &decl)?;
+            converted.declare = Some(true);
+            Ok(Statement::TSTypeAliasDeclaration(converted))
+        }
+        AnyJsDeclarationClause::TsInterfaceDeclaration(decl) => {
+            let mut converted = convert_ts_interface_declaration(ctx, &decl)?;
+            converted.declare = Some(true);
+            Ok(Statement::TSInterfaceDeclaration(converted))
+        }
+        AnyJsDeclarationClause::TsEnumDeclaration(decl) => {
+            let mut converted = convert_ts_enum_declaration(ctx, &decl)?;
+            converted.declare = Some(true);
+            Ok(Statement::TSEnumDeclaration(converted))
+        }
+        AnyJsDeclarationClause::TsModuleDeclaration(decl) => Ok(Statement::TSModuleDeclaration(
+            convert_ts_module_declaration(ctx, &decl, Some(true))?,
+        )),
+        AnyJsDeclarationClause::TsExternalModuleDeclaration(decl) => {
+            Ok(Statement::TSModuleDeclaration(
+                convert_ts_external_module_declaration(ctx, &decl, Some(true))?,
+            ))
+        }
+        AnyJsDeclarationClause::TsGlobalDeclaration(decl) => Ok(Statement::TSModuleDeclaration(
+            convert_ts_global_declaration(ctx, &decl, Some(true))?,
+        )),
+        other => Err(unsupported(other.syntax())),
+    }
+}
+
+fn convert_ts_declare_function_declaration(
+    ctx: &ConvertCtx<'_>,
+    declaration: &biome_js_syntax::TsDeclareFunctionDeclaration,
+    declare: Option<bool>,
+) -> Result<react_compiler_ast::declarations::TSDeclareFunction> {
+    let id = declaration
+        .id()
+        .map_err(|_| missing("TsDeclareFunctionDeclaration", "id"))?;
+    let parameters = declaration
+        .parameters()
+        .map_err(|_| missing("TsDeclareFunctionDeclaration", "parameters"))?;
+    Ok(react_compiler_ast::declarations::TSDeclareFunction {
+        base: ctx.base(declaration.syntax().text_trimmed_range()),
+        id: Some(convert_any_binding_identifier(ctx, &id)?),
+        params: parameters
+            .items()
+            .into_iter()
+            .map(|_| react_compiler_ast::common::RawNode::null())
+            .collect(),
+        is_async: declaration.async_token().map(|_| true),
+        declare,
+        generator: None,
+        return_type: declaration
+            .return_type_annotation()
+            .map(|_| react_compiler_ast::common::RawNode::null()),
+        type_parameters: declaration
+            .type_parameters()
+            .map(|_| react_compiler_ast::common::RawNode::null()),
+    })
+}
+
+fn convert_ts_module_declaration(
+    ctx: &ConvertCtx<'_>,
+    declaration: &biome_js_syntax::TsModuleDeclaration,
+    declare: Option<bool>,
+) -> Result<react_compiler_ast::declarations::TSModuleDeclaration> {
+    Ok(react_compiler_ast::declarations::TSModuleDeclaration {
+        base: ctx.base(declaration.syntax().text_trimmed_range()),
+        id: react_compiler_ast::common::RawNode::null(),
+        body: react_compiler_ast::common::RawNode::null(),
+        declare,
+        global: None,
+    })
+}
+
+fn convert_ts_external_module_declaration(
+    ctx: &ConvertCtx<'_>,
+    declaration: &biome_js_syntax::TsExternalModuleDeclaration,
+    declare: Option<bool>,
+) -> Result<react_compiler_ast::declarations::TSModuleDeclaration> {
+    Ok(react_compiler_ast::declarations::TSModuleDeclaration {
+        base: ctx.base(declaration.syntax().text_trimmed_range()),
+        id: react_compiler_ast::common::RawNode::null(),
+        body: react_compiler_ast::common::RawNode::null(),
+        declare,
+        global: None,
+    })
+}
+
+fn convert_ts_global_declaration(
+    ctx: &ConvertCtx<'_>,
+    declaration: &biome_js_syntax::TsGlobalDeclaration,
+    declare: Option<bool>,
+) -> Result<react_compiler_ast::declarations::TSModuleDeclaration> {
+    Ok(react_compiler_ast::declarations::TSModuleDeclaration {
+        base: ctx.base(declaration.syntax().text_trimmed_range()),
+        id: react_compiler_ast::common::RawNode::null(),
+        body: react_compiler_ast::common::RawNode::null(),
+        declare,
+        global: Some(true),
     })
 }
 
