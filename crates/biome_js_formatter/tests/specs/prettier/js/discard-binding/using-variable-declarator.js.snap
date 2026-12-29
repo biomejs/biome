@@ -61,14 +61,14 @@ async () => {
 -  using void = f(),
 -    void = g();
 +  using;
-+  (void = f()), (void = g());
++  ((void = f()), (void = g()));
  }
  {
    // using void declarator and normal declarator
 -  using void = f(),
 -    x = g();
 +  using;
-+  (void = f()), (x = g());
++  ((void = f()), (x = g()));
  }
  {
    // using declarator in for-of
@@ -87,14 +87,14 @@ async () => {
 -    await using void = f(),
 -      void = g();
 +    await using;
-+    (void = f()), (void = g());
++    ((void = f()), (void = g()));
    }
    {
      // await using void declarator and normal declarator
 -    await using void = f(),
 -      x = g();
 +    await using;
-+    (void = f()), (x = g());
++    ((void = f()), (x = g()));
    }
    {
      // await using declarator in for-of
@@ -115,12 +115,12 @@ async () => {
 {
   // using 2 declarators
   using;
-  (void = f()), (void = g());
+  ((void = f()), (void = g()));
 }
 {
   // using void declarator and normal declarator
   using;
-  (void = f()), (x = g());
+  ((void = f()), (x = g()));
 }
 {
   // using declarator in for-of
@@ -135,12 +135,12 @@ async () => {
   {
     // await using 2 declarators
     await using;
-    (void = f()), (void = g());
+    ((void = f()), (void = g()));
   }
   {
     // await using void declarator and normal declarator
     await using;
-    (void = f()), (x = g());
+    ((void = f()), (x = g()));
   }
   {
     // await using declarator in for-of

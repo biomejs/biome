@@ -74,11 +74,10 @@ function f() {
 -(a, b, c); /* comment */
 -(a, b, c); /* comment */
 -(a, b, c); /* comment */
--(a, b, c);
-+a, b, c /* comment */;
-+a, b, c /* comment */;
-+a, b, c /* comment */;
-+a, b, c;
++(a, b, c) /* comment */;
++(a, b, c) /* comment */;
++(a, b, c) /* comment */;
+ (a, b, c);
  /* comment */
 -a = c; /* comment */
 -a = c; /* comment */
@@ -134,10 +133,10 @@ const x12 = (a, b, c) /* comment */;
 const x2 = (a = c) /* comment */;
 const x22 = (a = c) /* comment */;
 
-a, b, c /* comment */;
-a, b, c /* comment */;
-a, b, c /* comment */;
-a, b, c;
+(a, b, c) /* comment */;
+(a, b, c) /* comment */;
+(a, b, c) /* comment */;
+(a, b, c);
 /* comment */
 a = c /* comment */;
 a = c /* comment */;

@@ -133,6 +133,36 @@ impl TransformSourceMap {
         }
     }
 
+    /// Returns `true` if the transform removed parentheses around the node at `transformed_range`,
+    /// not only around a child at its start or end.
+    pub fn has_extended_trimmed_range(&self, transformed_range: TextRange) -> bool {
+        // Widen one side at a time: widening both at once can skip the node's own range.
+        let mut source_range = self.source_range(transformed_range);
+        loop {
+            let mut widened = None;
+            for offset in [source_range.start(), source_range.end()] {
+                let Some(mapping) = self.mapped_node_ranges.get(&offset) else {
+                    continue;
+                };
+                if mapping.original_range == source_range {
+                    return true;
+                }
+                if widened.is_none() && source_range.contains_range(mapping.original_range) {
+                    widened = Some(if offset == source_range.start() {
+                        TextRange::new(mapping.extended_range.start(), source_range.end())
+                    } else {
+                        TextRange::new(source_range.start(), mapping.extended_range.end())
+                    });
+                }
+            }
+
+            match widened {
+                Some(widened) if widened != source_range => source_range = widened,
+                _ => return false,
+            }
+        }
+    }
+
     /// Returns the source text of the trimmed range of `node`.
     pub fn trimmed_source_text<L: Language>(&self, node: &SyntaxNode<L>) -> SyntaxNodeText {
         let range = self.trimmed_source_range(node);
