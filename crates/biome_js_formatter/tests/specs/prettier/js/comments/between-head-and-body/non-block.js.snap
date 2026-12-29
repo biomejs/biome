@@ -1,0 +1,431 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/comments/between-head-and-body/non-block.js
+---
+
+# Input
+
+```js
+do // 11
+foo(); while(1)
+for(a in b) // 12
+foo();
+for(a of b) // 13
+foo();
+for(;;) // 14
+foo();
+if(a) // 15
+foo();
+else // 152
+foo();
+while(a) // 16
+foo();
+with(a) // 17
+foo();
+
+do
+// 21
+foo(); while(1)
+for(a in b)
+// 22
+foo();
+for(a of b)
+// 23
+foo();
+for(;;)
+// 24
+foo();
+if(a)
+// 25
+foo();
+else
+// 252
+foo();
+while(a)
+// 26
+foo();
+with(a)
+// 27
+foo();
+
+do /* 31 */
+foo(); while(1)
+for(a in b) /* 32 */
+foo();
+for(a of b) /* 33 */
+foo();
+for(;;) // 34 */
+foo();
+if(a) /* 35 */
+foo();
+else /* 352 */
+foo();
+while(a) /* 36 */
+foo();
+with(a) /* 37 */
+foo();
+
+do /* 41 */
+foo(); while(1)
+for(a in b) /* 42 */
+foo();
+for(a of b) /* 43 */
+foo();
+for(;;) // 34 */
+foo();
+if(a) /* 45 */
+foo();
+else /* 452 */
+foo();
+while(a) /* 46 */
+foo();
+with(a) /* 47 */
+foo();
+
+do /*
+51 */
+foo(); while(1)
+for(a in b) /*
+52 */
+foo();
+for(a of b) /*
+53 */
+foo();
+for(;;) // 34 */
+foo();
+if(a) /*
+55 */
+foo();
+else /*
+552 */
+foo();
+while(a) /*
+56 */
+foo();
+with(a) /*
+57 */
+foo();
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -2,11 +2,9 @@
+   // 11
+   foo();
+ while (1);
+-for (a in b)
+-  // 12
++for (a in b) // 12
+   foo();
+-for (a of b)
+-  // 13
++for (a of b) // 13
+   foo();
+ for (;;)
+   // 14
+@@ -14,78 +12,73 @@
+ if (a)
+   // 15
+   foo();
+-else
+-  // 152
+-  foo();
++// 152
++else foo();
+ while (a)
+   // 16
+   foo();
+-with (a)
+-  // 17
+-  foo();
++with(a) // 17
++foo();
+ 
+ do
+   // 21
+   foo();
+ while (1);
+-for (a in b)
+-  // 22
+-  foo();
+-for (a of b)
+-  // 23
+-  foo();
++// 22
++for (a in b) foo();
++// 23
++for (a of b) foo();
+ for (;;)
+   // 24
+   foo();
+ if (a)
+   // 25
+-  foo();
+-else
+-  // 252
+   foo();
++// 252
++else foo();
+ while (a)
+   // 26
+-  foo();
+-with (a)
+-  // 27
+   foo();
++with(a)
++// 27
++foo();
+ 
+ do /* 31 */ foo();
+ while (1);
+-for (a in b) /* 32 */ foo();
+-for (a of b) /* 33 */ foo();
++for (a in b /* 32 */) foo();
++for (a of b /* 33 */) foo();
+ for (;;)
+   // 34 */
+   foo();
+ if (a) /* 35 */ foo();
+-else /* 352 */ foo();
++/* 352 */ else foo();
+ while (a) /* 36 */ foo();
+-with (a) /* 37 */ foo();
++with(a) /* 37 */
++foo();
+ 
+ do /* 41 */ foo();
+ while (1);
+-for (a in b) /* 42 */ foo();
+-for (a of b) /* 43 */ foo();
++for (a in b /* 42 */) foo();
++for (a of b /* 43 */) foo();
+ for (;;)
+   // 34 */
+   foo();
+ if (a) /* 45 */ foo();
+-else /* 452 */ foo();
++/* 452 */ else foo();
+ while (a) /* 46 */ foo();
+-with (a) /* 47 */ foo();
++with(a) /* 47 */
++foo();
+ 
+ do
+   /*
+ 51 */
+   foo();
+ while (1);
+-for (a in b)
+-  /*
+-52 */
++for (a in b /*
++52 */)
+   foo();
+-for (a of b)
+-  /*
+-53 */
++for (a of b /*
++53 */)
+   foo();
+ for (;;)
+   // 34 */
+@@ -94,15 +87,12 @@
+   /*
+ 55 */
+   foo();
+-else
+-  /*
+-552 */
+-  foo();
++/*
++552 */ else foo();
+ while (a)
+   /*
+ 56 */
+   foo();
+-with (a)
+-  /*
++with(a) /*
+ 57 */
+-  foo();
++foo();
+```
+
+# Output
+
+```js
+do
+  // 11
+  foo();
+while (1);
+for (a in b) // 12
+  foo();
+for (a of b) // 13
+  foo();
+for (;;)
+  // 14
+  foo();
+if (a)
+  // 15
+  foo();
+// 152
+else foo();
+while (a)
+  // 16
+  foo();
+with(a) // 17
+foo();
+
+do
+  // 21
+  foo();
+while (1);
+// 22
+for (a in b) foo();
+// 23
+for (a of b) foo();
+for (;;)
+  // 24
+  foo();
+if (a)
+  // 25
+  foo();
+// 252
+else foo();
+while (a)
+  // 26
+  foo();
+with(a)
+// 27
+foo();
+
+do /* 31 */ foo();
+while (1);
+for (a in b /* 32 */) foo();
+for (a of b /* 33 */) foo();
+for (;;)
+  // 34 */
+  foo();
+if (a) /* 35 */ foo();
+/* 352 */ else foo();
+while (a) /* 36 */ foo();
+with(a) /* 37 */
+foo();
+
+do /* 41 */ foo();
+while (1);
+for (a in b /* 42 */) foo();
+for (a of b /* 43 */) foo();
+for (;;)
+  // 34 */
+  foo();
+if (a) /* 45 */ foo();
+/* 452 */ else foo();
+while (a) /* 46 */ foo();
+with(a) /* 47 */
+foo();
+
+do
+  /*
+51 */
+  foo();
+while (1);
+for (a in b /*
+52 */)
+  foo();
+for (a of b /*
+53 */)
+  foo();
+for (;;)
+  // 34 */
+  foo();
+if (a)
+  /*
+55 */
+  foo();
+/*
+552 */ else foo();
+while (a)
+  /*
+56 */
+  foo();
+with(a) /*
+57 */
+foo();
+```
+
+# Errors
+```
+non-block.js:15:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    13 │ while(a) // 16
+    14 │ foo();
+  > 15 │ with(a) // 17
+       │ ^^^^^^^^^^^^^
+  > 16 │ foo();
+       │ ^^^^^^
+    17 │ 
+    18 │ do
+  
+non-block.js:39:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    37 │ // 26
+    38 │ foo();
+  > 39 │ with(a)
+       │ ^^^^^^^
+  > 40 │ // 27
+  > 41 │ foo();
+       │ ^^^^^^
+    42 │ 
+    43 │ do /* 31 */
+  
+non-block.js:57:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    55 │ while(a) /* 36 */
+    56 │ foo();
+  > 57 │ with(a) /* 37 */
+       │ ^^^^^^^^^^^^^^^^
+  > 58 │ foo();
+       │ ^^^^^^
+    59 │ 
+    60 │ do /* 41 */
+  
+non-block.js:74:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+    72 │ while(a) /* 46 */
+    73 │ foo();
+  > 74 │ with(a) /* 47 */
+       │ ^^^^^^^^^^^^^^^^
+  > 75 │ foo();
+       │ ^^^^^^
+    76 │ 
+    77 │ do /*
+  
+non-block.js:97:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `with` statements are not allowed in strict mode
+  
+     95 │ 56 */
+     96 │ foo();
+   > 97 │ with(a) /*
+        │ ^^^^^^^^^^
+   > 98 │ 57 */
+   > 99 │ foo();
+        │ ^^^^^^
+    100 │ 
+  
+
+```

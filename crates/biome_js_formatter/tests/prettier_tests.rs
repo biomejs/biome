@@ -49,7 +49,7 @@ fn test_snapshot(input: &'static str, _: &str, _: &str, _: &str) {
 }
 
 fn is_non_strict_mode(root_path: &Utf8Path, file_path: &Utf8Path) -> bool {
-    let test_cases_paths = ["js/with/", "js/sloppy-mode/", "js/identifier/"];
+    let test_cases_paths = ["js/with-statement/", "js/sloppy-mode/", "js/identifier/"];
 
     test_cases_paths.iter().any(|path| {
         file_path
@@ -62,7 +62,7 @@ fn is_restricted_typescript(root_path: &Utf8Path, file_path: &Utf8Path) -> bool 
     let test_cases_paths = [
         "typescript/arrows/type_params.ts",
         "typescript/compiler/contextualSignatureInstantiation2.ts",
-        "typescript/typeparams/const.ts",
+        "typescript/type-parameters-arguments/const.ts",
     ];
 
     test_cases_paths.iter().any(|path| {

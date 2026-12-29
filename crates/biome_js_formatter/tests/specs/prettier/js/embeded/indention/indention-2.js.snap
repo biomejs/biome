@@ -1,0 +1,82 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/embeded/indention/indention-2.js
+---
+
+# Input
+
+```js
+_ = html`
+  <div>
+                      ${
+                        a + //
+                        b
+                      }
+  </div>
+  <div><div><div><div>
+                      ${
+                        a + //
+                        b
+                      }
+  </div></div></div></div>
+`
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,20 +1,14 @@
+ _ = html`
+   <div>
+-    ${
+-      a + //
+-      b
+-    }
++                      ${
++                        a + //
++                        b
++                      }
+   </div>
+-  <div>
+-    <div>
+-      <div>
+-        <div>
+-          ${
+-            a + //
+-            b
+-          }
+-        </div>
+-      </div>
+-    </div>
+-  </div>
++  <div><div><div><div>
++                      ${
++                        a + //
++                        b
++                      }
++  </div></div></div></div>
+ `;
+```
+
+# Output
+
+```js
+_ = html`
+  <div>
+                      ${
+                        a + //
+                        b
+                      }
+  </div>
+  <div><div><div><div>
+                      ${
+                        a + //
+                        b
+                      }
+  </div></div></div></div>
+`;
+```

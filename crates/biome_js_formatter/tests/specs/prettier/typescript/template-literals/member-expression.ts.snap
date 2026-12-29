@@ -1,0 +1,709 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/template-literals/member-expression.ts
+---
+
+# Input
+
+```ts
+long1 = `long ${a//comment
+  .b} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+
+long1 = `long ${a//comment
+  ?.b} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+
+long1 = `long ${a//comment
+  .b!} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+
+long1 = `long ${a//comment
+  ?.b!} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+
+long1 = `long ${(a//comment
+  ?.b)!} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -6,14 +6,11 @@
+   a?.b //comment
+ } long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+ 
+-long1 = `long ${
+-  a.b! //comment
++long1 = `long ${a.b! //comment
+ } long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+ 
+-long1 = `long ${
+-  a?.b! //comment
++long1 = `long ${a?.b! //comment
+ } long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+ 
+-long1 = `long ${
+-  a?.b! //comment
++long1 = `long ${a?.b! //comment
+ } long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long longlong ${a.b.c.d.e} long long`;
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -15,444 +15,432 @@
+       indent([
+         soft_line_break,
+         <interned 0> [
+-          source_position(19),
++          source_position(16),
+           "a",
+-          source_position(20),
++          line_suffix([" ", source_position(17), "//comment"]),
++          expand_parent,
++          source_position(29),
+           ".",
+-          source_position(21),
+-          "b",
+-          line_suffix([" ", source_position(23), "//comment"]),
+-          expand_parent
++          source_position(30),
++          "b"
+         ]
+       ]),
+       soft_line_break,
+       line_suffix_boundary,
+-      source_position(33),
++      source_position(31),
+       "}"
+     ]),
+-    source_position(34),
++    source_position(32),
+     " long longlong ",
+     group([
+-      source_position(49),
++      source_position(47),
+       "${",
+       <interned 1> [
+-        source_position(51),
++        source_position(49),
+         "a",
+-        group([indent([source_position(52), ".", source_position(53), "b"])]),
+-        group([indent([source_position(54), ".", source_position(55), "c"])]),
+-        group([indent([source_position(56), ".", source_position(57), "d"])]),
+-        group([indent([source_position(58), ".", source_position(59), "e"])])
++        group([indent([source_position(50), ".", source_position(51), "b"])]),
++        group([indent([source_position(52), ".", source_position(53), "c"])]),
++        group([indent([source_position(54), ".", source_position(55), "d"])]),
++        group([indent([source_position(56), ".", source_position(57), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(60),
++      source_position(58),
+       "}"
+     ]),
+-    source_position(61),
++    source_position(59),
+     " long longlong ",
+     group([
+-      source_position(76),
++      source_position(74),
+       "${",
+       <interned 2> [
+-        source_position(78),
++        source_position(76),
+         "a",
+-        group([indent([source_position(79), ".", source_position(80), "b"])]),
+-        group([indent([source_position(81), ".", source_position(82), "c"])]),
+-        group([indent([source_position(83), ".", source_position(84), "d"])]),
+-        group([indent([source_position(85), ".", source_position(86), "e"])])
++        group([indent([source_position(77), ".", source_position(78), "b"])]),
++        group([indent([source_position(79), ".", source_position(80), "c"])]),
++        group([indent([source_position(81), ".", source_position(82), "d"])]),
++        group([indent([source_position(83), ".", source_position(84), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(87),
++      source_position(85),
+       "}"
+     ]),
+-    source_position(88),
++    source_position(86),
+     " long longlong ",
+     group([
+-      source_position(103),
++      source_position(101),
+       "${",
+       <interned 3> [
+-        source_position(105),
++        source_position(103),
+         "a",
+-        group([indent([source_position(106), ".", source_position(107), "b"])]),
+-        group([indent([source_position(108), ".", source_position(109), "c"])]),
+-        group([indent([source_position(110), ".", source_position(111), "d"])]),
+-        group([indent([source_position(112), ".", source_position(113), "e"])])
++        group([indent([source_position(104), ".", source_position(105), "b"])]),
++        group([indent([source_position(106), ".", source_position(107), "c"])]),
++        group([indent([source_position(108), ".", source_position(109), "d"])]),
++        group([indent([source_position(110), ".", source_position(111), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(114),
++      source_position(112),
+       "}"
+     ]),
+-    source_position(115),
++    source_position(113),
+     " long long",
+-    source_position(125),
++    source_position(123),
+     "`"
+   ]),
+-  source_position(126),
++  source_position(124),
+   ";",
+   empty_line,
+   group(expand: propagated, [
+-    group([source_position(129), "long1"]),
++    group([source_position(127), "long1"]),
+     " ",
+-    source_position(135),
++    source_position(133),
+     "=  ",
+     line_suffix_boundary,
+-    source_position(137),
++    source_position(135),
+     "`",
+-    source_position(138),
++    source_position(136),
+     "long ",
+     group(expand: propagated, [
+-      source_position(143),
++      source_position(141),
+       "${",
+       indent([
+         soft_line_break,
+         <interned 4> [
+-          source_position(148),
++          source_position(143),
+           "a",
+-          source_position(149),
++          line_suffix([" ", source_position(144), "//comment"]),
++          expand_parent,
++          source_position(156),
+           "?.",
+-          source_position(151),
+-          "b",
+-          line_suffix([" ", source_position(153), "//comment"]),
+-          expand_parent
++          source_position(158),
++          "b"
+         ]
+       ]),
+       soft_line_break,
+       line_suffix_boundary,
+-      source_position(163),
++      source_position(159),
+       "}"
+     ]),
+-    source_position(164),
++    source_position(160),
+     " long longlong ",
+     group([
+-      source_position(179),
++      source_position(175),
+       "${",
+       <interned 5> [
+-        source_position(181),
++        source_position(177),
+         "a",
+-        group([indent([source_position(182), ".", source_position(183), "b"])]),
+-        group([indent([source_position(184), ".", source_position(185), "c"])]),
+-        group([indent([source_position(186), ".", source_position(187), "d"])]),
+-        group([indent([source_position(188), ".", source_position(189), "e"])])
++        group([indent([source_position(178), ".", source_position(179), "b"])]),
++        group([indent([source_position(180), ".", source_position(181), "c"])]),
++        group([indent([source_position(182), ".", source_position(183), "d"])]),
++        group([indent([source_position(184), ".", source_position(185), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(190),
++      source_position(186),
+       "}"
+     ]),
+-    source_position(191),
++    source_position(187),
+     " long longlong ",
+     group([
+-      source_position(206),
++      source_position(202),
+       "${",
+       <interned 6> [
+-        source_position(208),
++        source_position(204),
+         "a",
+-        group([indent([source_position(209), ".", source_position(210), "b"])]),
+-        group([indent([source_position(211), ".", source_position(212), "c"])]),
+-        group([indent([source_position(213), ".", source_position(214), "d"])]),
+-        group([indent([source_position(215), ".", source_position(216), "e"])])
++        group([indent([source_position(205), ".", source_position(206), "b"])]),
++        group([indent([source_position(207), ".", source_position(208), "c"])]),
++        group([indent([source_position(209), ".", source_position(210), "d"])]),
++        group([indent([source_position(211), ".", source_position(212), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(217),
++      source_position(213),
+       "}"
+     ]),
+-    source_position(218),
++    source_position(214),
+     " long longlong ",
+     group([
+-      source_position(233),
++      source_position(229),
+       "${",
+       <interned 7> [
+-        source_position(235),
++        source_position(231),
+         "a",
+-        group([indent([source_position(236), ".", source_position(237), "b"])]),
+-        group([indent([source_position(238), ".", source_position(239), "c"])]),
+-        group([indent([source_position(240), ".", source_position(241), "d"])]),
+-        group([indent([source_position(242), ".", source_position(243), "e"])])
++        group([indent([source_position(232), ".", source_position(233), "b"])]),
++        group([indent([source_position(234), ".", source_position(235), "c"])]),
++        group([indent([source_position(236), ".", source_position(237), "d"])]),
++        group([indent([source_position(238), ".", source_position(239), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(244),
++      source_position(240),
+       "}"
+     ]),
+-    source_position(245),
++    source_position(241),
+     " long long",
+-    source_position(255),
++    source_position(251),
+     "`"
+   ]),
+-  source_position(256),
++  source_position(252),
+   ";",
+   empty_line,
+   group(expand: propagated, [
+-    group([source_position(259), "long1"]),
++    group([source_position(255), "long1"]),
+     " ",
+-    source_position(265),
++    source_position(261),
+     "=  ",
+     line_suffix_boundary,
+-    source_position(267),
++    source_position(263),
+     "`",
+-    source_position(268),
++    source_position(264),
+     "long ",
+     group(expand: propagated, [
+-      source_position(273),
++      source_position(269),
+       "${",
+-      indent([
+-        soft_line_break,
+-        <interned 8> [
+-          source_position(275),
+-          "a",
+-          source_position(276),
+-          ".",
+-          source_position(277),
+-          "b",
+-          source_position(278),
+-          "!",
+-          line_suffix([" ", source_position(280), "//comment"]),
+-          expand_parent
+-        ]
+-      ]),
+-      soft_line_break,
++      <interned 8> [
++        source_position(271),
++        "a",
++        line_suffix([" ", source_position(272), "//comment"]),
++        expand_parent,
++        source_position(284),
++        ".",
++        source_position(285),
++        "b",
++        source_position(286),
++        "!"
++      ],
+       line_suffix_boundary,
+-      source_position(290),
++      source_position(287),
+       "}"
+     ]),
+-    source_position(291),
++    source_position(288),
+     " long longlong ",
+     group([
+-      source_position(306),
++      source_position(303),
+       "${",
+       <interned 9> [
+-        source_position(308),
++        source_position(305),
+         "a",
+-        group([indent([source_position(309), ".", source_position(310), "b"])]),
+-        group([indent([source_position(311), ".", source_position(312), "c"])]),
+-        group([indent([source_position(313), ".", source_position(314), "d"])]),
+-        group([indent([source_position(315), ".", source_position(316), "e"])])
++        group([indent([source_position(306), ".", source_position(307), "b"])]),
++        group([indent([source_position(308), ".", source_position(309), "c"])]),
++        group([indent([source_position(310), ".", source_position(311), "d"])]),
++        group([indent([source_position(312), ".", source_position(313), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(317),
++      source_position(314),
+       "}"
+     ]),
+-    source_position(318),
++    source_position(315),
+     " long longlong ",
+     group([
+-      source_position(333),
++      source_position(330),
+       "${",
+       <interned 10> [
+-        source_position(335),
++        source_position(332),
+         "a",
+-        group([indent([source_position(336), ".", source_position(337), "b"])]),
+-        group([indent([source_position(338), ".", source_position(339), "c"])]),
+-        group([indent([source_position(340), ".", source_position(341), "d"])]),
+-        group([indent([source_position(342), ".", source_position(343), "e"])])
++        group([indent([source_position(333), ".", source_position(334), "b"])]),
++        group([indent([source_position(335), ".", source_position(336), "c"])]),
++        group([indent([source_position(337), ".", source_position(338), "d"])]),
++        group([indent([source_position(339), ".", source_position(340), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(344),
++      source_position(341),
+       "}"
+     ]),
+-    source_position(345),
++    source_position(342),
+     " long longlong ",
+     group([
+-      source_position(360),
++      source_position(357),
+       "${",
+       <interned 11> [
+-        source_position(362),
++        source_position(359),
+         "a",
+-        group([indent([source_position(363), ".", source_position(364), "b"])]),
+-        group([indent([source_position(365), ".", source_position(366), "c"])]),
+-        group([indent([source_position(367), ".", source_position(368), "d"])]),
+-        group([indent([source_position(369), ".", source_position(370), "e"])])
++        group([indent([source_position(360), ".", source_position(361), "b"])]),
++        group([indent([source_position(362), ".", source_position(363), "c"])]),
++        group([indent([source_position(364), ".", source_position(365), "d"])]),
++        group([indent([source_position(366), ".", source_position(367), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(371),
++      source_position(368),
+       "}"
+     ]),
+-    source_position(372),
++    source_position(369),
+     " long long",
+-    source_position(382),
++    source_position(379),
+     "`"
+   ]),
+-  source_position(383),
++  source_position(380),
+   ";",
+   empty_line,
+   group(expand: propagated, [
+-    group([source_position(386), "long1"]),
++    group([source_position(383), "long1"]),
+     " ",
+-    source_position(392),
++    source_position(389),
+     "=  ",
+     line_suffix_boundary,
+-    source_position(394),
++    source_position(391),
+     "`",
+-    source_position(395),
++    source_position(392),
+     "long ",
+     group(expand: propagated, [
+-      source_position(400),
++      source_position(397),
+       "${",
+-      indent([
+-        soft_line_break,
+-        <interned 12> [
+-          source_position(402),
+-          "a",
+-          source_position(403),
+-          "?.",
+-          source_position(405),
+-          "b",
+-          source_position(406),
+-          "!",
+-          line_suffix([" ", source_position(408), "//comment"]),
+-          expand_parent
+-        ]
+-      ]),
+-      soft_line_break,
++      <interned 12> [
++        source_position(399),
++        "a",
++        line_suffix([" ", source_position(400), "//comment"]),
++        expand_parent,
++        source_position(412),
++        "?.",
++        source_position(414),
++        "b",
++        source_position(415),
++        "!"
++      ],
+       line_suffix_boundary,
+-      source_position(418),
++      source_position(416),
+       "}"
+     ]),
+-    source_position(419),
++    source_position(417),
+     " long longlong ",
+     group([
+-      source_position(434),
++      source_position(432),
+       "${",
+       <interned 13> [
+-        source_position(436),
++        source_position(434),
+         "a",
+-        group([indent([source_position(437), ".", source_position(438), "b"])]),
+-        group([indent([source_position(439), ".", source_position(440), "c"])]),
+-        group([indent([source_position(441), ".", source_position(442), "d"])]),
+-        group([indent([source_position(443), ".", source_position(444), "e"])])
++        group([indent([source_position(435), ".", source_position(436), "b"])]),
++        group([indent([source_position(437), ".", source_position(438), "c"])]),
++        group([indent([source_position(439), ".", source_position(440), "d"])]),
++        group([indent([source_position(441), ".", source_position(442), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(445),
++      source_position(443),
+       "}"
+     ]),
+-    source_position(446),
++    source_position(444),
+     " long longlong ",
+     group([
+-      source_position(461),
++      source_position(459),
+       "${",
+       <interned 14> [
+-        source_position(463),
++        source_position(461),
+         "a",
+-        group([indent([source_position(464), ".", source_position(465), "b"])]),
+-        group([indent([source_position(466), ".", source_position(467), "c"])]),
+-        group([indent([source_position(468), ".", source_position(469), "d"])]),
+-        group([indent([source_position(470), ".", source_position(471), "e"])])
++        group([indent([source_position(462), ".", source_position(463), "b"])]),
++        group([indent([source_position(464), ".", source_position(465), "c"])]),
++        group([indent([source_position(466), ".", source_position(467), "d"])]),
++        group([indent([source_position(468), ".", source_position(469), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(472),
++      source_position(470),
+       "}"
+     ]),
+-    source_position(473),
++    source_position(471),
+     " long longlong ",
+     group([
+-      source_position(488),
++      source_position(486),
+       "${",
+       <interned 15> [
+-        source_position(490),
++        source_position(488),
+         "a",
+-        group([indent([source_position(491), ".", source_position(492), "b"])]),
+-        group([indent([source_position(493), ".", source_position(494), "c"])]),
+-        group([indent([source_position(495), ".", source_position(496), "d"])]),
+-        group([indent([source_position(497), ".", source_position(498), "e"])])
++        group([indent([source_position(489), ".", source_position(490), "b"])]),
++        group([indent([source_position(491), ".", source_position(492), "c"])]),
++        group([indent([source_position(493), ".", source_position(494), "d"])]),
++        group([indent([source_position(495), ".", source_position(496), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(499),
++      source_position(497),
+       "}"
+     ]),
+-    source_position(500),
++    source_position(498),
+     " long long",
+-    source_position(510),
++    source_position(508),
+     "`"
+   ]),
+-  source_position(511),
++  source_position(509),
+   ";",
+   empty_line,
+   group(expand: propagated, [
+-    group([source_position(514), "long1"]),
++    group([source_position(512), "long1"]),
+     " ",
+-    source_position(520),
++    source_position(518),
+     "=  ",
+     line_suffix_boundary,
+-    source_position(522),
++    source_position(520),
+     "`",
+-    source_position(523),
++    source_position(521),
+     "long ",
+     group(expand: propagated, [
+-      source_position(528),
++      source_position(526),
+       "${",
+-      indent([
+-        soft_line_break,
+-        <interned 16> [
+-          source_position(530),
+-          "a",
+-          source_position(531),
+-          "?.",
+-          source_position(533),
+-          "b",
+-          source_position(534),
+-          "!",
+-          line_suffix([" ", source_position(536), "//comment"]),
+-          expand_parent
+-        ]
+-      ]),
+-      soft_line_break,
++      <interned 16> [
++        source_position(528),
++        "a",
++        line_suffix([" ", source_position(529), "//comment"]),
++        expand_parent,
++        source_position(541),
++        "?.",
++        source_position(543),
++        "b",
++        source_position(544),
++        "!"
++      ],
+       line_suffix_boundary,
+-      source_position(546),
++      source_position(545),
+       "}"
+     ]),
+-    source_position(547),
++    source_position(546),
+     " long longlong ",
+     group([
+-      source_position(562),
++      source_position(561),
+       "${",
+       <interned 17> [
+-        source_position(564),
++        source_position(563),
+         "a",
+-        group([indent([source_position(565), ".", source_position(566), "b"])]),
+-        group([indent([source_position(567), ".", source_position(568), "c"])]),
+-        group([indent([source_position(569), ".", source_position(570), "d"])]),
+-        group([indent([source_position(571), ".", source_position(572), "e"])])
++        group([indent([source_position(564), ".", source_position(565), "b"])]),
++        group([indent([source_position(566), ".", source_position(567), "c"])]),
++        group([indent([source_position(568), ".", source_position(569), "d"])]),
++        group([indent([source_position(570), ".", source_position(571), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(573),
++      source_position(572),
+       "}"
+     ]),
+-    source_position(574),
++    source_position(573),
+     " long longlong ",
+     group([
+-      source_position(589),
++      source_position(588),
+       "${",
+       <interned 18> [
+-        source_position(591),
++        source_position(590),
+         "a",
+-        group([indent([source_position(592), ".", source_position(593), "b"])]),
+-        group([indent([source_position(594), ".", source_position(595), "c"])]),
+-        group([indent([source_position(596), ".", source_position(597), "d"])]),
+-        group([indent([source_position(598), ".", source_position(599), "e"])])
++        group([indent([source_position(591), ".", source_position(592), "b"])]),
++        group([indent([source_position(593), ".", source_position(594), "c"])]),
++        group([indent([source_position(595), ".", source_position(596), "d"])]),
++        group([indent([source_position(597), ".", source_position(598), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(600),
++      source_position(599),
+       "}"
+     ]),
+-    source_position(601),
++    source_position(600),
+     " long longlong ",
+     group([
+-      source_position(616),
++      source_position(615),
+       "${",
+       <interned 19> [
+-        source_position(618),
++        source_position(617),
+         "a",
+-        group([indent([source_position(619), ".", source_position(620), "b"])]),
+-        group([indent([source_position(621), ".", source_position(622), "c"])]),
+-        group([indent([source_position(623), ".", source_position(624), "d"])]),
+-        group([indent([source_position(625), ".", source_position(626), "e"])])
++        group([indent([source_position(618), ".", source_position(619), "b"])]),
++        group([indent([source_position(620), ".", source_position(621), "c"])]),
++        group([indent([source_position(622), ".", source_position(623), "d"])]),
++        group([indent([source_position(624), ".", source_position(625), "e"])])
+       ],
+       line_suffix_boundary,
+-      source_position(627),
++      source_position(626),
+       "}"
+     ]),
+-    source_position(628),
++    source_position(627),
+     " long long",
+-    source_position(638),
++    source_position(637),
+     "`"
+   ]),
+-  source_position(639),
++  source_position(638),
+   ";",
+   hard_line_break
+ ]
+\ No newline at end of file
+
+```

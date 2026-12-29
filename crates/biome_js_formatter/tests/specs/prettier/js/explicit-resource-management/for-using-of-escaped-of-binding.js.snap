@@ -1,0 +1,47 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/explicit-resource-management/for-using-of-escaped-of-binding.js
+---
+
+# Input
+
+```js
+for (using \u{6f}f of y);
+for (using x of y);
+for (using x of \u006ff);
+for (using \u006ff of \u006ff);
+for (using \u006ff of o\u0066);
+for (using o\u0066 of o\u0066);
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,6 @@
+-for (using o\u{66} of y);
++for (using \u{6f}f of y);
+ for (using x of y);
+-for (using x of of);
+-for (using o\u{66} of of);
+-for (using o\u{66} of of);
+-for (using o\u{66} of of);
++for (using x of \u006ff);
++for (using \u006ff of \u006ff);
++for (using \u006ff of o\u0066);
++for (using o\u0066 of o\u0066);
+```
+
+# Output
+
+```js
+for (using \u{6f}f of y);
+for (using x of y);
+for (using x of \u006ff);
+for (using \u006ff of \u006ff);
+for (using \u006ff of o\u0066);
+for (using o\u0066 of o\u0066);
+```

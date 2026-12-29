@@ -1,0 +1,48 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/ignore/issue-18303.js
+---
+
+# Input
+
+```js
+let x =
+    1
+    +
+    1
+;
+// prettier-ignore
+let y =
+    1
+    +
+    1
+;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -3,4 +3,5 @@
+ let y =
+     1
+     +
+-    1;
++    1
++;
+```
+
+# Output
+
+```js
+let x = 1 + 1;
+// prettier-ignore
+let y =
+    1
+    +
+    1
+;
+```

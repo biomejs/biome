@@ -1,0 +1,48 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/method-chain/issue-18523.js
+---
+
+# Input
+
+```js
+a //
+  .bla()
+
+abc //
+  .bla()
+
+this //
+  .bla()
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,8 +1,6 @@
+-a //
+-  .bla();
++a.bla(); //
+ 
+ abc //
+   .bla();
+ 
+-this //
+-  .bla();
++this.bla(); //
+```
+
+# Output
+
+```js
+a.bla(); //
+
+abc //
+  .bla();
+
+this.bla(); //
+```

@@ -1,0 +1,132 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/interface/comments-generic.ts
+---
+
+# Input
+
+```ts
+interface ReallyReallyLongName<
+  TypeArgumentNumberOne,
+  TypeArgumentNumberTwo,
+  TypeArgumentNumberThree
+> // 1
+extends BaseInterface {}
+
+interface ReallyReallyLongName2<
+  TypeArgumentNumberOne,
+  TypeArgumentNumberTwo,
+  TypeArgumentNumberThree
+> // 1
+// 2
+extends BaseInterface {}
+
+interface ReallyReallyLongName3<
+  TypeArgumentNumberOne,
+  TypeArgumentNumberTwo,
+  TypeArgumentNumberThree
+> // 1
+// 2
+extends BaseInterface // 3
+{}
+
+interface Foo<
+  FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+  FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+  FOOOOOOOOOOOOOOOOOOOOOOOOOO
+> // comments
+  extends Foo {}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,31 +1,31 @@
+ interface ReallyReallyLongName<
+-  TypeArgumentNumberOne,
+-  TypeArgumentNumberTwo,
+-  TypeArgumentNumberThree,
+-> // 1
++    TypeArgumentNumberOne,
++    TypeArgumentNumberTwo,
++    TypeArgumentNumberThree,
++  > // 1
+   extends BaseInterface {}
+ 
+ interface ReallyReallyLongName2<
+-  TypeArgumentNumberOne,
+-  TypeArgumentNumberTwo,
+-  TypeArgumentNumberThree,
+-> // 1
++    TypeArgumentNumberOne,
++    TypeArgumentNumberTwo,
++    TypeArgumentNumberThree,
++  > // 1
+   // 2
+   extends BaseInterface {}
+ 
+ interface ReallyReallyLongName3<
+-  TypeArgumentNumberOne,
+-  TypeArgumentNumberTwo,
+-  TypeArgumentNumberThree,
+-> // 1
++    TypeArgumentNumberOne,
++    TypeArgumentNumberTwo,
++    TypeArgumentNumberThree,
++  > // 1
+   // 2
+   extends BaseInterface {
+   // 3
+ }
+ 
+ interface Foo<
+-  FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+-  FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+-  FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+-> // comments
++    FOOOOOOOOOOOOOOOOOOOOOOOOOO,
++    FOOOOOOOOOOOOOOOOOOOOOOOOOO,
++    FOOOOOOOOOOOOOOOOOOOOOOOOOO,
++  > // comments
+   extends Foo {}
+```
+
+# Output
+
+```ts
+interface ReallyReallyLongName<
+    TypeArgumentNumberOne,
+    TypeArgumentNumberTwo,
+    TypeArgumentNumberThree,
+  > // 1
+  extends BaseInterface {}
+
+interface ReallyReallyLongName2<
+    TypeArgumentNumberOne,
+    TypeArgumentNumberTwo,
+    TypeArgumentNumberThree,
+  > // 1
+  // 2
+  extends BaseInterface {}
+
+interface ReallyReallyLongName3<
+    TypeArgumentNumberOne,
+    TypeArgumentNumberTwo,
+    TypeArgumentNumberThree,
+  > // 1
+  // 2
+  extends BaseInterface {
+  // 3
+}
+
+interface Foo<
+    FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+    FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+    FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+  > // comments
+  extends Foo {}
+```

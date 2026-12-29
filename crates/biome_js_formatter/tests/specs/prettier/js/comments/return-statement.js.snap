@@ -113,6 +113,12 @@ function sequenceExpressionInside() {
   return ( // Reason for a
     a, b
   );
+  throw ( // Reason for a
+    a, b
+  );
+  return ( // Reason for a
+    a = 1
+  );
 }
 
 function taggedTemplate() {
@@ -140,7 +146,7 @@ function multilineBlockNextLine() {
   return (
     /**
     * @type {string}
-    */ 
+    */
     'result'
   )
 }
@@ -170,7 +176,7 @@ function singleLineBlockSameLine() {
 
 function singleLineBlockNextLine() {
   return (
-    /** Result below */ 
+    /** Result below */
     'result'
   )
 }
@@ -198,6 +204,15 @@ function singleLineBlockNextLine() {
  }
  
  function excessiveEverything() {
+@@ -112,7 +112,7 @@
+   );
+   return (
+     // Reason for a
+-    a = 1
++    (a = 1)
+   );
+ }
+ 
 ```
 
 # Output
@@ -310,6 +325,14 @@ function sequenceExpressionInside() {
   return (
     // Reason for a
     a, b
+  );
+  throw (
+    // Reason for a
+    a, b
+  );
+  return (
+    // Reason for a
+    (a = 1)
   );
 }
 

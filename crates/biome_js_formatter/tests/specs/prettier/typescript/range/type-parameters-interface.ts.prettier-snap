@@ -1,0 +1,8 @@
+const before = ugly(
+   code);
+export interface BoxT {
+  will: re<format>;
+}
+const after = ugly(
+code   );
+

@@ -1,5 +1,4 @@
-// comment
-for (;;);
+for (;;) // comment
+;
 
-/* comment */
-for (;;);
+for (;;) /* comment */ ;
