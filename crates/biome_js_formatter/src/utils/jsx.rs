@@ -3,8 +3,8 @@ use crate::prelude::*;
 use biome_formatter::{FormatOptions, QuoteStyle, format_args, write};
 use biome_js_syntax::{
     AnyJsExpression, AnyJsLiteralExpression, AnyJsxChild, AnyJsxTag, JsComputedMemberExpression,
-    JsStaticMemberExpression, JsSyntaxKind, JsxChildList, JsxExpressionChild, JsxTagExpression,
-    JsxText, TextLen,
+    JsStaticMemberExpression, JsSyntaxKind, JsSyntaxNode, JsxChildList, JsxElement,
+    JsxExpressionChild, JsxTagExpression, JsxText, TextLen,
 };
 use biome_rowan::{Direction, SyntaxResult, TextRange, TextSize, TokenText};
 use std::iter::{FusedIterator, Peekable};
@@ -79,6 +79,54 @@ pub(crate) fn is_jsx_suppressed(tag: &AnyJsxTag, comments: &JsComments) -> bool 
                     .any(|comment| JsCommentStyle::is_suppression(comment.piece().text())),
                 Some(_) | None => false,
             }
+        }
+        _ => false,
+    }
+}
+
+/// Returns `true` if a line comment at the end of the JSX element `element` can print after the
+/// element without landing in JSX text.
+pub(crate) fn can_line_comment_follow_jsx(element: &JsSyntaxNode) -> bool {
+    let Some(parent) = element.parent() else {
+        return false;
+    };
+
+    match parent.kind() {
+        // As an attribute value, the comment breaks the parent tag and prints before the tag's
+        // next line break.
+        JsSyntaxKind::JSX_ATTRIBUTE_INITIALIZER_CLAUSE => true,
+        // The comment breaks the parent, which puts a line break right after the element. In
+        // other positions, like an operand, the comment would print after code that follows the
+        // element, or in its parentheses.
+        JsSyntaxKind::JSX_TAG_EXPRESSION => parent.parent().is_some_and(|position| {
+            matches!(
+                position.kind(),
+                JsSyntaxKind::JS_EXPRESSION_STATEMENT
+                    | JsSyntaxKind::JS_RETURN_STATEMENT
+                    | JsSyntaxKind::JS_ARROW_FUNCTION_EXPRESSION
+                    | JsSyntaxKind::JS_INITIALIZER_CLAUSE
+                    | JsSyntaxKind::JS_ASSIGNMENT_EXPRESSION
+                    | JsSyntaxKind::JS_CALL_ARGUMENT_LIST
+                    | JsSyntaxKind::JS_ARRAY_ELEMENT_LIST
+                    | JsSyntaxKind::JSX_EXPRESSION_CHILD
+                    | JsSyntaxKind::JSX_EXPRESSION_ATTRIBUTE_VALUE
+            )
+        }),
+        _ => false,
+    }
+}
+
+/// Returns `true` if a line comment in the opening or self-closing tag `tag` can print after the
+/// tag's element without landing in JSX text.
+pub(crate) fn can_line_comment_leave_jsx_tag(tag: &JsSyntaxNode) -> bool {
+    match tag.kind() {
+        JsSyntaxKind::JSX_SELF_CLOSING_ELEMENT => can_line_comment_follow_jsx(tag),
+        JsSyntaxKind::JSX_OPENING_ELEMENT => {
+            tag.parent()
+                .and_then(JsxElement::cast)
+                .is_some_and(|element| {
+                    element.elements().is_empty() && can_line_comment_follow_jsx(element.syntax())
+                })
         }
         _ => false,
     }

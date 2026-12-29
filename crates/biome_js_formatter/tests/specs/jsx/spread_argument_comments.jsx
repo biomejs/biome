@@ -1,0 +1,11 @@
+a = <div {.../* after dots */ b} />;
+a = <div {/* before dots */ ...b} />;
+a = <div {.../* a */ /* b */ b} />;
+a = <div {...b /* after argument */} />;
+a = <div {.../* biome-ignore format: test */ {  a:1}} />;
+a = <div {/* biome-ignore format: test */ ...{  a:1}} />;
+a = <div {...{  a:1} /* biome-ignore format: test */} />;
+a = <div {...{} /* multi
+  line */ /* biome-ignore format: test */} other="value" />;
+a = <div>{.../* after dots */ b}</div>;
+a = <div>{.../* biome-ignore format: test */ {  a:1}}</div>;

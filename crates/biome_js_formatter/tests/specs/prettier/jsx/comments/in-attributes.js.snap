@@ -45,22 +45,22 @@ info: jsx/comments/in-attributes.js
 ```diff
 --- Prettier
 +++ Biome
-@@ -3,11 +3,13 @@
- <div attr=/* comment */
- "foo"></div>;
+@@ -1,13 +1,11 @@
+ <div attr=/* comment */ "foo"></div>;
  
--<div attr /* comment */="foo"></div>;
-+<div attr=/* comment */
-+"foo"></div>;
+-<div attr=/* comment */
+-"foo"></div>;
++<div attr /* comment */="foo"></div>;
+ 
+ <div attr /* comment */="foo"></div>;
  
  <div attr=/* comment */ "foo"></div>;
  
- <div attr=// comment
- "foo"></div>;
+-<div attr=// comment
+-"foo"></div>;
++<div attr="foo"></div>; // comment
  
--<div attr="foo"></div>; // comment
-+<div attr=// comment
-+"foo"></div>;
+ <div attr="foo"></div>; // comment
 ```
 
 # Output
@@ -68,17 +68,13 @@ info: jsx/comments/in-attributes.js
 ```js
 <div attr=/* comment */ "foo"></div>;
 
-<div attr=/* comment */
-"foo"></div>;
+<div attr /* comment */="foo"></div>;
 
-<div attr=/* comment */
-"foo"></div>;
+<div attr /* comment */="foo"></div>;
 
 <div attr=/* comment */ "foo"></div>;
 
-<div attr=// comment
-"foo"></div>;
+<div attr="foo"></div>; // comment
 
-<div attr=// comment
-"foo"></div>;
+<div attr="foo"></div>; // comment
 ```
