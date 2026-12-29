@@ -1383,6 +1383,44 @@ pub enum LocalEmbeddedLanguage {
     Js,
 }
 
+/// Asks which names can be written at a cursor position in an open document.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct CompletionsParams {
+    pub project_key: ProjectKey,
+    pub path: BiomePath,
+    /// The version of the editor document used to compute `offset`.
+    pub version: i32,
+    /// The cursor position, as a byte offset in the current content of the
+    /// document.
+    pub offset: TextSize,
+}
+
+/// The names that fit at a cursor position, and the source text that
+/// accepting one of them replaces.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct CompletionsResult {
+    /// The byte range that an accepted candidate replaces. It covers the
+    /// whole name around the cursor, even when the cursor is in the middle of
+    /// it, and is empty at the cursor when no name is being written there.
+    pub range: TextRange,
+    /// Each candidate appears once. Their order has no meaning, because
+    /// editors filter and rank them.
+    pub candidates: Vec<CompletionCandidate>,
+}
+
+/// A name that can be written at the cursor position.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct CompletionCandidate {
+    /// The text that accepting the candidate inserts.
+    pub name: String,
+}
+
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -1815,6 +1853,23 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
         params: GoToDefinitionParams,
     ) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
 
+    /// Lists the names that can be written at the cursor position of an open
+    /// document, using its current content even when that content is
+    /// incomplete.
+    ///
+    /// Returns no result if the requested version doesn't match the open
+    /// document, if the language doesn't support completion, or if the cursor
+    /// is in a position this operation doesn't complete, such as a comment,
+    /// a string, or the name of a new declaration. This operation doesn't
+    /// depend on whether linting, formatting, or assists are enabled.
+    ///
+    /// Fails when the project isn't open, when this client hasn't opened the
+    /// document, or when the document is too large to be parsed.
+    fn completions(
+        &self,
+        params: CompletionsParams,
+    ) -> Result<Option<CompletionsResult>, WorkspaceError>;
+
     /// Closes a file that this client opened.
     ///
     /// Other clients that have the file open keep their content. When no
@@ -1999,6 +2054,7 @@ impl<W: Workspace> Workspace for RetryingWorkspace<W> {
         fn fix_file(params: FixFileParams) -> Result<FixFileResult, WorkspaceError>;
         fn rename(params: RenameParams) -> Result<RenameResult, WorkspaceError>;
         fn go_to_definition(params: GoToDefinitionParams) -> Result<Option<GoToDefinitionResult>, WorkspaceError>;
+        fn completions(params: CompletionsParams) -> Result<Option<CompletionsResult>, WorkspaceError>;
         fn close_file(params: CloseFileParams) -> Result<(), WorkspaceError>;
         fn update_module_graph(params: UpdateModuleGraphParams) -> Result<(), WorkspaceError>;
         fn parse_pattern(params: ParsePatternParams) -> Result<ParsePatternResult, WorkspaceError>;
