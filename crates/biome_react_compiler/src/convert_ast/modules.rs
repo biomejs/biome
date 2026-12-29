@@ -194,7 +194,19 @@ pub(super) fn convert_export(ctx: &ConvertCtx<'_>, export: &JsExport) -> Result<
                         export_kind: Some(ExportKind::Value),
                     }),
                 ),
-                declaration => Err(unsupported(declaration.syntax())),
+                // The compiler's `export default` node holds a function, a class,
+                // or an expression. An overload signature or an interface has no
+                // runtime value to export, so it becomes a plain statement.
+                AnyJsExportDefaultDeclaration::TsDeclareFunctionExportDefaultDeclaration(
+                    declaration,
+                ) => Ok(Statement::TSDeclareFunction(
+                    convert_default_ts_declare_function(ctx, &declaration)?,
+                )),
+                AnyJsExportDefaultDeclaration::TsInterfaceDeclaration(declaration) => {
+                    Ok(Statement::TSInterfaceDeclaration(
+                        convert_ts_interface_declaration(ctx, &declaration)?,
+                    ))
+                }
             }
         }
         AnyJsExportClause::JsExportNamedClause(clause) => {
@@ -452,6 +464,35 @@ pub(super) fn convert_default_function_declaration(
         predicate: None,
         component_declaration: false,
         hook_declaration: false,
+    })
+}
+
+fn convert_default_ts_declare_function(
+    ctx: &ConvertCtx<'_>,
+    declaration: &biome_js_syntax::TsDeclareFunctionExportDefaultDeclaration,
+) -> Result<react_compiler_ast::declarations::TSDeclareFunction> {
+    Ok(react_compiler_ast::declarations::TSDeclareFunction {
+        base: ctx.base(declaration.syntax().text_trimmed_range()),
+        id: declaration
+            .id()
+            .map(|id| convert_any_binding_identifier(ctx, &id))
+            .transpose()?,
+        params: declaration
+            .parameters()
+            .map_err(|_| missing("TsDeclareFunctionExportDefaultDeclaration", "parameters"))?
+            .items()
+            .into_iter()
+            .map(|_| react_compiler_ast::common::RawNode::null())
+            .collect(),
+        is_async: Some(declaration.async_token().is_some()),
+        declare: None,
+        generator: Some(false),
+        return_type: declaration
+            .return_type_annotation()
+            .map(|_| react_compiler_ast::common::RawNode::null()),
+        type_parameters: declaration
+            .type_parameters()
+            .map(|_| react_compiler_ast::common::RawNode::null()),
     })
 }
 

@@ -1,0 +1,40 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidDefaultExportOverload.tsx
+---
+# Input
+```tsx
+// should generate diagnostics
+
+export default function Counter(props: { count: number }): unknown;
+export default function Counter(props: { count: number; label: string }): unknown;
+export default function Counter(props: { count: number; label?: string }) {
+    props.count = 1;
+    return <b title={props.label}>{props.count}</b>;
+}
+
+```
+
+# Diagnostics
+```
+invalidDefaultExportOverload.tsx:6:5 lint/nursery/useReactCompiler ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This component mutates a value that React treats as immutable.
+  
+    4 │ export default function Counter(props: { count: number; label: string }): unknown;
+    5 │ export default function Counter(props: { count: number; label?: string }) {
+  > 6 │     props.count = 1;
+      │     ^^^^^
+    7 │     return <b title={props.label}>{props.count}</b>;
+    8 │ }
+  
+  i Props, state, and values derived from hooks should be treated as immutable during render. Mutating them can make renders inconsistent.
+  
+  i Create a new value instead of mutating this one, or move the update into state with the appropriate setter.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/10974 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
