@@ -1,5 +1,9 @@
 use super::{
     document::{Document, DocumentView},
+    project_configuration::{
+        ConfigurationHooks, LoadedFiles, PendingConfiguration, ProjectConfigurationState,
+        has_errors, load_files,
+    },
     views::new_views_map,
     *,
 };
@@ -55,7 +59,6 @@ use crate::workspace::{
     RageParams, RageResult, RenameParams, RenameResult, ScanKind, ScanProjectParams,
     ScanProjectResult, SearchPatternParams, SearchResults, ServerInfo, ServiceNotification,
     Settings, SupportsFeatureParams, UpdateModuleGraphParams, UpdateSettingsParams,
-    UpdateSettingsResult,
 };
 use crate::{Workspace, WorkspaceError};
 use biome_analyze::RuleError;
@@ -108,7 +111,7 @@ use biome_resolver::FsWithResolverProxy;
 use biome_rowan::NodeCache;
 use camino::{Utf8Path, Utf8PathBuf};
 use crossbeam::channel::Sender;
-use papaya::{Compute, HashMap, Operation};
+use papaya::{Compute, HashMap, HashSet, Operation};
 use parking_lot::Mutex;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use std::borrow::Cow;
@@ -162,10 +165,19 @@ pub struct WorkspaceServer {
     ///
     /// The lock orders them: either the request finds its client closed and
     /// removes the view itself, or the close finds the view and removes it.
-    closed_clients: Mutex<FxHashSet<ClientId>>,
+    closed_clients: HashSet<ClientId>,
 
-    /// Tracks which clients still use each project so one client cannot unload another's context.
-    project_clients: Mutex<FxHashMap<ProjectKey, FxHashSet<ClientId>>>,
+    /// Orders membership changes with creation and teardown of the corresponding database project.
+    project_clients: Mutex<FxHashMap<ProjectKey, ProjectClients>>,
+
+    /// The configuration of each project that a client gave to
+    /// [Workspace::scan_project], to apply it again or load it again when its
+    /// files change.
+    project_configurations: HashMap<ProjectKey, ProjectConfigurationState>,
+
+    /// The hooks called after the workspace loads the configuration of a
+    /// project again on its own.
+    configuration_hooks: Arc<ConfigurationHooks>,
 
     #[cfg(test)]
     cancel_change_file_after_document_update: AtomicBool,
@@ -185,6 +197,12 @@ pub struct WorkspaceServer {
 
     #[cfg(test)]
     scanner_test_state: ScannerTestState,
+}
+
+#[derive(Default)]
+struct ProjectClients {
+    clients: FxHashSet<ClientId>,
+    configuration_update: Arc<Mutex<()>>,
 }
 
 /// A convenient wrapper around a [WorkspaceServer] that holds salsa database state.
@@ -648,6 +666,8 @@ impl WorkspaceServer {
             notification_tx,
             closed_clients: Default::default(),
             project_clients: Default::default(),
+            project_configurations: Default::default(),
+            configuration_hooks: Default::default(),
             #[cfg(test)]
             cancel_change_file_after_document_update: AtomicBool::new(false),
             #[cfg(test)]
@@ -685,7 +705,18 @@ impl WorkspaceServer {
     /// the session of a connection is dropped, so that the workspace doesn't
     /// keep a record of every client that disconnected.
     pub fn forget_closed_client(&self, client: ClientId) {
-        self.closed_clients.lock().remove(&client);
+        self.closed_clients.pin().remove(&client);
+    }
+
+    /// Registers `hook`, which the workspace calls after it loads the
+    /// configuration of a project again because one of its files changed.
+    ///
+    /// The hook stays registered until the returned handle drops.
+    pub fn on_configuration_change(
+        &self,
+        hook: impl Fn(&ConfigurationChange) + Send + Sync + 'static,
+    ) -> ConfigurationHook {
+        self.configuration_hooks.register(hook)
     }
 
     /// Starts the watcher.
@@ -693,6 +724,24 @@ impl WorkspaceServer {
     /// This method will not return until the watcher stops.
     pub fn start_watcher(&self, db_state: &DbState, watcher: Watcher) {
         self.with_db_state(db_state).start_watcher(watcher);
+    }
+
+    /// Returns whether the watcher of the workspace sees the changes of the
+    /// files of the project, including the files its configuration comes from.
+    /// A client that watches the file system on its own doesn't need to report
+    /// these changes with [Workspace::notify_files_changed].
+    pub fn watches_project(&self, project_key: ProjectKey) -> bool {
+        self.scanner.watches_project(project_key)
+    }
+
+    /// Returns the configuration of the project, with the overrides of the
+    /// client that gave the last ones, or `None` if no client gave a
+    /// configuration to the project.
+    pub fn project_configuration(&self, project_key: ProjectKey) -> Option<Configuration> {
+        self.project_configurations
+            .pin()
+            .get(&project_key)
+            .map(ProjectConfigurationState::merged_configuration)
     }
 
     /// Returns the progress of the latest scans of the project, or `None` if
@@ -974,12 +1023,13 @@ impl WorkspaceServerWithDb<'_> {
                 );
             }
 
-            if let Some(configuration) = deserialized.into_deserialized() {
-                let found = configuration.root.is_none_or(|root| root.value());
-                // Found our root config!
-                if found {
-                    return Ok(ancestor.to_path_buf());
-                }
+            // A configuration that extends `//` is nested in the project of
+            // another one.
+            if deserialized
+                .into_deserialized()
+                .is_some_and(|configuration| configuration.is_root())
+            {
+                return Ok(ancestor.to_path_buf());
             }
         }
 
@@ -2362,7 +2412,11 @@ impl WorkspaceServerWithDb<'_> {
                     | ScanKind::ReferencedFiles
                     | ScanKind::TargetedReferencedFiles { .. } => {
                         if request_kind.trigger() == IndexTrigger::InitialScan {
-                            !path.is_required_during_scan()
+                            // These scans skip `node_modules` folders, but a
+                            // traversal that doesn't report folders, such as
+                            // the one of the in-memory file system, reports
+                            // their files.
+                            path.is_dependency() || !path.is_required_during_scan()
                         } else if path.is_required_during_scan() {
                             path.parent().is_none_or(|folder_path| {
                                 self.project_is_ignored_by_top_level_config(
@@ -2986,8 +3040,30 @@ impl WorkspaceServerWithDb<'_> {
         project_db.get_project_path(project_key)
     }
 
+    /// Returns the files outside the folder of a project that a client
+    /// watching the file system must watch for the project: the VCS ignore
+    /// files, and the files that the configuration of the project comes from.
+    ///
+    /// The client reports their changes with [Workspace::notify_files_changed].
+    pub fn project_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath> {
+        let mut paths = self.project_vcs_watch_paths(project_key);
+        let project_path = self.project_get_path(project_key);
+        paths.extend(
+            self.project_configuration_watch_paths(project_key)
+                .into_iter()
+                .filter(|path| {
+                    project_path
+                        .as_deref()
+                        .is_none_or(|project_path| !path.starts_with(project_path))
+                }),
+        );
+        paths.sort_unstable();
+        paths.dedup();
+        paths
+    }
+
     /// Returns VCS ignore files that require exact filesystem watches for a project.
-    pub fn project_vcs_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath> {
+    pub(crate) fn project_vcs_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath> {
         if let Some(settings) = self.project_get_root_settings(project_key)
             && settings.is_vcs_enabled()
             && settings.vcs_settings.should_use_ignore_file()
@@ -3088,16 +3164,6 @@ impl WorkspaceServerWithDb<'_> {
         let db = self.db_state.fork();
         let project_db: &dyn ProjectDb = db.deref();
         project_db.get_referenced_files(project_key)
-    }
-
-    fn project_get_nested_settings(
-        &self,
-        project_key: ProjectKey,
-        path: &Utf8Path,
-    ) -> Option<Arc<Settings>> {
-        let db = self.db_state.fork();
-        let project_db: &dyn ProjectDb = db.deref();
-        project_db.get_nested_settings(project_key, path)
     }
 
     fn project_is_registered(&self, project_key: ProjectKey) -> bool {
@@ -3310,7 +3376,7 @@ impl Workspace for LocalWorkspace {
         fn open_project(params: OpenProjectParams) -> Result<OpenProjectResult, WorkspaceError>;
         fn scan_project(params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError>;
         fn traverse(params: TraverseParams) -> Result<TraverseResult, WorkspaceError>;
-        fn update_settings(params: UpdateSettingsParams) -> Result<UpdateSettingsResult, WorkspaceError>;
+        fn notify_files_changed(params: NotifyFilesChangedParams) -> Result<NotifyFilesChangedResult, WorkspaceError>;
         fn close_project(params: CloseProjectParams) -> Result<(), WorkspaceError>;
         fn open_file(params: OpenFileParams) -> Result<OpenFileResult, WorkspaceError>;
         fn file_exists(params: FileExistsParams) -> Result<bool, WorkspaceError>;
@@ -3361,10 +3427,10 @@ enum ScanSetupOutcome {
     /// The scan has no files phase: its scan kind needs only the root
     /// manifest, or the watcher already keeps the index of the project up to
     /// date.
-    Done(ScanProjectResult),
+    Done(Box<ScanProjectResult>),
     /// The files phase still has to index the files that the setup phase
     /// found.
-    Files(ProjectScan),
+    Files(Box<ProjectScan>),
 }
 
 impl WorkspaceServerWithDb<'_> {
@@ -3403,6 +3469,7 @@ impl WorkspaceServerWithDb<'_> {
             force,
             scan_kind,
             verbose,
+            ..
         }: ScanProjectParams,
     ) -> Result<ScanSetupOutcome, WorkspaceError> {
         let mut diagnostics = Vec::new();
@@ -3422,11 +3489,12 @@ impl WorkspaceServerWithDb<'_> {
                         .map(biome_diagnostics::serde::Diagnostic::new),
                 );
             }
-            return Ok(ScanSetupOutcome::Done(ScanProjectResult {
+            return Ok(ScanSetupOutcome::Done(Box::new(ScanProjectResult {
                 diagnostics,
                 duration: Duration::from_millis(0),
                 configuration_files: vec![],
-            }));
+                ..Default::default()
+            })));
         }
 
         let scan_options = ScanOptions {
@@ -3441,12 +3509,13 @@ impl WorkspaceServerWithDb<'_> {
                 .scanner
                 .set_up_project_scan(self, project_key, scan_options)?
             {
-                Some(scan) => ScanSetupOutcome::Files(scan),
-                None => ScanSetupOutcome::Done(ScanProjectResult {
+                Some(scan) => ScanSetupOutcome::Files(Box::new(scan)),
+                None => ScanSetupOutcome::Done(Box::new(ScanProjectResult {
                     diagnostics,
                     duration: Duration::default(),
                     configuration_files: vec![],
-                }),
+                    ..Default::default()
+                })),
             },
         )
     }
@@ -3459,7 +3528,7 @@ impl WorkspaceServerWithDb<'_> {
     ///
     /// Returns the first error, after attempting to close every file.
     pub fn close_client_files(&self) -> Result<(), WorkspaceError> {
-        self.closed_clients.lock().insert(self.client);
+        self.closed_clients.pin().insert(self.client);
         // The editor views of dependencies are in the database only.
         let mut paths: BTreeSet<_> =
             retry_on_pending_write(|| self.get_db().paths_open_in(self.client))
@@ -3488,7 +3557,7 @@ impl WorkspaceServerWithDb<'_> {
     /// Returns whether [Self::close_client_files] closed the files of the
     /// client of this workspace.
     fn is_client_closed(&self) -> bool {
-        self.closed_clients.lock().contains(&self.client)
+        self.closed_clients.pin().contains(&self.client)
     }
 
     /// Removes the editor view that the client of this workspace has of
@@ -3560,55 +3629,594 @@ impl WorkspaceServerWithDb<'_> {
     }
 }
 
-impl Workspace for WorkspaceServerWithDb<'_> {
-    fn open_project(&self, params: OpenProjectParams) -> Result<OpenProjectResult, WorkspaceError> {
-        let path = if params.open_uninitialized {
-            let path = params.path.to_path_buf();
-            self.find_project_root(params.path).unwrap_or(path)
-        } else {
-            self.find_project_root(params.path)?
-        };
+/// The result of [WorkspaceServerWithDb::update_settings].
+pub(crate) struct SettingsUpdate {
+    pub(crate) diagnostics: Vec<SerdeDiagnostic>,
+    /// Whether the settings changed.
+    pub(crate) applied: bool,
+}
 
-        let mut project_clients = self.project_clients.lock();
-        let project_key = self.insert_project(path);
-        project_clients
-            .entry(project_key)
-            .or_default()
-            .insert(self.client);
-
-        Ok(OpenProjectResult { project_key })
+impl SettingsUpdate {
+    fn new_applied(diagnostics: Vec<SerdeDiagnostic>) -> Self {
+        Self {
+            diagnostics,
+            applied: true,
+        }
     }
 
-    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
-        let workspace = RetryingWorkspace {
-            inner: self.with_db_state(self.db_state),
-            retry_propagated_panic: self.client != ClientId::default(),
-        };
-        workspace
-            .retry(|| self.project_get_path(params.project_key))
-            .ok_or_else(WorkspaceError::no_project)?;
+    fn new_rejected(diagnostics: Vec<SerdeDiagnostic>) -> Self {
+        Self {
+            diagnostics,
+            applied: false,
+        }
+    }
+}
 
-        let run = || traversal::traverse(&workspace, params);
-        if !self.db_state.is_owned() {
-            return Ok(run());
+impl WorkspaceServerWithDb<'_> {
+    fn configuration_update_lock(
+        &self,
+        project_key: ProjectKey,
+    ) -> Result<Arc<Mutex<()>>, WorkspaceError> {
+        self.project_clients
+            .lock()
+            .get(&project_key)
+            .map(|project| project.configuration_update.clone())
+            .ok_or_else(WorkspaceError::no_project)
+    }
+
+    /// Loads the configuration of a project for [Workspace::scan_project], or
+    /// applies the one it has with other overrides.
+    ///
+    /// With `load_only`, the configuration is only read, and the next call
+    /// without `load_only` applies it.
+    ///
+    /// Returns the problems of the configuration. When one of them is an
+    /// error, the settings of the project don't change.
+    ///
+    /// ## Errors
+    ///
+    /// The project isn't open.
+    fn configure_project(
+        &self,
+        project_key: ProjectKey,
+        configuration: Option<ProjectConfiguration>,
+        inline_configuration: Option<Configuration>,
+        module_graph_resolution_kind: ModuleGraphResolutionKind,
+        load_only: bool,
+    ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
+        let update_lock = self.configuration_update_lock(project_key)?;
+        let _update = update_lock.lock();
+        let project_path = self
+            .project_get_path(project_key)
+            .ok_or_else(WorkspaceError::no_project)?;
+        if load_only && configuration.is_none() {
+            return Ok(Vec::new());
+        }
+        // Keep the published configuration available to readers while the next one loads.
+        let previous = self.project_configurations.pin().get(&project_key).cloned();
+        let (mut state, files_in_effect, diagnostics) = match (configuration, previous) {
+            (Some(configuration), previous) => {
+                let (previous_overrides, files_in_effect) = previous
+                    .map(|state| (state.overrides.clone(), state.into_files_in_effect()))
+                    .unzip();
+                let overrides = inline_configuration.or(previous_overrides.flatten());
+                let loaded = load_files(
+                    self.fs.as_ref(),
+                    &project_path,
+                    &configuration,
+                    overrides.as_ref(),
+                );
+                let diagnostics = loaded.diagnostics.clone();
+                let state = ProjectConfigurationState {
+                    configuration,
+                    overrides,
+                    module_graph_resolution_kind,
+                    loaded,
+                    applied: false,
+                    pending: None,
+                };
+                (state, files_in_effect.flatten(), diagnostics)
+            }
+            (None, Some(mut state)) => {
+                let pending = state.pending.take();
+                if pending.is_none() && inline_configuration.is_none() {
+                    if state.module_graph_resolution_kind != module_graph_resolution_kind {
+                        self.set_module_graph_resolution_kind(
+                            project_key,
+                            module_graph_resolution_kind.clone(),
+                        );
+                        state.module_graph_resolution_kind = module_graph_resolution_kind;
+                        self.project_configurations.pin().insert(project_key, state);
+                    }
+                    return Ok(Vec::new());
+                }
+                // The call that read a pending configuration returned the
+                // diagnostics of its files already.
+                let mut diagnostics = Vec::new();
+                let mut files_in_effect = match &pending {
+                    Some(pending) => pending.files_in_effect.clone(),
+                    None => None,
+                };
+                if let Some(overrides) = inline_configuration {
+                    if state.needs_reading_with(&overrides) {
+                        let loaded = load_files(
+                            self.fs.as_ref(),
+                            &project_path,
+                            &state.configuration,
+                            Some(&overrides),
+                        );
+                        let replaced = std::mem::replace(&mut state.loaded, loaded);
+                        if pending.is_none() {
+                            files_in_effect = Some(replaced);
+                        }
+                        diagnostics.clone_from(&state.loaded.diagnostics);
+                    }
+                    state.overrides = Some(overrides);
+                }
+                state.module_graph_resolution_kind = module_graph_resolution_kind;
+                (state, files_in_effect, diagnostics)
+            }
+            // A project that never had a configuration keeps its settings,
+            // unless overrides are given.
+            (None, None) => match inline_configuration {
+                Some(overrides) => {
+                    let configuration = ProjectConfiguration::Inline(Box::default());
+                    let loaded = load_files(self.fs.as_ref(), &project_path, &configuration, None);
+                    let state = ProjectConfigurationState {
+                        configuration,
+                        overrides: Some(overrides),
+                        module_graph_resolution_kind,
+                        loaded,
+                        applied: false,
+                        pending: None,
+                    };
+                    (state, None, Vec::new())
+                }
+                None => return Ok(Vec::new()),
+            },
+        };
+        if load_only {
+            if state.loaded.has_errors() {
+                if let Some(files_in_effect) = files_in_effect {
+                    state.keep_files_in_effect(files_in_effect);
+                }
+            } else {
+                state.pending = Some(PendingConfiguration { files_in_effect });
+            }
+            self.project_configurations.pin().insert(project_key, state);
+            return Ok(diagnostics);
+        }
+        self.apply_project_configuration(project_key, state, files_in_effect, diagnostics)
+    }
+
+    /// Changes the resolution kind of the root settings of a project without
+    /// building the settings again, because the kind only decides what the
+    /// module graph resolves.
+    fn set_module_graph_resolution_kind(
+        &self,
+        project_key: ProjectKey,
+        module_graph_resolution_kind: ModuleGraphResolutionKind,
+    ) {
+        if let Some(settings) = self.project_get_root_settings(project_key) {
+            let mut settings = Settings::clone(&settings);
+            settings.module_graph_resolution_kind = module_graph_resolution_kind;
+            self.project_set_root_settings(project_key, settings);
+        }
+    }
+
+    /// Applies the configuration in `state` to its project, unless the files
+    /// it was loaded from have errors, and replaces the stored state of the
+    /// project with `state`.
+    ///
+    /// When the configuration doesn't apply, `state` keeps `files_in_effect`,
+    /// the files of the settings that stay in effect.
+    ///
+    /// Returns `diagnostics`, followed by the diagnostics of applying the
+    /// configuration.
+    fn apply_project_configuration(
+        &self,
+        project_key: ProjectKey,
+        mut state: ProjectConfigurationState,
+        files_in_effect: Option<LoadedFiles>,
+        mut diagnostics: Vec<SerdeDiagnostic>,
+    ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
+        let mut applied = false;
+        if !state.loaded.has_errors() {
+            let settings_base = match &state.configuration {
+                ProjectConfiguration::FileSystemWithBase {
+                    project_directory, ..
+                } => Some(project_directory.as_path()),
+                _ => None,
+            };
+            let update = self.update_settings_with_base(
+                UpdateSettingsParams {
+                    project_key,
+                    configuration: state.merged_configuration(),
+                    workspace_directory: state
+                        .loaded
+                        .directory
+                        .as_deref()
+                        .map(|directory| self.fs.biome_path(directory)),
+                    extended_configurations: state
+                        .loaded
+                        .extended_configurations
+                        .iter()
+                        .map(|(path, configuration)| {
+                            (self.fs.biome_path(path), configuration.clone())
+                        })
+                        .collect(),
+                    module_graph_resolution_kind: state.module_graph_resolution_kind.clone(),
+                },
+                settings_base,
+            )?;
+            diagnostics.extend(update.diagnostics);
+            applied = update.applied;
+        }
+        state.applied = applied;
+        if !applied && let Some(files_in_effect) = files_in_effect {
+            state.keep_files_in_effect(files_in_effect);
+        }
+        self.project_configurations.pin().insert(project_key, state);
+        Ok(diagnostics)
+    }
+
+    /// Loads the configuration of a project again from the files it was
+    /// loaded from, then updates its nested configurations, which can extend
+    /// it.
+    ///
+    /// Returns the diagnostics of the load. When one of them is an error, the
+    /// project keeps its settings.
+    ///
+    /// ## Errors
+    ///
+    /// The project isn't open.
+    pub(crate) fn reload_project_configuration(
+        &self,
+        project_key: ProjectKey,
+    ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
+        let update_lock = self.configuration_update_lock(project_key)?;
+        let (applied, diagnostics) = {
+            let _update = update_lock.lock();
+            let Some((applied, mut diagnostics)) = retry_on_pending_write(|| {
+                let project_path = self
+                    .project_get_path(project_key)
+                    .ok_or_else(WorkspaceError::no_project)?;
+                let Some(mut state) = self.project_configurations.pin().get(&project_key).cloned()
+                else {
+                    return Ok(None);
+                };
+                let loaded = load_files(
+                    self.fs.as_ref(),
+                    &project_path,
+                    &state.configuration,
+                    state.overrides.as_ref(),
+                );
+                let files_in_effect = state.clone().into_files_in_effect();
+                state.loaded = loaded;
+                state.pending = None;
+                let diagnostics = state.loaded.diagnostics.clone();
+                let diagnostics = self.apply_project_configuration(
+                    project_key,
+                    state,
+                    files_in_effect,
+                    diagnostics,
+                )?;
+                Ok::<_, WorkspaceError>(Some((
+                    self.project_configuration_applied(project_key),
+                    diagnostics,
+                )))
+            })?
+            else {
+                return Ok(Vec::new());
+            };
+            self.scanner.watch_reloaded_configuration(self, project_key);
+            if applied {
+                let nested_configuration_files =
+                    retry_on_pending_write(|| self.nested_configuration_files(project_key));
+                for path in nested_configuration_files {
+                    let result = retry_on_pending_write(|| {
+                        self.update_project_config_files(project_key, std::slice::from_ref(&path))
+                    });
+                    match result {
+                        Ok(nested_diagnostics) => diagnostics.extend(nested_diagnostics),
+                        Err(error) => diagnostics.push(SerdeDiagnostic::new(error)),
+                    }
+                }
+            }
+            (applied, diagnostics)
+        };
+        self.configuration_hooks.notify(&ConfigurationChange {
+            project_key,
+            applied,
+            diagnostics: &diagnostics,
+        });
+        let _ = self.notification_tx.send(ServiceNotification::IndexUpdated);
+        Ok(diagnostics)
+    }
+
+    /// Whether the settings of a project come from the configuration it loaded
+    /// last. A project that never loaded a configuration has its default
+    /// settings, which count as in effect.
+    fn project_configuration_applied(&self, project_key: ProjectKey) -> bool {
+        self.project_configurations
+            .pin()
+            .get(&project_key)
+            .is_none_or(|state| state.applied)
+    }
+
+    /// Returns the configuration files of the nested settings of a project.
+    fn nested_configuration_files(&self, project_key: ProjectKey) -> Vec<BiomePath> {
+        let db = self.db_state.fork();
+        let project_db: &dyn ProjectDb = db.deref();
+        let Some(project) = project_db.get_project(&project_key) else {
+            return Vec::new();
+        };
+        project
+            .nested_settings(project_db)
+            .keys()
+            .filter_map(|directory| self.get_config_file(directory.as_ref()))
+            .map(|path| self.fs.biome_path(&path))
+            .collect()
+    }
+
+    /// Returns the projects whose configuration comes from `path`.
+    pub(crate) fn projects_configured_from(&self, path: &Utf8Path) -> Vec<ProjectKey> {
+        self.project_configurations
+            .pin()
+            .iter()
+            .filter(|(_, state)| state.is_watching(path))
+            .map(|(project_key, _)| *project_key)
+            .collect()
+    }
+
+    /// Returns the files that the configuration of a project comes from, and
+    /// the files whose creation would change it.
+    pub(crate) fn project_configuration_watch_paths(
+        &self,
+        project_key: ProjectKey,
+    ) -> Vec<BiomePath> {
+        self.project_configurations
+            .pin()
+            .get(&project_key)
+            .map_or_default(|state| {
+                state
+                    .loaded
+                    .watch_paths
+                    .iter()
+                    .map(|path| self.fs.biome_path(path))
+                    .collect()
+            })
+    }
+
+    /// Turns a resolved configuration into the settings of its project, or of
+    /// the nested configuration in [UpdateSettingsParams::workspace_directory]
+    /// when the configuration isn't a root one.
+    ///
+    /// Problems in the configuration, such as plugins that don't load, are
+    /// returned as diagnostics. When one of them is an error, the settings
+    /// aren't changed, except for a VCS root ignore file without patterns.
+    ///
+    /// ## Errors
+    ///
+    /// - The project isn't open.
+    /// - A nested configuration doesn't have a directory.
+    pub(crate) fn update_settings(
+        &self,
+        params: UpdateSettingsParams,
+    ) -> Result<SettingsUpdate, WorkspaceError> {
+        self.update_settings_with_base(params, None)
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    fn update_settings_with_base(
+        &self,
+        params: UpdateSettingsParams,
+        settings_base: Option<&Utf8Path>,
+    ) -> Result<SettingsUpdate, WorkspaceError> {
+        let UpdateSettingsParams {
+            workspace_directory,
+            configuration,
+            project_key,
+            extended_configurations,
+            module_graph_resolution_kind,
+        } = params;
+        let mut diagnostics: Vec<biome_diagnostics::serde::Diagnostic> = vec![];
+        let workspace_directory = workspace_directory.map(|p| p.to_path_buf());
+        let is_root = configuration.is_root();
+        if !self.project_is_registered(project_key) {
+            return Err(WorkspaceError::no_project());
+        }
+        if !is_root && workspace_directory.is_none() {
+            return Err(WorkspaceError::no_workspace_directory());
+        }
+        let mut settings = Settings::default();
+        settings.module_graph_resolution_kind = module_graph_resolution_kind;
+
+        #[cfg(feature = "plugins")]
+        let configuration = {
+            let mut configuration = configuration;
+            let plugin_resolution_base = workspace_directory
+                .clone()
+                .or_else(|| self.project_get_path(project_key))
+                .unwrap_or_default();
+            let pattern_plugins = configuration
+                .overrides
+                .iter_mut()
+                .flat_map(|overrides| overrides.0.iter_mut())
+                .filter_map(|pattern| pattern.plugins.as_mut());
+            for plugins in configuration
+                .plugins
+                .as_mut()
+                .into_iter()
+                .chain(pattern_plugins)
+            {
+                if let Err(diagnostic) =
+                    plugins.resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
+                {
+                    diagnostics.push(SerdeDiagnostic::new(diagnostic));
+                    return Ok(SettingsUpdate::new_rejected(diagnostics));
+                }
+            }
+            configuration
+        };
+
+        // Resolve the stylesheet from the configuration that declares it. Nested
+        // configurations that extend this one then inherit the absolute path.
+        let mut configuration = configuration;
+        if let Some(stylesheet) = configuration
+            .tailwind
+            .as_mut()
+            .and_then(|tailwind| tailwind.stylesheet.as_mut())
+        {
+            let base = workspace_directory
+                .clone()
+                .or_else(|| self.project_get_path(project_key))
+                .unwrap_or_default();
+            *stylesheet = normalize_path(&base.join(stylesheet.as_str())).into_string();
         }
 
-        // A scan holds the setter gate while it runs tasks on the global pool.
-        // Opening or closing a temporary document waits on that gate, so daemon
-        // traversals must not occupy the workers needed to finish the scan.
-        static POOL: std::sync::LazyLock<Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>> =
-            std::sync::LazyLock::new(|| {
-                rayon::ThreadPoolBuilder::new()
-                    .thread_name(|index| format!("biome::traversal_worker_{index}"))
-                    .build()
-            });
-        let pool = POOL
-            .as_ref()
-            .map_err(|err| crate::TransportError::RPCError(err.to_string()))?;
-        Ok(pool.install(run))
-    }
+        if let Err(error) = settings.merge_with_configuration(
+            configuration,
+            settings_base
+                .map(Utf8Path::to_path_buf)
+                .or_else(|| workspace_directory.clone()),
+            extended_configurations
+                .into_iter()
+                .map(|(path, config)| (path.into(), config))
+                .collect(),
+        ) {
+            diagnostics.push(SerdeDiagnostic::new(error));
+            return Ok(SettingsUpdate::new_rejected(diagnostics));
+        }
 
-    fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
+        if let Some(stylesheet) = settings.tailwind.stylesheet() {
+            // Scans index the files inside the project folder only.
+            let project_path = self
+                .project_get_path(project_key)
+                .filter(|project_path| !stylesheet.starts_with(project_path));
+            if let Some(project_path) = project_path {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetOutsideProject {
+                        path: stylesheet.to_string(),
+                        project_path: project_path.to_string(),
+                        advice: Default::default(),
+                    },
+                ));
+            } else if !self.fs.path_is_file(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetNotFound {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            } else if settings.files.includes.is_force_ignored(stylesheet) {
+                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
+                    TailwindStylesheetIgnored {
+                        path: stylesheet.to_string(),
+                    },
+                ));
+            }
+        }
+
+        #[cfg(feature = "plugins")]
+        let plugin_cache = {
+            let plugin_base_path = workspace_directory.clone().unwrap_or_default();
+            let (plugin_cache, plugin_diagnostics) =
+                self.load_plugins(&plugin_base_path, &settings.as_all_plugins());
+
+            let has_errors = plugin_diagnostics
+                .iter()
+                .any(|d| d.severity() >= Severity::Error);
+
+            if has_errors {
+                diagnostics.push(SerdeDiagnostic::new(WorkspaceError::plugin_errors(
+                    plugin_diagnostics,
+                )));
+                return Ok(SettingsUpdate::new_rejected(diagnostics));
+            }
+            diagnostics.extend(plugin_diagnostics.into_iter().map(Into::into));
+            plugin_cache
+        };
+
+        // A root configuration also loads the ignore files of the VCS. A root
+        // ignore file without patterns is reported, but it doesn't block the
+        // settings, which then apply without root ignore patterns.
+        let mut missing_ignore_file = None;
+        if is_root && settings.is_vcs_enabled() && settings.vcs_settings.should_use_ignore_file() {
+            let directory = self.fs.biome_path(
+                &settings
+                    .vcs_settings
+                    .to_base_path(workspace_directory.as_deref())
+                    .unwrap_or_default(),
+            );
+            match settings.vcs_settings.client_kind {
+                None => {}
+                Some(VcsClientKind::Git) => {
+                    let project_path = self.project_get_path(project_key);
+                    match load_project_git_ignore_patterns(
+                        self.fs.as_ref(),
+                        &directory,
+                        project_path.as_deref(),
+                        &mut settings,
+                    ) {
+                        Ok(false) => {}
+                        Ok(true) => {
+                            missing_ignore_file = Some(SerdeDiagnostic::new(
+                                VcsDiagnostic::NoIgnoreFileFound(NoIgnoreFileFound {
+                                    path: directory.to_string(),
+                                }),
+                            ));
+                        }
+                        Err(error) => {
+                            diagnostics.push(SerdeDiagnostic::new(error));
+                            return Ok(SettingsUpdate::new_rejected(diagnostics));
+                        }
+                    }
+                }
+            }
+        }
+
+        if has_errors(&diagnostics) {
+            return Ok(SettingsUpdate::new_rejected(diagnostics));
+        }
+        diagnostics.extend(missing_ignore_file);
+
+        #[cfg(feature = "plugins")]
+        {
+            self.plugin_caches.pin().insert(
+                workspace_directory.clone().unwrap_or_default(),
+                plugin_cache,
+            );
+        }
+
+        if !is_root {
+            let nested_workspace_directory = workspace_directory.clone().unwrap_or_default();
+            self.project_set_nested_settings(
+                project_key,
+                nested_workspace_directory.clone(),
+                settings.clone(),
+            );
+            self.refresh_pnpm_workspace_catalogs_for_scope(
+                project_key,
+                nested_workspace_directory.as_path(),
+            );
+        } else {
+            self.project_set_root_settings(project_key, settings);
+            if let Some(project_path) = self.project_get_path(project_key) {
+                self.refresh_pnpm_workspace_catalogs_for_scope(project_key, project_path.as_path());
+            }
+        }
+
+        Ok(SettingsUpdate::new_applied(diagnostics))
+    }
+}
+
+impl WorkspaceServerWithDb<'_> {
+    /// Scans the files of a project, after [Workspace::scan_project] loaded
+    /// its configuration.
+    fn scan_project_files(
+        &self,
+        params: ScanProjectParams,
+    ) -> Result<ScanProjectResult, WorkspaceError> {
         // A scan of a project that isn't open fails, and closing the project
         // already removed what the scanner tracks for it.
         let _running_scan = self
@@ -3648,7 +4256,7 @@ impl Workspace for WorkspaceServerWithDb<'_> {
                             .map(biome_diagnostics::serde::Diagnostic::new),
                     );
                 }
-                return Ok(result);
+                return Ok(*result);
             }
             ScanSetupOutcome::Files(scan) => scan,
         };
@@ -3662,7 +4270,7 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         }
         let mut result = self
             .scanner
-            .finish_project_scan(&workspace, scan, deferred_setup_paths);
+            .finish_project_scan(&workspace, *scan, deferred_setup_paths);
         result.diagnostics.extend(preparation_diagnostics);
         result.duration += preparation_duration;
         let (session, deferred_paths) = session.commit();
@@ -3690,212 +4298,118 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         let _ = self.notification_tx.send(ServiceNotification::IndexUpdated);
         Ok(result)
     }
+}
 
-    /// Updates the global settings for this workspace.
-    ///
-    /// ## Panics
-    /// This function may panic if the internal settings mutex has been poisoned
-    /// by another thread having previously panicked while holding the lock
-    #[tracing::instrument(level = "debug", skip_all)]
-    fn update_settings(
-        &self,
-        params: UpdateSettingsParams,
-    ) -> Result<UpdateSettingsResult, WorkspaceError> {
-        let UpdateSettingsParams {
-            workspace_directory,
-            configuration,
+impl Workspace for WorkspaceServerWithDb<'_> {
+    fn open_project(&self, params: OpenProjectParams) -> Result<OpenProjectResult, WorkspaceError> {
+        let path = if params.open_uninitialized {
+            let path = params.path.to_path_buf();
+            self.find_project_root(params.path).unwrap_or(path)
+        } else {
+            self.find_project_root(params.path)?
+        };
+
+        let mut project_clients = self.project_clients.lock();
+        let project_key = self.insert_project(path);
+        project_clients
+            .entry(project_key)
+            .or_default()
+            .clients
+            .insert(self.client);
+
+        Ok(OpenProjectResult { project_key })
+    }
+
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
+        let workspace = RetryingWorkspace {
+            inner: self.with_db_state(self.db_state),
+            retry_propagated_panic: self.client != ClientId::default(),
+        };
+        workspace
+            .retry(|| self.project_get_path(params.project_key))
+            .ok_or_else(WorkspaceError::no_project)?;
+
+        let run = || traversal::traverse(&workspace, params);
+        if !self.db_state.is_owned() {
+            return Ok(run());
+        }
+
+        // A scan holds the setter gate while it runs tasks on the global pool.
+        // Opening or closing a temporary document waits on that gate, so daemon
+        // traversals must not occupy the workers needed to finish the scan.
+        static POOL: std::sync::LazyLock<Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>> =
+            std::sync::LazyLock::new(|| {
+                rayon::ThreadPoolBuilder::new()
+                    .thread_name(|index| format!("biome::traversal_worker_{index}"))
+                    .build()
+            });
+        let pool = POOL
+            .as_ref()
+            .map_err(|err| crate::TransportError::RPCError(err.to_string()))?;
+        Ok(pool.install(run))
+    }
+
+    fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
+        let project_key = params.project_key;
+        let load_only = params.load_configuration_only;
+        let mut diagnostics = self.configure_project(
             project_key,
-            extended_configurations,
-            module_graph_resolution_kind,
-        } = params;
-        let mut diagnostics: Vec<biome_diagnostics::serde::Diagnostic> = vec![];
-        let workspace_directory = workspace_directory.map(|p| p.to_path_buf());
-        let is_root = configuration.is_root();
-        let mut settings = if !is_root {
-            if !self.project_is_registered(project_key) {
-                return Err(WorkspaceError::no_project());
-            }
-
-            if let Some(workspace_directory) = &workspace_directory {
-                self.project_get_nested_settings(project_key, workspace_directory.as_path())
-                    .map_or_default(|settings| (*settings).clone())
-            } else {
-                return Err(WorkspaceError::no_workspace_directory());
-            }
-        } else {
-            (*self
-                .project_get_root_settings(project_key)
-                .ok_or_else(WorkspaceError::no_project)?)
-            .clone()
-        };
-        settings.module_graph_resolution_kind = module_graph_resolution_kind;
-
-        #[cfg(feature = "plugins")]
-        let configuration = {
-            let mut configuration = configuration;
-            let plugin_resolution_base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
-            if let Some(plugins) = configuration.plugins.as_mut() {
-                plugins
-                    .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
-                    .map_err(|diagnostic| WorkspaceError::plugin_errors(vec![diagnostic]))?;
-            }
-            if let Some(overrides) = configuration.overrides.as_mut() {
-                for pattern in overrides.0.iter_mut() {
-                    if let Some(plugins) = pattern.plugins.as_mut() {
-                        plugins
-                            .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
-                            .map_err(|diagnostic| {
-                                WorkspaceError::plugin_errors(vec![diagnostic])
-                            })?;
-                    }
-                }
-            }
-            configuration
-        };
-
-        // Resolve the stylesheet from the configuration that declares it. Nested
-        // configurations that extend this one then inherit the absolute path.
-        let mut configuration = configuration;
-        if let Some(stylesheet) = configuration
-            .tailwind
-            .as_mut()
-            .and_then(|tailwind| tailwind.stylesheet.as_mut())
-        {
-            let base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
-            *stylesheet = normalize_path(&base.join(stylesheet.as_str())).into_string();
-        }
-
-        settings.merge_with_configuration(
-            configuration,
-            workspace_directory.clone(),
-            extended_configurations
-                .into_iter()
-                .map(|(path, config)| (path.into(), config))
-                .collect(),
+            params.configuration.clone(),
+            params.inline_configuration.clone(),
+            ModuleGraphResolutionKind::from(&params.scan_kind),
+            load_only,
         )?;
-
-        if let Some(stylesheet) = settings.tailwind.stylesheet() {
-            // Scans index the files inside the project folder only.
-            let project_path = self
-                .project_get_path(project_key)
-                .filter(|project_path| !stylesheet.starts_with(project_path));
-            if let Some(project_path) = project_path {
-                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                    TailwindStylesheetOutsideProject {
-                        path: stylesheet.to_string(),
-                        project_path: project_path.to_string(),
-                        advice: Default::default(),
-                    },
-                ));
-            } else if !self.fs.path_is_file(stylesheet) {
-                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                    TailwindStylesheetNotFound {
-                        path: stylesheet.to_string(),
-                    },
-                ));
-            } else if settings.files.includes.is_force_ignored(stylesheet) {
-                diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                    TailwindStylesheetIgnored {
-                        path: stylesheet.to_string(),
-                    },
-                ));
-            }
-        }
-
-        #[cfg(feature = "plugins")]
-        {
-            let plugin_base_path = workspace_directory.clone().unwrap_or_default();
-            let (plugin_cache, plugin_diagnostics) =
-                self.load_plugins(&plugin_base_path, &settings.as_all_plugins());
-
-            let has_errors = plugin_diagnostics
-                .iter()
-                .any(|d| d.severity() >= Severity::Error);
-
-            if has_errors {
-                return Err(WorkspaceError::plugin_errors(plugin_diagnostics));
-            }
-            self.plugin_caches
-                .pin()
-                .insert(plugin_base_path, plugin_cache);
-            diagnostics.extend(
-                plugin_diagnostics
-                    .into_iter()
-                    .map(Into::into)
-                    .collect::<Vec<_>>(),
-            );
-        }
-
-        if !is_root {
-            let nested_workspace_directory = workspace_directory.clone().unwrap_or_default();
-            self.project_set_nested_settings(
-                project_key,
-                nested_workspace_directory.clone(),
-                settings.clone(),
-            );
-            self.refresh_pnpm_workspace_catalogs_for_scope(
-                project_key,
-                nested_workspace_directory.as_path(),
-            );
+        let mut result = if load_only {
+            ScanProjectResult::default()
         } else {
-            // If the configuration is a root one, we also load the ignore files
-            if settings.is_vcs_enabled() && settings.vcs_settings.should_use_ignore_file() {
-                let directory = self.fs.biome_path(
-                    &settings
-                        .vcs_settings
-                        .to_base_path(workspace_directory.as_deref())
-                        .unwrap_or_default(),
-                );
-                match settings.vcs_settings.client_kind {
-                    None => {}
-                    Some(VcsClientKind::Git) => {
-                        let project_path = self.project_get_path(project_key);
-                        if load_project_git_ignore_patterns(
-                            self.fs.as_ref(),
-                            &directory,
-                            project_path.as_deref(),
-                            &mut settings,
-                        )? {
-                            diagnostics.push(biome_diagnostics::serde::Diagnostic::new(
-                                VcsDiagnostic::NoIgnoreFileFound(NoIgnoreFileFound {
-                                    path: directory.to_string(),
-                                }),
-                            ));
-                        }
-                    }
-                }
-            }
-
-            self.project_set_root_settings(project_key, settings);
-            if let Some(project_path) = self.project_get_path(project_key) {
-                self.refresh_pnpm_workspace_catalogs_for_scope(project_key, project_path.as_path());
-            }
+            self.scan_project_files(params)?
+        };
+        diagnostics.append(&mut result.diagnostics);
+        result.diagnostics = diagnostics;
+        result.configuration_applied = self.project_configuration_applied(project_key);
+        if let Some(state) = self.project_configurations.pin().get(&project_key) {
+            result.configuration = state.merged_configuration();
+            result.configuration_path = state
+                .loaded
+                .configuration_path
+                .as_deref()
+                .map(|path| self.fs.biome_path(path));
+            result.loaded_location = state.loaded.loaded_location;
         }
+        Ok(result)
+    }
 
-        Ok(UpdateSettingsResult { diagnostics })
+    fn notify_files_changed(
+        &self,
+        params: NotifyFilesChangedParams,
+    ) -> Result<NotifyFilesChangedResult, WorkspaceError> {
+        let paths = params.paths.into_iter().map(Utf8PathBuf::from).collect();
+        let diagnostics = Watcher::process_changed_paths(
+            &ScannerWatcherBridge::new((&self.scanner, self)),
+            paths,
+        );
+        Ok(NotifyFilesChangedResult { diagnostics })
     }
 
     fn close_project(&self, params: CloseProjectParams) -> Result<(), WorkspaceError> {
         let mut project_clients = self.project_clients.lock();
+        let project = project_clients
+            .get_mut(&params.project_key)
+            .ok_or_else(WorkspaceError::no_project)?;
+        let update_lock = project.configuration_update.clone();
+        let _update = update_lock.lock();
         let project_path = self
             .project_get_path(params.project_key)
             .ok_or_else(WorkspaceError::no_project)?;
-
-        if let Some(clients) = project_clients.get_mut(&params.project_key) {
-            clients.remove(&self.client);
-            if !clients.is_empty() {
-                return Ok(());
-            }
-            project_clients.remove(&params.project_key);
+        project.clients.remove(&self.client);
+        if !project.clients.is_empty() {
+            return Ok(());
         }
-
+        project_clients.remove(&params.project_key);
         self.remove_project(params.project_key);
+        self.project_configurations
+            .pin()
+            .remove(&params.project_key);
         self.scanner
             .unload_project(params.project_key, project_path.clone().to_path_buf());
 
@@ -4560,16 +5074,16 @@ impl Workspace for WorkspaceServerWithDb<'_> {
 
     /// Retrieves the list of diagnostics associated with a file
     #[tracing::instrument(
-        level = "debug",
-        skip(self, params),
-        fields(
-            rule_categories = display(&params.categories),
-            path = display(&params.path),
-            project_key = debug(&params.project_key),
-            skip = debug(&params.skip),
-            only = debug(&params.only),
-        )
-    )]
+            level = "debug",
+            skip(self, params),
+            fields(
+                rule_categories = display(&params.categories),
+                path = display(&params.path),
+                project_key = debug(&params.project_key),
+                skip = debug(&params.skip),
+                only = debug(&params.only),
+            )
+        )]
     fn pull_diagnostics(
         &self,
         params: PullDiagnosticsParams,
@@ -4711,14 +5225,14 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     /// Retrieves the list of code actions available for a given cursor
     /// position within a file
     #[tracing::instrument(
-        level = "debug",
-        skip_all,
-        fields(
-            only = debug(&params.only),
-            skip = debug(&params.skip),
-            range = debug(&params.range)
-        )
-    )]
+            level = "debug",
+            skip_all,
+            fields(
+                only = debug(&params.only),
+                skip = debug(&params.skip),
+                range = debug(&params.range)
+            )
+        )]
     fn pull_actions(&self, params: PullActionsParams) -> Result<PullActionsResult, WorkspaceError> {
         let PullActionsParams {
             project_key,
@@ -4864,12 +5378,12 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     /// Runs the given file through the formatter using the provided options
     /// and returns the resulting source code
     #[instrument(
-        level = "debug",
-        skip_all,
-        fields(
-            path = display(&params.path),
-        )
-    )]
+            level = "debug",
+            skip_all,
+            fields(
+                path = display(&params.path),
+            )
+        )]
     fn format_file(&self, params: FormatFileParams) -> Result<Printed, WorkspaceError> {
         let FormatFileParams {
             project_key,
@@ -5026,16 +5540,16 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     }
 
     #[instrument(
-        level = "debug",
-        skip_all,
-        fields(
-            path = display(&params.path),
-            rule_categories = display(&params.rule_categories),
-            skip = debug(&params.skip),
-            only = debug(&params.only),
-            should_format = display(&params.should_format),
-        )
-    )]
+            level = "debug",
+            skip_all,
+            fields(
+                path = display(&params.path),
+                rule_categories = display(&params.rule_categories),
+                skip = debug(&params.skip),
+                only = debug(&params.only),
+                should_format = display(&params.should_format),
+            )
+        )]
     fn fix_file(&self, mut params: FixFileParams) -> Result<FixFileResult, WorkspaceError> {
         let project_key = params.project_key;
         let path = params.path.clone();
@@ -5370,6 +5884,24 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
     }
 
     #[inline]
+    fn get_configuration_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath> {
+        self.project_configuration_watch_paths(project_key)
+    }
+
+    #[inline]
+    fn projects_configured_from(&self, path: &Utf8Path) -> Vec<ProjectKey> {
+        self.projects_configured_from(path)
+    }
+
+    #[inline]
+    fn reload_project_configuration(
+        &self,
+        project_key: ProjectKey,
+    ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
+        self.reload_project_configuration(project_key)
+    }
+
+    #[inline]
     fn get_vcs_root(&self, project_key: ProjectKey) -> Option<Utf8PathBuf> {
         self.project_get_root_settings(project_key)?
             .vcs_settings
@@ -5475,11 +6007,23 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
 
         let mut returned_diagnostics = Vec::new();
 
+        // The root configuration can come from a folder other than the
+        // project's, with `--config-path`.
+        let root_configuration_path = self
+            .project_configurations
+            .pin()
+            .get(&project_key)
+            .and_then(|state| state.loaded.configuration_path.clone());
+        let user_config_dir = self.fs.user_config_dir();
         let filtered_paths = paths
             .iter()
             // We remove the root configuration file from the list of paths
             // SAFETY: the paths received are files, so it's safe to assume they have a parent folder
-            .filter(|config_path| project_path != config_path.parent().unwrap().as_std_path());
+            .filter(|config_path| project_path != config_path.parent().unwrap().as_std_path())
+            .filter(|config_path| root_configuration_path.as_deref() != Some(config_path.as_path()))
+            // The user configuration applies to every project and is never
+            // nested in one, even when the project contains its folder.
+            .filter(|config_path| config_path.parent() != user_config_dir.as_deref());
 
         for filtered_path in filtered_paths {
             let config = read_config(
@@ -5547,9 +6091,7 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
                     .collect(),
                 module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
             };
-            let result = self.update_settings(params)?;
-
-            returned_diagnostics.extend(result.diagnostics)
+            returned_diagnostics.extend(self.update_settings(params)?.diagnostics);
         }
 
         Ok(returned_diagnostics)
@@ -5731,6 +6273,26 @@ impl WorkspaceScannerBridge for LocalWorkspace {
     #[inline]
     fn get_vcs_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath> {
         self.as_workspace().project_vcs_watch_paths(project_key)
+    }
+
+    #[inline]
+    fn get_configuration_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath> {
+        self.as_workspace()
+            .project_configuration_watch_paths(project_key)
+    }
+
+    #[inline]
+    fn projects_configured_from(&self, path: &Utf8Path) -> Vec<ProjectKey> {
+        self.as_workspace().projects_configured_from(path)
+    }
+
+    #[inline]
+    fn reload_project_configuration(
+        &self,
+        project_key: ProjectKey,
+    ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
+        self.as_workspace()
+            .reload_project_configuration(project_key)
     }
 
     #[inline]

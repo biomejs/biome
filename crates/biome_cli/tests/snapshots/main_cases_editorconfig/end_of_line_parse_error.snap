@@ -20,6 +20,17 @@ end_of_line = lfcr
 # Termination Message
 
 ```block
+configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Biome exited because the configuration resulted in errors. Please fix them.
+  
+
+
+```
+
+# Emitted Messages
+
+```block
 .editorconfig:3:15 configuration ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Invalid `end_of_line` value: `lf`, `cr`, or `crlf` is expected.
@@ -29,6 +40,5 @@ end_of_line = lfcr
       │               ^^^^
     4 │ 
   
-
 
 ```

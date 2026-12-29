@@ -13,12 +13,11 @@ use crate::projects::ProjectKey;
 #[cfg(unix)]
 use crate::scanner::Scanner;
 use crate::scanner::{ScannerWatcherBridge, WorkspaceScannerBridge, WorkspaceWatcherBridge};
-use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
 use crate::test_utils::setup_workspace_and_open_project_and_get_watcher_instruction_receiver;
 use crate::workspace::{
-    CloseProjectParams, GetFileContentParams, OpenProjectParams, ScanKind, ScanProjectParams,
-    UpdateSettingsParams,
+    CloseProjectParams, GetFileContentParams, OpenProjectParams, ProjectConfiguration, ScanKind,
+    ScanProjectParams,
 };
 
 #[test]
@@ -38,6 +37,9 @@ fn scan_project_result_does_not_expose_source_file_candidates() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -73,6 +75,9 @@ fn scanner_doesnt_show_errors_for_inaccessible_files() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -85,6 +90,9 @@ fn scanner_doesnt_show_errors_for_inaccessible_files() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: true,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -115,6 +123,9 @@ fn scanner_watches_external_symlink_directories() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -173,6 +184,9 @@ fn scanner_skips_dependency_folders_behind_symlinks() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -226,6 +240,9 @@ fn scanner_does_not_watch_dependency_folders_without_watching() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -425,12 +442,17 @@ fn watched_scan_indexes_a_project_whose_vcs_watch_was_acknowledged_early() {
     let (workspace, project_key, _watcher_rx) =
         setup_workspace_and_open_project_and_get_watcher_instruction_receiver(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: git_settings_with_root(None),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(
+                git_settings_with_root(None),
+            ))),
+            inline_configuration: None,
         })
         .unwrap();
     // The watcher can acknowledge the folder of the root ignore file, which is the project
@@ -446,6 +468,9 @@ fn watched_scan_indexes_a_project_whose_vcs_watch_was_acknowledged_early() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -466,21 +491,17 @@ fn scan_reports_an_unreadable_nested_ignore_file_and_keeps_indexing() {
     std::fs::set_permissions(&nested_ignore_file, PermissionsExt::from_mode(0o000)).unwrap();
 
     let (workspace, project_key) = setup_workspace_and_open_project(fs.create_os(), fs.cli_path());
-    workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            workspace_directory: Some(BiomePath::new(&fs.working_directory)),
-            configuration: git_settings_with_root(None),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .unwrap();
     let result = workspace.scan_project(ScanProjectParams {
         project_key,
         watch: false,
         force: false,
-        scan_kind: ScanKind::Project,
+        scan_kind: ScanKind::TypeAware,
         verbose: false,
+        load_configuration_only: false,
+        configuration: Some(ProjectConfiguration::Inline(Box::new(
+            git_settings_with_root(None),
+        ))),
+        inline_configuration: None,
     });
     std::fs::set_permissions(&nested_ignore_file, PermissionsExt::from_mode(0o644)).unwrap();
 
@@ -511,23 +532,19 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
         })
         .unwrap()
         .project_key;
-    for (project_key, path) in [(web_key, "/repo/web"), (api_key, "/repo/api")] {
-        workspace
-            .update_settings(UpdateSettingsParams {
-                project_key,
-                workspace_directory: Some(BiomePath::new(path)),
-                configuration: git_settings_with_root(Some("..")),
-                extended_configurations: Default::default(),
-                module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            })
-            .unwrap();
+    for project_key in [web_key, api_key] {
         workspace
             .scan_project(ScanProjectParams {
                 project_key,
                 watch: true,
                 force: false,
-                scan_kind: ScanKind::Project,
+                scan_kind: ScanKind::TypeAware,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(
+                    git_settings_with_root(Some("..")),
+                ))),
+                inline_configuration: None,
             })
             .unwrap();
     }
@@ -590,6 +607,9 @@ fn scan(
             force,
             scan_kind,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 }
@@ -718,22 +738,15 @@ fn scanner_only_loads_used_type_definitions_from_node_modules() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, fixtures_path.as_str());
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration: Default::default(),
-            workspace_directory: Some(fixtures_path.clone().into()),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
-            scan_kind: ScanKind::Project,
+            scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -799,22 +812,15 @@ fn scanner_ignored_files_are_not_loaded() {
     .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration,
-            workspace_directory: Some(fixtures_path.clone().into()),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
-            scan_kind: ScanKind::Project,
+            scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -853,22 +859,15 @@ fn scanner_required_files_are_only_ignored_in_ignored_directories() {
     .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration,
-            workspace_directory: Some(fixtures_path.clone().into()),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
-            scan_kind: ScanKind::Project,
+            scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 

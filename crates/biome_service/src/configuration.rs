@@ -85,7 +85,9 @@ pub struct LoadedConfiguration {
     pub loaded_location: LoadedLocation,
 }
 
-#[derive(Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub enum LoadedLocation {
     /// Loaded from inside the project
     #[default]
@@ -199,6 +201,17 @@ impl LoadedConfiguration {
                 ))
             })
             .collect()
+    }
+
+    /// Returns the resolved paths of the extended files, including the files
+    /// that [Self::extended_configurations] omits because they don't contain a
+    /// configuration, such as an empty file.
+    pub(crate) fn extended_configuration_paths(&self) -> impl Iterator<Item = &Utf8Path> {
+        self.source
+            .extended_configurations
+            .as_slice()
+            .iter()
+            .filter_map(|extended| extended.source.file_path.as_deref())
     }
 
     /// Return the path of the **directory** where the configuration is
@@ -496,42 +509,63 @@ fn is_parent_of(a: Utf8PathBuf, b: Utf8PathBuf) -> bool {
     }
 }
 
+/// The `.editorconfig` file that applies to a configuration, converted to a
+/// Biome configuration.
+#[derive(Debug, Default)]
+pub struct LoadedEditorConfig {
+    /// `None` when no file applies.
+    pub configuration: Option<Configuration>,
+    pub diagnostics: Vec<EditorConfigDiagnostic>,
+    /// The file that was found, even when it can't be parsed, or doesn't apply
+    /// because it's above the Biome configuration file.
+    pub file_path: Option<Utf8PathBuf>,
+}
+
+/// Searches for the `.editorconfig` file of `workspace_root` and its ancestors.
+///
+/// A file in a folder above the folder of `config_path` doesn't apply, so that
+/// the Biome configuration file takes precedence.
 pub fn load_editorconfig(
     fs: &dyn FileSystem,
     workspace_root: Utf8PathBuf,
     config_path: Option<Utf8PathBuf>,
-) -> Result<(Option<Configuration>, Vec<EditorConfigDiagnostic>), WorkspaceError> {
+) -> LoadedEditorConfig {
     // How .editorconfig is supposed to be resolved: https://editorconfig.org/#file-location
     // We currently don't support the `root` property, so we just search for the file like we do for biome.json.
-    // And we make some judge for the case when `biome.json` and `.editorconfig` both exists.
-    // If we found a `.editorconfig` directory higher than `biome.json`, we'll don't use it.
-    if let Some(auto_search_result) = fs.auto_search_files(&workspace_root, &[".editorconfig"]) {
-        let AutoSearchResult {
-            content,
-            file_path,
-            directory_path,
-        } = auto_search_result;
-        let editorconfig = EditorConfig::from_str(&content).map_err(|err| {
-            EditorConfigDiagnostic::ParseFailed(ParseFailedDiagnostic {
-                kind: err.kind,
-                path: file_path.into_string(),
-                source_code: content,
-                span: err.span,
-            })
-        })?;
-        if let Some(config_path) = config_path {
-            // if `.edirotconfig` is higher than `biome.json`
-            if is_parent_of(directory_path, config_path) {
-                Ok((None, vec![]))
-            } else {
-                Ok(editorconfig.to_biome())
-            }
-        } else {
-            // If we don't find `biome.json`, we'll use `.editorconfig`
-            Ok(editorconfig.to_biome())
+    let Some(AutoSearchResult {
+        content,
+        file_path,
+        directory_path,
+    }) = fs.auto_search_files(&workspace_root, &[".editorconfig"])
+    else {
+        return LoadedEditorConfig::default();
+    };
+    let editorconfig = match EditorConfig::from_str(&content) {
+        Ok(editorconfig) => editorconfig,
+        Err(err) => {
+            return LoadedEditorConfig {
+                diagnostics: vec![EditorConfigDiagnostic::ParseFailed(ParseFailedDiagnostic {
+                    kind: err.kind,
+                    path: file_path.to_string(),
+                    source_code: content,
+                    span: err.span,
+                })],
+                file_path: Some(file_path),
+                ..Default::default()
+            };
         }
-    } else {
-        Ok((None, vec![]))
+    };
+    if config_path.is_some_and(|config_path| is_parent_of(directory_path, config_path)) {
+        return LoadedEditorConfig {
+            file_path: Some(file_path),
+            ..Default::default()
+        };
+    }
+    let (configuration, diagnostics) = editorconfig.to_biome();
+    LoadedEditorConfig {
+        configuration,
+        diagnostics,
+        file_path: Some(file_path),
     }
 }
 

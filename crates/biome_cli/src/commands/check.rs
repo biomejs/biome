@@ -2,7 +2,7 @@ use super::{FixFileModeOptions, determine_fix_file_mode, get_files_to_process_wi
 use crate::CliDiagnostic;
 use crate::cli_options::CliOptions;
 use crate::runner::execution::{AnalyzerSelectors, Execution, VcsTargeted};
-use crate::runner::impls::commands::traversal::{LoadEditorConfig, TraversalCommand};
+use crate::runner::impls::commands::traversal::TraversalCommand;
 use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
 use biome_configuration::analyzer::AnalyzerSelector;
 use biome_configuration::analyzer::LinterEnabled;
@@ -151,15 +151,6 @@ impl Execution for CheckExecution {
     }
 }
 
-impl LoadEditorConfig for CheckCommandPayload {
-    fn should_load_editor_config(&self, fs_configuration: &Configuration) -> bool {
-        self.configuration
-            .as_ref()
-            .is_some_and(|c| c.use_editorconfig())
-            || fs_configuration.use_editorconfig()
-    }
-}
-
 impl TraversalCommand for CheckCommandPayload {
     fn command_name(&self) -> &'static str {
         "check"
@@ -223,17 +214,13 @@ impl TraversalCommand for CheckCommandPayload {
         }))
     }
 
-    fn merge_configuration(
+    fn configuration_overrides(
         &mut self,
-        loaded_configuration: Configuration,
-        loaded_directory: Option<Utf8PathBuf>,
+        _loaded_configuration: &Configuration,
+        _loaded_directory: Option<Utf8PathBuf>,
         _loaded_file: Option<Utf8PathBuf>,
-
-        fs: &dyn FileSystem,
-        _console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError> {
-        let mut configuration =
-            self.combine_configuration(loaded_directory, loaded_configuration, fs)?;
+        let mut configuration = Configuration::default();
 
         let formatter = configuration
             .formatter

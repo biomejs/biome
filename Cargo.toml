@@ -352,6 +352,10 @@ debug     = false
 opt-level = "s"
 debug     = true
 
+[profile.test.package.boa_engine]
+# Boa's unoptimized parser can exhaust the test thread's stack while loading a plugin.
+opt-level = 1
+
 [profile.debugging]
 inherits = "dev"
 debug    = true
