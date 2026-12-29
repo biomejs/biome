@@ -1,0 +1,10 @@
+{
+  "formatter": {
+    "bracketSpacing": true
+  },
+  "graphql": {
+    "formatter": {
+      "bracketSpacing": false
+    }
+  }
+}

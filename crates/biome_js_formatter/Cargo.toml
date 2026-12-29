@@ -46,21 +46,15 @@ smallvec                     = { workspace = true }
 unicode-width                = { workspace = true }
 
 [dev-dependencies]
-biome_configuration  = { path = "../biome_configuration" }
+biome_bench_utils    = { path = "../biome_bench_utils" }
+biome_configuration  = { path = "../biome_configuration", features = ["lang_js"] }
 biome_formatter      = { path = "../biome_formatter", features = ["countme"] }
-biome_formatter_test = { path = "../biome_formatter_test", features = ["lang_js"] }
-biome_fs             = { path = "../biome_fs" }
+biome_formatter_test = { path = "../biome_formatter_test", features = ["configuration"] }
 biome_js_factory     = { path = "../biome_js_factory" }
 biome_js_parser      = { path = "../biome_js_parser" }
-biome_parser         = { path = "../biome_parser" }
-biome_service        = { path = "../biome_service", features = ["lang_js"] }
-biome_test_utils     = { path = "../biome_test_utils", features = ["lang_js"] }
 countme              = { workspace = true, features = ["enable"] }
 criterion            = { workspace = true }
 quickcheck           = { workspace = true }
-serde                = { workspace = true, features = ["derive"] }
-serde_json           = { workspace = true }
-similar-asserts      = { workspace = true }
 tests_macros         = { path = "../tests_macros" }
 
 [target.'cfg(all(target_family="unix", not(all(target_arch = "aarch64", target_env = "musl"))))'.dev-dependencies]

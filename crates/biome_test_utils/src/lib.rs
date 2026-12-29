@@ -1,12 +1,10 @@
 #![deny(clippy::use_self)]
 
-mod bench_case;
-
-pub use bench_case::BenchCase;
 #[cfg(feature = "html_embeds")]
 use biome_analyze::RuleCategories;
 use biome_analyze::options::{JsxRuntime, PreferredQuote};
 use biome_analyze::{AnalyzerAction, AnalyzerConfiguration, AnalyzerOptions};
+pub use biome_bench_utils::BenchCase;
 #[cfg(feature = "html_embeds")]
 use biome_configuration::HtmlConfiguration;
 #[cfg(feature = "html_embeds")]

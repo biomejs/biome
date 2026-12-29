@@ -4,7 +4,7 @@ use biome_yaml_formatter::{YamlFormatLanguage, YamlFormatOptions};
 use camino::Utf8Path;
 use std::env;
 
-mod language;
+use biome_yaml_parser::parse_yaml;
 
 tests_macros::gen_tests! {"tests/specs/prettier/{yaml}/**/*.{yml,yaml}", crate::test_snapshot, ""}
 
@@ -18,8 +18,6 @@ fn test_snapshot(input: &'static str, _: &str, _: &str, _: &str) {
 
     let test_file = PrettierTestFile::new(input, root_path);
     let options = YamlFormatOptions::default().with_indent_width(IndentWidth::default());
-    let language = language::YamlTestFormatLanguage::default();
-    let snapshot = PrettierSnapshot::new(test_file, language, YamlFormatLanguage::new(options));
-
-    snapshot.test()
+    PrettierSnapshot::new(test_file, YamlFormatLanguage::new(options))
+        .test(|source| parse_yaml(source).into());
 }

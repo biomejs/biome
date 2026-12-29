@@ -1,20 +1,36 @@
+use crate::check_reformat::check_reformat;
 use crate::snapshot_builder::SnapshotBuilder;
 use crate::utils::strip_rome_placeholders;
+#[cfg(feature = "configuration")]
 use biome_configuration::Configuration;
+#[cfg(feature = "workspace")]
 use biome_deserialize::Merge;
+#[cfg(feature = "configuration")]
 use biome_deserialize::json::deserialize_from_str;
+#[cfg(feature = "configuration")]
 use biome_diagnostics::print_diagnostic_to_string;
+#[cfg(feature = "workspace")]
 use biome_formatter::LineWidth;
-use biome_fs::{BiomePath, MemoryFileSystem};
+use biome_formatter::rowan::Printed;
+use biome_formatter::{FormatLanguage, FormatOptions, format_node, format_range};
+use biome_fs::BiomePath;
+#[cfg(feature = "workspace")]
+use biome_fs::MemoryFileSystem;
+#[cfg(feature = "workspace")]
 use biome_languages::DocumentFileSource;
+use biome_parser::AnyParse;
 use biome_rowan::{TextRange, TextSize};
+#[cfg(feature = "workspace")]
 use biome_service::workspace::{
     ChangeFileParams, FileContent, FormatFileParams, FormatRangeParams, GetFormatterIRParams,
     OpenFileParams, OpenProjectParams, OpenProjectResult, ProjectConfiguration, ProjectKey,
     ScanKind, ScanProjectParams, Workspace, server,
 };
-use camino::{Utf8Path, Utf8PathBuf};
+use camino::Utf8Path;
+#[cfg(feature = "workspace")]
+use camino::Utf8PathBuf;
 use std::ops::Range;
+#[cfg(feature = "workspace")]
 use std::sync::Arc;
 
 #[derive(Debug)]
@@ -86,8 +102,171 @@ impl<'a> SpecTestFile<'a> {
             _ => None,
         }
     }
+
+    /// Snapshots standalone formatting with the supplied parser and resolved formatter options.
+    pub fn test_formatter<L: FormatLanguage + Clone>(
+        &self,
+        language: L,
+        parse: impl Fn(&str) -> AnyParse,
+    ) where
+        L::SyntaxLanguage: 'static,
+    {
+        let options = language.options();
+        let line_width = options.line_width().value() as usize;
+        let normalize_line_endings = !options.line_ending().is_auto();
+        self.test_standalone(language, parse, None, line_width, normalize_line_endings);
+    }
+
+    /// Loads fixture options before constructing the standalone parser and formatter.
+    #[cfg(feature = "configuration")]
+    pub fn test_formatter_with_config<L, P>(&self, configure: impl FnOnce(Configuration) -> (L, P))
+    where
+        L: FormatLanguage + Clone,
+        L::SyntaxLanguage: 'static,
+        P: Fn(&str) -> AnyParse,
+    {
+        let options_path = self.input_file().as_path().with_file_name("options.json");
+        let fixture_options = read_fixture_options(options_path.as_path());
+        let (configuration, raw) = match fixture_options {
+            Some((configuration, raw)) => (configuration, Some(raw)),
+            None => (Configuration::default(), None),
+        };
+        assert!(
+            configuration.overrides.is_none(),
+            "{options_path}: overrides require a workspace formatter test"
+        );
+
+        let (line_width, normalize_line_endings) = snapshot_options(&configuration);
+        let (language, parse) = configure(configuration);
+        self.test_standalone(
+            language,
+            parse,
+            raw.as_deref(),
+            line_width,
+            normalize_line_endings,
+        );
+    }
+
+    fn test_standalone<L: FormatLanguage + Clone>(
+        &self,
+        language: L,
+        parse: impl Fn(&str) -> AnyParse,
+        options_json: Option<&str>,
+        line_width: usize,
+        normalize_line_endings: bool,
+    ) where
+        L::SyntaxLanguage: 'static,
+    {
+        let parsed = parse(self.input_code());
+        let syntax = parsed.syntax();
+        let range = self.range();
+        let printed = if let Some(range) = range {
+            format_range(&syntax, range, language.clone()).expect("failed to format range")
+        } else {
+            let printed = format_node(&syntax, language.clone(), false)
+                .expect("failed to format input")
+                .print()
+                .expect("failed to print formatted input");
+
+            if !parsed.has_errors() {
+                check_reformat(
+                    &syntax,
+                    printed.as_code(),
+                    self.file_name(),
+                    parse,
+                    |node| format_node(node, language.clone(), false),
+                )
+                .unwrap_or_else(|error| panic!("{}: {error}", self.input_file()));
+            }
+
+            printed
+        };
+
+        self.assert_snapshot(
+            &printed,
+            self.output_code(&printed, range.is_some()),
+            options_json,
+            line_width,
+            normalize_line_endings,
+        );
+    }
+
+    fn output_code(&self, printed: &Printed, is_range_format: bool) -> String {
+        if is_range_format {
+            let range = printed
+                .range()
+                .expect("the result of format_range should have a range");
+            let mut output_code = self.input_code().to_string();
+            output_code.replace_range(Range::<usize>::from(range), printed.as_code());
+            output_code
+        } else {
+            printed.as_code().to_string()
+        }
+    }
+
+    fn assert_snapshot(
+        &self,
+        printed: &Printed,
+        mut output_code: String,
+        options_json: Option<&str>,
+        line_width: usize,
+        has_non_auto_line_ending: bool,
+    ) {
+        if has_non_auto_line_ending {
+            output_code = output_code
+                .replace("\r\n", "<CRLF>\n")
+                .replace('\r', "<CR>\n");
+        }
+
+        let mut snapshot_builder =
+            SnapshotBuilder::new(self.input_file().as_path()).with_input(self.input_code());
+
+        if let Some(raw_json) = options_json {
+            snapshot_builder = snapshot_builder.with_options_json(raw_json);
+        }
+
+        snapshot_builder
+            .with_formatted(&output_code)
+            .with_unimplemented(printed)
+            .with_lines_exceeding_max_width(&output_code, line_width)
+            .finish(&self.relative_file_name());
+    }
 }
 
+#[cfg(feature = "configuration")]
+fn read_fixture_options(path: &Utf8Path) -> Option<(Configuration, String)> {
+    if !path.exists() {
+        return None;
+    }
+
+    let content = BiomePath::new(path).get_buffer_from_file();
+    let (options, diagnostics) = deserialize_from_str::<Configuration>(&content).consume();
+    if !diagnostics.is_empty() {
+        for diagnostic in diagnostics {
+            println!("{:?}", print_diagnostic_to_string(&diagnostic));
+        }
+        panic!("{path}: configuration is invalid");
+    }
+
+    Some((options.unwrap_or_default(), content))
+}
+
+#[cfg(feature = "configuration")]
+fn snapshot_options(configuration: &Configuration) -> (usize, bool) {
+    let line_width = configuration
+        .formatter
+        .as_ref()
+        .and_then(|formatter| formatter.line_width)
+        .unwrap_or_default();
+    let normalize_line_endings = configuration
+        .formatter
+        .as_ref()
+        .and_then(|formatter| formatter.line_ending)
+        .is_some_and(|line_ending| !line_ending.is_auto());
+    (line_width.value() as usize, normalize_line_endings)
+}
+
+#[cfg(feature = "workspace")]
 pub struct SpecSnapshot<'a> {
     test_file: SpecTestFile<'a>,
     test_directory: Utf8PathBuf,
@@ -95,6 +274,7 @@ pub struct SpecSnapshot<'a> {
     document_file_source: Option<DocumentFileSource>,
 }
 
+#[cfg(feature = "workspace")]
 impl<'a> SpecSnapshot<'a> {
     pub fn new(
         test_file: SpecTestFile<'a>,
@@ -131,50 +311,17 @@ impl<'a> SpecSnapshot<'a> {
         // 2. Merge options.json, if present, on top of the initial configuration
         let mut configuration = self.initial_configuration;
         let options_path = self.test_directory.join("options.json");
-        let options_json_content = if options_path.exists() {
-            let mut options_path = BiomePath::new(&options_path);
-            let content = options_path.get_buffer_from_file();
-            let (test_options, diagnostics) =
-                deserialize_from_str::<Configuration>(content.as_str()).consume();
-
-            if !diagnostics.is_empty() {
-                for diagnostic in diagnostics {
-                    println!("{:?}", print_diagnostic_to_string(&diagnostic));
-                }
-                panic!("Configuration is invalid");
-            }
-
-            let options_config = test_options.unwrap_or_default();
-
-            // Extract line_width and line_ending before merging
-            let line_width = options_config
-                .formatter
-                .as_ref()
-                .and_then(|f| f.line_width)
-                .map(|w| w.value() as usize);
-            let has_non_auto_line_ending = options_config
-                .formatter
-                .as_ref()
-                .and_then(|f| f.line_ending)
-                .is_some_and(|le| !le.is_auto());
-
-            configuration.merge_with(options_config);
-
-            Some((content, line_width, has_non_auto_line_ending))
-        } else {
-            None
-        };
+        let (options_json_content, line_width, has_non_auto_line_ending) =
+            if let Some((options, content)) = read_fixture_options(&options_path) {
+                let (line_width, has_non_auto_line_ending) = snapshot_options(&options);
+                configuration.merge_with(options);
+                (Some(content), line_width, has_non_auto_line_ending)
+            } else {
+                (None, LineWidth::default().value() as usize, false)
+            };
 
         // 3. Apply the configuration
         apply_configuration(workspace.as_ref(), project_key, configuration.clone());
-
-        let line_width = options_json_content
-            .as_ref()
-            .and_then(|(_, lw, _)| *lw)
-            .unwrap_or(LineWidth::default().value() as usize);
-        let has_non_auto_line_ending = options_json_content
-            .as_ref()
-            .is_some_and(|(_, _, has)| *has);
 
         // 4. Open file with input content
         let file_path = BiomePath::new(input_file);
@@ -246,16 +393,7 @@ impl<'a> SpecSnapshot<'a> {
             }
         };
 
-        let mut output_code = if is_range_format {
-            let range = printed
-                .range()
-                .expect("the result of format_range should have a range");
-            let mut output_code = self.test_file.input_code().to_string();
-            output_code.replace_range(Range::<usize>::from(range), printed.as_code());
-            output_code
-        } else {
-            printed.as_code().to_string()
-        };
+        let output_code = self.test_file.output_code(&printed, is_range_format);
 
         // 6. Idempotency check (only for non-range, error-free files)
         if !is_range_format && !has_errors {
@@ -317,29 +455,13 @@ impl<'a> SpecSnapshot<'a> {
             }
         }
 
-        // 7. Apply line ending normalization
-        if has_non_auto_line_ending {
-            const CRLF_PATTERN: &str = "\r\n";
-            const CR_PATTERN: &str = "\r";
-            output_code = output_code
-                .replace(CRLF_PATTERN, "<CRLF>\n")
-                .replace(CR_PATTERN, "<CR>\n");
-        }
-
-        // 8. Build snapshot
-        let mut snapshot_builder =
-            SnapshotBuilder::new(input_file).with_input(self.test_file.input_code());
-
-        if let Some((raw_json, _, _)) = &options_json_content {
-            snapshot_builder = snapshot_builder.with_options_json(raw_json);
-        }
-
-        snapshot_builder = snapshot_builder
-            .with_formatted(&output_code)
-            .with_unimplemented(&printed)
-            .with_lines_exceeding_max_width(&output_code, line_width);
-
-        snapshot_builder.finish(&self.test_file.relative_file_name());
+        self.test_file.assert_snapshot(
+            &printed,
+            output_code,
+            options_json_content.as_deref(),
+            line_width,
+            has_non_auto_line_ending,
+        );
     }
 }
 
@@ -348,6 +470,7 @@ impl<'a> SpecSnapshot<'a> {
 /// ## Panics
 ///
 /// The workspace reports a diagnostic for the configuration.
+#[cfg(feature = "workspace")]
 fn apply_configuration(
     workspace: &dyn Workspace,
     project_key: ProjectKey,

@@ -1,0 +1,38 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: graphql/object/spacing/language_precedence/format.graphql
+---
+
+# Input
+
+```graphql
+{
+  field(value: {key: "value"})
+}
+
+```
+
+
+# Options
+
+```json
+{
+  "formatter": {
+    "bracketSpacing": true
+  },
+  "graphql": {
+    "formatter": {
+      "bracketSpacing": false
+    }
+  }
+}
+```
+
+# Formatted
+
+```graphql
+{
+	field(value: {key: "value"})
+}
+
+```
