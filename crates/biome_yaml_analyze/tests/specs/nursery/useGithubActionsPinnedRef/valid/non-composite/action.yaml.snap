@@ -1,0 +1,13 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: action.yaml
+---
+# Input
+```yaml
+# should not generate diagnostics
+name: JavaScript action
+runs:
+  using: node20
+  main: index.js
+
+```

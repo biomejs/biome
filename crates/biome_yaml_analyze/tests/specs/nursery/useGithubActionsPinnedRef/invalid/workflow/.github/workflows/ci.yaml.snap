@@ -1,0 +1,62 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: ci.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+name: CI
+on: push
+jobs:
+  build:
+    uses: org/build-workflow/.github/workflows/build.yaml@main
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@e83c5163316f89bfbde7d9ab23ca2e25604af290
+
+```
+
+# Diagnostics
+```
+ci.yaml:6:11 lint/nursery/useGithubActionsPinnedRef ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This GitHub Actions reference is not pinned to a commit SHA.
+  
+    4 │ jobs:
+    5 │   build:
+  > 6 │     uses: org/build-workflow/.github/workflows/build.yaml@main
+      │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │   test:
+    8 │     runs-on: ubuntu-latest
+  
+  i Version tags and branch names can be changed to point to malicious code, which the workflow may then run.
+  
+  i Use the full commit SHA instead of a version tag or branch name.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+ci.yaml:10:15 lint/nursery/useGithubActionsPinnedRef ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This GitHub Actions reference is not pinned to a commit SHA.
+  
+     8 │     runs-on: ubuntu-latest
+     9 │     steps:
+  > 10 │       - uses: actions/checkout@v4
+       │               ^^^^^^^^^^^^^^^^^^^
+    11 │       - uses: actions/setup-node@e83c5163316f89bfbde7d9ab23ca2e25604af290
+    12 │ 
+  
+  i Version tags and branch names can be changed to point to malicious code, which the workflow may then run.
+  
+  i Use the full commit SHA instead of a version tag or branch name.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
