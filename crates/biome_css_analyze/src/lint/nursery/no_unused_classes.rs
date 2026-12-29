@@ -12,7 +12,7 @@ use biome_css_syntax::{
 use biome_languages::CssFileSource;
 use biome_module_graph::{SymbolFromModuleInfo, is_class_referenced_by_importers};
 use biome_rowan::{
-    AstNode, AstNodeList, AstSeparatedList, SyntaxNodeText, TextRange, TokenText, WalkEvent,
+    AstNode, AstNodeList, AstSeparatedList, SyntaxNodeText, TextRange, TokenText,
     declare_node_union,
 };
 use biome_rule_options::no_unused_classes::NoUnusedClassesOptions;
@@ -105,7 +105,7 @@ impl Rule for NoUnusedClasses {
             !is_class_referenced_by_importers(
                 db,
                 SymbolFromModuleInfo::new(db, decode_css_identifier(class_name).as_ref(), module),
-            ) && !(is_scss && is_extended(node.syntax(), class_name))
+            ) && !(is_scss && is_extended(ctx.root().syntax(), class_name))
         };
 
         match node {
@@ -324,28 +324,23 @@ fn push_trailing_class_name(
     }
 }
 
-/// Returns `true` if a Sass `@extend` in the file of `node` extends the class `class_name`. Sass
-/// then adds the extending selector to every rule of the class, so the class's styles are used
-/// wherever the extending selector is.
-fn is_extended(node: &CssSyntaxNode, class_name: &str) -> bool {
-    node.ancestors().last().is_some_and(|root| {
-        root.preorder_of_kinds(ScssExtendAtRule::KIND_SET)
-            .filter_map(|event| match event {
-                WalkEvent::Enter(node) => ScssExtendAtRule::cast(node),
-                WalkEvent::Leave(_) => None,
-            })
-            .flat_map(|extend| {
-                extend
-                    .syntax()
-                    .descendants()
-                    .filter_map(CssClassSelector::cast)
-            })
-            .any(|selector| {
-                selector
-                    .name_text()
-                    .is_some_and(|name| name.text() == class_name)
-            })
-    })
+/// Returns `true` if a Sass `@extend` under `root` targets the class `class_name`, which puts the
+/// class's styles in use without an HTML or JSX reference.
+fn is_extended(root: &CssSyntaxNode, class_name: &str) -> bool {
+    let class_name = decode_css_identifier(class_name);
+    root.descendants()
+        .filter_map(ScssExtendAtRule::cast)
+        .flat_map(|extend| {
+            extend
+                .syntax()
+                .descendants()
+                .filter_map(CssClassSelector::cast)
+        })
+        .any(|selector| {
+            selector
+                .name_text()
+                .is_some_and(|name| decode_css_identifier(name.text()) == class_name)
+        })
 }
 
 /// Returns `true` if `node` is a descendant of a `:global(...)` pseudo-class function selector.
