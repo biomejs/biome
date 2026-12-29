@@ -17553,7 +17553,14 @@ export interface ScanProjectParams {
  * file system.
  */
 export type ProjectConfiguration =
-	{ fileSystem: ConfigurationPathHint } | { inline: Configuration };
+	| { fileSystem: ConfigurationPathHint }
+	| {
+			fileSystemWithBase: {
+				hint: ConfigurationPathHint;
+				projectDirectory: BiomePath;
+			};
+	  }
+	| { inline: Configuration };
 export type ScanKind =
 	| "noScanner"
 	| "knownFiles"
