@@ -179,6 +179,21 @@ fn test_scss_function_through_another_file() {
             "x-to-px",
             false,
         ),
+        (
+            "@use",
+            "@forward 'functions' show \\74 o-px;",
+            "to-px",
+            true,
+        ),
+        (
+            "@use",
+            "@forward 'functions' hide \\74 o-px;",
+            "to-px",
+            false,
+        ),
+        ("@use", "@forward 'functions' as \\78-*;", "x-to-px", true),
+        ("@use", "@forward 'sass:math' as math-*;", "math-div", true),
+        ("@use", "@forward 'sass:math' as math-*;", "math-dvi", false),
         ("@use", "@use 'functions' as *;", "to-px", false),
         ("@use", "@import 'functions';", "to-px", true),
         ("@use", "@import 'functions';", "-private", false),
@@ -267,4 +282,11 @@ fn test_scss_function_lookup_ends_on_load_cycles() {
     ]);
     assert!(may_load(&db, "/src/main.scss", "found"));
     assert!(!may_load(&db, "/src/main.scss", "missing"));
+}
+
+#[test]
+fn test_scss_built_in_module_functions() {
+    let (_, db) = build_css_db(&[("/src/main.scss", "@use 'sass:map' as *;")]);
+    assert!(may_load(&db, "/src/main.scss", "deep_merge"));
+    assert!(!may_load(&db, "/src/main.scss", "div"));
 }

@@ -919,7 +919,7 @@ impl Selector {
 
 /// Compares SCSS function names the way Sass does, treating `_` and `-` as
 /// the same character.
-pub(crate) fn compare_scss_function_names(left: &str, right: &str) -> Ordering {
+pub fn compare_scss_function_names(left: &str, right: &str) -> Ordering {
     let normalize = |byte| if byte == b'_' { b'-' } else { byte };
     left.bytes()
         .map(normalize)

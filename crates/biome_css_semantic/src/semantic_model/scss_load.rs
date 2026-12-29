@@ -2,9 +2,9 @@ use std::cmp::Ordering;
 
 use biome_css_syntax::{
     AnyScssForwardVisibilityClause, AnyScssImportItem, AnyScssUseNamespace, ScssForwardAtRule,
-    ScssImportAtRule, ScssModuleMemberList, ScssUseAtRule,
+    ScssImportAtRule, ScssModuleMemberList, ScssUseAtRule, decoded_identifier_text,
 };
-use biome_rowan::{AstSeparatedList, TokenText};
+use biome_rowan::{AstSeparatedList, Text, TokenText};
 
 use super::model::compare_scss_function_names;
 
@@ -29,15 +29,15 @@ pub enum ScssLoadKind {
 /// The clauses of a `@forward` rule that rename or select functions and mixins.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScssForward {
-    prefix: Option<TokenText>,
+    prefix: Option<Text>,
     visibility: ScssForwardVisibility,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum ScssForwardVisibility {
     All,
-    Show(Box<[TokenText]>),
-    Hide(Box<[TokenText]>),
+    Show(Box<[Text]>),
+    Hide(Box<[Text]>),
 }
 
 impl ScssLoad {
@@ -55,14 +55,9 @@ impl ScssLoad {
 
     pub(crate) fn from_forward(rule: &ScssForwardAtRule) -> Option<Self> {
         let prefix = match rule.as_clause() {
-            Some(clause) => Some(
-                clause
-                    .prefix()
-                    .ok()?
-                    .value_token()
-                    .ok()?
-                    .token_text_trimmed(),
-            ),
+            Some(clause) => Some(decoded_identifier_text(
+                &clause.prefix().ok()?.value_token().ok()?,
+            )),
             None => None,
         };
         let visibility = match rule.visibility_clause() {
@@ -107,7 +102,7 @@ impl ScssForward {
     /// Returns the name that the function or mixin forwarded as `name` has in the loaded
     /// stylesheet, or `None` if this rule can't forward anything as `name`.
     pub fn original_name<'a>(&self, name: &'a str) -> Option<&'a str> {
-        let is_listed = |names: &[TokenText]| {
+        let is_listed = |names: &[Text]| {
             names
                 .iter()
                 .any(|listed| compare_scss_function_names(listed.text(), name) == Ordering::Equal)
@@ -129,12 +124,12 @@ impl ScssForward {
     }
 }
 
-fn function_and_mixin_names(members: &ScssModuleMemberList) -> Box<[TokenText]> {
+fn function_and_mixin_names(members: &ScssModuleMemberList) -> Box<[Text]> {
     members
         .iter()
         .filter_map(|member| {
             let name = member.ok()?.as_css_identifier()?.value_token().ok()?;
-            Some(name.token_text_trimmed())
+            Some(decoded_identifier_text(&name))
         })
         .collect()
 }
