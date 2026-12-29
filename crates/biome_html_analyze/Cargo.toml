@@ -58,7 +58,7 @@ smallvec                 = { workspace = true }
 [dev-dependencies]
 biome_db          = { path = "../biome_db" }
 biome_html_parser = { path = "../biome_html_parser" }
-biome_test_utils  = { path = "../biome_test_utils", features = ["html_embeds", "module_graph"] }
+biome_test_utils  = { path = "../biome_test_utils", features = ["lang_html"] }
 camino            = { workspace = true }
 criterion         = { workspace = true }
 insta             = { workspace = true, features = ["glob"] }

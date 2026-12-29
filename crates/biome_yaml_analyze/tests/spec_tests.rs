@@ -5,10 +5,9 @@ use biome_analyze::{
 use biome_diagnostics::advice::CodeSuggestionAdvice;
 use biome_rowan::AstNode;
 use biome_test_utils::{
-    CheckActionType, assert_diagnostics_expectation_comment, assert_errors_are_absent,
-    code_fix_to_string, create_analyzer_options, diagnostic_to_string,
-    has_bogus_nodes_or_empty_slots, parse_test_path, register_leak_checker, scripts_from_json,
-    write_analyzer_snapshot,
+    CheckActionType, analyzer, assert_diagnostics_expectation_comment, assert_errors_are_absent,
+    code_fix_to_string, diagnostic_to_string, has_bogus_nodes_or_empty_slots, parse_test_path,
+    register_leak_checker, scripts_from_json, write_analyzer_snapshot,
 };
 use biome_yaml_parser::parse_yaml;
 use biome_yaml_syntax::YamlLanguage;
@@ -132,9 +131,7 @@ pub(crate) fn analyze_and_snap(
     check_action_type: CheckActionType,
 ) {
     let mut diagnostics = Vec::new();
-    let working_directory = input_file.parent().unwrap_or(input_file);
-    let options =
-        create_analyzer_options::<YamlLanguage>(input_file, working_directory, &mut diagnostics);
+    let options = analyzer::options(input_file, &biome_yaml_analyze::METADATA, &mut diagnostics);
     let parsed = parse_yaml(input_code);
     let root = parsed.tree();
 

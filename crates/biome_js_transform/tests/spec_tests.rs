@@ -4,7 +4,7 @@ use biome_js_syntax::JsLanguage;
 use biome_languages::JsFileSource;
 use biome_rowan::AstNode;
 use biome_test_utils::{
-    assert_diagnostics_expectation_comment, assert_errors_are_absent, create_analyzer_options,
+    analyzer, assert_diagnostics_expectation_comment, assert_errors_are_absent,
     diagnostic_to_string, has_bogus_nodes_or_empty_slots, register_leak_checker, scripts_from_json,
     unified_diff, write_transformation_snapshot,
 };
@@ -95,10 +95,7 @@ pub(crate) fn analyze_and_snap(
     let root = parsed.tree();
 
     let mut diagnostics = Vec::new();
-    // Use the parent directory as a working directory for relative paths in diagnostics
-    let working_directory = input_file.parent().unwrap_or(Utf8Path::new("."));
-    let options =
-        create_analyzer_options::<JsLanguage>(input_file, working_directory, &mut diagnostics);
+    let options = analyzer::js_options(input_file, &biome_js_transform::METADATA, &mut diagnostics);
 
     let mut outputs = vec![];
     let (_, errors) =

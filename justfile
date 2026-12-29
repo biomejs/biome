@@ -390,6 +390,11 @@ test-yaml-lintrule rulename:
   just _touch crates/biome_yaml_analyze/tests/spec_tests.rs
   cargo test -p biome_yaml_analyze -- {{snakecase(rulename)}} --show-output
 
+# Test rule fixtures that need a workspace. The name of the rule needs to be camel case
+test-workspace-lintrule rulename:
+  just _touch crates/biome_cli/tests/analyzer_workspace.rs
+  cargo test -p biome_cli --test analyzer_workspace -- {{snakecase(rulename)}} --show-output
+
 # Tests a lint rule. The name of the rule needs to be camel case
 test-transformation name:
   just _touch crates/biome_js_transform/tests/spec_tests.rs

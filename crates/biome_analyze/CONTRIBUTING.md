@@ -1339,7 +1339,13 @@ Run the command:
 just test-lintrule myRuleName
 ```
 
-And if you've done everything correctly, you should see some snapshots emitted with diagnostics and code actions.
+This runs standalone rule fixtures directly through the language analyzer. Fixtures that need the workspace, including HTML documents and configuration inheritance, stay in the language's fixture directory but run in the CLI integration suite:
+
+```shell
+just test-workspace-lintrule myRuleName
+```
+
+The snapshots contain diagnostics and code actions.
 
 Check our main [contribution document](https://github.com/biomejs/biome/blob/main/CONTRIBUTING.md#testing) to know how to deal with the snapshot tests.
 

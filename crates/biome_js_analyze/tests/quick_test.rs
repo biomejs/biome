@@ -115,10 +115,9 @@ fn quick_test() {
     let dependencies = Dependencies(Box::new([("buffer".into(), "latest".into())]));
 
     let project_layout = project_layout_with_top_level_dependencies(dependencies);
-    let db = module_graph_for_test_file(file_path.as_path(), project_layout.as_ref());
-    let services =
-        crate::JsAnalyzerServices::from((db.rc_module_db(), project_layout, JsFileSource::tsx()))
-            .with_language_db(embedded_db(&parsed));
+    let db = module_graph_for_test_file(file_path.as_path());
+    let services = crate::JsAnalyzerServices::from((db, project_layout, JsFileSource::tsx()))
+        .with_language_db(embedded_db(&parsed));
 
     analyze(
         &parsed.tree(),

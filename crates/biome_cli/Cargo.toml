@@ -103,7 +103,9 @@ biome_html_parser    = { path = "../biome_html_parser" }
 biome_js_formatter   = { path = "../biome_js_formatter" }
 biome_json_formatter = { path = "../biome_json_formatter" }
 biome_json_parser    = { path = "../biome_json_parser" }
-biome_service        = { path = "../biome_service", features = ["lang_mdx"] }
+biome_project_layout = { path = "../biome_project_layout" }
+biome_service        = { path = "../biome_service", features = ["lang_mdx", "testing"] }
+biome_test_utils     = { path = "../biome_test_utils", features = ["lang_json"] }
 directories          = { workspace = true }
 insta                = { workspace = true }
 regex                = { workspace = true }

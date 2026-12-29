@@ -55,7 +55,8 @@ biome_service               = { workspace = true, features = [
   "lang_js",
   "lang_json",
   "lang_md",
-  "lang_yaml"
+  "lang_yaml",
+  "module_graph"
 ] }
 biome_test_utils            = { workspace = true, features = ["lang_css", "lang_html", "lang_js", "module_graph"] }
 biome_text_edit             = { workspace = true }

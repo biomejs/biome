@@ -5,10 +5,9 @@ use biome_graphql_syntax::GraphqlLanguage;
 use biome_languages::GraphqlFileSource;
 use biome_rowan::AstNode;
 use biome_test_utils::{
-    CheckActionType, assert_diagnostics_expectation_comment, assert_errors_are_absent,
-    code_fix_to_string, create_analyzer_options, diagnostic_to_string,
-    has_bogus_nodes_or_empty_slots, parse_test_path, register_leak_checker, scripts_from_json,
-    write_analyzer_snapshot,
+    CheckActionType, analyzer, assert_diagnostics_expectation_comment, assert_errors_are_absent,
+    code_fix_to_string, diagnostic_to_string, has_bogus_nodes_or_empty_slots, parse_test_path,
+    register_leak_checker, scripts_from_json, write_analyzer_snapshot,
 };
 use camino::Utf8Path;
 use std::ops::Deref;
@@ -100,9 +99,11 @@ pub(crate) fn analyze_and_snap(
 
     let mut code_fixes = Vec::new();
     // Use the parent directory as a working directory for relative paths in diagnostics
-    let working_directory = input_file.parent().unwrap_or(Utf8Path::new("."));
-    let options =
-        create_analyzer_options::<GraphqlLanguage>(input_file, working_directory, &mut diagnostics);
+    let options = analyzer::options(
+        input_file,
+        &biome_graphql_analyze::METADATA,
+        &mut diagnostics,
+    );
 
     let (_, errors) = biome_graphql_analyze::analyze(&root, filter, &options, |event| {
         if let Some(mut diag) = event.diagnostic() {

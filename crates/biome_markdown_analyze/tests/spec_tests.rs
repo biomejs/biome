@@ -8,10 +8,9 @@ use biome_markdown_parser::{MarkdownParserOptions, parse_markdown};
 use biome_markdown_syntax::{MarkdownLanguage, MdRoot};
 use biome_rowan::AstNode;
 use biome_test_utils::{
-    CheckActionType, assert_diagnostics_expectation_comment, assert_errors_are_absent,
-    code_fix_to_string, create_analyzer_options, create_parser_options, diagnostic_to_string,
-    has_bogus_nodes_or_empty_slots, parse_test_path, register_leak_checker, scripts_from_json,
-    write_analyzer_snapshot,
+    CheckActionType, analyzer, assert_diagnostics_expectation_comment, assert_errors_are_absent,
+    code_fix_to_string, diagnostic_to_string, has_bogus_nodes_or_empty_slots, parse_test_path,
+    register_leak_checker, scripts_from_json, write_analyzer_snapshot,
 };
 use camino::Utf8Path;
 use std::ops::Deref;
@@ -99,8 +98,14 @@ fn run_test(input: &'static str, _: &str, _: &str, _: &str) {
     let mut snapshot = String::new();
     let mut diagnostics = Vec::new();
     let extension = input_file.extension().unwrap_or_default();
-    let parser_options = create_parser_options::<MarkdownLanguage>(input_file, &mut diagnostics)
-        .unwrap_or_default()
+    let parser = analyzer::read_options(input_file, &mut diagnostics)
+        .and_then(|options| options.markdown)
+        .and_then(|markdown| markdown.parser)
+        .unwrap_or_default();
+    let parser_options = MarkdownParserOptions::default()
+        .with_frontmatter(parser.frontmatter.unwrap_or_default().into())
+        .with_gfm(parser.gfm.unwrap_or_default().into())
+        .with_cjk_friendly_emphasis(parser.cjk_friendly_emphasis.unwrap_or_default().into())
         .with_mdx(extension == "mdx");
     let input_code = read_to_string(input_file)
         .unwrap_or_else(|err| panic!("failed to read {input_file:?}: {err:?}"));
@@ -147,10 +152,9 @@ pub(crate) fn analyze_and_snap(
     parser_options: MarkdownParserOptions,
 ) {
     let mut diagnostics = Vec::new();
-    let working_directory = input_file.parent().unwrap_or(input_file);
-    let options = create_analyzer_options::<MarkdownLanguage>(
+    let options = analyzer::options(
         input_file,
-        working_directory,
+        &biome_markdown_analyze::METADATA,
         &mut diagnostics,
     );
     let parsed = parse_markdown(input_code, parser_options.clone());

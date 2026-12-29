@@ -1,66 +1,80 @@
 #![deny(clippy::use_self)]
 
-#[cfg(feature = "html_embeds")]
-use biome_analyze::RuleCategories;
-use biome_analyze::options::{JsxRuntime, PreferredQuote};
-use biome_analyze::{AnalyzerAction, AnalyzerConfiguration, AnalyzerOptions};
+pub mod analyzer;
+#[cfg(all(
+    feature = "module_graph",
+    any(feature = "lang_css", feature = "lang_js")
+))]
+mod module_graph;
+
+#[cfg(all(
+    feature = "module_graph",
+    any(feature = "lang_css", feature = "lang_js")
+))]
+use crate::module_graph::FixtureModuleDb;
+use biome_analyze::AnalyzerAction;
 pub use biome_bench_utils::BenchCase;
-#[cfg(feature = "html_embeds")]
-use biome_configuration::HtmlConfiguration;
-#[cfg(feature = "html_embeds")]
-use biome_configuration::analyzer::AnalyzerSelector;
-use biome_configuration::{Configuration, ConfigurationPathHint};
 use biome_console::fmt::{Formatter, Termcolor};
 use biome_console::markup;
 #[cfg(feature = "lang_css")]
 use biome_css_parser::CssParserOptions;
 #[cfg(feature = "lang_css")]
 use biome_css_syntax::AnyCssRoot;
-#[cfg(feature = "module_graph")]
-use biome_db::Source;
 use biome_diagnostics::termcolor::Buffer;
 use biome_diagnostics::{DiagnosticExt, Error, PrintDiagnostic};
-#[cfg(feature = "html_embeds")]
-use biome_fs::MemoryFileSystem;
-use biome_fs::{BiomePath, FileSystem, OsFileSystem};
+#[cfg(any(
+    feature = "lang_css",
+    feature = "lang_js",
+    all(feature = "module_graph", feature = "lang_html")
+))]
+use biome_fs::BiomePath;
+use biome_fs::{FileSystem, OsFileSystem};
 #[cfg(all(feature = "module_graph", feature = "lang_html"))]
 use biome_html_parser::{HtmlParse, HtmlParserOptions};
 #[cfg(feature = "lang_js")]
 use biome_js_parser::{AnyJsRoot, JsParserOptions};
 #[cfg(feature = "type_inference")]
 use biome_js_type_info::TypeData;
+#[cfg(any(
+    feature = "lang_css",
+    feature = "lang_js",
+    all(feature = "module_graph", feature = "lang_html")
+))]
 use biome_languages::DocumentFileSource;
-#[cfg(feature = "module_graph")]
+#[cfg(all(
+    feature = "module_graph",
+    any(feature = "lang_css", feature = "lang_js")
+))]
 use biome_languages::JsonFileSource;
-#[cfg(feature = "module_graph")]
-use biome_module_graph::ModuleInfoKind;
 #[cfg(all(feature = "module_graph", feature = "lang_css"))]
 use biome_module_graph::resolve_css_module;
 #[cfg(all(feature = "module_graph", feature = "lang_js"))]
 use biome_module_graph::resolve_js_module;
+#[cfg(all(
+    feature = "module_graph",
+    any(feature = "lang_css", feature = "lang_js")
+))]
+use biome_module_graph::{ModuleDb, ModuleInfoKind};
 use biome_package::{Catalogs, Manifest, PackageJson, TsConfigJson, TurboJson};
 use biome_parser::diagnostic::ParseDiagnostic;
 use biome_project_layout::ProjectLayout;
 use biome_rowan::{Direction, Language, SyntaxKind, SyntaxNode, SyntaxSlot, TextRange, TextSize};
-#[cfg(feature = "html_embeds")]
-use biome_service::Workspace;
-use biome_service::WorkspaceError;
-use biome_service::configuration::{LoadedConfiguration, load_configuration};
-#[cfg(feature = "module_graph")]
-use biome_service::db::WorkspaceDb;
-use biome_service::settings::{ServiceLanguage, Settings};
-#[cfg(feature = "html_embeds")]
-use biome_service::test_utils::setup_workspace_and_open_project;
-#[cfg(feature = "html_embeds")]
-use biome_service::workspace::{
-    ProjectConfiguration, PullDiagnosticsParams, ScanKind, ScanProjectParams,
-};
 use biome_string_case::StrLikeExtension;
-use camino::{Utf8Path, Utf8PathBuf};
+use camino::Utf8Path;
+#[cfg(all(
+    feature = "module_graph",
+    any(feature = "lang_css", feature = "lang_js")
+))]
+use camino::Utf8PathBuf;
 use json_comments::StripComments;
 use similar::{DiffableStr, TextDiff};
 use std::ffi::c_int;
 use std::fmt::Write;
+#[cfg(all(
+    feature = "module_graph",
+    any(feature = "lang_css", feature = "lang_js")
+))]
+use std::rc::Rc;
 use std::sync::{Arc, Once};
 
 pub fn scripts_from_json(extension: &str, input_code: &str) -> Option<Vec<String>> {
@@ -73,191 +87,16 @@ pub fn scripts_from_json(extension: &str, input_code: &str) -> Option<Vec<String
     }
 }
 
-pub fn create_analyzer_options<L: ServiceLanguage>(
-    input_file: &Utf8Path,
-    working_directory: &Utf8Path,
-    diagnostics: &mut Vec<String>,
-) -> AnalyzerOptions {
-    let options = AnalyzerOptions::default()
-        .with_file_path(input_file.to_path_buf())
-        .with_working_directory(working_directory);
-    // We allow a test file to configure its rule using a special
-    // file with the same name as the test but with extension ".options.json"
-    // that configures that specific rule.
-    let analyzer_configuration = AnalyzerConfiguration::default()
-        .with_preferred_quote(PreferredQuote::Double)
-        .with_jsx_runtime(JsxRuntime::Transparent);
-    let Ok((source, loaded_configuration)) = load_configuration_for_test_file(input_file) else {
-        return options.with_configuration(analyzer_configuration);
-    };
-    if loaded_configuration.has_errors() {
-        let Some(configuration_path) = loaded_configuration.file_path().map(Utf8Path::to_path_buf)
-        else {
-            return options.with_configuration(analyzer_configuration);
-        };
-        diagnostics.extend(
-            loaded_configuration
-                .diagnostics
-                .into_iter()
-                .map(|diagnostic| {
-                    diagnostic_to_string(
-                        configuration_path.file_stem().unwrap(),
-                        source.as_str(),
-                        diagnostic,
-                    )
-                })
-                .collect::<Vec<_>>(),
-        );
-
-        options.with_configuration(analyzer_configuration)
-    } else {
-        let mut settings = Settings::default();
-        settings
-            .merge_with_configuration_source(loaded_configuration.source)
-            .unwrap();
-
-        settings
-            .analyzer_options::<L>(
-                &settings.matching_override_indices(input_file),
-                &DocumentFileSource::from_path(
-                    input_file,
-                    settings.experimental_full_html_support_enabled(),
-                ),
-            )
-            .with_file_path(input_file)
-    }
-}
-
-pub fn load_configuration_source(
-    input_file: &Utf8Path,
-) -> Option<(Configuration, Vec<(Utf8PathBuf, Configuration)>)> {
-    let fs = OsFileSystem::new(input_file.parent().unwrap().to_path_buf());
-    let source = fs.read_file_from_path(input_file).ok()?;
-
-    let path_hint = ConfigurationPathHint::FromUser(input_file.to_path_buf());
-    let (_, loaded_configuration) = load_configuration(&fs, path_hint)
-        .map(|configuration| (source, configuration))
-        .ok()?;
-
-    Some((
-        loaded_configuration.resolved_configuration(),
-        loaded_configuration.extended_configurations(),
-    ))
-}
-
-/// It loads `<input_file>.options.json`
-pub fn load_configuration_for_test_file(
-    input_file: &Utf8Path,
-) -> Result<(String, LoadedConfiguration), WorkspaceError> {
-    let fs = OsFileSystem::new(input_file.parent().unwrap().to_path_buf());
-    let options_file = input_file.with_extension("options.json");
-    let source = fs.read_file_from_path(&options_file);
-    match source {
-        Ok(source) => {
-            let path_hint = ConfigurationPathHint::FromUser(options_file);
-            load_configuration(&fs, path_hint).map(|configuration| (source, configuration))
-        }
-        Err(err) => Err(err.into()),
-    }
-}
-
-pub fn create_parser_options<L: ServiceLanguage>(
-    input_file: &Utf8Path,
-    diagnostics: &mut Vec<String>,
-) -> Option<L::ParserOptions> {
-    let Ok((source, loaded_configuration)) = load_configuration_for_test_file(input_file) else {
-        return None;
-    };
-
-    if loaded_configuration.has_errors() {
-        let configuration_path = loaded_configuration.file_path()?.to_path_buf();
-        diagnostics.extend(
-            loaded_configuration
-                .diagnostics
-                .into_iter()
-                .map(|diagnostic| {
-                    diagnostic_to_string(
-                        configuration_path.file_stem().unwrap(),
-                        &source,
-                        diagnostic,
-                    )
-                })
-                .collect::<Vec<_>>(),
-        );
-
-        Default::default()
-    } else {
-        let mut settings = Settings::default();
-        settings
-            .merge_with_configuration_source(loaded_configuration.source)
-            .unwrap();
-
-        let document_file_source = DocumentFileSource::from_path(
-            input_file,
-            settings.experimental_full_html_support_enabled(),
-        );
-        let language_settings = &L::lookup_settings(&settings.languages).parser;
-        Some(L::resolve_parse_options(
-            &settings.override_settings,
-            language_settings,
-            &input_file.into(),
-            &document_file_source,
-        ))
-    }
-}
-
-pub fn create_formatting_options<L>(
-    input_file: &Utf8Path,
-    diagnostics: &mut Vec<String>,
-) -> L::FormatOptions
-where
-    L: ServiceLanguage,
-{
-    let Ok((source, loaded_configuration)) = load_configuration_for_test_file(input_file) else {
-        return Default::default();
-    };
-    if loaded_configuration.has_errors() {
-        let Some(configuration_path) = loaded_configuration.file_path().map(Utf8Path::to_path_buf)
-        else {
-            return Default::default();
-        };
-        diagnostics.extend(
-            loaded_configuration
-                .diagnostics
-                .into_iter()
-                .map(|diagnostic| {
-                    diagnostic_to_string(
-                        configuration_path.file_stem().unwrap(),
-                        &source,
-                        diagnostic,
-                    )
-                })
-                .collect::<Vec<_>>(),
-        );
-
-        Default::default()
-    } else {
-        let mut settings = Settings::default();
-        settings
-            .merge_with_configuration_source(loaded_configuration.source)
-            .unwrap();
-
-        let document_file_source = DocumentFileSource::from_path(
-            input_file,
-            settings.experimental_full_html_support_enabled(),
-        );
-        let override_indices = settings.matching_override_indices(input_file);
-        settings.format_options::<L>(&override_indices, &document_file_source)
-    }
-}
-
 /// Indexes the manifests of `input_file` as parsed sources in its directory.
 ///
 /// A test declares its manifests next to the test file, such as
 /// `test.package.json` for `test.ts`. The resolver reads them as the
 /// `package.json` and `tsconfig.json` of the test directory.
-#[cfg(feature = "module_graph")]
-fn insert_test_manifests(db: &mut WorkspaceDb, input_file: &Utf8Path) {
+#[cfg(all(
+    feature = "module_graph",
+    any(feature = "lang_css", feature = "lang_js")
+))]
+fn insert_test_manifests(db: &mut FixtureModuleDb, input_file: &Utf8Path) {
     let Some(directory) = input_file.parent() else {
         return;
     };
@@ -269,9 +108,7 @@ fn insert_test_manifests(db: &mut WorkspaceDb, input_file: &Utf8Path) {
         let file_source = JsonFileSource::json()
             .with_allow_comments()
             .with_allow_trailing_commas();
-        let source_index = db.insert_source(DocumentFileSource::Json(file_source));
-        let parsed = Source::new(db, path.clone(), content.into(), source_index);
-        db.insert_file(&path, parsed);
+        db.insert_file(path, content, file_source.into());
     }
 }
 
@@ -284,13 +121,10 @@ fn insert_test_manifests(db: &mut WorkspaceDb, input_file: &Utf8Path) {
 /// The manifests of the test are indexed as the manifests of its directory.
 /// See [insert_test_manifests].
 #[cfg(all(feature = "module_graph", feature = "lang_js"))]
-pub fn module_graph_for_test_file(
-    input_file: &Utf8Path,
-    _project_layout: &ProjectLayout,
-) -> WorkspaceDb {
+pub fn module_graph_for_test_file(input_file: &Utf8Path) -> Rc<dyn ModuleDb> {
     let dir = input_file.parent().unwrap().to_path_buf();
     let fs = OsFileSystem::new(dir.clone());
-    let mut db = WorkspaceDb::new(Arc::new(OsFileSystem::new(dir.clone())));
+    let mut db = FixtureModuleDb::new(dir.clone());
     insert_test_manifests(&mut db, input_file);
 
     // Vue, Svelte and Astro files can't be parsed as plain JS. HTML-ish test
@@ -307,7 +141,7 @@ pub fn module_graph_for_test_file(
             path.as_path().to_path_buf(),
             ModuleInfoKind::Js(module_info),
         );
-        db.insert_module(path.as_path().to_path_buf(), md);
+        db.insert_module(md);
     }
 
     #[cfg(feature = "lang_css")]
@@ -323,25 +157,18 @@ pub fn module_graph_for_test_file(
             let content = fs
                 .read_file_from_path(path.as_path())
                 .expect("CSS test file exists");
-            let source_index = db.insert_source(file_source.into());
-            let parsed_source = Source::new(
-                &db,
-                path.as_path().to_path_buf(),
-                content.into(),
-                source_index,
-            );
-            db.insert_file(path.as_path(), parsed_source);
+            db.insert_file(path.as_path().to_path_buf(), content, file_source.into());
             let (module_info, _, _) = resolve_css_module(&db, root, path);
             let md = biome_module_graph::ModuleInfo::new(
                 &db,
                 path.as_path().to_path_buf(),
                 ModuleInfoKind::Css(module_info),
             );
-            db.insert_module(path.as_path().to_path_buf(), md);
+            db.insert_module(md);
         }
     }
 
-    db
+    Rc::new(db)
 }
 
 /// Builds a module graph for a CSS test file by scanning the directory for all
@@ -352,13 +179,10 @@ pub fn module_graph_for_test_file(
 /// - CSS files provide class definitions.
 /// - JS/JSX files provide `className` references.
 #[cfg(all(feature = "module_graph", feature = "lang_css"))]
-pub fn module_graph_for_css_test_file(
-    input_file: &Utf8Path,
-    _project_layout: &ProjectLayout,
-) -> WorkspaceDb {
+pub fn module_graph_for_css_test_file(input_file: &Utf8Path) -> Rc<dyn ModuleDb> {
     let dir = input_file.parent().unwrap().to_path_buf();
     let fs = OsFileSystem::new(dir.clone());
-    let mut db = WorkspaceDb::new(Arc::new(OsFileSystem::new(dir.clone())));
+    let mut db = FixtureModuleDb::new(dir.clone());
     insert_test_manifests(&mut db, input_file);
 
     let css_paths = get_css_like_paths_in_dir(Utf8Path::new(&dir));
@@ -372,21 +196,14 @@ pub fn module_graph_for_css_test_file(
         let content = fs
             .read_file_from_path(path.as_path())
             .expect("CSS test file exists");
-        let source_index = db.insert_source(file_source.into());
-        let parsed_source = Source::new(
-            &db,
-            path.as_path().to_path_buf(),
-            content.into(),
-            source_index,
-        );
-        db.insert_file(path.as_path(), parsed_source);
+        db.insert_file(path.as_path().to_path_buf(), content, file_source.into());
         let (module_info, _, _) = resolve_css_module(&db, root, path);
         let md = biome_module_graph::ModuleInfo::new(
             &db,
             path.as_path().to_path_buf(),
             ModuleInfoKind::Css(module_info),
         );
-        db.insert_module(path.as_path().to_path_buf(), md);
+        db.insert_module(md);
     }
 
     #[cfg(feature = "lang_js")]
@@ -408,101 +225,11 @@ pub fn module_graph_for_css_test_file(
                 path.as_path().to_path_buf(),
                 ModuleInfoKind::Js(module_info),
             );
-            db.insert_module(path.as_path().to_path_buf(), md);
+            db.insert_module(md);
         }
     }
 
-    db
-}
-
-/// Builds a module graph for an HTML test file by opening all files in the
-/// test directory through a real [`WorkspaceServer`] instance.
-///
-/// This mirrors production behavior exactly: the workspace server's `open_file`
-/// call drives `parse_embedded_nodes`, which correctly extracts `<style>`,
-/// `<script>`, and Astro frontmatter (`---...---`) blocks — including their
-/// scoping semantics (Vue `<style scoped>`, Astro `<style is:global>`, etc.).
-///
-/// This enables project-domain HTML rules (e.g. `noUndeclaredClasses`) to work
-/// in spec tests with real module graph data, identical to what the LSP/CLI
-/// would compute.
-#[cfg(all(feature = "module_graph", feature = "html_embeds"))]
-pub fn module_graph_for_html_test_file(
-    input_file: &Utf8Path,
-    _project_layout: &ProjectLayout,
-) -> WorkspaceDb {
-    let dir = input_file.parent().unwrap().to_path_buf();
-
-    // Load all files from the test directory into a MemoryFileSystem.
-    let mem_fs = MemoryFileSystem::default();
-    let all_files: Vec<Utf8PathBuf> = {
-        let mut files = Vec::new();
-        collect_all_files_in_dir(&dir, &mut files);
-        files
-    };
-    for file_path in &all_files {
-        if let Ok(content) = std::fs::read(file_path.as_std_path()) {
-            mem_fs.insert(file_path.clone(), content);
-        }
-    }
-
-    // Create a WorkspaceServer backed by the MemoryFileSystem.
-    // The project root is the test file's directory so relative import resolution works.
-    let (workspace, project_key) = setup_workspace_and_open_project(mem_fs, dir.as_str());
-
-    // Enable experimental full HTML support so that .vue/.astro/.svelte files
-    // are parsed as HTML-like (with embedded script/style extraction).
-    // Also enable module graph resolution so imports are tracked.
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::NoScanner,
-            verbose: false,
-            load_configuration_only: false,
-            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
-                html: Some(HtmlConfiguration {
-                    experimental_full_support_enabled: Some(true.into()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }))),
-            inline_configuration: None,
-        })
-        .expect("can update settings");
-
-    // Index every file through the workspace's internal indexing path.
-    // This triggers parse_embedded_nodes (script/style/frontmatter extraction →
-    // module graph update), identical to what the LSP/CLI scanner does.
-    // We pass document_file_source explicitly with experimental_full_html_support=true
-    // so that .vue/.astro/.svelte files are correctly parsed as HTML-like.
-    let files_with_sources = all_files.iter().map(|file_path| {
-        let biome_path = BiomePath::new(file_path);
-        let document_file_source = DocumentFileSource::from_well_known(file_path.as_path(), true);
-        (biome_path, document_file_source)
-    });
-    workspace.index_files_for_test(project_key, files_with_sources);
-
-    workspace.get_module_db_for_test()
-}
-
-/// Recursively collects all file paths under `dir` into `out`.
-#[cfg(all(feature = "module_graph", feature = "html_embeds"))]
-fn collect_all_files_in_dir(dir: &Utf8Path, out: &mut Vec<Utf8PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir.as_std_path()) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let Ok(path) = Utf8PathBuf::try_from(entry.path()) else {
-            continue;
-        };
-        if path.is_dir() {
-            collect_all_files_in_dir(&path, out);
-        } else {
-            out.push(path);
-        }
-    }
+    Rc::new(db)
 }
 
 #[cfg(all(feature = "module_graph", feature = "lang_css"))]
@@ -846,7 +573,7 @@ pub fn unified_diff(before: &str, after: &str) -> String {
     diff.to_string()
 }
 
-pub fn code_fix_to_string<L: ServiceLanguage>(source: &str, action: AnalyzerAction<L>) -> String {
+pub fn code_fix_to_string<L: Language>(source: &str, action: AnalyzerAction<L>) -> String {
     let (_, text_edit) = action.mutation.to_text_range_and_edit().unwrap_or_default();
 
     unified_diff(source, &text_edit.new_string(source))
@@ -1288,269 +1015,6 @@ pub fn assert_diagnostics_expectation_from_content(
             }
         }
     }
-}
-
-/// Runs lint analysis on a test file using the Workspace API.
-///
-/// This uses `WorkspaceServer` internally, which properly handles embedded
-/// languages (e.g., JS inside Vue/Svelte/Astro/HTML files) through the full
-/// HTML parser pipeline with correct offset mapping.
-///
-/// Returns a snapshot string in the standard analyzer snapshot format
-/// (`# Input` / `# Diagnostics`).
-#[cfg(feature = "html_embeds")]
-pub fn analyze_with_workspace(
-    input_file: &Utf8Path,
-    input_code: String,
-    group: &str,
-    rule: &str,
-) -> String {
-    let document_file_source = DocumentFileSource::from_well_known(input_file, true);
-
-    if document_file_source == DocumentFileSource::Unknown {
-        panic!(
-            "Invalid document file source: {:?}. Make sure the document is supported by Biome.",
-            input_file
-        );
-    };
-    let file_name = input_file.file_name().unwrap();
-    let project_root = Utf8PathBuf::from("/test-project");
-    let virtual_file_path = project_root.join(file_name);
-
-    // Set up in-memory filesystem
-    let fs = MemoryFileSystem::default();
-    fs.insert(virtual_file_path.clone(), input_code.as_bytes());
-    let mut files_to_index = vec![virtual_file_path.clone()];
-
-    // Insert sidecar files if they exist on disk.
-    // Returns virtual paths of the inserted source files (CSS, JS, etc.)
-    // so we can index them for the module graph.
-    let sidecar_paths = insert_sidecar_files(&fs, input_file, &project_root);
-    files_to_index.extend(sidecar_paths.clone());
-
-    // Create workspace — use WorkspaceServer directly so we can call
-    // index_files_for_test, which opens files with OpenFileReason::Index
-    // and populates the module graph (needed by project-domain rules).
-    let (workspace, project_key) = setup_workspace_and_open_project(fs, project_root.as_str());
-
-    // Build configuration: enable full HTML support + merge .options.json if present
-    let config = build_test_configuration(input_file);
-
-    // Push the configuration into the workspace, and scan the project so
-    // package.json/tsconfig.json are discovered
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::NoScanner,
-            verbose: false,
-            load_configuration_only: false,
-            configuration: Some(ProjectConfiguration::Inline(Box::new(config))),
-            inline_configuration: None,
-        })
-        .expect("failed to scan project");
-
-    workspace.index_files_for_test(
-        project_key,
-        files_to_index.into_iter().map(|path| {
-            let document_file_source = DocumentFileSource::from_well_known(path.as_path(), true);
-            (BiomePath::new(path), document_file_source)
-        }),
-    );
-
-    // Index all files through the internal indexing path so that:
-    // - Embedded CSS/JS blocks are parsed and stored
-    // - The module graph is populated with CSS classes and import edges
-    // This is required for project-domain rules like noUndeclaredClasses.
-    let mut all_virtual_files = sidecar_paths;
-    all_virtual_files.push(virtual_file_path.clone());
-    let files_with_sources = all_virtual_files.iter().map(|path| {
-        let biome_path = BiomePath::new(path);
-        let doc_source = DocumentFileSource::from_well_known(path.as_path(), true);
-        (biome_path, doc_source)
-    });
-    workspace.index_files_for_test(project_key, files_with_sources);
-
-    // Build rule selector
-    let rule_selector = format!("{group}/{rule}")
-        .parse::<AnalyzerSelector>()
-        .unwrap_or_else(|err| panic!("failed to parse rule selector {group}/{rule}: {err}"));
-
-    // Pull diagnostics with code actions embedded
-    let result = workspace
-        .pull_diagnostics(PullDiagnosticsParams {
-            project_key,
-            path: BiomePath::new(&virtual_file_path),
-            categories: RuleCategories::default(),
-            only: vec![rule_selector],
-            skip: vec![],
-            enabled_rules: vec![],
-            include_code_fix: true,
-            inline_config: None,
-            max_diagnostics: None,
-            diagnostic_level: biome_diagnostics::Severity::Hint,
-            enforce_assist: false,
-        })
-        .expect("failed to pull diagnostics");
-
-    // Convert serde::Diagnostics to rendered strings
-    let diagnostics: Vec<String> = result
-        .diagnostics
-        .into_iter()
-        .map(|diag| {
-            let error = Error::from(diag);
-            diagnostic_to_string(file_name, &input_code, error)
-        })
-        .collect();
-
-    let extension = input_file.extension().unwrap_or_default();
-
-    let mut snapshot = String::new();
-    write_analyzer_snapshot(
-        &mut snapshot,
-        &input_code,
-        diagnostics.as_slice(),
-        &[],
-        extension,
-        0,
-    );
-
-    assert_diagnostics_expectation_from_content(input_file, &input_code, diagnostics);
-
-    snapshot
-}
-
-/// Builds a `Configuration` for workspace-based tests.
-///
-/// Enables full HTML support and merges in `.options.json` if present.
-#[cfg(feature = "html_embeds")]
-fn build_test_configuration(input_file: &Utf8Path) -> Configuration {
-    let mut config = Configuration::default();
-
-    #[cfg(feature = "lang_html")]
-    {
-        config.html = Some(HtmlConfiguration {
-            experimental_full_support_enabled: Some(biome_configuration::bool::Bool(true)),
-            ..Default::default()
-        });
-    }
-
-    // Load and merge .options.json if present
-    let options_path = input_file.with_extension("options.json");
-    if let Ok(options_content) = std::fs::read_to_string(&options_path) {
-        match serde_json::from_str::<Configuration>(&options_content) {
-            Ok(options_config) => {
-                #[cfg(not(feature = "lang_html"))]
-                {
-                    config = options_config;
-                }
-
-                #[cfg(feature = "lang_html")]
-                {
-                    // Preserve our HTML full support setting, merge everything else
-                    let html_setting = config.html.clone();
-                    config = options_config;
-                    if config.html.is_none() {
-                        config.html = html_setting;
-                    } else if let Some(ref mut html) = config.html
-                        && html.experimental_full_support_enabled.is_none()
-                    {
-                        html.experimental_full_support_enabled =
-                            html_setting.and_then(|h| h.experimental_full_support_enabled);
-                    }
-                }
-            }
-            Err(err) => {
-                panic!("failed to parse {options_path}: {err}");
-            }
-        }
-    }
-
-    config
-}
-
-/// Inserts sidecar files (package.json, tsconfig.json, etc.) and peer source
-/// files into the `MemoryFileSystem` for workspace-based tests.
-///
-/// Returns the list of virtual paths that were inserted (excluding config sidecars
-/// like package.json/tsconfig.json, which don't need indexing).
-#[cfg(feature = "html_embeds")]
-fn insert_sidecar_files(
-    fs: &MemoryFileSystem,
-    input_file: &Utf8Path,
-    project_root: &Utf8Path,
-) -> Vec<Utf8PathBuf> {
-    let mut inserted_files = Vec::new();
-    // Insert package.json sidecar
-    let package_json_sidecar = input_file.with_extension("package.json");
-    if let Ok(content) = std::fs::read_to_string(&package_json_sidecar) {
-        let target_path = project_root.join("package.json");
-        fs.insert(target_path.clone(), content.as_bytes());
-        inserted_files.push(target_path);
-    }
-
-    // Insert tsconfig.json sidecar
-    let tsconfig_sidecar = input_file.with_extension("tsconfig.json");
-    if let Ok(content) = std::fs::read_to_string(&tsconfig_sidecar) {
-        let target_path = project_root.join("tsconfig.json");
-        fs.insert(target_path.clone(), content.as_bytes());
-        inserted_files.push(target_path);
-    }
-
-    // Insert turbo.json sidecar
-    let turbo_json_sidecar = input_file.with_extension("turbo.json");
-    let turbo_jsonc_sidecar = input_file.with_extension("turbo.jsonc");
-    if let Ok(content) = std::fs::read_to_string(&turbo_json_sidecar) {
-        let target_path = project_root.join("turbo.json");
-        fs.insert(target_path.clone(), content.as_bytes());
-        inserted_files.push(target_path);
-    } else if let Ok(content) = std::fs::read_to_string(&turbo_jsonc_sidecar) {
-        let target_path = project_root.join("turbo.jsonc");
-        fs.insert(target_path.clone(), content.as_bytes());
-        inserted_files.push(target_path);
-    }
-
-    // Insert additional source files from the same directory for module graph rules
-    let Some(parent_dir) = input_file.parent() else {
-        return inserted_files;
-    };
-    let Ok(entries) = std::fs::read_dir(parent_dir) else {
-        return inserted_files;
-    };
-    for entry in entries.flatten() {
-        let Ok(path) = Utf8PathBuf::try_from(entry.path()) else {
-            continue;
-        };
-        // Skip the main test file (already inserted), sidecars, and snapshots
-        if path == input_file {
-            continue;
-        }
-        let ext = path.extension().unwrap_or_default();
-        if matches!(
-            ext,
-            "js" | "mjs"
-                | "cjs"
-                | "jsx"
-                | "css"
-                | "ts"
-                | "mts"
-                | "cts"
-                | "tsx"
-                | "vue"
-                | "svelte"
-                | "astro"
-                | "html"
-        ) && let Ok(content) = std::fs::read_to_string(&path)
-        {
-            let target_name = path.file_name().unwrap();
-            let target_path = project_root.join(target_name);
-            fs.insert(target_path.clone(), content.as_bytes());
-            inserted_files.push(target_path);
-        }
-    }
-
-    inserted_files
 }
 
 #[cfg(test)]

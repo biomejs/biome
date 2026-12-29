@@ -41,12 +41,11 @@ rustc-hash                = { workspace = true }
 unicode-normalization     = { workspace = true }
 
 [dev-dependencies]
-biome_configuration = { path = "../biome_configuration" }
-biome_json_parser   = { path = "../biome_json_parser" }
-biome_test_utils    = { path = "../biome_test_utils", features = ["lang_json"] }
-criterion           = { workspace = true }
-insta               = { workspace = true, features = ["glob"] }
-tests_macros        = { path = "../tests_macros" }
+biome_json_parser = { path = "../biome_json_parser" }
+biome_test_utils  = { path = "../biome_test_utils", features = ["lang_json"] }
+criterion         = { workspace = true }
+insta             = { workspace = true, features = ["glob"] }
+tests_macros      = { path = "../tests_macros" }
 
 [target.'cfg(all(target_family="unix", not(all(target_arch = "aarch64", target_env = "musl"))))'.dev-dependencies]
 tikv-jemallocator = { workspace = true }

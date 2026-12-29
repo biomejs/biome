@@ -9,18 +9,16 @@ use biome_html_syntax::HtmlLanguage;
 use biome_languages::HtmlFileSource;
 use biome_rowan::AstNode;
 use biome_test_utils::{
-    CheckActionType, analyze_with_workspace, assert_diagnostics_expectation_comment,
-    assert_errors_are_absent, code_fix_to_string, create_analyzer_options, diagnostic_to_string,
-    has_bogus_nodes_or_empty_slots, module_graph_for_html_test_file, parse_test_path,
-    project_layout_for_test_file, register_leak_checker, scripts_from_json,
-    write_analyzer_snapshot,
+    CheckActionType, analyzer, assert_diagnostics_expectation_comment, assert_errors_are_absent,
+    code_fix_to_string, diagnostic_to_string, has_bogus_nodes_or_empty_slots, parse_test_path,
+    register_leak_checker, scripts_from_json, write_analyzer_snapshot,
 };
 use camino::Utf8Path;
 use std::ops::Deref;
 use std::{fs::read_to_string, slice};
 
-tests_macros::gen_tests! {"tests/specs/**/*.{html,vue,svg,svelte,astro,json,jsonc}", crate::run_test, "module"}
-tests_macros::gen_tests! {"tests/suppression/**/*.{html,vue,svg,svelte,astro,json,jsonc}", crate::run_suppression_test, "module"}
+tests_macros::gen_tests! {"tests/specs/**/*.{json,jsonc}", crate::run_test, "module"}
+tests_macros::gen_tests! {"tests/suppression/**/*.{html,svg,json,jsonc}", crate::run_suppression_test, "module"}
 
 /// Checks if any of the enabled rules is in the project domain and requires the module graph.
 struct NeedsModuleGraph<'a> {
@@ -90,29 +88,27 @@ fn run_test(input: &'static str, _: &str, _: &str, _: &str) {
     let input_code = read_to_string(input_file)
         .unwrap_or_else(|err| panic!("failed to read {input_file:?}: {err:?}"));
 
-    if let Some(scripts) = scripts_from_json(extension, &input_code) {
-        if biome_html_analyze::METADATA
-            .deref()
-            .find_rule(group, rule)
-            .is_none()
-        {
-            panic!("could not find rule {group}/{rule}");
-        }
+    let scripts = scripts_from_json(extension, &input_code)
+        .unwrap_or_else(|| panic!("{input_file}: expected an array of HTML snippets"));
+    if biome_html_analyze::METADATA
+        .deref()
+        .find_rule(group, rule)
+        .is_none()
+    {
+        panic!("could not find rule {group}/{rule}");
+    }
 
-        for script in scripts {
-            analyze_and_snap(
-                &mut snapshot,
-                &script,
-                HtmlFileSource::html(),
-                filter,
-                file_name,
-                input_file,
-                CheckActionType::Lint,
-            );
-        }
-    } else {
-        snapshot = analyze_with_workspace(input_file, input_code, group, rule);
-    };
+    for script in scripts {
+        analyze_and_snap(
+            &mut snapshot,
+            &script,
+            HtmlFileSource::html(),
+            filter,
+            file_name,
+            input_file,
+            CheckActionType::Lint,
+        );
+    }
 
     insta::with_settings!({
         prepend_module_to_snapshot => false,
@@ -136,32 +132,20 @@ pub(crate) fn analyze_and_snap(
     let root = parsed.tree();
 
     let mut code_fixes = Vec::new();
-    // Use the parent directory as a working directory for relative paths in diagnostics
-    let working_directory = input_file.parent().unwrap_or(Utf8Path::new("."));
     let options =
-        create_analyzer_options::<HtmlLanguage>(input_file, working_directory, &mut diagnostics);
-
+        analyzer::html_options(input_file, &biome_html_analyze::METADATA, &mut diagnostics);
     let needs_module_graph = NeedsModuleGraph::new(filter.enabled_rules).compute();
-    let html_services = if needs_module_graph {
-        let mut project_diagnostics = Vec::new();
-        let project_layout = project_layout_for_test_file(input_file, &mut project_diagnostics);
-        diagnostics.extend(project_diagnostics);
-        let module_db = module_graph_for_html_test_file(input_file, &project_layout);
-        HtmlAnalyzerServices {
-            module_db: Some(module_db.rc_module_db()),
-            project_layout: Some(project_layout),
-            ..HtmlAnalyzerServices::default()
-        }
-    } else {
-        HtmlAnalyzerServices::default()
-    };
+    assert!(
+        !needs_module_graph,
+        "{input_file}: project-domain HTML tests require a workspace document"
+    );
 
     let (_, errors) = biome_html_analyze::analyze(
         &root,
         filter,
         &options,
         source_type,
-        html_services,
+        HtmlAnalyzerServices::default(),
         None,
         |event| {
             if let Some(mut diag) = event.diagnostic() {
@@ -209,11 +193,6 @@ pub(crate) fn analyze_and_snap(
         "html",
         parsed.diagnostics().len(),
     );
-
-    if needs_module_graph {
-        // Normalize Windows paths in the snapshot output.
-        *snapshot = snapshot.replace('\\', "/");
-    }
 
     assert_diagnostics_expectation_comment(input_file, root.syntax(), diagnostics);
 }
@@ -263,27 +242,22 @@ pub(crate) fn run_suppression_test(input: &'static str, _: &str, _: &str, _: &st
 
     let (group, rule) = parse_test_path(input_file);
 
-    let snapshot = if matches!(input_file.extension(), Some("astro" | "vue" | "svelte")) {
-        analyze_with_workspace(input_file, input_code, group, rule)
-    } else {
-        let rule_filter = RuleFilter::Rule(group, rule);
-        let filter = AnalysisFilter {
-            enabled_rules: Some(slice::from_ref(&rule_filter)),
-            ..AnalysisFilter::default()
-        };
-
-        let mut snapshot = String::new();
-        analyze_and_snap(
-            &mut snapshot,
-            &input_code,
-            HtmlFileSource::html(),
-            filter,
-            file_name,
-            input_file,
-            CheckActionType::Suppression,
-        );
-        snapshot
+    let rule_filter = RuleFilter::Rule(group, rule);
+    let filter = AnalysisFilter {
+        enabled_rules: Some(slice::from_ref(&rule_filter)),
+        ..AnalysisFilter::default()
     };
+
+    let mut snapshot = String::new();
+    analyze_and_snap(
+        &mut snapshot,
+        &input_code,
+        HtmlFileSource::html(),
+        filter,
+        file_name,
+        input_file,
+        CheckActionType::Suppression,
+    );
 
     insta::with_settings!({
         prepend_module_to_snapshot => false,
