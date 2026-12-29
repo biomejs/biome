@@ -1,0 +1,26 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/type/conditional_generic_constructor.ts
+---
+
+# Input
+
+```ts
+export type ConstructorEquals<X, Y> = (new <T>() => T) extends new <T>() => T ? true : false;
+export type AbstractConstructorEquals<X, Y> = (abstract new <T>() => T) extends X ? true : false;
+export type ConstructorWithoutTypeParameters<X, Y> = (new () => LongTypeName) extends Y ? true : false;
+
+```
+
+
+# Formatted
+
+```ts
+export type ConstructorEquals<X, Y> =
+	(new <T>() => T) extends new <T>() => T ? true : false;
+export type AbstractConstructorEquals<X, Y> =
+	(abstract new <T>() => T) extends X ? true : false;
+export type ConstructorWithoutTypeParameters<X, Y> =
+	(new () => LongTypeName) extends Y ? true : false;
+
+```

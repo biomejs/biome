@@ -84,115 +84,103 @@ Foo;
 ```
 
 
-# Error
-```text
-reformat: formatter output had syntax errors where input had none:
-18160.ts:23:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Prettier differences
 
-  × Expected a semicolon or an implicit semicolon after a statement, but found none
-  
-    21 │ 1 /*
-    22 │ comment
-  > 23 │ */ as const;
-       │       ^^^^^
-    24 │ 1 /*
-    25 │ comment
-  
-  i An explicit or implicit semicolon is expected here...
-  
-    21 │ 1 /*
-    22 │ comment
-  > 23 │ */ as const;
-       │       ^^^^^
-    24 │ 1 /*
-    25 │ comment
-  
-  i ...Which is required to end this statement
-  
-    21 │ 1 /*
-    22 │ comment
-  > 23 │ */ as const;
-       │    ^^^^^^^^
-    24 │ 1 /*
-    25 │ comment
-  
-18160.ts:23:12 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,6 @@
+-1 as const; /*
++1 as const /*
+ comment
+-*/
++*/;
+ 1 as /*
+ comment
+ */ Foo;
+@@ -19,9 +19,9 @@
+ comment
+ */ Foo;
+ 
+-1 as const; /*
++1 as const /*
+ comment
+-*/
++*/;
+ 1 as
+   /*
+ comment
+```
 
-  × Expected an identifier, an array pattern, or an object pattern but instead found ';'.
-  
-    21 │ 1 /*
-    22 │ comment
-  > 23 │ */ as const;
-       │            ^
-    24 │ 1 /*
-    25 │ comment
-  
-  i Expected an identifier, an array pattern, or an object pattern here.
-  
-    21 │ 1 /*
-    22 │ comment
-  > 23 │ */ as const;
-       │            ^
-    24 │ 1 /*
-    25 │ comment
-  
-18160.ts:26:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# Output
 
-  × Expected a semicolon or an implicit semicolon after a statement, but found none
-  
-    24 │ 1 /*
-    25 │ comment
-  > 26 │ */ as Foo;
-       │       ^^^
-    27 │ 1 /*
-    28 │ comment
-  
-  i An explicit or implicit semicolon is expected here...
-  
-    24 │ 1 /*
-    25 │ comment
-  > 26 │ */ as Foo;
-       │       ^^^
-    27 │ 1 /*
-    28 │ comment
-  
-  i ...Which is required to end this statement
-  
-    24 │ 1 /*
-    25 │ comment
-  > 26 │ */ as Foo;
-       │    ^^^^^^
-    27 │ 1 /*
-    28 │ comment
-  
-18160.ts:29:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+```ts
+1 as const /*
+comment
+*/;
+1 as /*
+comment
+*/ Foo;
+1 satisfies /*
+comment
+*/ Foo;
 
-  × Expected a semicolon or an implicit semicolon after a statement, but found none
-  
-    27 │ 1 /*
-    28 │ comment
-  > 29 │ */ satisfies Foo;
-       │              ^^^
-    30 │ 
-    31 │ 1 as
-  
-  i An explicit or implicit semicolon is expected here...
-  
-    27 │ 1 /*
-    28 │ comment
-  > 29 │ */ satisfies Foo;
-       │              ^^^
-    30 │ 
-    31 │ 1 as
-  
-  i ...Which is required to end this statement
-  
-    27 │ 1 /*
-    28 │ comment
-  > 29 │ */ satisfies Foo;
-       │    ^^^^^^^^^^^^^
-    30 │ 
-    31 │ 1 as
-  
+1 as const;
+/*
+comment
+*/
+1 as /*
+comment
+*/ Foo;
+1 satisfies /*
+comment
+*/ Foo;
 
+1 as const /*
+comment
+*/;
+1 as
+  /*
+comment
+*/
+  Foo;
+1 satisfies
+  /*
+comment
+*/
+  Foo;
+
+1 as const;
+/*
+comment
+*/
+1 as
+  /*
+comment
+*/
+  Foo;
+1 satisfies
+  /*
+comment
+*/
+  Foo;
+
+1 as const; // comment
+1 as Foo; // comment
+1 satisfies Foo; // comment
+
+1 as const;
+/**
+ * jsdoc
+ */
+1 as
+  /**
+   * jsdoc
+   */
+  Foo;
+1 satisfies
+  /**
+   * jsdoc
+   */
+  Foo;
 ```

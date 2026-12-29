@@ -1,0 +1,59 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/type/type_argument_comment_layout.ts
+---
+
+# Input
+
+```ts
+foo<
+  /* Comment */ Type
+>(value);
+foo</* Comment */
+  Type>(value);
+foo<Type /* Comment */>(value);
+foo<
+  Type /* Comment */
+>(value);
+createObject<
+  {
+    [key in keyof Function]: TypeInfo | null
+  }
+  // comment
+>();
+createObject<
+  {
+    [key in keyof Function]: TypeInfo | null
+  } // first
+  // second
+>();
+const x: Foo<{ a: string } // comment
+> = y;
+
+```
+
+
+# Formatted
+
+```ts
+foo</* Comment */ Type>(value);
+foo</* Comment */ Type>(value);
+foo<Type /* Comment */>(value);
+foo<Type /* Comment */>(value);
+createObject<
+	{
+		[key in keyof Function]: TypeInfo | null;
+	}
+	// comment
+>();
+createObject<
+	{
+		[key in keyof Function]: TypeInfo | null;
+	} // first
+	// second
+>();
+const x: Foo<
+	{ a: string } // comment
+> = y;
+
+```

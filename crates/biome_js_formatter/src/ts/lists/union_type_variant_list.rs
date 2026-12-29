@@ -36,7 +36,7 @@ use crate::ts::types::unknown_type::FormatTsUnknownType;
 use crate::ts::types::void_type::FormatTsVoidType;
 use crate::verbatim::format_suppressed_node_skip_comments;
 use crate::{js::auxiliary::metavariable::FormatJsMetavariable, prelude::*};
-use biome_formatter::{FormatRuleWithOptions, write};
+use biome_formatter::{FormatRuleWithOptions, format_args, write};
 use biome_js_syntax::{AnyTsType, JsLanguage, TsUnionType, TsUnionTypeVariantList};
 use biome_rowan::{AstSeparatedElement, AstSeparatedList};
 
@@ -140,14 +140,6 @@ impl Format<JsFormatContext> for FormatTypeVariant<'_> {
             }
         });
 
-        write!(f, [format_leading_comments(node.syntax())])?;
-
-        if self.should_hug {
-            write!(f, [format_node])?;
-        } else {
-            write!(f, [align("  ", &format_node)])?;
-        }
-
         // There are a few special cases for nodes which handle their own
         // dangling comments:
         // - Mapped types place the dangling comments as _leading_ comments for
@@ -187,11 +179,56 @@ impl Format<JsFormatContext> for FormatTypeVariant<'_> {
             _ => false,
         };
 
-        if !is_suppressed && has_already_formatted_dangling_comments {
-            write!(f, [format_dangling_comments(node.syntax())])?;
-        }
+        let format_dangling = FormatVariantDanglingComments {
+            node,
+            is_formatted: is_suppressed || has_already_formatted_dangling_comments,
+        };
 
-        write!(f, [format_trailing_comments(node.syntax())])?;
+        // A union that prints its own comments does so in its fields.
+        let (prints_own_leading, prints_own_trailing) = match node {
+            AnyTsType::TsUnionType(union) => (
+                FormatTsUnionType::prints_own_leading_comments(union, f),
+                FormatTsUnionType::prints_own_trailing_comments(union, f),
+            ),
+            _ => (false, false),
+        };
+        let leading_comments =
+            (!prints_own_leading).then(|| format_leading_comments(node.syntax()));
+        let trailing_comments =
+            (!prints_own_trailing).then(|| format_trailing_comments(node.syntax()));
+
+        if self.should_hug {
+            write!(
+                f,
+                [
+                    leading_comments,
+                    format_node,
+                    format_dangling,
+                    trailing_comments
+                ]
+            )?;
+        } else if leading_comments.is_some() && f.comments().has_leading_comments(node.syntax()) {
+            // Aligns the leading comments with the member, after the `| ` that precedes them.
+            write!(
+                f,
+                [align(
+                    "  ",
+                    &format_args![
+                        leading_comments,
+                        format_node, format_dangling, trailing_comments
+                    ]
+                )]
+            )?;
+        } else {
+            write!(
+                f,
+                [
+                    align("  ", &format_node),
+                    format_dangling,
+                    trailing_comments
+                ]
+            )?;
+        }
 
         if let Some(token) = separator {
             if self.last {
@@ -207,6 +244,22 @@ impl Format<JsFormatContext> for FormatTypeVariant<'_> {
         }
 
         Ok(())
+    }
+}
+
+/// Formats the dangling comments of a member, unless the member formats them itself.
+struct FormatVariantDanglingComments<'a> {
+    node: &'a AnyTsType,
+    is_formatted: bool,
+}
+
+impl Format<JsFormatContext> for FormatVariantDanglingComments<'_> {
+    fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
+        if self.is_formatted {
+            Ok(())
+        } else {
+            write!(f, [format_dangling_comments(self.node.syntax())])
+        }
     }
 }
 

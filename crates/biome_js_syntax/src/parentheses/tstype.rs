@@ -29,6 +29,8 @@ impl NeedsParentheses for TsConditionalType {
             JsSyntaxKind::TS_INTERSECTION_TYPE_ELEMENT_LIST => {
                 TsIntersectionTypeElementList::unwrap_cast(parent).len() > 1
             }
+            // `<T extends (A extends B ? C : D)>`, `infer U extends (A extends B ? C : D)`
+            JsSyntaxKind::TS_TYPE_CONSTRAINT_CLAUSE => true,
             _ => operator_type_or_higher_needs_parens(self.syntax(), parent),
         }
     }
