@@ -27,3 +27,8 @@ import N = require( // 6
   "a"
 );
 import O = require("./a/long/long/long/long/long/long/long/long/long/long/long/long/path/to/module");
+
+// A block that breaks also breaks the enclosing groups
+let P: (x: import("./aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", { with: { "resolution-mode": "import" } })) => void;
+type Q = Array<import("foo", {
+with:{type:'json'}})>;

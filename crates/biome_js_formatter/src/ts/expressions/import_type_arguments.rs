@@ -56,8 +56,14 @@ impl FormatNodeRule<TsImportTypeArguments> for FormatTsImportTypeArguments {
         let l_paren = l_paren_token.format().memoized();
         let argument = argument.format().memoized();
         let comma = comma_token.format().memoized();
-        let assertion_block = assertion_block.format().memoized();
+        let mut assertion_block = assertion_block.format().memoized();
         let r_paren = r_paren_token.format().memoized();
+
+        // Like call arguments, a block that breaks also breaks the enclosing groups, so that they
+        // don't depend on whether the block broke in the source.
+        if assertion_block.inspect(f)?.will_break() {
+            write!(f, [expand_parent()])?;
+        }
 
         write!(
             f,

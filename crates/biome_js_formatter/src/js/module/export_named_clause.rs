@@ -19,6 +19,16 @@ impl FormatNodeRule<JsExportNamedClause> for FormatJsExportNamedClause {
             semicolon_token,
         } = node.as_fields();
 
+        // Matches Prettier, which indents an empty clause after a line comment: `export // c\n {};`
+        if specifiers.is_empty()
+            && f.comments()
+                .leading_comments(node.syntax())
+                .last()
+                .is_some_and(|comment| comment.kind().is_line())
+        {
+            write!(f, [token(" ")])?;
+        }
+
         if let Some(type_token) = &type_token {
             write!(f, [type_token.format(), space()])?;
         }

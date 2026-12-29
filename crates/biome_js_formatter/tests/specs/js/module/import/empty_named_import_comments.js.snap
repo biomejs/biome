@@ -1,0 +1,51 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/import/empty_named_import_comments.js
+---
+
+# Input
+
+```js
+// Comments before the source of an import with empty braces lead the source
+import { /* inside */ } from "a";
+import /* before braces */ {} from "a";
+import {} /* before from */ from "a";
+import /* a */ {/* b */} /* c */ from /* d */ "a";
+import {
+	// inside
+} from "a";
+import // before braces
+{} from "a";
+import {}
+// before from
+from "a";
+import /* a */ {} from "a" with { type: "json" };
+
+// Comments around non-empty braces stay in place
+import /* a */ { b } /* c */ from "a";
+import a, { /* b */ } from "a";
+
+```
+
+
+# Formatted
+
+```js
+// Comments before the source of an import with empty braces lead the source
+import {} from /* inside */ "a";
+import {} from /* before braces */ "a";
+import {} from /* before from */ "a";
+import {} from /* a */ /* b */ /* c */ /* d */ "a";
+import {} from // inside
+"a";
+import {} from // before braces
+"a";
+import {} from // before from
+"a";
+import {} from /* a */ "a" with { type: "json" };
+
+// Comments around non-empty braces stay in place
+import /* a */ { b } /* c */ from "a";
+import a, {/* b */} from "a";
+
+```
