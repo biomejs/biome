@@ -100,7 +100,7 @@ impl Execution for LintExecution {
         self.stdin_file_path.as_deref()
     }
 
-    fn scan_kind_computer(&self, computer: ProjectScanComputer) -> ScanKind {
+    fn scan_kind(&self, computer: ProjectScanComputer) -> ScanKind {
         computer
             .with_rule_selectors(self.skip.as_ref(), self.only.as_ref())
             .compute()

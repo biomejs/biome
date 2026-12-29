@@ -10,7 +10,7 @@ use crate::{
     run_cli_with_server_workspace,
 };
 use biome_console::{BufferConsole, LogLevel, MarkupBuf, markup};
-use biome_fs::{ErrorEntry, FileSystemExt, MemoryFileSystem, OsFileSystem};
+use biome_fs::{ErrorEntry, FileSystemExt, MemoryFileSystem, OsFileSystem, TemporaryFs};
 use camino::{Utf8Path, Utf8PathBuf};
 use std::env::temp_dir;
 use std::fs::{File, create_dir, create_dir_all, read_to_string, remove_dir_all};
@@ -851,6 +851,45 @@ fn check_skip_takes_precedence_over_only() {
         error_count, 0,
         "expected skip to win over only, but found {error_count:?} error messages: {messages:?}"
     );
+}
+
+#[test]
+fn check_only_project_rule() {
+    let mut fs = TemporaryFs::new("check_only_project_rule");
+    fs.create_file(
+        "a.js",
+        "import { b } from \"./b.js\";\n\nexport const a = () => b;\n",
+    );
+    fs.create_file(
+        "b.js",
+        "import { a } from \"./a.js\";\n\nexport const b = () => a;\n",
+    );
+
+    let mut console = BufferConsole::default();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "check",
+                "--error-on-warnings",
+                "--only=suspicious/noImportCycles",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "check_only_project_rule",
+        fs.create_mem(),
+        console,
+        result,
+    ));
 }
 
 #[test]

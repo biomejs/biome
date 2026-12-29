@@ -17,6 +17,7 @@ use biome_deserialize::Merge;
 use biome_diagnostics::{Category, category};
 use biome_fs::FileSystem;
 use biome_module_graph::type_inference::profiling::TypeInferenceProfilerGuard;
+use biome_service::configuration::ProjectScanComputer;
 use biome_service::workspace::{FixFileMode, ScanKind};
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
@@ -79,6 +80,12 @@ struct CheckExecution {
 }
 
 impl Execution for CheckExecution {
+    fn scan_kind(&self, computer: ProjectScanComputer) -> ScanKind {
+        computer
+            .with_rule_selectors(self.skip.as_ref(), self.only.as_ref())
+            .compute()
+    }
+
     fn is_vcs_targeted(&self) -> bool {
         self.vcs_targeted.changed || self.vcs_targeted.staged
     }

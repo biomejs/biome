@@ -71,7 +71,7 @@ pub(crate) trait Execution: Send + Sync + std::panic::RefUnwindSafe {
     fn get_stdin_file_path(&self) -> Option<&str>;
 
     /// Derives the [ScanKind] for this execution
-    fn scan_kind_computer(&self, computer: ProjectScanComputer) -> ScanKind {
+    fn scan_kind(&self, computer: ProjectScanComputer) -> ScanKind {
         computer.compute()
     }
 

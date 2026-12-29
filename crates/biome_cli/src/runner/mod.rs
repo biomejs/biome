@@ -429,8 +429,7 @@ pub(crate) trait CommandRunner {
         })?;
 
         let stdin = execution.get_stdin_file_path().map(Utf8PathBuf::from);
-        let computed_scan_kind =
-            execution.scan_kind_computer(ProjectScanComputer::new(&configuration));
+        let computed_scan_kind = execution.scan_kind(ProjectScanComputer::new(&configuration));
 
         let scan_kind = derive_best_scan_kind(
             computed_scan_kind,
