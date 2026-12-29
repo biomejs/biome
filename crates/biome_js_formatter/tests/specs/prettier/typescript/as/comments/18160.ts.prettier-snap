@@ -1,6 +1,6 @@
-1 as const; /*
+1 as const /*
 comment
-*/
+*/;
 1 as /*
 comment
 */ Foo;
@@ -19,9 +19,9 @@ comment
 comment
 */ Foo;
 
-1 as const; /*
+1 as const /*
 comment
-*/
+*/;
 1 as
   /*
 comment

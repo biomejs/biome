@@ -40,6 +40,15 @@ function stripSnapshotGutter(content) {
 		.join('\n');
 }
 
+// Prettier's test inputs mark the range to format with placeholders, which its
+// test runner removes before formatting. The offsets they mark are read from
+// the snapshot's options instead.
+function stripRangePlaceholders(text) {
+	return text
+		.replace('<<<PRETTIER_RANGE_START>>>', '')
+		.replace('<<<PRETTIER_RANGE_END>>>', '');
+}
+
 // Recursively traverse the test directory to search for snapshots files
 async function traverseDir(dir, input_config) {
 	const config = {
@@ -123,16 +132,22 @@ async function traverseDir(dir, input_config) {
 
 				let originalSnapshot = snapshotContent;
 				try {
-					// We need to reformat prettier snapshot
-					// because Biome and Prettier have different default options
-					const updatedOptions = { ...rangeOptions, ...config };
-					snapshotContent = await prettier.format(snapshotContent, updatedOptions);
+					// Prettier's snapshot was printed with Prettier's test
+					// options, which differ from Biome's defaults, so the input
+					// is formatted again with the harness options. The input is
+					// formatted rather than the snapshot output because the range
+					// offsets point into the input, and because embedded code
+					// that Prettier's tests formatted stays formatted with
+					// `embeddedLanguageFormatting: off`.
+					const input = stripRangePlaceholders(await fs.readFile(filePath, 'utf8'));
+					const updatedOptions = { ...rangeOptions, ...config, filepath: filePath };
+					snapshotContent = await prettier.format(input, updatedOptions);
 				} catch (error) {
 					console.error(`Prettier format error in ${filePath}: ${error}`);
 				}
 
 				if (originalSnapshot !== snapshotContent) {
-					// Prettier has a reformat issue
+					// Prettier's own snapshot differs from the expected output
 					await fs.writeFile(path.resolve(outDir, snapOriginalFile), originalSnapshot);
 				}
 
@@ -145,7 +160,7 @@ async function traverseDir(dir, input_config) {
 
 				try {
 					// Try to format input with prettier
-					const prettierOutput = await prettier.format(content, config);
+					const prettierOutput = await prettier.format(content, { ...config, filepath: filePath });
 
 					const outDir = path.resolve(outPath, '..');
 					await fs.mkdir(outDir, { recursive: true });

@@ -12,7 +12,8 @@ type b = {
 
 type c = {
   [
-    A in B // prettier-ignore
+    A in // prettier-ignore
+    B
   ]: C | D;
 };
 
@@ -30,7 +31,10 @@ type e = {
   };
 
 type f = {
-  [A /* prettier-ignore */ in B]: C | D;
+  [
+    A in /* prettier-ignore */
+    B
+  ]: C | D;
 };
 
 type g = {
