@@ -1,0 +1,33 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/expression/tagged_template_comments.ts
+---
+
+# Input
+
+```ts
+foo<a> /* a */ `x`;
+
+foo<a> // a
+`x`;
+
+foo<a>
+// a
+`x`;
+
+```
+
+
+# Formatted
+
+```ts
+foo<a> /* a */ `x`;
+
+foo<a> // a
+`x`;
+
+foo<a>
+// a
+`x`;
+
+```
