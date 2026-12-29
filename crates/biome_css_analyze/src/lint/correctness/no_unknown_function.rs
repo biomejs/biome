@@ -15,7 +15,7 @@ declare_lint_rule! {
     /// Disallow unrecognized CSS value functions.
     ///
     /// This rule ignores double-dashed custom functions, e.g. `--custom-function()`.
-    /// In SCSS files, it also ignores built-in Sass functions, and functions declared in the same file
+    /// For SCSS files, it also ignores built-in Sass functions, and functions declared in the same file
     /// or loaded with `@use "..." as *` or `@import`.
     ///
     /// ## SCSS limitations

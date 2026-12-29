@@ -139,33 +139,132 @@ fn test_bare_scss_load_falls_back_to_packages() {
     );
 }
 
-#[test]
-fn test_unindexed_scss_load_may_contain_any_function() {
-    let (fs, db) = build_css_db(&[("/src/main.scss", "@use \"functions\" as *;\n")]);
-    fs.insert(
-        "/src/_functions.scss".into(),
-        "@function to-px($n) { @return $n * 1px; }\n",
-    );
-    let path = Utf8Path::new("/src/main.scss");
+const SCSS_FUNCTIONS: &str =
+    "@function to-px($n) { @return $n * 1px; }\n@function -private($n) { @return $n; }\n";
+
+/// Returns whether the file at `path` may load the function `name` from another file.
+fn may_load(db: &WorkspaceDb, path: &str, name: &str) -> bool {
+    let path = Utf8Path::new(path);
     let source = db.parsed_source_for_path(path).unwrap();
-    let model = css_semantic_model(&db, &AnalyzedSource::Source(source)).unwrap();
-    assert!(may_load_scss_function(&db, path, model, "anything"));
-    assert!(!may_load_scss_function(&db, path, model, "-private"));
+    let model = css_semantic_model(db, &AnalyzedSource::Source(source)).unwrap();
+    may_load_scss_function(db, path, model, name)
+}
+
+#[test]
+fn test_scss_function_through_another_file() {
+    for (load, middle, name, expected) in [
+        ("@use", "@forward 'functions';", "to-px", true),
+        ("@use", "@forward 'functions';", "-private", false),
+        ("@use", "@forward 'functions' as x-*;", "x-to-px", true),
+        ("@use", "@forward 'functions' as x-*;", "to-px", false),
+        ("@use", "@forward 'functions' show to_px;", "to-px", true),
+        ("@use", "@forward 'functions' show other;", "to-px", false),
+        ("@use", "@forward 'functions' hide to_px;", "to-px", false),
+        // `show` and `hide` list the names with the prefix.
+        (
+            "@use",
+            "@forward 'functions' as x-* show x-to-px;",
+            "x-to-px",
+            true,
+        ),
+        (
+            "@use",
+            "@forward 'functions' as x-* show to-px;",
+            "x-to-px",
+            false,
+        ),
+        (
+            "@use",
+            "@forward 'functions' as x-* hide x-to-px;",
+            "x-to-px",
+            false,
+        ),
+        ("@use", "@use 'functions' as *;", "to-px", false),
+        ("@use", "@import 'functions';", "to-px", true),
+        ("@use", "@import 'functions';", "-private", false),
+        ("@import", "@forward 'functions' as x-*;", "x-to-px", true),
+        ("@import", "@use 'functions' as *;", "to-px", false),
+        ("@import", "@import 'functions';", "-private", true),
+    ] {
+        let main = match load {
+            "@use" => "@use 'middle' as *;",
+            _ => "@import 'middle';",
+        };
+        let (_, db) = build_css_db(&[
+            ("/src/main.scss", main),
+            ("/src/_middle.scss", middle),
+            ("/src/_functions.scss", SCSS_FUNCTIONS),
+        ]);
+        assert_eq!(
+            may_load(&db, "/src/main.scss", name),
+            expected,
+            "{name} with {main} and {middle}"
+        );
+    }
+}
+
+#[test]
+fn test_scss_file_does_not_use_functions_it_only_forwards() {
+    let (_, db) = build_css_db(&[
+        ("/src/main.scss", "@forward 'functions';"),
+        ("/src/_functions.scss", SCSS_FUNCTIONS),
+    ]);
+    assert!(!may_load(&db, "/src/main.scss", "to-px"));
+}
+
+#[test]
+fn test_scss_import_only_file_applies_to_import() {
+    let (_, db) = build_css_db(&[
+        ("/src/import.scss", "@import 'functions';"),
+        ("/src/use.scss", "@use 'functions' as *;"),
+        ("/src/_functions.scss", SCSS_FUNCTIONS),
+        (
+            "/src/_functions.import.scss",
+            "@forward 'functions' as old-*;",
+        ),
+    ]);
+    assert!(may_load(&db, "/src/import.scss", "old-to-px"));
+    assert!(!may_load(&db, "/src/use.scss", "old-to-px"));
+}
+
+#[test]
+fn test_scss_file_may_use_functions_of_its_importer() {
+    for (load, expected) in [("@import 'partial';", true), ("@use 'partial';", false)] {
+        let (_, db) = build_css_db(&[
+            ("/src/main.scss", load),
+            ("/src/_partial.scss", ".a { width: from-importer(1); }"),
+        ]);
+        assert_eq!(
+            may_load(&db, "/src/_partial.scss", "from-importer"),
+            expected,
+            "{load}"
+        );
+    }
+}
+
+#[test]
+fn test_missing_or_unindexed_scss_load_may_contain_any_function() {
+    let (fs, db) = build_css_db(&[
+        ("/src/unindexed.scss", "@use 'functions' as *;"),
+        ("/src/unresolved.scss", "@use 'missing' as *;"),
+    ]);
+    fs.insert("/src/_functions.scss".into(), SCSS_FUNCTIONS);
+    for path in ["/src/unindexed.scss", "/src/unresolved.scss"] {
+        assert!(may_load(&db, path, "anything"), "{path}");
+        assert!(!may_load(&db, path, "-private"), "{path}");
+    }
 }
 
 #[test]
 fn test_scss_function_lookup_ends_on_load_cycles() {
     let (_, db) = build_css_db(&[
-        ("/src/main.scss", "@use \"a\" as *;\n"),
-        ("/src/_a.scss", "@forward \"b\";\n"),
+        ("/src/main.scss", "@use 'a' as *;"),
+        ("/src/_a.scss", "@forward 'b';"),
         (
             "/src/_b.scss",
-            "@forward \"a\";\n@function found() { @return 1; }\n",
+            "@forward 'a'; @function found() { @return 1; }",
         ),
     ]);
-    let path = Utf8Path::new("/src/main.scss");
-    let source = db.parsed_source_for_path(path).unwrap();
-    let model = css_semantic_model(&db, &AnalyzedSource::Source(source)).unwrap();
-    assert!(may_load_scss_function(&db, path, model, "found"));
-    assert!(!may_load_scss_function(&db, path, model, "missing"));
+    assert!(may_load(&db, "/src/main.scss", "found"));
+    assert!(!may_load(&db, "/src/main.scss", "missing"));
 }

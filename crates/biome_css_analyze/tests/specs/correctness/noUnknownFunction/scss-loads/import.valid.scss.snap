@@ -5,12 +5,11 @@ expression: import.valid.scss
 # Input
 ```css
 /* should not generate diagnostics */
-@import "functions", "prefixed";
+@import "functions";
 
 .a {
   width: to-px(1);
   height: -private(1);
-  margin: x-to-px(1);
 }
 
 ```

@@ -1,6 +1,0 @@
-/* should not generate diagnostics */
-@use "missing" as *;
-
-.a {
-  width: to-px(1);
-}

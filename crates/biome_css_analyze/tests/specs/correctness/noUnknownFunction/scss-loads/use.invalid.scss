@@ -1,6 +1,5 @@
 /* should generate diagnostics */
 @use "functions" as *;
-@use "uses" as *;
 
 .a {
   width: to-pxx(1);

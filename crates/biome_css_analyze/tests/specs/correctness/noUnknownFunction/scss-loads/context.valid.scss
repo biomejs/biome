@@ -1,6 +1,0 @@
-/* should not generate diagnostics */
-@function from-importer($n) {
-  @return $n * 1px;
-}
-
-@import "partial";

@@ -6,7 +6,6 @@ expression: use.invalid.scss
 ```css
 /* should generate diagnostics */
 @use "functions" as *;
-@use "uses" as *;
 
 .a {
   width: to-pxx(1);
@@ -17,15 +16,15 @@ expression: use.invalid.scss
 
 # Diagnostics
 ```
-use.invalid.scss:6:10 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+use.invalid.scss:5:10 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Unexpected unknown function: to-pxx
   
-    5 │ .a {
-  > 6 │   width: to-pxx(1);
+    4 │ .a {
+  > 5 │   width: to-pxx(1);
       │          ^^^^^^
-    7 │   height: -private(1);
-    8 │ }
+    6 │   height: -private(1);
+    7 │ }
   
   i Browsers ignore a declaration that contains an unknown function, so the style is not applied.
   
@@ -37,16 +36,16 @@ use.invalid.scss:6:10 lint/correctness/noUnknownFunction ━━━━━━━�
 ```
 
 ```
-use.invalid.scss:7:11 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+use.invalid.scss:6:11 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × Unexpected unknown function: -private
   
-    5 │ .a {
-    6 │   width: to-pxx(1);
-  > 7 │   height: -private(1);
+    4 │ .a {
+    5 │   width: to-pxx(1);
+  > 6 │   height: -private(1);
       │           ^^^^^^^^
-    8 │ }
-    9 │ 
+    7 │ }
+    8 │ 
   
   i Browsers ignore a declaration that contains an unknown function, so the style is not applied.
   
