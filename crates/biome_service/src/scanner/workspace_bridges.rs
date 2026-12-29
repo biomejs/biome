@@ -216,16 +216,18 @@ pub trait WorkspaceWatcherBridge {
     /// Reloads ignore matchers, unloads disk-backed entries under `path`, and rescans it.
     fn refresh_ignore_files(&self, path: &Utf8Path) -> Result<Vec<Diagnostic>, WorkspaceError>;
 
-    /// Returns whether `path` is an exact VCS ignore file watched by a project.
     /// Whether the configuration of a project comes from `path`.
     fn is_configuration_watch_path(&self, path: &Utf8Path) -> bool;
 
-    /// Loads the configuration of every project that comes from `path` again.
+    /// Reloads projects that read `path` as part of their configuration. The
+    /// owning project also reloads when `path` names a Biome config file.
     fn reload_configurations_from(
         &self,
         path: &Utf8Path,
-    ) -> Result<Vec<Diagnostic>, WorkspaceError>;
+        owning_project: Option<ProjectKey>,
+    ) -> Vec<Diagnostic>;
 
+    /// Returns whether `path` is an exact VCS ignore file watched by a project.
     fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool;
 
     /// Reloads projects affected by a change to an exact VCS ignore file.
@@ -451,12 +453,23 @@ where
     fn reload_configurations_from(
         &self,
         path: &Utf8Path,
-    ) -> Result<Vec<Diagnostic>, WorkspaceError> {
+        owning_project: Option<ProjectKey>,
+    ) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
-        for project_key in self.workspace.projects_configured_from(path) {
-            diagnostics.extend(self.workspace.reload_project_configuration(project_key)?);
+        let mut projects = self.workspace.projects_configured_from(path);
+        if self.workspace.fs().biome_path(path).is_config()
+            && let Some(project_key) = owning_project
+            && !projects.contains(&project_key)
+        {
+            projects.push(project_key);
         }
-        Ok(diagnostics)
+        for project_key in projects {
+            match self.workspace.reload_project_configuration(project_key) {
+                Ok(reloaded) => diagnostics.extend(reloaded),
+                Err(error) => diagnostics.push(Diagnostic::new(error)),
+            }
+        }
+        diagnostics
     }
 
     fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool {

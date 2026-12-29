@@ -439,8 +439,8 @@ fn format_traverses_and_writes_on_the_server_in_one_request() {
 
     let methods = methods.lock().unwrap();
     let traversal = methods
-        .splitn(2, |&method| method == "biome/scan_project")
-        .nth(1)
+        .splitn(3, |&method| method == "biome/scan_project")
+        .nth(2)
         .unwrap();
     assert_eq!(traversal, ["biome/traverse"]);
     assert!(result.is_ok(), "{result:?}");

@@ -826,6 +826,14 @@ pub enum ProjectConfiguration {
     /// `.editorconfig` file beneath the configuration file.
     FileSystem(ConfigurationPathHint),
 
+    /// Loads configuration files from `hint` and resolves file selection
+    /// patterns relative to `project_directory`.
+    #[serde(rename_all = "camelCase")]
+    FileSystemWithBase {
+        hint: ConfigurationPathHint,
+        project_directory: BiomePath,
+    },
+
     Inline(Box<Configuration>),
 }
 

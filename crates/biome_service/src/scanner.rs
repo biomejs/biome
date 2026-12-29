@@ -508,13 +508,15 @@ impl Scanner {
             .ok_or_else(WorkspaceError::no_project)?;
         if scan_options.scan_kind.is_none()
             || (!scan_options.force && self.is_project_watched(project_key, &project_path))
-            || workspace.get_vcs_root(project_key).is_none()
         {
             return Ok((Vec::new(), start.elapsed()));
         }
 
         if scan_options.watches_traversed_folders() {
-            self.watch_project_vcs_paths(workspace, project_key);
+            self.watch_project_paths(workspace, project_key);
+        }
+        if workspace.get_vcs_root(project_key).is_none() {
+            return Ok((Vec::new(), start.elapsed()));
         }
 
         let additional_ignore_roots = self.targeted_vcs_ignore_roots(
@@ -934,17 +936,43 @@ impl Scanner {
         }
     }
 
-    fn watch_project_vcs_paths<W: WorkspaceScannerBridge>(
+    fn watch_project_paths<W: WorkspaceScannerBridge>(
         &self,
         workspace: &W,
         project_key: ProjectKey,
     ) {
-        // The configuration of the project can come from files outside it,
-        // which the watcher must see too.
-        let folders: FxHashSet<_> = workspace
-            .get_vcs_watch_paths(project_key)
+        self.watch_project_path_parents(
+            workspace.fs(),
+            project_key,
+            workspace
+                .get_vcs_watch_paths(project_key)
+                .into_iter()
+                .chain(workspace.get_configuration_watch_paths(project_key)),
+        );
+    }
+
+    pub(crate) fn watch_reloaded_configuration<W: WorkspaceScannerBridge>(
+        &self,
+        workspace: &W,
+        project_key: ProjectKey,
+    ) {
+        if self.watches_project(project_key) {
+            self.watch_project_path_parents(
+                workspace.fs(),
+                project_key,
+                workspace.get_configuration_watch_paths(project_key),
+            );
+        }
+    }
+
+    fn watch_project_path_parents(
+        &self,
+        fs: &dyn FileSystem,
+        project_key: ProjectKey,
+        paths: impl IntoIterator<Item = BiomePath>,
+    ) {
+        let folders: FxHashSet<_> = paths
             .into_iter()
-            .chain(workspace.get_configuration_watch_paths(project_key))
             .filter_map(|path| path.parent().map(Utf8Path::to_path_buf))
             .collect();
         self.vcs_watch_folders
@@ -952,7 +980,7 @@ impl Scanner {
             .entry(project_key)
             .or_default()
             .extend(folders.iter().cloned());
-        self.watch_folders(workspace.fs(), folders);
+        self.watch_folders(fs, folders);
     }
 
     /// Performs a file system scan and indexes all supported documents that
@@ -967,7 +995,7 @@ impl Scanner {
         scan_options: &ScanOptions,
     ) -> ScanResult {
         if scan_options.watches_traversed_folders() {
-            self.watch_project_vcs_paths(workspace, project_key);
+            self.watch_project_paths(workspace, project_key);
         }
         let setup = self.set_up_scan(workspace, project_key, folder, trigger, scan_options, &[]);
         self.scan_files(workspace, project_key, folder, trigger, scan_options, setup)

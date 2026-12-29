@@ -9521,6 +9521,122 @@ fn fixing_an_empty_extended_configuration_reloads_the_project() {
 
 #[cfg(feature = "module_graph")]
 #[test]
+fn reloading_a_configuration_watches_its_new_extends_directory() {
+    use crate::scanner::WatcherInstruction;
+
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(
+        "/project/biome.json".into(),
+        r#"{ "extends": ["../shared-a/base.json"] }"#,
+    );
+    fs.insert("/shared-a/base.json".into(), "{}");
+    fs.insert(
+        "/shared-b/base.json".into(),
+        r#"{ "formatter": { "lineWidth": 120 } }"#,
+    );
+    let (watcher_tx, watcher_rx) = crossbeam::channel::unbounded();
+    let (service_tx, _) = tokio::sync::watch::channel(ServiceNotification::IndexUpdated);
+    let workspace = LocalWorkspace::new(
+        fs.clone(),
+        watcher_tx,
+        service_tx,
+        Arc::new(NoopQueryProvider {}),
+        None,
+    );
+    let project_key = workspace
+        .open_project(OpenProjectParams {
+            path: BiomePath::new("/project"),
+            open_uninitialized: true,
+        })
+        .unwrap()
+        .project_key;
+    let watched_directory = |directory: &str| {
+        watcher_rx.try_iter().any(|instruction| {
+            matches!(instruction, WatcherInstruction::WatchFolders(folders) if folders.contains(Utf8Path::new(directory)))
+        })
+    };
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: true,
+            force: false,
+            scan_kind: ScanKind::KnownFiles,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(
+                ConfigurationPathHint::FromWorkspace("/project".into()),
+            )),
+            inline_configuration: None,
+        })
+        .unwrap();
+    assert!(watched_directory("/shared-a"));
+
+    fs.insert(
+        "/project/biome.json".into(),
+        r#"{ "extends": ["../shared-b/base.json"] }"#,
+    );
+    let result = workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/project/biome.json")],
+        })
+        .unwrap();
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    assert!(watched_directory("/shared-b"));
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn configuration_reload_waits_for_a_pending_write() {
+    const TIMEOUT: Duration = Duration::from_secs(5);
+    const CONFIG: &str = "/project/biome.json";
+
+    let (workspace, project_key, fs) = lsp_workspace(&[(CONFIG, "{}")]);
+    let params = ScanProjectParams {
+        project_key,
+        watch: false,
+        force: false,
+        scan_kind: ScanKind::NoScanner,
+        verbose: false,
+        load_configuration_only: false,
+        configuration: Some(ProjectConfiguration::FileSystem(
+            ConfigurationPathHint::FromWorkspace("/project".into()),
+        )),
+        inline_configuration: None,
+    };
+    workspace.scan_project(params).unwrap();
+    fs.insert(CONFIG.into(), r#"{ "formatter": { "lineWidth": 120 } }"#);
+
+    let retained_db = workspace.get_db();
+    std::thread::scope(|scope| {
+        let setter = scope.spawn(|| {
+            workspace
+                .db_state
+                .insert_root_settings(project_key, Settings::default());
+        });
+        let pending = wait_until(TIMEOUT, || workspace.db_state.pending_setters() == 1);
+        let reload = scope.spawn(|| {
+            workspace
+                .as_workspace()
+                .reload_project_configuration(project_key)
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        drop(retained_db);
+        assert!(pending, "the setter must be waiting for the read");
+        setter.join().unwrap();
+        assert!(reload.join().unwrap().unwrap().is_empty());
+    });
+    let settings = workspace
+        .as_workspace()
+        .project_get_root_settings(project_key)
+        .unwrap();
+    assert_eq!(
+        settings.formatter.line_width,
+        Some(LineWidth::try_from(120).unwrap())
+    );
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
 fn removing_sections_from_the_configuration_restores_their_defaults() {
     let (workspace, project_key, fs) = lsp_workspace(&[(
         "/project/biome.json",
@@ -9629,8 +9745,13 @@ fn removing_a_section_from_a_nested_configuration_restores_its_defaults() {
     assert_eq!(line_width(), Some(LineWidth::try_from(120).unwrap()));
 
     fs.insert("/project/nested/biome.json".into(), r#"{ "root": false }"#);
-    scan();
+    let result = workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/project/nested/biome.json")],
+        })
+        .unwrap();
 
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
     assert_eq!(line_width(), None);
 }
 

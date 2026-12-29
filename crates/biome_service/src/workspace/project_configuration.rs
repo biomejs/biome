@@ -62,7 +62,7 @@ impl ProjectConfigurationState {
     /// Whether the files must be read again when `overrides` replace the
     /// current ones, because they enable or disable `useEditorconfig`.
     pub(crate) fn needs_reading_with(&self, overrides: &Configuration) -> bool {
-        matches!(self.configuration, ProjectConfiguration::FileSystem(_))
+        !matches!(self.configuration, ProjectConfiguration::Inline(_))
             && !self.loaded.configuration.use_editorconfig()
             && overrides.use_editorconfig() != self.loaded.uses_editorconfig
     }
@@ -151,7 +151,8 @@ pub(crate) fn load_files(
     overrides: Option<&Configuration>,
 ) -> LoadedFiles {
     match configuration {
-        ProjectConfiguration::FileSystem(hint) => {
+        ProjectConfiguration::FileSystem(hint)
+        | ProjectConfiguration::FileSystemWithBase { hint, .. } => {
             load_files_from_hint(fs, project_path, hint.clone(), overrides)
         }
         ProjectConfiguration::Inline(configuration) => LoadedFiles {

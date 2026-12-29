@@ -112,6 +112,7 @@ use biome_rowan::NodeCache;
 use camino::{Utf8Path, Utf8PathBuf};
 use crossbeam::channel::Sender;
 use papaya::{Compute, HashMap, HashSet, Operation};
+use parking_lot::Mutex;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -166,8 +167,8 @@ pub struct WorkspaceServer {
     /// removes the view itself, or the close finds the view and removes it.
     closed_clients: HashSet<ClientId>,
 
-    /// Tracks which clients still use each project so one client cannot unload another's context.
-    project_clients: HashMap<ProjectKey, HashSet<ClientId>>,
+    /// Orders membership changes with creation and teardown of the corresponding database project.
+    project_clients: Mutex<FxHashMap<ProjectKey, ProjectClients>>,
 
     /// The configuration of each project that a client gave to
     /// [Workspace::scan_project], to apply it again or load it again when its
@@ -196,6 +197,12 @@ pub struct WorkspaceServer {
 
     #[cfg(test)]
     scanner_test_state: ScannerTestState,
+}
+
+#[derive(Default)]
+struct ProjectClients {
+    clients: FxHashSet<ClientId>,
+    configuration_update: Arc<Mutex<()>>,
 }
 
 /// A convenient wrapper around a [WorkspaceServer] that holds salsa database state.
@@ -3646,6 +3653,17 @@ impl SettingsUpdate {
 }
 
 impl WorkspaceServerWithDb<'_> {
+    fn configuration_update_lock(
+        &self,
+        project_key: ProjectKey,
+    ) -> Result<Arc<Mutex<()>>, WorkspaceError> {
+        self.project_clients
+            .lock()
+            .get(&project_key)
+            .map(|project| project.configuration_update.clone())
+            .ok_or_else(WorkspaceError::no_project)
+    }
+
     /// Loads the configuration of a project for [Workspace::scan_project], or
     /// applies the one it has with other overrides.
     ///
@@ -3666,14 +3684,15 @@ impl WorkspaceServerWithDb<'_> {
         module_graph_resolution_kind: ModuleGraphResolutionKind,
         load_only: bool,
     ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
+        let update_lock = self.configuration_update_lock(project_key)?;
+        let _update = update_lock.lock();
         let project_path = self
             .project_get_path(project_key)
             .ok_or_else(WorkspaceError::no_project)?;
         if load_only && configuration.is_none() {
             return Ok(Vec::new());
         }
-        // The state stays in the map until the new one replaces it, so that
-        // concurrent readers always find a configuration for the project.
+        // Keep the published configuration available to readers while the next one loads.
         let previous = self.project_configurations.pin().get(&project_key).cloned();
         let (mut state, files_in_effect, diagnostics) = match (configuration, previous) {
             (Some(configuration), previous) => {
@@ -3803,22 +3822,33 @@ impl WorkspaceServerWithDb<'_> {
     ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
         let mut applied = false;
         if !state.loaded.has_errors() {
-            let update = self.update_settings(UpdateSettingsParams {
-                project_key,
-                configuration: state.merged_configuration(),
-                workspace_directory: state
-                    .loaded
-                    .directory
-                    .as_deref()
-                    .map(|directory| self.fs.biome_path(directory)),
-                extended_configurations: state
-                    .loaded
-                    .extended_configurations
-                    .iter()
-                    .map(|(path, configuration)| (self.fs.biome_path(path), configuration.clone()))
-                    .collect(),
-                module_graph_resolution_kind: state.module_graph_resolution_kind.clone(),
-            })?;
+            let settings_base = match &state.configuration {
+                ProjectConfiguration::FileSystemWithBase {
+                    project_directory, ..
+                } => Some(project_directory.as_path()),
+                _ => None,
+            };
+            let update = self.update_settings_with_base(
+                UpdateSettingsParams {
+                    project_key,
+                    configuration: state.merged_configuration(),
+                    workspace_directory: state
+                        .loaded
+                        .directory
+                        .as_deref()
+                        .map(|directory| self.fs.biome_path(directory)),
+                    extended_configurations: state
+                        .loaded
+                        .extended_configurations
+                        .iter()
+                        .map(|(path, configuration)| {
+                            (self.fs.biome_path(path), configuration.clone())
+                        })
+                        .collect(),
+                    module_graph_resolution_kind: state.module_graph_resolution_kind.clone(),
+                },
+                settings_base,
+            )?;
             diagnostics.extend(update.diagnostics);
             applied = update.applied;
         }
@@ -3844,31 +3874,57 @@ impl WorkspaceServerWithDb<'_> {
         &self,
         project_key: ProjectKey,
     ) -> Result<Vec<SerdeDiagnostic>, WorkspaceError> {
-        let project_path = self
-            .project_get_path(project_key)
-            .ok_or_else(WorkspaceError::no_project)?;
-        let Some(mut state) = self.project_configurations.pin().get(&project_key).cloned() else {
-            return Ok(Vec::new());
+        let update_lock = self.configuration_update_lock(project_key)?;
+        let (applied, diagnostics) = {
+            let _update = update_lock.lock();
+            let Some((applied, mut diagnostics)) = retry_on_pending_write(|| {
+                let project_path = self
+                    .project_get_path(project_key)
+                    .ok_or_else(WorkspaceError::no_project)?;
+                let Some(mut state) = self.project_configurations.pin().get(&project_key).cloned()
+                else {
+                    return Ok(None);
+                };
+                let loaded = load_files(
+                    self.fs.as_ref(),
+                    &project_path,
+                    &state.configuration,
+                    state.overrides.as_ref(),
+                );
+                let files_in_effect = state.clone().into_files_in_effect();
+                state.loaded = loaded;
+                state.pending = None;
+                let diagnostics = state.loaded.diagnostics.clone();
+                let diagnostics = self.apply_project_configuration(
+                    project_key,
+                    state,
+                    files_in_effect,
+                    diagnostics,
+                )?;
+                Ok::<_, WorkspaceError>(Some((
+                    self.project_configuration_applied(project_key),
+                    diagnostics,
+                )))
+            })?
+            else {
+                return Ok(Vec::new());
+            };
+            self.scanner.watch_reloaded_configuration(self, project_key);
+            if applied {
+                let nested_configuration_files =
+                    retry_on_pending_write(|| self.nested_configuration_files(project_key));
+                for path in nested_configuration_files {
+                    let result = retry_on_pending_write(|| {
+                        self.update_project_config_files(project_key, std::slice::from_ref(&path))
+                    });
+                    match result {
+                        Ok(nested_diagnostics) => diagnostics.extend(nested_diagnostics),
+                        Err(error) => diagnostics.push(SerdeDiagnostic::new(error)),
+                    }
+                }
+            }
+            (applied, diagnostics)
         };
-        let loaded = load_files(
-            self.fs.as_ref(),
-            &project_path,
-            &state.configuration,
-            state.overrides.as_ref(),
-        );
-        let files_in_effect = state.clone().into_files_in_effect();
-        state.loaded = loaded;
-        state.pending = None;
-        let diagnostics = state.loaded.diagnostics.clone();
-        let mut diagnostics =
-            self.apply_project_configuration(project_key, state, files_in_effect, diagnostics)?;
-        let applied = self.project_configuration_applied(project_key);
-        if applied {
-            let nested_configuration_files = self.nested_configuration_files(project_key);
-            diagnostics.extend(
-                self.update_project_config_files(project_key, &nested_configuration_files)?,
-            );
-        }
         self.configuration_hooks.notify(&ConfigurationChange {
             project_key,
             applied,
@@ -3944,10 +4000,18 @@ impl WorkspaceServerWithDb<'_> {
     ///
     /// - The project isn't open.
     /// - A nested configuration doesn't have a directory.
-    #[tracing::instrument(level = "debug", skip_all)]
     pub(crate) fn update_settings(
         &self,
         params: UpdateSettingsParams,
+    ) -> Result<SettingsUpdate, WorkspaceError> {
+        self.update_settings_with_base(params, None)
+    }
+
+    #[tracing::instrument(level = "debug", skip_all)]
+    fn update_settings_with_base(
+        &self,
+        params: UpdateSettingsParams,
+        settings_base: Option<&Utf8Path>,
     ) -> Result<SettingsUpdate, WorkspaceError> {
         let UpdateSettingsParams {
             workspace_directory,
@@ -4013,7 +4077,9 @@ impl WorkspaceServerWithDb<'_> {
 
         if let Err(error) = settings.merge_with_configuration(
             configuration,
-            workspace_directory.clone(),
+            settings_base
+                .map(Utf8Path::to_path_buf)
+                .or_else(|| workspace_directory.clone()),
             extended_configurations
                 .into_iter()
                 .map(|(path, config)| (path.into(), config))
@@ -4243,11 +4309,12 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             self.find_project_root(params.path)?
         };
 
+        let mut project_clients = self.project_clients.lock();
         let project_key = self.insert_project(path);
-        self.project_clients
-            .pin()
-            .get_or_insert_with(project_key, HashSet::new)
-            .pin()
+        project_clients
+            .entry(project_key)
+            .or_default()
+            .clients
             .insert(self.client);
 
         Ok(OpenProjectResult { project_key })
@@ -4325,28 +4392,20 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     }
 
     fn close_project(&self, params: CloseProjectParams) -> Result<(), WorkspaceError> {
+        let mut project_clients = self.project_clients.lock();
+        let project = project_clients
+            .get_mut(&params.project_key)
+            .ok_or_else(WorkspaceError::no_project)?;
+        let update_lock = project.configuration_update.clone();
+        let _update = update_lock.lock();
         let project_path = self
             .project_get_path(params.project_key)
             .ok_or_else(WorkspaceError::no_project)?;
-
-        // The project stays open while another client still uses it.
-        let other_clients_remain = {
-            let project_clients = self.project_clients.pin();
-            project_clients
-                .get(&params.project_key)
-                .is_some_and(|clients| {
-                    clients.pin().remove(&self.client);
-                    // A client that opens the project after the removal above
-                    // keeps the entry, and the project, open.
-                    project_clients
-                        .remove_if(&params.project_key, |_, clients| clients.is_empty())
-                        .is_err()
-                })
-        };
-        if other_clients_remain {
+        project.clients.remove(&self.client);
+        if !project.clients.is_empty() {
             return Ok(());
         }
-
+        project_clients.remove(&params.project_key);
         self.remove_project(params.project_key);
         self.project_configurations
             .pin()

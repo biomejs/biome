@@ -2,7 +2,7 @@ use crate::TestArgs as Args;
 use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{FileSystem, MemoryFileSystem};
 use camino::Utf8Path;
 
 #[test]
@@ -93,6 +93,43 @@ fn set_config_path_to_file() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "set_config_path_to_file",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn explicit_config_path_keeps_includes_relative_to_the_project() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let file = Utf8Path::new("src/index.js");
+    fs.insert(file.into(), "let value=1;\n".as_bytes());
+    fs.insert(
+        Utf8Path::new("config/biome.json").into(),
+        r#"{ "files": { "includes": ["src/**"] } }"#.as_bytes(),
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "format",
+                "--write",
+                "--config-path=config/biome.json",
+                "src",
+            ]
+            .as_slice(),
+        ),
+    );
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    assert_eq!(fs.read_file_from_path(file).unwrap(), "let value = 1;\n");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "explicit_config_path_keeps_includes_relative_to_the_project",
         fs,
         console,
         result,

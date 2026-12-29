@@ -388,6 +388,13 @@ pub(crate) trait CommandRunner {
             open_uninitialized: true,
         })?;
         let project_key = open_project_result.project_key;
+        let configuration = match configuration_path_hint {
+            hint @ ConfigurationPathHint::FromUser(_) => ProjectConfiguration::FileSystemWithBase {
+                hint,
+                project_directory: fs.biome_path(&project_dir),
+            },
+            hint => ProjectConfiguration::FileSystem(hint),
+        };
 
         // Reads the configuration without applying it, because some CLI
         // arguments depend on it. The scan below applies the configuration
@@ -399,7 +406,7 @@ pub(crate) trait CommandRunner {
             scan_kind: ScanKind::NoScanner,
             verbose: cli_options.verbose,
             load_configuration_only: true,
-            configuration: Some(ProjectConfiguration::FileSystem(configuration_path_hint)),
+            configuration: Some(configuration),
             inline_configuration: Some(Configuration::default()),
         })?;
         if self.should_validate_configuration_diagnostics() {

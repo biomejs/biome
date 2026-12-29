@@ -1,6 +1,7 @@
 use super::WorkspaceWatcherBridge;
 use crate::WorkspaceError;
 use crate::diagnostics::WatchError;
+use crate::projects::ProjectKey;
 use biome_diagnostics::PrintDescription;
 use biome_diagnostics::serde::Diagnostic;
 use bpaf::Bpaf;
@@ -328,7 +329,9 @@ impl Watcher {
                 .map(Utf8PathBuf::into_std_path_buf)
                 .collect(),
         );
-        let (existing_paths, missing_paths) = paths.into_iter().partition(|path| path.exists());
+        let (existing_paths, missing_paths) = paths
+            .into_iter()
+            .partition(|path| workspace.fs().path_exists(path));
         let result = Self::unload_paths(workspace, missing_paths).and_then(|mut diagnostics| {
             diagnostics.extend(Self::index_paths(workspace, existing_paths)?);
             Ok(diagnostics)
@@ -422,11 +425,9 @@ impl Watcher {
         workspace: &impl WorkspaceWatcherBridge,
         path: &Utf8Path,
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
-        if workspace.is_configuration_watch_path(path) {
-            let mut diagnostics = workspace.reload_configurations_from(path)?;
-            // The file is also indexed when it belongs to a project, like any
-            // other file of the project.
-            if let Some(project_key) = workspace.find_project_for_path(path) {
+        if Self::is_configuration_event(workspace, path) {
+            let (owning_project, mut diagnostics) = Self::reload_configuration(workspace, path);
+            if let Some(project_key) = owning_project {
                 diagnostics
                     .extend(workspace.index_file(project_key, workspace.fs().biome_path(path))?);
             }
@@ -452,65 +453,59 @@ impl Watcher {
         }
     }
 
-    /// Unloads the given `paths` from the workspace index.
+    fn is_configuration_event(workspace: &impl WorkspaceWatcherBridge, path: &Utf8Path) -> bool {
+        workspace.is_configuration_watch_path(path) || workspace.fs().biome_path(path).is_config()
+    }
+
+    fn reload_configuration(
+        workspace: &impl WorkspaceWatcherBridge,
+        path: &Utf8Path,
+    ) -> (Option<ProjectKey>, Vec<Diagnostic>) {
+        let owning_project = workspace.find_project_for_path(path);
+        let diagnostics = workspace.reload_configurations_from(path, owning_project);
+        (owning_project, diagnostics)
+    }
+
     fn unload_files(
         workspace: &impl WorkspaceWatcherBridge,
         paths: Vec<Utf8PathBuf>,
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
-        let mut diagnostics = vec![];
-        for path in paths {
-            if workspace.is_configuration_watch_path(&path) {
-                diagnostics.extend(workspace.reload_configurations_from(&path)?);
-            }
-            if workspace.is_vcs_watch_path(&path) {
-                diagnostics.extend(workspace.refresh_vcs_watch_path(&path)?);
-                continue;
-            }
-            if workspace.fs().biome_path(&path).is_ignore() {
-                if let Some(parent) = path.parent() {
-                    diagnostics.extend(workspace.refresh_ignore_files(parent)?);
-                }
-                continue;
-            }
-            let Some(project_key) = workspace.find_project_for_path(&path) else {
-                return Ok(vec![]);
-            };
-            diagnostics.extend(workspace.unload_file(&path, project_key)?);
-        }
-
-        Ok(diagnostics)
+        Self::unload_with(workspace, paths, WorkspaceWatcherBridge::unload_file)
     }
 
-    /// Unloads the given `paths` from the workspace index.
-    ///
-    /// If you already know the paths are files, use [`Self::unload_files()`]
-    /// instead.
     fn unload_paths(
         workspace: &impl WorkspaceWatcherBridge,
         paths: Vec<Utf8PathBuf>,
     ) -> Result<Vec<Diagnostic>, WorkspaceError> {
-        let mut diagnostics = vec![];
+        Self::unload_with(workspace, paths, WorkspaceWatcherBridge::unload_path)
+    }
+
+    fn unload_with<W: WorkspaceWatcherBridge>(
+        workspace: &W,
+        paths: Vec<Utf8PathBuf>,
+        unload: impl Fn(&W, &Utf8Path, ProjectKey) -> Result<Vec<Diagnostic>, WorkspaceError>,
+    ) -> Result<Vec<Diagnostic>, WorkspaceError> {
+        let mut diagnostics = Vec::new();
         for path in &paths {
-            if workspace.is_configuration_watch_path(path) {
-                diagnostics.extend(workspace.reload_configurations_from(path)?);
-            }
-            if workspace.is_vcs_watch_path(path) {
+            let project_key = if Self::is_configuration_event(workspace, path) {
+                let (owning_project, reloaded) = Self::reload_configuration(workspace, path);
+                diagnostics.extend(reloaded);
+                owning_project
+            } else if workspace.is_vcs_watch_path(path) {
                 diagnostics.extend(workspace.refresh_vcs_watch_path(path)?);
                 continue;
-            }
-            if workspace.fs().biome_path(path).is_ignore() {
+            } else if workspace.fs().biome_path(path).is_ignore() {
                 if let Some(parent) = path.parent() {
                     diagnostics.extend(workspace.refresh_ignore_files(parent)?);
                 }
                 continue;
-            }
-            let Some(project_key) = workspace.find_project_for_path(path) else {
-                return Ok(vec![]);
+            } else {
+                workspace.find_project_for_path(path)
             };
-            let result = workspace.unload_path(path, project_key)?;
-            diagnostics.extend(result);
+            if let Some(project_key) = project_key {
+                diagnostics.extend(unload(workspace, path, project_key)?);
+            }
         }
-
         Ok(diagnostics)
     }
 
