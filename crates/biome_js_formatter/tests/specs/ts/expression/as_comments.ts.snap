@@ -39,7 +39,7 @@ foo(1 as /*
 comment
 */ const, 2);
 
-// A multi-line comment after `as const` stays before the `;`
+// A multi-line comment after `as const` prints after the `;`
 if (a) x = 1 as /*
 c */ const
 else y()
@@ -53,9 +53,9 @@ c */ const
 
 ```ts
 // A comment after `as` never moves before the keyword
-1 as const /*
+1 as const; /*
 comment
-*/;
+*/
 1 as
 	/*
 comment
@@ -77,9 +77,9 @@ comment
 let w = a /* c1 */ /* c2 */ as const;
 
 // The comment stays outside the arrow body
-const y = () => a as const /*
+const y = () => a as const; /*
 c
-*/;
+*/
 foo(
 	1 as const /*
 comment
@@ -87,12 +87,11 @@ comment
 	2,
 );
 
-// A multi-line comment after `as const` stays before the `;`
-if (a)
-	x = 1 as const /*
-c */;
-else y();
-const v = 1 as const /*
-c */;
+// A multi-line comment after `as const` prints after the `;`
+if (a) x = 1 as const;
+/*
+c */ else y();
+const v = 1 as const; /*
+c */
 
 ```

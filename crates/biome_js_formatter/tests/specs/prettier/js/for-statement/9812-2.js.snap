@@ -26,7 +26,7 @@ for(x of y)
 ```diff
 --- Prettier
 +++ Biome
-@@ -1,13 +1,11 @@
+@@ -1,12 +1,10 @@
 -for (x of y)
  // 11
 -{
@@ -40,10 +40,7 @@ for(x of y)
 +for (x of y) {
  }
  
--for (x of y) // 31
--;
-+// 31
-+for (x of y);
+ for (x of y) // 31
 ```
 
 # Output
@@ -58,6 +55,6 @@ for (x of y) {
 for (x of y) {
 }
 
-// 31
-for (x of y);
+for (x of y) // 31
+;
 ```

@@ -596,6 +596,7 @@ pub struct DeletedRangeEntry {
 /// Iterator over all removed ranges in a document.
 ///
 /// Returns the ranges in increased order by their start position.
+#[derive(Clone)]
 pub struct DeletedRanges<'a> {
     /// The mappings stored in increasing order
     deleted_ranges: std::slice::Iter<'a, DeletedRange>,

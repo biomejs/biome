@@ -1,0 +1,37 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/import/empty_attributes_comments.js
+---
+
+# Input
+
+```js
+// Comments in empty attributes, which are removed, print after the `;`
+import a from "a" with { /* comment */ };
+export * from "b" with { // comment
+};
+import c from "c" with {
+	// comment
+}
+import d from "d" /* before */ with {};
+import e from "e" /* before */ with { /* inside */ };
+export * from "f" /* before */ with {};
+import g from "g" /* before */ with /* keyword */ {} /* after */;
+
+```
+
+
+# Formatted
+
+```js
+// Comments in empty attributes, which are removed, print after the `;`
+import a from "a"; /* comment */
+export * from "b"; // comment
+import c from "c";
+// comment
+import d from "d"; /* before */
+import e from "e"; /* before */ /* inside */
+export * from "f"; /* before */
+import g from "g"; /* before */ /* keyword */ /* after */
+
+```
