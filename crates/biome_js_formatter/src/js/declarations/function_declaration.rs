@@ -165,13 +165,15 @@ impl FormatFunction {
 
         let format_parameters = format_with(|f: &mut JsFormatter| {
             if options.call_argument_layout.is_some() {
+                let can_break_parameters = has_only_dangling_line_comments(&parameters, f);
+
                 let mut buffer = RemoveSoftLinesBuffer::new(f);
 
                 let mut recording = buffer.start_recording();
                 write!(recording, [parameters.format()])?;
                 let recorded = recording.stop();
 
-                if recorded.will_break() {
+                if recorded.will_break() && !can_break_parameters {
                     return Err(FormatError::PoorLayout);
                 }
             } else {
@@ -227,6 +229,16 @@ impl Format<JsFormatContext> for FormatFunction {
         self.fmt_with_options(f, &FormatFunctionOptions::default())?;
         Ok(())
     }
+}
+
+/// Returns `true` for empty parameters with a dangling line comment. Breaking them doesn't
+/// prevent grouping the function as a call argument: `foo(function (\n  // comment\n) {})`.
+pub(crate) fn has_only_dangling_line_comments(parameters: &JsParameters, f: &JsFormatter) -> bool {
+    parameters.items().is_empty()
+        && f.comments()
+            .dangling_comments(parameters.syntax())
+            .iter()
+            .any(|comment| comment.kind().is_line())
 }
 
 /// Returns `true` if the function parameters should be grouped.

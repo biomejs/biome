@@ -55,11 +55,24 @@ impl Format<JsFormatContext> for FormatAnyJsParameters {
 
         match layout {
             ParameterLayout::NoParameters => {
+                let format_comments = format_dangling_comments(self.syntax());
+                // A block indent keeps the line break when a grouped call argument removes soft line breaks.
+                let format_comments = if f
+                    .comments()
+                    .dangling_comments(self.syntax())
+                    .iter()
+                    .any(|comment| comment.kind().is_line())
+                {
+                    format_comments.with_block_indent()
+                } else {
+                    format_comments.with_soft_block_indent()
+                };
+
                 write!(
                     f,
                     [
                         l_paren_token.format(),
-                        format_dangling_comments(self.syntax()).with_soft_block_indent(),
+                        format_comments,
                         r_paren_token.format()
                     ]
                 )

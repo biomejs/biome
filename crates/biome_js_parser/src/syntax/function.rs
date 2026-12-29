@@ -883,7 +883,9 @@ pub(crate) fn parse_rest_parameter(
 
     let mut rest_parameter = m.complete(p, JS_REST_PARAMETER);
 
-    if p.at(T![,]) {
+    // TypeScript allows a trailing comma after a rest parameter in ambient contexts.
+    let is_ambient_trailing_comma = p.state().in_ambient_context() && p.nth_at(1, T![')']);
+    if p.at(T![,]) && !is_ambient_trailing_comma {
         let err = p.err_builder(
             "rest elements may not have trailing commas",
             rest_parameter.range(p),

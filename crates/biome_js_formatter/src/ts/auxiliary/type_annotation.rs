@@ -14,4 +14,16 @@ impl FormatNodeRule<TsTypeAnnotation> for FormatTsTypeAnnotation {
 
         write![f, [colon, space(), ty]]
     }
+
+    fn fmt_leading_comments(
+        &self,
+        node: &TsTypeAnnotation,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        if f.comments().has_leading_comments(node.syntax()) {
+            write!(f, [space(), format_leading_comments(node.syntax())])
+        } else {
+            Ok(())
+        }
+    }
 }
