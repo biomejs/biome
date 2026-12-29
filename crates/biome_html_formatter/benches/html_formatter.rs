@@ -1,3 +1,4 @@
+use biome_bench_utils::BenchCase;
 use biome_formatter::rowan::Printed;
 use biome_html_formatter::{HtmlFormatOptions, format_node};
 use biome_html_parser::{HtmlParserOptions, parse_html};
@@ -5,7 +6,6 @@ use biome_html_syntax::HtmlRoot;
 use biome_languages::HtmlFileSource;
 use biome_rowan::AstNode;
 use biome_string_case::StrLikeExtension;
-use biome_test_utils::BenchCase;
 use criterion::{BenchmarkId, Criterion, Throughput, black_box, criterion_group, criterion_main};
 use std::{collections::HashMap, fs, path::Path};
 

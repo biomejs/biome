@@ -12,12 +12,11 @@ use biome_html_formatter::context::{
     IndentScriptAndStyle, SelfCloseVoidElements, WhitespaceSensitivity,
 };
 use biome_html_formatter::{HtmlFormatLanguage, context::HtmlFormatOptions};
+use biome_html_parser::{HtmlParserOptions, parse_html};
 use biome_languages::HtmlFileSource;
 use camino::Utf8Path;
 use std::env;
 use std::fs::read_to_string;
-
-mod language;
 
 tests_macros::gen_tests! {"tests/specs/svelte-plugin/**/*.svelte", crate::test_snapshot, ""}
 
@@ -33,11 +32,8 @@ fn test_snapshot(input: &'static str, _: &str, _: &str, _: &str) {
     let source_type: HtmlFileSource = test_file.input_file().try_into().unwrap();
 
     let options = plugin_options(test_file.input_file());
-    let language = language::HtmlTestFormatLanguage::new(source_type);
-
-    let snapshot = PrettierSnapshot::new(test_file, language, HtmlFormatLanguage::new(options));
-
-    snapshot.test()
+    PrettierSnapshot::new(test_file, HtmlFormatLanguage::new(options))
+        .test(|source| parse_html(source, HtmlParserOptions::from(&source_type)).into());
 }
 
 /// Builds the options a sample runs with.

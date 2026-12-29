@@ -1,0 +1,4 @@
+`foo($items)` where {
+  $items <: <<<ROME_RANGE_START>>>[$first,$second]<<<ROME_RANGE_END>>>,
+  $other   = `left alone`
+}

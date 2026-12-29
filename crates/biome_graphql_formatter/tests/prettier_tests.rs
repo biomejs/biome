@@ -4,7 +4,7 @@ use biome_graphql_formatter::{GraphqlFormatLanguage, context::GraphqlFormatOptio
 use camino::Utf8Path;
 use std::env;
 
-mod language;
+use biome_graphql_parser::parse_graphql;
 
 tests_macros::gen_tests! {"tests/specs/prettier/{graphql}/**/*.{graphql}", crate::test_snapshot, ""}
 
@@ -20,8 +20,6 @@ fn test_snapshot(input: &'static str, _: &str, _: &str, _: &str) {
     let options = GraphqlFormatOptions::default()
         .with_indent_style(IndentStyle::Space)
         .with_indent_width(IndentWidth::default());
-    let language = language::GraphqlTestFormatLanguage::default();
-    let snapshot = PrettierSnapshot::new(test_file, language, GraphqlFormatLanguage::new(options));
-
-    snapshot.test()
+    PrettierSnapshot::new(test_file, GraphqlFormatLanguage::new(options))
+        .test(|source| parse_graphql(source).into());
 }

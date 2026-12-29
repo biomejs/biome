@@ -493,7 +493,7 @@ mod tests {
     #[cfg(debug_assertions)]
     use biome_formatter::{FormatState, VecBuffer};
     use biome_languages::CssFileSource;
-    use biome_rowan::{AstNode, Direction};
+    use biome_rowan::{AstNode, Direction, TextRange};
 
     #[test]
     fn smoke_test() {
@@ -808,11 +808,15 @@ mod tests {
     fn grit_metavariables_preserve_casing() {
         let src =
             "$Selector { $Declaration; COLOR: $Value; }\n@media $Query { A:HOVER { COLOR: RED; } }";
+        let metavariables = ["$Selector", "$Declaration", "$Value", "$Query"].map(|name| {
+            let start = src.find(name).unwrap();
+            TextRange::at(start.try_into().unwrap(), name.len().try_into().unwrap())
+        });
         let parse = parse_css_with_metavariables(
             src,
             CssFileSource::css(),
             CssParserOptions::default(),
-            &biome_test_utils::grit_metavariable_ranges(src),
+            &metavariables,
         );
         assert!(parse.diagnostics().is_empty(), "{:?}", parse.diagnostics());
 

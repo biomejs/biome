@@ -1,10 +1,10 @@
+use biome_bench_utils::BenchCase;
 use biome_formatter::rowan::Printed;
 use biome_json_formatter::context::JsonFormatOptions;
 use biome_json_formatter::format_node;
 use biome_json_parser::{JsonParserOptions, parse_json};
 use biome_json_syntax::JsonRoot;
 use biome_rowan::AstNode;
-use biome_test_utils::BenchCase;
 use criterion::{BenchmarkId, Criterion, Throughput, black_box, criterion_group, criterion_main};
 use std::collections::HashMap;
 

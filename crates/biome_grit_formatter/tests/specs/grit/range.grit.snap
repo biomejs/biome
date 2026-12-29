@@ -1,0 +1,25 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: grit/range.grit
+---
+
+# Input
+
+```grit
+`foo($items)` where {
+  $items <: [$first,$second],
+  $other   = `left alone`
+}
+
+```
+
+
+# Formatted
+
+```grit
+`foo($items)` where {
+  $items <: [$first, $second],
+  $other   = `left alone`
+}
+
+```

@@ -1,0 +1,21 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: grit/recovered_syntax.grit
+---
+
+# Input
+
+```grit
+function lines($string) {
+  return split($string, separator =)
+}
+
+```
+
+
+# Formatted
+
+```grit
+function lines($string) { return split($string, separator=) }
+
+```

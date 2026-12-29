@@ -16,6 +16,13 @@ struct Arguments {
     pattern: syn::ExprLit,
     called_function: syn::Path,
     file_type: syn::ExprLit,
+    relative_root: Option<syn::LitStr>,
+    selection: Option<Selection>,
+}
+
+struct Selection {
+    only: bool,
+    patterns: syn::punctuated::Punctuated<syn::LitStr, syn::Token![,]>,
 }
 
 struct Variables {
@@ -132,14 +139,29 @@ impl Modules {
 }
 
 impl Arguments {
-    fn get_all_files(&self) -> Result<AllFiles, &str> {
-        let base = std::env::var("CARGO_MANIFEST_DIR")
-            .map_err(|_| "Cannot find CARGO_MANIFEST_DIR. Are you using cargo?")?;
+    fn get_all_files(&self, mut base: PathBuf) -> Result<AllFiles, &str> {
+        if let Some(root) = &self.relative_root {
+            base.push(root.value());
+        }
         let glob = match &self.pattern.lit {
             syn::Lit::Str(v) => v.value(),
             _ => return Err("Only string literals supported"),
         };
-        let walker = GlobWalkerBuilder::new(base, glob)
+        let patterns = match &self.selection {
+            Some(selection) if selection.only => {
+                selection.patterns.iter().map(syn::LitStr::value).collect()
+            }
+            Some(selection) => std::iter::once(glob)
+                .chain(
+                    selection
+                        .patterns
+                        .iter()
+                        .map(|pattern| format!("!{}", pattern.value())),
+                )
+                .collect(),
+            None => vec![glob],
+        };
+        let walker = GlobWalkerBuilder::from_patterns(base, &patterns)
             .build()
             .map_err(|_| "Cannot walk the requested glob")?;
 
@@ -181,7 +203,9 @@ impl Arguments {
     }
 
     pub fn generate(&self) -> Result<TokenStream, &str> {
-        let files = self.get_all_files()?;
+        let base = std::env::var("CARGO_MANIFEST_DIR")
+            .map_err(|_| "Cannot find CARGO_MANIFEST_DIR. Are you using cargo?")?;
+        let files = self.get_all_files(PathBuf::from(base))?;
         let mut modules = Modules::default();
 
         // Compute static (non-glob) prefix components from the provided glob pattern.
@@ -290,14 +314,43 @@ impl syn::parse::Parse for Arguments {
         let call: syn::Path = input.parse()?;
         let _: syn::Token!(,) = input.parse()?;
         let file_type: syn::ExprLit = input.parse()?;
+        let relative_root = if input.is_empty() {
+            None
+        } else {
+            input.parse::<syn::Token![,]>()?;
+            Some(input.parse()?)
+        };
+        let selection = if input.is_empty() {
+            None
+        } else {
+            input.parse::<syn::Token![,]>()?;
+            let mode: syn::Ident = input.parse()?;
+            let only = match mode.to_string().as_str() {
+                "only" => true,
+                "except" => false,
+                _ => return Err(syn::Error::new(mode.span(), "expected only or except")),
+            };
+            let patterns;
+            syn::bracketed!(patterns in input);
+            let patterns = patterns.parse_terminated(|input| input.parse(), syn::Token![,])?;
+            if patterns.is_empty() {
+                return Err(syn::Error::new(mode.span(), "expected at least one glob"));
+            }
+            Some(Selection { only, patterns })
+        };
         Ok(Self {
             pattern: path,
             called_function: call,
             file_type,
+            relative_root,
+            selection,
         })
     }
 }
 
+/// Generates one test per file matching the glob, rooted at the Cargo manifest directory.
+/// An optional fourth argument selects a different root relative to the manifest.
+/// After the root, `only [globs]` replaces the main selection and `except [globs]` excludes matches.
 #[proc_macro]
 #[proc_macro_error]
 pub fn gen_tests(input: TokenStream) -> TokenStream {

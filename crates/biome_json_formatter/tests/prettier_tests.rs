@@ -4,7 +4,7 @@ use biome_json_formatter::{JsonFormatLanguage, context::JsonFormatOptions};
 use camino::Utf8Path;
 use std::env;
 
-mod language;
+use biome_json_parser::{JsonParserOptions, parse_json};
 
 tests_macros::gen_tests! {"tests/specs/prettier/{json}/**/*.{json,jsonc}", crate::test_snapshot, ""}
 
@@ -20,8 +20,9 @@ fn test_snapshot(input: &'static str, _: &str, _: &str, _: &str) {
     let options = JsonFormatOptions::default()
         .with_indent_style(IndentStyle::Space)
         .with_indent_width(IndentWidth::default());
-    let language = language::JsonTestFormatLanguage::default();
-    let snapshot = PrettierSnapshot::new(test_file, language, JsonFormatLanguage::new(options));
-
-    snapshot.test()
+    let parser = JsonParserOptions::default()
+        .with_allow_comments()
+        .with_allow_trailing_commas();
+    PrettierSnapshot::new(test_file, JsonFormatLanguage::new(options))
+        .test(|source| parse_json(source, parser).into());
 }

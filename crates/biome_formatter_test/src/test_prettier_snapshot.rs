@@ -1,20 +1,14 @@
-use crate::TestFormatLanguage;
-use crate::check_reformat::{CheckReformat, ReformatError};
+use crate::check_reformat::{ReformatError, check_reformat};
 use crate::snapshot_builder::{SnapshotBuilder, SnapshotOutput};
 use crate::utils::{PrettierDiff, get_prettier_diff, strip_prettier_placeholders};
-use biome_configuration::{Configuration, formatter::FormatterConfiguration};
 use biome_formatter::rowan::Printed;
-use biome_formatter::{FormatLanguage, FormatOptions};
-use biome_fs::{BiomePath, MemoryFileSystem};
-use biome_languages::DocumentFileSource;
-use biome_parser::AnyParse;
-use biome_rowan::{TextRange, TextSize};
-use biome_service::workspace::{
-    FileContent, FormatFileParams, OpenFileParams, OpenProjectParams, OpenProjectResult,
-    ProjectConfiguration, ScanKind, ScanProjectParams, server,
+use biome_formatter::{
+    FormatLanguage, FormatOptions, FormatResult, Formatted, SourceMapGeneration, format_range,
 };
+use biome_parser::AnyParse;
+use biome_rowan::{SyntaxNode, TextRange, TextSize};
 use camino::Utf8Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 use std::{fmt, fs::read_to_string, ops::Range};
 
 const PRETTIER_IGNORE: &str = "prettier-ignore";
@@ -116,15 +110,12 @@ fn load_ignored_tests(root_path: &Utf8Path) -> &'static [String] {
     })
 }
 
-pub struct PrettierSnapshot<'a, L>
-where
-    L: TestFormatLanguage,
-{
+type DocumentFormatter<'a> = dyn Fn(&str) -> Result<Printed, String> + 'a;
+
+pub struct PrettierSnapshot<'a, L> {
     test_file: PrettierTestFile<'a>,
-    language: L,
-    // options: <L::ServiceLanguage as ServiceLanguage>::FormatOptions,
-    format_language: L::FormatLanguage,
-    document_file_source: Option<DocumentFileSource>,
+    format_language: L,
+    document_formatter: Option<Box<DocumentFormatter<'a>>>,
 }
 
 enum FormatAttempt {
@@ -147,29 +138,32 @@ impl fmt::Display for PrettierSnapshotError {
     }
 }
 
-impl<'a, L> PrettierSnapshot<'a, L>
+impl<'a, L: FormatLanguage + Clone> PrettierSnapshot<'a, L>
 where
-    L: TestFormatLanguage,
+    L::SyntaxLanguage: 'static,
 {
-    pub fn new(
-        test_file: PrettierTestFile<'a>,
-        language: L,
-        format_language: L::FormatLanguage,
-    ) -> Self {
-        PrettierSnapshot {
+    pub fn new(test_file: PrettierTestFile<'a>, format_language: L) -> Self {
+        Self {
             test_file,
-            language,
             format_language,
-            document_file_source: None,
+            document_formatter: None,
         }
     }
 
-    pub fn with_document_file_source(mut self, source: DocumentFileSource) -> Self {
-        self.document_file_source = Some(source);
+    /// Supplies document-level formatting for fixtures with embedded languages.
+    pub fn with_document_formatter(
+        mut self,
+        format: impl Fn(&str) -> Result<Printed, String> + 'a,
+    ) -> Self {
+        self.document_formatter = Some(Box::new(format));
         self
     }
 
-    fn format_for_snapshot(&self, parsed: &AnyParse) -> Option<FormatAttempt> {
+    fn format_for_snapshot(
+        &self,
+        parsed: &AnyParse,
+        parse: impl FnOnce(&str) -> AnyParse,
+    ) -> Option<FormatAttempt> {
         let syntax = parsed.syntax();
         let printed = match self.run_formatter(&syntax) {
             Some(Ok(printed)) => printed,
@@ -177,7 +171,7 @@ where
             None => return None,
         };
 
-        let formatted = match self.finish_formatted_output(parsed, &syntax, printed) {
+        let formatted = match self.finish_formatted_output(parsed, &syntax, printed, parse) {
             Ok(formatted) => formatted,
             Err(error) => return Some(FormatAttempt::Failed(error)),
         };
@@ -189,7 +183,7 @@ where
 
     fn run_formatter(
         &self,
-        syntax: &biome_rowan::SyntaxNode<L::ServiceLanguage>,
+        syntax: &SyntaxNode<L::SyntaxLanguage>,
     ) -> Option<Result<Printed, PrettierSnapshotError>> {
         let range = match self.test_file.range() {
             (Some(start), Some(end)) => {
@@ -206,105 +200,46 @@ where
             _ => None,
         };
 
-        if range.is_none() && self.document_file_source.is_some() {
-            return Some(self.format_document(self.test_file.parse_input()));
-        }
-
         Some(match range {
-            Some(range) => self
-                .language
-                .format_range(self.format_language.clone(), syntax, range)
+            Some(range) => format_range(syntax, range, self.format_language.clone())
                 .map_err(|err| PrettierSnapshotError::Format(err.to_string())),
-            None => self.format_node_once(syntax),
+            None => match &self.document_formatter {
+                Some(format_document) => format_document(self.test_file.parse_input())
+                    .map_err(PrettierSnapshotError::Format),
+                None => self
+                    .format_node(syntax)
+                    .map_err(|err| PrettierSnapshotError::Format(err.to_string()))
+                    .and_then(|formatted| {
+                        formatted
+                            .print()
+                            .map_err(|err| PrettierSnapshotError::Format(err.to_string()))
+                    }),
+            },
         })
     }
 
-    fn format_node_once(
+    fn format_node(
         &self,
-        syntax: &biome_rowan::SyntaxNode<L::ServiceLanguage>,
-    ) -> Result<Printed, PrettierSnapshotError> {
-        self.language
-            .format_node(self.format_language.clone(), syntax)
-            .map_err(|err| PrettierSnapshotError::Format(err.to_string()))
-            .and_then(|formatted| {
-                formatted
-                    .print()
-                    .map_err(|err| PrettierSnapshotError::Format(err.to_string()))
-            })
-    }
-
-    fn format_document(&self, source: &str) -> Result<Printed, PrettierSnapshotError> {
-        let workspace = server(Arc::new(MemoryFileSystem::default()), None);
-        let OpenProjectResult { project_key } = workspace
-            .open_project(OpenProjectParams {
-                path: BiomePath::new(""),
-                open_uninitialized: true,
-            })
-            .map_err(|error| PrettierSnapshotError::Format(error.to_string()))?;
-
-        let options = self.format_language.options();
-        let mut configuration = Configuration {
-            formatter: Some(FormatterConfiguration {
-                format_with_errors: Some(true.into()),
-                indent_style: Some(options.indent_style()),
-                indent_width: Some(options.indent_width()),
-                line_ending: Some(options.line_ending()),
-                line_width: Some(options.line_width()),
-                trailing_newline: Some(options.trailing_newline()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        self.language
-            .configure_formatter(&mut configuration, &self.format_language);
-
-        workspace
-            .scan_project(ScanProjectParams {
-                project_key,
-                watch: false,
-                force: false,
-                scan_kind: ScanKind::NoScanner,
-                verbose: false,
-                load_configuration_only: false,
-                configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
-                inline_configuration: None,
-            })
-            .map_err(|error| PrettierSnapshotError::Format(error.to_string()))?;
-
-        let path = BiomePath::new(self.test_file.input_file());
-        workspace
-            .open_file(OpenFileParams {
-                project_key,
-                path: path.clone(),
-                content: FileContent::FromClient {
-                    content: source.to_string(),
-                    version: 0,
-                },
-                document_file_source: self.document_file_source,
-                persist_node_cache: false,
-                inline_config: None,
-                editor_features: None,
-            })
-            .map_err(|error| PrettierSnapshotError::Format(error.to_string()))?;
-
-        workspace
-            .format_file(FormatFileParams {
-                project_key,
-                path,
-                inline_config: None,
-            })
-            .map_err(|error| PrettierSnapshotError::Format(error.to_string()))
+        syntax: &SyntaxNode<L::SyntaxLanguage>,
+    ) -> FormatResult<Formatted<L::Context>> {
+        biome_formatter::format_node_with_source_map_generation(
+            syntax,
+            self.format_language.clone(),
+            false,
+            SourceMapGeneration::Enabled,
+        )
     }
 
     fn finish_formatted_output(
         &self,
         parsed: &AnyParse,
-        syntax: &biome_rowan::SyntaxNode<L::ServiceLanguage>,
+        syntax: &SyntaxNode<L::SyntaxLanguage>,
         printed: Printed,
+        parse: impl FnOnce(&str) -> AnyParse,
     ) -> Result<String, PrettierSnapshotError> {
         match self.test_file.range() {
             (Some(_), Some(_)) => Ok(self.apply_range_format(printed)),
-            _ => self.finish_file_format(parsed, syntax, printed),
+            _ => self.finish_file_format(parsed, syntax, printed, parse),
         }
     }
 
@@ -322,13 +257,14 @@ where
     fn finish_file_format(
         &self,
         parsed: &AnyParse,
-        syntax: &biome_rowan::SyntaxNode<L::ServiceLanguage>,
+        syntax: &SyntaxNode<L::SyntaxLanguage>,
         printed: Printed,
+        parse: impl FnOnce(&str) -> AnyParse,
     ) -> Result<String, PrettierSnapshotError> {
         let formatted = printed.into_code();
 
         if !parsed.has_errors() {
-            self.verify_reformat(syntax, &formatted)?;
+            self.verify_reformat(syntax, &formatted, parse)?;
         }
 
         Ok(formatted)
@@ -336,28 +272,26 @@ where
 
     fn verify_reformat(
         &self,
-        syntax: &biome_rowan::SyntaxNode<L::ServiceLanguage>,
+        syntax: &SyntaxNode<L::SyntaxLanguage>,
         formatted: &str,
+        parse: impl FnOnce(&str) -> AnyParse,
     ) -> Result<(), PrettierSnapshotError> {
-        if self.document_file_source.is_some() {
-            let printed = self.format_document(formatted)?;
+        if let Some(format_document) = &self.document_formatter {
+            let printed = format_document(formatted).map_err(PrettierSnapshotError::Format)?;
             return Self::verify_embedded_reformat(&printed, formatted);
         }
 
-        let check_reformat = CheckReformat::new(
+        check_reformat(
             syntax,
             formatted,
             self.test_file.file_name(),
-            &self.language,
-            self.format_language.clone(),
-        );
-
-        check_reformat
-            .check_reformat()
-            .map_err(PrettierSnapshotError::Reformat)
+            parse,
+            |node| self.format_node(node),
+        )
+        .map_err(PrettierSnapshotError::Reformat)
     }
 
-    /// The embed-aware counterpart of [`CheckReformat`]. The IR of a document
+    /// The embed-aware counterpart of [`check_reformat`]. The IR of a document
     /// holding embedded snippets is assembled by the workspace rather than by a
     /// single formatter, so there is no second IR to diff against; the printed
     /// output is all there is to compare.
@@ -385,7 +319,7 @@ where
         ))
     }
 
-    pub fn test(self) {
+    pub fn test(self, parse: impl Fn(&str) -> AnyParse) {
         let relative_file_name = self.test_file().relative_file_name();
         let ignored = load_ignored_tests(self.test_file().root_path());
         if ignored
@@ -396,8 +330,8 @@ where
             return;
         }
 
-        let parsed = self.language.parse(self.test_file().parse_input());
-        let attempt = match self.format_for_snapshot(&parsed) {
+        let parsed = parse(self.test_file().parse_input());
+        let attempt = match self.format_for_snapshot(&parsed, parse) {
             Some(attempt) => attempt,
             None => return,
         };

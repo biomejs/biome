@@ -5,7 +5,7 @@ use biome_languages::{JsFileSource, javascript::LanguageVariant, javascript::Mod
 use camino::Utf8Path;
 use std::env;
 
-mod language;
+use biome_js_parser::{JsParserOptions, parse};
 
 tests_macros::gen_tests! {"tests/specs/prettier/{js,typescript,jsx}/**/*.{js,ts,jsx,tsx}", crate::test_snapshot, "script"}
 
@@ -43,11 +43,9 @@ fn test_snapshot(input: &'static str, _: &str, _: &str, _: &str) {
         .with_indent_style(IndentStyle::Space)
         .with_indent_width(IndentWidth::default());
 
-    let language = language::JsTestFormatLanguage::new(source_type);
-
-    let snapshot = PrettierSnapshot::new(test_file, language, JsFormatLanguage::new(options));
-
-    snapshot.test()
+    let parser = JsParserOptions::default().with_parse_class_parameter_decorators();
+    PrettierSnapshot::new(test_file, JsFormatLanguage::new(options))
+        .test(|source| parse(source, source_type, parser).into());
 }
 
 fn is_non_strict_mode(root_path: &Utf8Path, file_path: &Utf8Path) -> bool {

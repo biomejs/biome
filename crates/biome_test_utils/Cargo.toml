@@ -48,6 +48,7 @@ type_inference = ["dep:biome_js_type_info", "biome_service/type_inference", "lan
 
 [dependencies]
 biome_analyze        = { workspace = true }
+biome_bench_utils    = { workspace = true }
 biome_configuration  = { workspace = true }
 biome_console        = { workspace = true }
 biome_css_parser     = { workspace = true, optional = true }
@@ -76,11 +77,8 @@ biome_string_case    = { workspace = true }
 camino               = { workspace = true }
 countme              = { workspace = true, features = ["enable"] }
 json_comments        = { workspace = true }
-owo-colors           = { workspace = true }
 serde_json           = { workspace = true }
 similar              = { workspace = true }
-ureq                 = { workspace = true }
-url                  = { workspace = true }
 
 [lints]
 workspace = true

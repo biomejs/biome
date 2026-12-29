@@ -1,10 +1,10 @@
+use biome_bench_utils::BenchCase;
 use biome_formatter::rowan::Printed;
 use biome_graphql_formatter::context::GraphqlFormatOptions;
 use biome_graphql_formatter::format_node;
 use biome_graphql_parser::parse_graphql;
 use biome_graphql_syntax::GraphqlRoot;
 use biome_rowan::AstNode;
-use biome_test_utils::BenchCase;
 use criterion::{BenchmarkId, Criterion, Throughput, black_box, criterion_group, criterion_main};
 use std::collections::HashMap;
 

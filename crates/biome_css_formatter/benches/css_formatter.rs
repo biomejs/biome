@@ -1,3 +1,4 @@
+use biome_bench_utils::BenchCase;
 use biome_css_formatter::context::CssFormatOptions;
 use biome_css_formatter::format_node;
 use biome_css_parser::{CssParserOptions, parse_css};
@@ -5,7 +6,6 @@ use biome_css_syntax::AnyCssRoot;
 use biome_formatter::rowan::Printed;
 use biome_languages::CssFileSource;
 use biome_rowan::AstNode;
-use biome_test_utils::BenchCase;
 use criterion::{BenchmarkId, Criterion, Throughput, black_box, criterion_group, criterion_main};
 use std::collections::HashMap;
 
