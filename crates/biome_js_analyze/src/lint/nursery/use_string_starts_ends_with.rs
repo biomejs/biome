@@ -9,7 +9,7 @@ use biome_js_factory::make;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsLiteralExpression, JsBinaryExpression,
     JsBinaryOperator, JsCallExpression, JsStaticMemberExpression, JsSyntaxToken, T,
-    static_value::StaticValue,
+    numbers::parse_js_number, static_value::StaticValue,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TextRange, declare_node_union};
 use biome_rule_options::use_string_starts_ends_with::UseStringStartsEndsWithOptions;
@@ -789,7 +789,7 @@ fn ensure_known_string_type(
 fn is_zero_number_expression(expression: &AnyJsExpression) -> bool {
     matches!(
         expression.clone().omit_parentheses().as_static_value(),
-        Some(StaticValue::Number(token)) if token.text_trimmed().parse::<f64>() == Ok(0.0)
+        Some(StaticValue::Number(token)) if parse_js_number(token.text_trimmed()) == Some(0.0)
     )
 }
 

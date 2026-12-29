@@ -15,6 +15,10 @@ text.charAt(0) !== "a";
 text.charAt(0) === other;
 text.charAt(text.length - 1) === "z";
 "z" === text.charAt(text.length - 1);
+text.charAt(0x0) === "a";
+text.charAt(0b0) === "a";
+text.charAt(0o0) === "a";
+text.charAt(0.0) === "a";
 
 ```
 
@@ -133,7 +137,7 @@ invalidCharAt.ts:10:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━�
   > 10 │ text.charAt(text.length - 1) === "z";
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     11 │ "z" === text.charAt(text.length - 1);
-    12 │ 
+    12 │ text.charAt(0x0) === "a";
   
   i Using the built-in string method is clearer and easier to read.
   
@@ -146,7 +150,7 @@ invalidCharAt.ts:10:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━�
     10    │ - text.charAt(text.length·-·1)·===·"z";
        10 │ + text.endsWith("z");
     11 11 │   "z" === text.charAt(text.length - 1);
-    12 12 │   
+    12 12 │   text.charAt(0x0) === "a";
   
 
 ```
@@ -160,7 +164,8 @@ invalidCharAt.ts:11:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━�
     10 │ text.charAt(text.length - 1) === "z";
   > 11 │ "z" === text.charAt(text.length - 1);
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    12 │ 
+    12 │ text.charAt(0x0) === "a";
+    13 │ text.charAt(0b0) === "a";
   
   i Using the built-in string method is clearer and easier to read.
   
@@ -172,7 +177,118 @@ invalidCharAt.ts:11:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━�
     10 10 │   text.charAt(text.length - 1) === "z";
     11    │ - "z"·===·text.charAt(text.length·-·1);
        11 │ + text.endsWith("z");
-    12 12 │   
+    12 12 │   text.charAt(0x0) === "a";
+    13 13 │   text.charAt(0b0) === "a";
+  
+
+```
+
+```
+invalidCharAt.ts:12:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This charAt() comparison looks like you're checking a string prefix.
+  
+    10 │ text.charAt(text.length - 1) === "z";
+    11 │ "z" === text.charAt(text.length - 1);
+  > 12 │ text.charAt(0x0) === "a";
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ text.charAt(0b0) === "a";
+    14 │ text.charAt(0o0) === "a";
+  
+  i Using the built-in string method is clearer and easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use startsWith() instead.
+  
+    10 10 │   text.charAt(text.length - 1) === "z";
+    11 11 │   "z" === text.charAt(text.length - 1);
+    12    │ - text.charAt(0x0)·===·"a";
+       12 │ + text.startsWith("a");
+    13 13 │   text.charAt(0b0) === "a";
+    14 14 │   text.charAt(0o0) === "a";
+  
+
+```
+
+```
+invalidCharAt.ts:13:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This charAt() comparison looks like you're checking a string prefix.
+  
+    11 │ "z" === text.charAt(text.length - 1);
+    12 │ text.charAt(0x0) === "a";
+  > 13 │ text.charAt(0b0) === "a";
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ text.charAt(0o0) === "a";
+    15 │ text.charAt(0.0) === "a";
+  
+  i Using the built-in string method is clearer and easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use startsWith() instead.
+  
+    11 11 │   "z" === text.charAt(text.length - 1);
+    12 12 │   text.charAt(0x0) === "a";
+    13    │ - text.charAt(0b0)·===·"a";
+       13 │ + text.startsWith("a");
+    14 14 │   text.charAt(0o0) === "a";
+    15 15 │   text.charAt(0.0) === "a";
+  
+
+```
+
+```
+invalidCharAt.ts:14:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This charAt() comparison looks like you're checking a string prefix.
+  
+    12 │ text.charAt(0x0) === "a";
+    13 │ text.charAt(0b0) === "a";
+  > 14 │ text.charAt(0o0) === "a";
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    15 │ text.charAt(0.0) === "a";
+    16 │ 
+  
+  i Using the built-in string method is clearer and easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use startsWith() instead.
+  
+    12 12 │   text.charAt(0x0) === "a";
+    13 13 │   text.charAt(0b0) === "a";
+    14    │ - text.charAt(0o0)·===·"a";
+       14 │ + text.startsWith("a");
+    15 15 │   text.charAt(0.0) === "a";
+    16 16 │   
+  
+
+```
+
+```
+invalidCharAt.ts:15:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This charAt() comparison looks like you're checking a string prefix.
+  
+    13 │ text.charAt(0b0) === "a";
+    14 │ text.charAt(0o0) === "a";
+  > 15 │ text.charAt(0.0) === "a";
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    16 │ 
+  
+  i Using the built-in string method is clearer and easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use startsWith() instead.
+  
+    13 13 │   text.charAt(0b0) === "a";
+    14 14 │   text.charAt(0o0) === "a";
+    15    │ - text.charAt(0.0)·===·"a";
+       15 │ + text.startsWith("a");
+    16 16 │   
   
 
 ```
