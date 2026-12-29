@@ -19,16 +19,6 @@ impl FormatNodeRule<JsSwitchStatement> for FormatJsSwitchStatement {
             r_curly_token,
         } = node.as_fields();
 
-        let format_cases = format_with(|f| {
-            if cases.is_empty() {
-                hard_line_break().fmt(f)?;
-            } else {
-                cases.format().fmt(f)?;
-            }
-
-            Ok(())
-        });
-
         let should_insert_space = f.options().delimiter_spacing().value();
 
         write![
@@ -44,9 +34,29 @@ impl FormatNodeRule<JsSwitchStatement> for FormatJsSwitchStatement {
                 r_paren_token.format(),
                 space(),
                 l_curly_token.format(),
-                block_indent(&format_cases),
-                r_curly_token.format()
             ]
-        ]
+        ]?;
+
+        if !cases.is_empty() {
+            write!(f, [block_indent(&cases.format())])?;
+        } else if f.comments().has_dangling_comments(node.syntax()) {
+            write!(
+                f,
+                [format_dangling_comments(node.syntax()).with_block_indent()]
+            )?;
+        } else {
+            write!(f, [hard_line_break()])?;
+        }
+
+        write!(f, [r_curly_token.format()])
+    }
+
+    fn fmt_dangling_comments(
+        &self,
+        _: &JsSwitchStatement,
+        _: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        // Formatted inside of `fmt_fields`
+        Ok(())
     }
 }

@@ -27,7 +27,8 @@ pub(crate) use assignment_like::{
 };
 use biome_formatter::{Buffer, format_args, write};
 use biome_js_syntax::{
-    AnyJsExpression, AnyJsStatement, JsCallExpression, JsInitializerClause, JsLanguage, Modifier,
+    AnyJsExpression, AnyJsStatement, JsCallExpression, JsInitializerClause, JsLanguage,
+    JsUnaryExpression, JsUnaryOperator, Modifier,
 };
 use biome_js_syntax::{JsSyntaxKind, JsSyntaxNode, JsSyntaxToken};
 use biome_rowan::{AstNode, AstNodeList, Direction, SyntaxResult};
@@ -285,8 +286,28 @@ impl Format<JsFormatContext> for FormatStatementBody<'_> {
                     write!(f, [space()])?;
                 }
             }
-            write!(f, [empty.format()])
-        } else if matches!(&self.body, JsBlockStatement(_)) || self.force_space {
+            return write!(f, [empty.format()]);
+        }
+
+        let is_block = matches!(&self.body, JsBlockStatement(_));
+
+        // A leading comment that starts its line or spans several lines puts the body on the
+        // next line.
+        let starts_on_next_line = f
+            .comments()
+            .leading_comments(self.body.syntax())
+            .first()
+            .is_some_and(|comment| comment.lines_before() > 0 || comment.kind().is_block());
+        if starts_on_next_line {
+            if is_block {
+                write!(f, [hard_line_break(), self.body.format()])
+            } else {
+                write!(
+                    f,
+                    [indent(&format_args![hard_line_break(), self.body.format()])]
+                )
+            }
+        } else if is_block || self.force_space {
             write!(f, [space(), self.body.format()])
         } else {
             write!(
@@ -297,6 +318,82 @@ impl Format<JsFormatContext> for FormatStatementBody<'_> {
                 ])]
             )
         }
+    }
+}
+
+/// Formats the condition of an `if`, `while`, or `do...while` statement, or the object of a `with`
+/// statement, between its parentheses. A logical expression negated by `!` or `!!` hugs the
+/// parentheses instead of moving to its own line when it breaks:
+///
+/// ```javascript
+/// if (!(
+///   a ||
+///   b
+/// ));
+/// ```
+pub(crate) struct FormatStatementCondition<'a> {
+    condition: &'a AnyJsExpression,
+}
+
+impl<'a> FormatStatementCondition<'a> {
+    pub(crate) fn new(condition: &'a AnyJsExpression) -> Self {
+        Self { condition }
+    }
+}
+
+impl Format<JsFormatContext> for FormatStatementCondition<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let should_insert_space = f.options().delimiter_spacing().value();
+        if is_negated_logical_expression(self.condition, f.comments()) {
+            write!(
+                f,
+                [
+                    maybe_space(should_insert_space),
+                    self.condition.format(),
+                    maybe_space(should_insert_space)
+                ]
+            )
+        } else {
+            write!(
+                f,
+                [group(&soft_block_indent_with_maybe_space(
+                    &self.condition.format(),
+                    should_insert_space
+                ))]
+            )
+        }
+    }
+}
+
+/// Returns `true` for `!(a || b)` and `!!(a || b)` without comments around the negation.
+fn is_negated_logical_expression(expression: &AnyJsExpression, comments: &JsComments) -> bool {
+    let Some(negation) = as_logical_not(expression.clone()).filter(|negation| {
+        !comments.has_comments(negation.syntax()) && !comments.has_comments(expression.syntax())
+    }) else {
+        return false;
+    };
+    let Ok(argument) = negation.argument() else {
+        return false;
+    };
+    let argument = match as_logical_not(argument.clone()) {
+        Some(inner) => inner.argument(),
+        None => Ok(argument),
+    };
+    matches!(
+        argument.map(AnyJsExpression::omit_parentheses),
+        Ok(AnyJsExpression::JsLogicalExpression(_))
+    )
+}
+
+/// Returns `expression` without its parentheses if it is a `!` expression.
+fn as_logical_not(expression: AnyJsExpression) -> Option<JsUnaryExpression> {
+    match expression.omit_parentheses() {
+        AnyJsExpression::JsUnaryExpression(unary)
+            if unary.operator() == Ok(JsUnaryOperator::LogicalNot) =>
+        {
+            Some(unary)
+        }
+        _ => None,
     }
 }
 

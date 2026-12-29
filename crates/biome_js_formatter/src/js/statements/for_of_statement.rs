@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use biome_formatter::write;
+use biome_formatter::{format_args, write};
 use biome_js_syntax::JsForOfStatement;
 
 use crate::utils::FormatStatementBody;
@@ -52,8 +52,12 @@ impl FormatNodeRule<JsForOfStatement> for FormatJsForOfStatement {
                     space(),
                     l_paren,
                     initializer.format(),
-                    space(),
-                    of_token.format(),
+                    // A line comment after the left side moves the keyword to the next line, two
+                    // spaces in.
+                    align(
+                        " ",
+                        &format_args![line_suffix_boundary(), token(" "), of_token.format()]
+                    ),
                     space(),
                     expression.format(),
                     r_paren,

@@ -86,11 +86,11 @@ while (a) /* own line */ ;
 if (a) /* a */ /* b */ ;
 
 // A line comment at the end of the head stays before the body's comments
-for (x in y) // head
-// after
+for (x in // head
+y) // after
 ;
-for (x of y) // head
-/* after */ ;
+for (x of // head
+y) /* after */ ;
 while (
 	// head
 	a

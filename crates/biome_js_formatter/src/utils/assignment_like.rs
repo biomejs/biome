@@ -1,7 +1,12 @@
 use crate::js::auxiliary::initializer_clause::FormatJsInitializerClauseOptions;
-use crate::js::expressions::arrow_function_expression::FormatJsArrowFunctionExpressionOptions;
+use crate::js::expressions::arrow_function_expression::{
+    FormatJsArrowFunctionExpression, FormatJsArrowFunctionExpressionOptions,
+};
 use crate::prelude::*;
 use crate::ts::bindings::type_parameters::FormatTsTypeParametersOptions;
+use crate::utils::format_node_without_comments::{
+    FormatAnyJsExpressionWithoutComments, formats_own_dangling_comments,
+};
 use crate::utils::member_chain::is_member_call_chain;
 use crate::utils::object::write_member_name;
 use crate::utils::{
@@ -9,7 +14,9 @@ use crate::utils::{
 };
 use crate::verbatim::format_suppressed_node;
 use biome_formatter::comments::is_alignable_comment;
-use biome_formatter::{CstFormatContext, FormatOptions, VecBuffer, format_args, write};
+use biome_formatter::{
+    CstFormatContext, FormatOptions, FormatRuleWithOptions, VecBuffer, format_args, write,
+};
 use biome_js_syntax::binary_like_expression::AnyJsBinaryLikeExpression;
 use biome_js_syntax::{
     AnyJsAssignmentPattern, AnyJsBindingPattern, AnyJsCallArgument, AnyJsClassMemberName,
@@ -594,15 +601,19 @@ impl AnyJsAssignmentLike {
             Self::JsVariableDeclarator(variable_declarator) => {
                 if let Some(initializer) = variable_declarator.initializer() {
                     let expression = initializer.expression()?;
-                    write!(
-                        f,
-                        [
-                            space(),
-                            format_leading_comments(initializer.syntax()),
-                            with_assignment_layout(&expression, Some(layout)),
-                            format_trailing_comments(initializer.syntax())
-                        ]
-                    )?;
+                    write!(f, [space(), format_leading_comments(initializer.syntax())])?;
+                    if is_for_in_initializer_with_in_expression(variable_declarator, &initializer) {
+                        write!(
+                            f,
+                            [FormatParenthesizedExpression {
+                                expression: &expression,
+                                layout
+                            }]
+                        )?;
+                    } else {
+                        write!(f, [with_assignment_layout(&expression, Some(layout))])?;
+                    }
+                    write!(f, [format_trailing_comments(initializer.syntax())])?;
                 }
                 Ok(())
             }
@@ -1392,6 +1403,64 @@ fn is_annotation_breakable(annotation: AnyTsVariableAnnotation) -> SyntaxResult<
         });
 
     Ok(is_breakable)
+}
+
+/// Returns `true` for the initializer of a variable in a `for...in` head that contains an `in`
+/// expression. The whole initializer is parenthesized, like `(1 || b in c)` in
+/// `for (var a = (1 || b in c) in d);`, because an `in` there would end it.
+fn is_for_in_initializer_with_in_expression(
+    declarator: &JsVariableDeclarator,
+    initializer: &JsInitializerClause,
+) -> bool {
+    declarator
+        .syntax()
+        .grand_parent()
+        .is_some_and(|node| node.kind() == JsSyntaxKind::JS_FOR_IN_STATEMENT)
+        && initializer
+            .syntax()
+            .descendants()
+            .any(|node| node.kind() == JsSyntaxKind::JS_IN_EXPRESSION)
+}
+
+/// Formats `expression` in parentheses, with its comments outside of them like the parentheses
+/// that the expression's own formatting rule adds when it needs them.
+struct FormatParenthesizedExpression<'a> {
+    expression: &'a AnyJsExpression,
+    layout: AssignmentLikeLayout,
+}
+
+impl Format<JsFormatContext> for FormatParenthesizedExpression<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        let node = self.expression.syntax();
+        if f.comments().is_suppressed(node) {
+            return write!(
+                f,
+                [
+                    token("("),
+                    with_assignment_layout(self.expression, Some(self.layout)),
+                    token(")")
+                ]
+            );
+        }
+
+        write!(f, [format_leading_comments(node), token("(")])?;
+        match self.expression {
+            AnyJsExpression::JsArrowFunctionExpression(arrow) => {
+                FormatJsArrowFunctionExpression::default()
+                    .with_options(FormatJsArrowFunctionExpressionOptions {
+                        assignment_layout: Some(self.layout),
+                        ..FormatJsArrowFunctionExpressionOptions::default()
+                    })
+                    .fmt_node(arrow, f)?;
+            }
+            expression => FormatAnyJsExpressionWithoutComments.fmt(expression, f)?,
+        }
+        write!(f, [token(")")])?;
+        if !formats_own_dangling_comments(self.expression) {
+            write!(f, [format_dangling_comments(node).with_soft_block_indent()])?;
+        }
+        write!(f, [format_trailing_comments(node)])
+    }
 }
 
 /// Formats an expression and passes the assignment layout to its formatting function if the expressions
