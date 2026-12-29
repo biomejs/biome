@@ -9,6 +9,7 @@ use biome_js_factory::make;
 use biome_js_syntax::{
     AnyJsCallArgument, AnyJsExpression, AnyJsLiteralExpression, JsBinaryExpression,
     JsBinaryOperator, JsCallExpression, JsStaticMemberExpression, JsSyntaxToken, T,
+    static_value::StaticValue,
 };
 use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, TextRange, declare_node_union};
 use biome_rule_options::use_string_starts_ends_with::UseStringStartsEndsWithOptions;
@@ -280,7 +281,7 @@ fn match_index_expression(
     }
 
     let index = member.member().ok()?;
-    let method = if is_zero_number_expression(ctx, &index) {
+    let method = if is_zero_number_expression(&index) {
         PreferredMethod::StartsWith
     } else if is_length_minus_number(&object, &index, 1.0)? {
         PreferredMethod::EndsWith
@@ -326,7 +327,7 @@ fn match_char_at_expression(
     let first_arg = args.first()?.ok()?;
     let first = first_arg.as_any_js_expression()?;
 
-    let method = if is_zero_number_expression(ctx, first) {
+    let method = if is_zero_number_expression(first) {
         PreferredMethod::StartsWith
     } else if is_length_minus_number(&object, first, 1.0)? {
         PreferredMethod::EndsWith
@@ -368,7 +369,7 @@ fn match_index_of_expression(
     if call.arguments().ok()?.args().len() != 1 {
         return None;
     }
-    if !is_zero_number_expression(ctx, &comparison.right) {
+    if !is_zero_number_expression(&comparison.right) {
         return None;
     }
 
@@ -781,12 +782,15 @@ fn ensure_known_string_type(
         .is_some_and(|ty| ty.is_all_string_like())
 }
 
-fn is_zero_number_expression(
-    ctx: &RuleContext<UseStringStartsEndsWith>,
-    expression: &AnyJsExpression,
-) -> bool {
-    ctx.type_of_expression(expression)
-        .is_some_and(|ty| ty.is_number_literal(0.0))
+/// Returns whether `expression` is the number literal `0`, ignoring parentheses.
+///
+/// This is a syntactic check on purpose: the inferred type of `let index = 0` is the literal `0`
+/// even when `index` changes later, so `text.charAt(index)` must not count as a prefix check.
+fn is_zero_number_expression(expression: &AnyJsExpression) -> bool {
+    matches!(
+        expression.clone().omit_parentheses().as_static_value(),
+        Some(StaticValue::Number(token)) if token.text_trimmed().parse::<f64>() == Ok(0.0)
+    )
 }
 
 fn is_length_minus_number(
@@ -1067,7 +1071,7 @@ fn match_slice_pattern(
     first: &AnyJsExpression,
     second: Option<&AnyJsExpression>,
 ) -> Option<PreferredMethod> {
-    if is_zero_number_expression(ctx, first)
+    if is_zero_number_expression(first)
         && second.is_some_and(|second| matches_length_expression(ctx, second, value))
     {
         return Some(PreferredMethod::StartsWith);
@@ -1136,7 +1140,7 @@ fn match_substring_pattern(
     first: &AnyJsExpression,
     second: Option<&AnyJsExpression>,
 ) -> Option<PreferredMethod> {
-    if is_zero_number_expression(ctx, first)
+    if is_zero_number_expression(first)
         && second.is_some_and(|second| matches_length_expression(ctx, second, value))
     {
         return Some(PreferredMethod::StartsWith);
