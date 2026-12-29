@@ -8,6 +8,7 @@ use xtask_codegen::update;
 use xtask_glue::{Mode, Result, project_root};
 
 const SASS_PACKAGE: &str = "sass@2.3.0";
+const NPX: &str = if cfg!(windows) { "npx.cmd" } else { "npx" };
 
 const MODULES: &[&str] = &["color", "list", "map", "math", "meta", "selector", "string"];
 
@@ -26,7 +27,7 @@ fn stylesheet() -> String {
 }
 
 fn compile(stylesheet: &str) -> Result<String> {
-    let mut child = Command::new("npx")
+    let mut child = Command::new(NPX)
         .args(["--yes", SASS_PACKAGE, "--stdin", "--no-source-map"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
