@@ -18,6 +18,7 @@ use biome_json_syntax::JsonRoot;
 use biome_languages::JsonFileSource;
 use biome_migrate::{ControlFlow, migrate_configuration};
 use biome_rowan::{AstNode, NodeCache};
+use biome_serialize::json::serialize_to_json_string;
 use biome_service::Workspace;
 use biome_service::projects::ProjectKey;
 use biome_service::workspace::{
@@ -175,6 +176,33 @@ impl biome_console::fmt::Display for MigrationFileResult {
     }
 }
 
+fn format_migrated_config(
+    workspace: &dyn Workspace,
+    project_key: ProjectKey,
+    path: BiomePath,
+    configuration: &Configuration,
+) -> Result<String, CliDiagnostic> {
+    let content = serialize_to_json_string(configuration).map_err(|error| {
+        CliDiagnostic::MigrateError(MigrationDiagnostic {
+            reason: error.to_string(),
+        })
+    })?;
+    workspace.change_file(ChangeFileParams {
+        project_key,
+        path: path.clone(),
+        content,
+        version: 1,
+        inline_config: None,
+        editor_features: None,
+    })?;
+    let printed = workspace.format_file(FormatFileParams {
+        project_key,
+        path,
+        inline_config: None,
+    })?;
+    Ok(printed.into_code())
+}
+
 fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnostic> {
     let MigrateFile {
         workspace,
@@ -258,26 +286,10 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                 });
                 Ok(MigrationFileResult::NoMigrationNeeded)
             } else {
-                let new_content = serde_json::to_string(&biome_config).map_err(|err| {
-                    CliDiagnostic::MigrateError(MigrationDiagnostic {
-                        reason: err.to_string(),
-                    })
-                })?;
-                workspace.change_file(ChangeFileParams {
-                    project_key,
-                    path: biome_path.clone(),
-                    content: new_content,
-                    version: 1,
-                    inline_config: None,
-                    editor_features: None,
-                })?;
-                let printed = workspace.format_file(FormatFileParams {
-                    project_key,
-                    path: biome_path,
-                    inline_config: None,
-                })?;
+                let new_content =
+                    format_migrated_config(workspace, project_key, biome_path, &biome_config)?;
                 if write {
-                    biome_config_file.set_content(printed.as_code().as_bytes())?;
+                    biome_config_file.set_content(new_content.as_bytes())?;
                     console.log(markup!{
                         <Info><Emphasis>{prettier_path}</Emphasis>" has been successfully migrated."</Info>
                     });
@@ -288,7 +300,7 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                         file_name,
                         diff: ContentDiffAdvice {
                             old: biome_config_content,
-                            new: printed.as_code().to_string(),
+                            new: new_content,
                         },
                     };
                     console.error(markup! {{PrintDiagnostic::simple(&diagnostic)}});
@@ -338,26 +350,10 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
             let result = if biome_config == old_biome_config {
                 MigrationFileResult::NoMigrationNeeded
             } else {
-                let new_content = serde_json::to_string(&biome_config).map_err(|err| {
-                    CliDiagnostic::MigrateError(MigrationDiagnostic {
-                        reason: err.to_string(),
-                    })
-                })?;
-                workspace.change_file(ChangeFileParams {
-                    project_key,
-                    path: biome_path.clone(),
-                    content: new_content,
-                    version: 1,
-                    inline_config: None,
-                    editor_features: None,
-                })?;
-                let printed = workspace.format_file(FormatFileParams {
-                    project_key,
-                    path: biome_path,
-                    inline_config: None,
-                })?;
+                let new_content =
+                    format_migrated_config(workspace, project_key, biome_path, &biome_config)?;
                 if write {
-                    biome_config_file.set_content(printed.as_code().as_bytes())?;
+                    biome_config_file.set_content(new_content.as_bytes())?;
                     MigrationFileResult::Migrated
                 } else {
                     let file_name = configuration_file_path.to_string();
@@ -365,7 +361,7 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                         file_name,
                         diff: ContentDiffAdvice {
                             old: biome_config_content,
-                            new: printed.as_code().to_string(),
+                            new: new_content,
                         },
                     };
                     console.error(markup! {{PrintDiagnostic::simple(&diagnostic)}});
@@ -423,26 +419,10 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
             let result = if biome_config == old_biome_config {
                 MigrationFileResult::NoMigrationNeeded
             } else {
-                let new_content = serde_json::to_string(&biome_config).map_err(|err| {
-                    CliDiagnostic::MigrateError(MigrationDiagnostic {
-                        reason: err.to_string(),
-                    })
-                })?;
-                workspace.change_file(ChangeFileParams {
-                    project_key,
-                    path: biome_path.clone(),
-                    content: new_content,
-                    version: 1,
-                    inline_config: None,
-                    editor_features: None,
-                })?;
-                let printed = workspace.format_file(FormatFileParams {
-                    project_key,
-                    path: biome_path,
-                    inline_config: None,
-                })?;
+                let new_content =
+                    format_migrated_config(workspace, project_key, biome_path, &biome_config)?;
                 if write {
-                    biome_config_file.set_content(printed.as_code().as_bytes())?;
+                    biome_config_file.set_content(new_content.as_bytes())?;
                     MigrationFileResult::Migrated
                 } else {
                     let file_name = configuration_file_path.to_string();
@@ -450,7 +430,7 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                         file_name,
                         diff: ContentDiffAdvice {
                             old: biome_config_content,
-                            new: printed.as_code().to_string(),
+                            new: new_content,
                         },
                     };
                     console.error(markup! {{PrintDiagnostic::simple(&diagnostic)}});

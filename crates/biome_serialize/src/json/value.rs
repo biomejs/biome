@@ -1,6 +1,6 @@
 use super::{ParsedNumber, key_name};
 use crate::{
-    Checked, ErasedSerializable, Event, Number, Serializable, SerializationError, SerializeArray,
+    ErasedSerializable, Event, Number, Serializable, SerializationError, SerializeArray,
     SerializeMap, emit_one,
 };
 use serde_json::{Map, Number as JsonNumber, Value};
@@ -30,11 +30,9 @@ fn from_event(event: Event<'_>) -> Result<Value, SerializationError> {
         Event::Number(n) => number(n)?,
         Event::Array(len, items) => {
             let array = Vec::with_capacity(len.unwrap_or_default().min(4096));
-            Value::Array(Checked::run(array, |array| items(array))?)
+            Value::Array(items.write_to(array)?)
         }
-        Event::Map(_, entries) => {
-            Value::Object(Checked::run(Object::default(), |map| entries(map))?.values)
-        }
+        Event::Map(_, entries) => Value::Object(entries.write_to(Object::default())?.values),
     })
 }
 

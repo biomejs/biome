@@ -42,8 +42,6 @@ biome_test_utils     = { path = "../biome_test_utils", features = ["lang_graphql
 camino               = { workspace = true }
 countme              = { workspace = true, features = ["enable"] }
 criterion            = { workspace = true }
-serde                = { workspace = true, features = ["derive"] }
-serde_json           = { workspace = true }
 similar-asserts      = { workspace = true }
 tests_macros         = { path = "../tests_macros" }
 

@@ -52,7 +52,6 @@ camino                   = { workspace = true }
 enumflags2               = { workspace = true }
 phf                      = { workspace = true }
 schemars                 = { workspace = true, optional = true }
-serde                    = { workspace = true, features = ["derive"] }
 smallvec                 = { workspace = true }
 
 [dev-dependencies]

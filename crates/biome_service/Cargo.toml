@@ -94,6 +94,7 @@ module_graph   = ["dep:biome_module_graph"]
 plugins        = ["dep:biome_plugin_loader", "biome_configuration/plugins", "lang_grit"]
 schema         = [
   "dep:schemars",
+  "dep:serde_json",
   "biome_configuration/schema",
   "biome_css_syntax/schema",
   "biome_formatter/schema",
@@ -210,12 +211,12 @@ biome_plugin_loader      = { workspace = true, optional = true }
 biome_project_layout     = { workspace = true }
 biome_resolver           = { workspace = true }
 biome_rowan              = { workspace = true, features = ["serde"] }
-biome_serialize          = { workspace = true, features = ["camino", "indexmap", "serde", "smallvec"] }
+biome_serialize          = { workspace = true, features = ["camino", "indexmap", "json_syntax", "serde", "smallvec"] }
 biome_string_case        = { workspace = true }
 biome_text_edit          = { workspace = true }
 biome_unicode_table      = { workspace = true }
 biome_yaml_analyze       = { workspace = true, optional = true }
-biome_yaml_formatter     = { workspace = true, features = ["serde"], optional = true }
+biome_yaml_formatter     = { workspace = true, optional = true }
 biome_yaml_parser        = { workspace = true, optional = true }
 biome_yaml_syntax        = { workspace = true, optional = true }
 boxcar                   = { workspace = true }
@@ -235,7 +236,7 @@ rustc-hash               = { workspace = true }
 salsa                    = { workspace = true }
 schemars                 = { workspace = true, optional = true }
 serde                    = { workspace = true, features = ["derive"] }
-serde_json               = { workspace = true, features = ["raw_value"] }
+serde_json               = { workspace = true, optional = true }
 smallvec                 = { workspace = true, features = ["serde"] }
 tokio                    = { workspace = true, features = ["sync"] }
 tracing                  = { workspace = true, features = ["attributes", "log"] }
@@ -246,6 +247,7 @@ biome_configuration = { path = "../biome_configuration", features = ["test-utils
 biome_service       = { path = ".", features = ["testing"] }
 divan               = { workspace = true }
 insta               = { workspace = true }
+serde_json          = { workspace = true }
 static_assertions   = { workspace = true }
 
 [target.'cfg(all(target_family="unix", not(all(target_arch = "aarch64", target_env = "musl"))))'.dev-dependencies]

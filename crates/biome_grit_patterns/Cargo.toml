@@ -12,8 +12,8 @@ categories.workspace = true
 publish              = true
 
 [features]
-schema = ["dep:schemars", "biome_js_parser/schema", "serde"]
-serde  = ["dep:serde", "dep:serde_json"]
+schema = ["dep:schemars", "dep:serde_json", "biome_js_parser/schema", "serde"]
+serde  = ["dep:serde"]
 
 [[bench]]
 harness = false

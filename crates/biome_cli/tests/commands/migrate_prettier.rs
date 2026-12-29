@@ -1,8 +1,8 @@
 use crate::TestArgs as Args;
-use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot, assert_file_contents};
+use crate::{run_cli, run_cli_with_server_workspace};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{FileSystem, MemoryFileSystem};
 use camino::Utf8Path;
 
 #[test]
@@ -467,6 +467,68 @@ fn prettier_migrate_write_biome_jsonc() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "prettier_migrate_write_biome_jsonc",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn prettier_migrate_rejects_unregistered_dependency_config() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    let path = Utf8Path::new("node_modules/shared/biome.json");
+    fs.insert(path.into(), b"{}");
+    fs.insert(".prettierrc".into(), br#"{ "useTabs": true }"#);
+
+    let mut args = vec!["migrate", "prettier", "--config-path", path.as_str()];
+    let (fs, preview) =
+        run_cli_with_server_workspace(fs, &mut console, Args::from(args.as_slice()));
+    assert!(preview.is_err());
+    args.push("--write");
+    let (fs, write) = run_cli_with_server_workspace(fs, &mut console, Args::from(args.as_slice()));
+    assert!(write.is_err());
+    assert_file_contents(&fs, path, "{}");
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "prettier_migrate_rejects_unregistered_dependency_config",
+        fs,
+        console,
+        preview.followed_by(write),
+    ));
+}
+
+#[test]
+fn prettier_migrate_uses_existing_jsonc_overrides() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    fs.insert(
+        "biome.jsonc".into(),
+        br#"{
+            "formatter": { "indentStyle": "space" },
+            "json": { "formatter": { "trailingCommas": "all" } },
+            "overrides": [{
+                "includes": ["**/biome.jsonc"],
+                "json": { "formatter": { "indentWidth": 3, "trailingNewline": false } }
+            }]
+        }"#,
+    );
+    fs.insert(".prettierrc".into(), br#"{ "useTabs": true }"#);
+
+    let (fs, result) = run_cli_with_server_workspace(
+        fs,
+        &mut console,
+        Args::from(["migrate", "prettier", "--write"].as_slice()),
+    );
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+    let content = fs
+        .read_file_from_path(Utf8Path::new("biome.jsonc"))
+        .unwrap();
+    assert!(content.starts_with("{\n   \"formatter\": {"));
+    assert!(content.ends_with(",\n}"));
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "prettier_migrate_uses_existing_jsonc_overrides",
         fs,
         console,
         result,

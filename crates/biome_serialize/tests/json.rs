@@ -1,5 +1,7 @@
 mod common;
 
+#[cfg(feature = "json_syntax")]
+use biome_serialize::json::{JsonObjectLayout, serialize_to_json_root};
 use biome_serialize::{Serializable, json::serialize_to_json_bytes};
 use common::check;
 
@@ -14,6 +16,47 @@ fn escapes_strings_without_changing_unicode() {
     check(
         "é\\\"\n\t\r\u{8}\u{c}\0\u{1f}",
         r#""é\\\"\n\t\r\b\f\u0000\u001f""#,
+    );
+}
+
+#[test]
+#[cfg(feature = "json_syntax")]
+fn syntax_tree_preserves_escaped_keys_and_object_layout() {
+    use std::collections::BTreeMap;
+
+    let empty = BTreeMap::<String, String>::new();
+    let data = BTreeMap::from([(
+        "a\"\\\n",
+        (BTreeMap::from([("key", "é\t")]), empty, Vec::<i32>::new()),
+    )]);
+    check(&data, r#"{"a\"\\\n":[{"key":"é\t"},{},[]]}"#);
+    let root = serialize_to_json_root(&data, JsonObjectLayout::Expanded).unwrap();
+    assert_eq!(
+        root.to_string(),
+        r#"{
+"a\"\\\n":[{
+"key":"é\t"},{},[]]}"#
+    );
+}
+
+#[test]
+#[cfg(feature = "json_syntax")]
+fn syntax_tree_reports_the_failing_key_or_index() {
+    use std::collections::BTreeMap;
+
+    let invalid = BTreeMap::from([("values", [1.0, f64::NAN])]);
+    assert_eq!(
+        serialize_to_json_root(&invalid, JsonObjectLayout::Compact)
+            .unwrap_err()
+            .to_string(),
+        "values[1]: JSON numbers must be finite"
+    );
+    let invalid_key = BTreeMap::from([("map", BTreeMap::from([(None::<i32>, 0)]))]);
+    assert_eq!(
+        serialize_to_json_root(&invalid_key, JsonObjectLayout::Compact)
+            .unwrap_err()
+            .to_string(),
+        "map[0]: Expected a string, number or boolean as a JSON key"
     );
 }
 
@@ -182,6 +225,8 @@ fn textual_numbers_must_be_one_complete_json_number() {
             serialize_to_json_bytes(&Literal(invalid)).is_err(),
             "{invalid}"
         );
+        #[cfg(feature = "json_syntax")]
+        assert!(serialize_to_json_root(&Literal(invalid), JsonObjectLayout::Compact).is_err());
     }
 }
 
@@ -236,6 +281,12 @@ fn callbacks_cannot_recover_after_a_partial_write() {
                 }),
             }
         }
+    }
+
+    #[cfg(feature = "json_syntax")]
+    {
+        assert!(serialize_to_json_root(&Recover::Array, JsonObjectLayout::Compact).is_err());
+        assert!(serialize_to_json_root(&Recover::Map, JsonObjectLayout::Compact).is_err());
     }
 
     assert_eq!(

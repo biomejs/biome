@@ -50,7 +50,7 @@ pub trait Serializer: Sized {
         len: Option<usize>,
         items: impl Fn(&mut dyn SerializeArray) -> Result<(), SerializationError>,
     ) -> Result<Self::Output, Self::Error> {
-        self.emit(Event::Array(len, &items))
+        self.emit(Event::Array(len, ArrayItems(&items)))
     }
 
     /// Supplies the exact number of entries after any fields have been omitted,
@@ -60,7 +60,7 @@ pub trait Serializer: Sized {
         len: Option<usize>,
         entries: impl Fn(&mut dyn SerializeMap) -> Result<(), SerializationError>,
     ) -> Result<Self::Output, Self::Error> {
-        self.emit(Event::Map(len, &entries))
+        self.emit(Event::Map(len, MapEntries(&entries)))
     }
 }
 
@@ -72,12 +72,35 @@ pub enum Event<'a> {
     Bool(bool),
     Number(Number<'a>),
     Str(&'a str),
-    Array(Option<usize>, &'a ArrayItems<'a>),
-    Map(Option<usize>, &'a MapEntries<'a>),
+    Array(Option<usize>, ArrayItems<'a>),
+    Map(Option<usize>, MapEntries<'a>),
 }
 
-pub type ArrayItems<'a> = dyn Fn(&mut dyn SerializeArray) -> Result<(), SerializationError> + 'a;
-pub type MapEntries<'a> = dyn Fn(&mut dyn SerializeMap) -> Result<(), SerializationError> + 'a;
+#[derive(Clone, Copy)]
+pub struct ArrayItems<'a>(&'a dyn Fn(&mut dyn SerializeArray) -> Result<(), SerializationError>);
+
+impl ArrayItems<'_> {
+    /// Writes the elements in order, stopping at the first failed write even if the callback ignores it.
+    pub fn write_to<T: SerializeArray>(self, array: T) -> Result<T, SerializationError> {
+        let mut output = Ok(array);
+        let result = (self.0)(&mut output);
+        let array = output?;
+        result.map(|()| array)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct MapEntries<'a>(&'a dyn Fn(&mut dyn SerializeMap) -> Result<(), SerializationError>);
+
+impl MapEntries<'_> {
+    /// Writes the entries in order, stopping at the first failed write even if the callback ignores it.
+    pub fn write_to<T: SerializeMap>(self, map: T) -> Result<T, SerializationError> {
+        let mut output = Ok(map);
+        let result = (self.0)(&mut output);
+        let map = output?;
+        result.map(|()| map)
+    }
+}
 
 #[derive(Clone, Copy)]
 pub enum Number<'a> {
@@ -109,49 +132,25 @@ pub trait SerializeMap {
     ) -> Result<(), SerializationError>;
 }
 
-// A callback may handle an entry error, but it cannot undo a partial write.
-struct Checked<T> {
-    inner: T,
-    failure: Option<SerializationError>,
+// A callback cannot undo a partial write. Replace the output with the first
+// error so later calls can neither write more data nor hide the failure.
+fn write_child<T>(
+    output: &mut Result<T, SerializationError>,
+    write: impl FnOnce(&mut T) -> Result<(), SerializationError>,
+) -> Result<(), SerializationError> {
+    let target = output.as_mut().map_err(|error| error.clone())?;
+    write(target).inspect_err(|error| *output = Err(error.clone()))
 }
 
-impl<T> Checked<T> {
-    fn run(
-        inner: T,
-        write: impl FnOnce(&mut Self) -> Result<(), SerializationError>,
-    ) -> Result<T, SerializationError> {
-        let mut builder = Self {
-            inner,
-            failure: None,
-        };
-        let result = write(&mut builder);
-        if let Some(error) = builder.failure {
-            return Err(error);
-        }
-        result?;
-        Ok(builder.inner)
-    }
-
-    fn push(
-        &mut self,
-        write: impl FnOnce(&mut T) -> Result<(), SerializationError>,
-    ) -> Result<(), SerializationError> {
-        if let Some(error) = &self.failure {
-            return Err(error.clone());
-        }
-        write(&mut self.inner).inspect_err(|error| self.failure = Some(error.clone()))
-    }
-}
-
-impl<T: SerializeArray> SerializeArray for Checked<T> {
+impl<T: SerializeArray> SerializeArray for Result<T, SerializationError> {
     fn element(&mut self, value: &dyn ErasedSerializable) -> Result<(), SerializationError> {
-        self.push(|inner| inner.element(value))
+        write_child(self, |array| array.element(value))
     }
 }
 
-impl<T: SerializeMap> SerializeMap for Checked<T> {
+impl<T: SerializeMap> SerializeMap for Result<T, SerializationError> {
     fn matches_tag(&self, key: Event<'_>, tag: &str) -> bool {
-        self.inner.matches_tag(key, tag)
+        self.as_ref().is_ok_and(|map| map.matches_tag(key, tag))
     }
 
     fn entry(
@@ -159,7 +158,7 @@ impl<T: SerializeMap> SerializeMap for Checked<T> {
         key: &dyn ErasedSerializable,
         value: &dyn ErasedSerializable,
     ) -> Result<(), SerializationError> {
-        self.push(|inner| inner.entry(key, value))
+        write_child(self, |map| map.entry(key, value))
     }
 }
 
@@ -298,9 +297,7 @@ impl<S: Serializer> Serializer for Tagged<'_, S> {
         self.0
             .serialize_map(len.and_then(|n| n.checked_add(1)), |map| {
                 map.entry(&self.1, &self.2)?;
-                Checked::run(TaggedEntries { map, tag: self.1 }, |payload| {
-                    entries(payload)
-                })?;
+                entries.write_to(TaggedEntries { map, tag: self.1 })?;
                 Ok(())
             })
     }
@@ -347,4 +344,50 @@ macro_rules! impl_serde {
             }
         }
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug, Default)]
+    struct RejectWrites {
+        attempted: bool,
+    }
+
+    impl SerializeArray for RejectWrites {
+        fn element(&mut self, _: &dyn ErasedSerializable) -> Result<(), SerializationError> {
+            assert!(!self.attempted, "wrote after a failed element");
+            self.attempted = true;
+            Err(SerializationError::new("element failed"))
+        }
+    }
+
+    impl SerializeMap for RejectWrites {
+        fn entry(
+            &mut self,
+            _: &dyn ErasedSerializable,
+            _: &dyn ErasedSerializable,
+        ) -> Result<(), SerializationError> {
+            Err(SerializationError::new("entry failed"))
+        }
+    }
+
+    #[test]
+    fn callbacks_preserve_the_first_format_error() {
+        let items = ArrayItems(&|array| {
+            let _ = array.element(&1);
+            let _ = array.element(&2);
+            Ok(())
+        });
+        let error = items.write_to(RejectWrites::default()).unwrap_err();
+        assert_eq!(error.to_string(), "element failed");
+
+        let entries = MapEntries(&|map| {
+            let _ = map.entry(&"a", &1);
+            Err(SerializationError::new("callback failed"))
+        });
+        let error = entries.write_to(RejectWrites::default()).unwrap_err();
+        assert_eq!(error.to_string(), "entry failed");
+    }
 }

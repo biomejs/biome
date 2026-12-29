@@ -34,10 +34,9 @@ camino                   = { workspace = true }
 console_error_panic_hook = { workspace = true, optional = true }
 js-sys                   = { workspace = true }
 serde                    = { workspace = true }
-serde_json               = { workspace = true }
 serde-wasm-bindgen       = { workspace = true }
 # IMPORTANT: if you update this package, you must update justfile and workflows so we install the same CLI version
-wasm-bindgen             = { workspace = true, features = ["serde-serialize"] }
+wasm-bindgen             = { workspace = true }
 
 [build-dependencies]
 biome_js_factory   = { workspace = true }

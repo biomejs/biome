@@ -29,7 +29,6 @@ biome_rule_options       = { workspace = true }
 biome_suppression        = { workspace = true }
 camino                   = { workspace = true }
 schemars                 = { workspace = true, optional = true }
-serde                    = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
 biome_analyze         = { path = "../biome_analyze" }

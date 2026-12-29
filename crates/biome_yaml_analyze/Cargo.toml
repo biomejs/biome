@@ -30,7 +30,6 @@ biome_yaml_syntax        = { workspace = true }
 camino                   = { workspace = true }
 rustc-hash               = { workspace = true }
 schemars                 = { workspace = true, optional = true }
-serde                    = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
 biome_analyze     = { path = "../biome_analyze" }

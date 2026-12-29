@@ -77,7 +77,7 @@ regex                    = { workspace = true }
 rustc-hash               = { workspace = true }
 self_update              = { workspace = true, features = ["github", "rustls", "ureq"] }
 serde                    = { workspace = true, features = ["derive"] }
-serde_json               = { workspace = true }
+serde_json               = { workspace = true, features = ["raw_value"] }
 smallvec                 = { workspace = true }
 terminal_size            = { workspace = true }
 tokio                    = { workspace = true, features = [

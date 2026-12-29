@@ -63,6 +63,11 @@ fn structs_and_internally_tagged_newtypes() {
     assert!(serde_json::to_string(&conflict).is_err());
     #[cfg(feature = "serde_json")]
     assert!(biome_serialize::json::serialize_to_json_value(&conflict).is_err());
+    #[cfg(feature = "json_syntax")]
+    {
+        use biome_serialize::json::{JsonObjectLayout, serialize_to_json_root};
+        assert!(serialize_to_json_root(&conflict, JsonObjectLayout::Compact).is_err());
+    }
 }
 
 #[test]

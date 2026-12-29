@@ -60,9 +60,8 @@ terminal_size                = { workspace = true }
 unicode-width                = { workspace = true }
 
 [dev-dependencies]
-insta      = { workspace = true }
-serde_json = { workspace = true }
-trybuild   = { workspace = true }
+insta    = { workspace = true }
+trybuild = { workspace = true }
 
 [lints]
 workspace = true

@@ -1,7 +1,12 @@
 use crate::{
-    Checked, ErasedSerializable, Event, Number, Serializable, SerializationError, SerializeArray,
+    ErasedSerializable, Event, Number, Serializable, SerializationError, SerializeArray,
     SerializeMap, emit_one,
 };
+
+#[cfg(feature = "json_syntax")]
+mod syntax;
+#[cfg(feature = "json_syntax")]
+pub use syntax::{JsonObjectLayout, serialize_to_json_root};
 
 #[cfg(feature = "serde_json")]
 mod value;
@@ -54,11 +59,11 @@ fn write(
         )?),
         Event::Array(_, items) => {
             out.push('[');
-            Checked::run(Compound::new(out, indent), |array| items(array))?.finish(']');
+            items.write_to(Compound::new(out, indent))?.finish(']');
         }
         Event::Map(_, entries) => {
             out.push('{');
-            Checked::run(Compound::new(out, indent), |map| entries(map))?.finish('}');
+            entries.write_to(Compound::new(out, indent))?.finish('}');
         }
     }
     Ok(())
@@ -121,28 +126,37 @@ impl SerializeMap for Compound<'_> {
         value: &dyn ErasedSerializable,
     ) -> Result<(), SerializationError> {
         self.separator();
-        let mut wrote_key = false;
-        emit_one(key, &mut |event| {
-            let mut integer = itoa::Buffer::new();
-            let mut float = zmij::Buffer::new();
-            let name = key_name(event, &mut integer, &mut float)?;
+        with_key(key, self.index, |name| {
             string(self.out, name);
-            wrote_key = true;
             self.out
                 .push_str(if self.indent.is_some() { ": " } else { ":" });
             emit_one(value, &mut |event| write(self.out, event, self.indent))
-                .map_err(|error| error.at_key(name))
-        })
-        .map_err(|error| {
-            if wrote_key {
-                error
-            } else {
-                error.at_index(self.index)
-            }
         })?;
         self.index += 1;
         Ok(())
     }
+}
+
+fn with_key(
+    key: &dyn ErasedSerializable,
+    index: usize,
+    mut entry: impl FnMut(&str) -> Result<(), SerializationError>,
+) -> Result<(), SerializationError> {
+    let mut has_name = false;
+    emit_one(key, &mut |event| {
+        let mut integer = itoa::Buffer::new();
+        let mut float = zmij::Buffer::new();
+        let name = key_name(event, &mut integer, &mut float)?;
+        has_name = true;
+        entry(name).map_err(|error| error.at_key(name))
+    })
+    .map_err(|error| {
+        if has_name {
+            error
+        } else {
+            error.at_index(index)
+        }
+    })
 }
 
 pub(crate) fn key_matches_tag(key: Event<'_>, tag: &str) -> bool {

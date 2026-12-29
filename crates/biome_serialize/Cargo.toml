@@ -16,13 +16,16 @@ publish     = true
 development = ["biome_serialize"]
 
 [features]
-camino     = ["dep:camino"]
-indexmap   = ["dep:indexmap"]
-serde      = ["dep:serde"]
-serde_json = ["dep:serde_json"]
-smallvec   = ["dep:smallvec"]
+camino      = ["dep:camino"]
+indexmap    = ["dep:indexmap"]
+json_syntax = ["dep:biome_json_factory", "dep:biome_json_syntax"]
+serde       = ["dep:serde"]
+serde_json  = ["dep:serde_json"]
+smallvec    = ["dep:smallvec"]
 
 [dependencies]
+biome_json_factory     = { workspace = true, optional = true }
+biome_json_syntax      = { workspace = true, optional = true }
 biome_rowan            = { workspace = true }
 biome_serialize_macros = { workspace = true }
 biome_text_edit        = { workspace = true }
@@ -36,7 +39,7 @@ zmij                   = { workspace = true }
 
 [dev-dependencies]
 biome_json_parser = { path = "../biome_json_parser" }
-biome_serialize   = { path = ".", features = ["camino", "indexmap", "serde", "serde_json", "smallvec"] }
+biome_serialize   = { path = ".", features = ["camino", "indexmap", "json_syntax", "serde", "serde_json", "smallvec"] }
 serde             = { workspace = true }
 serde_json        = { workspace = true }
 trybuild          = { workspace = true }

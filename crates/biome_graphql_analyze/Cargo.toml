@@ -32,7 +32,6 @@ biome_suppression        = { workspace = true }
 jiff                     = { workspace = true }
 rustc-hash               = { workspace = true }
 schemars                 = { workspace = true, optional = true }
-serde                    = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
 biome_graphql_parser = { path = "../biome_graphql_parser" }

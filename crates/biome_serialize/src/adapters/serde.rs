@@ -2,9 +2,7 @@
 //! generic over the Serde serializer, not the traversal of each Rust type.
 
 use crate::json::ParsedNumber;
-use crate::{
-    Checked, ErasedSerializable, Event, Number, SerializationError, SerializeArray, SerializeMap,
-};
+use crate::{ErasedSerializable, Event, Number, SerializationError, SerializeArray, SerializeMap};
 use serde::ser::{Error, Serialize, SerializeMap as _, SerializeSeq, Serializer};
 use std::cell::Cell;
 
@@ -81,7 +79,8 @@ fn forward<S: Serializer>(
                 errors,
                 index: 0,
             };
-            Checked::run(array, |array| items(array))
+            items
+                .write_to(array)
                 .map_err(|error| errors.record(error))?
                 .inner
                 .end()
@@ -92,7 +91,8 @@ fn forward<S: Serializer>(
                 errors,
                 index: 0,
             };
-            Checked::run(map, |map| entries(map))
+            entries
+                .write_to(map)
                 .map_err(|error| errors.record(error))?
                 .inner
                 .end()

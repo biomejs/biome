@@ -52,7 +52,6 @@ biome_service        = { path = "../biome_service", features = ["lang_json"] }
 biome_test_utils     = { path = "../biome_test_utils", features = ["lang_json"] }
 countme              = { workspace = true, features = ["enable"] }
 criterion            = { workspace = true }
-serde_json           = { workspace = true }
 similar-asserts      = { workspace = true }
 tests_macros         = { path = "../tests_macros" }
 

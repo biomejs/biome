@@ -38,7 +38,7 @@ use biome_js_analyze::METADATA as js_lint_metadata;
 use biome_js_syntax::JsLanguage;
 use biome_json_analyze::METADATA as json_lint_metadata;
 use biome_json_formatter::context::JsonFormatOptions;
-use biome_json_parser::{JsonParserOptions, parse_json};
+use biome_json_parser::JsonParserOptions;
 use biome_json_syntax::JsonLanguage;
 use biome_manifest::{BiomeManifest, ManifestEntry};
 #[cfg(feature = "lang_md")]
@@ -49,7 +49,8 @@ use biome_resolver::{
     FsWithResolverProxy, PathInfo, ResolveOptions, is_relative_specifier,
     package_has_exported_subpath, package_specifier_parts, resolve, resolve_package_root,
 };
-use biome_rowan::Language;
+use biome_rowan::{AstNode, Language};
+use biome_serialize::json::{JsonObjectLayout, serialize_to_json_root};
 #[cfg(feature = "lang_yaml")]
 use biome_yaml_analyze::METADATA as yaml_lint_metadata;
 #[cfg(feature = "lang_yaml")]
@@ -578,14 +579,11 @@ pub fn create_config(
             Some(format!("https://biomejs.dev/schemas/{VERSION}/schema.json").into());
     }
 
-    let contents = serde_json::to_string_pretty(&configuration)
+    let root = serialize_to_json_root(&configuration, JsonObjectLayout::Expanded)
         .map_err(|_| BiomeDiagnostic::new_serialization_error())?;
-
-    let parsed = parse_json(&contents, JsonParserOptions::default());
-    let formatted =
-        biome_json_formatter::format_node(JsonFormatOptions::default(), &parsed.syntax())?
-            .print()
-            .expect("valid format document");
+    let formatted = biome_json_formatter::format_node(JsonFormatOptions::default(), root.syntax())?
+        .print()
+        .map_err(|error| WorkspaceError::FormatError(error.into()))?;
 
     config_file
         .set_content(formatted.as_code().as_bytes())

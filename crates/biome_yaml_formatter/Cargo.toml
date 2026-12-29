@@ -19,8 +19,9 @@ publish              = true
 independent = true
 
 [features]
-schema = ["dep:schemars", "serde"]
-serde  = ["dep:serde"]
+schema = ["dep:schemars"]
+# Keep the published feature available to downstream manifests.
+serde  = []
 
 [[bench]]
 harness = false
@@ -35,7 +36,6 @@ biome_rowan       = { workspace = true }
 biome_suppression = { workspace = true }
 biome_yaml_syntax = { workspace = true }
 schemars          = { workspace = true, optional = true }
-serde             = { workspace = true, features = ["derive"], optional = true }
 
 [dev-dependencies]
 biome_configuration  = { path = "../biome_configuration/", features = ["lang_yaml"] }
@@ -49,6 +49,7 @@ biome_yaml_parser    = { path = "../biome_yaml_parser" }
 camino               = { workspace = true }
 countme              = { workspace = true, features = ["enable"] }
 criterion            = { workspace = true }
+serde                = { workspace = true }
 similar-asserts      = { workspace = true }
 tests_macros         = { path = "../tests_macros" }
 

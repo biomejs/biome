@@ -1,0 +1,35 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome migrate prettier --config-path node_modules/shared/biome.json
+biome migrate prettier --config-path node_modules/shared/biome.json --write
+```
+
+## `node_modules/shared/biome.json`
+
+```json
+{}
+```
+
+## `.prettierrc`
+
+```prettierrc
+{ "useTabs": true }
+```
+
+# Termination Message
+
+```block
+node_modules/shared/biome.json internalError/fs  INTERNAL  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The file node_modules/shared/biome.json does not exist in the workspace.
+  
+  ! This diagnostic was derived from an internal Biome error. Potential bug, please report it if necessary.
+  
+
+
+```

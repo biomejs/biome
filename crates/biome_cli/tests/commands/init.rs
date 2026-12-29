@@ -2,7 +2,7 @@ use crate::TestArgs as Args;
 use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{FileSystem, MemoryFileSystem};
 use camino::Utf8Path;
 
 #[test]
@@ -32,6 +32,10 @@ fn enables_vcs_and_ignore_dist() {
 
     let (fs, result) = run_cli(fs, &mut console, Args::from(["init"].as_slice()));
     assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    let content = fs.read_file_from_path(Utf8Path::new("biome.json")).unwrap();
+    assert!(content.contains("\t\"files\": {\n\t\t\"includes\": [\"**\", \"!!**/dist\"]\n\t}"));
+    assert!(content.ends_with("}\n"));
 
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),

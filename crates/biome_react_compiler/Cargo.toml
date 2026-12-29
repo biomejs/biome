@@ -24,7 +24,6 @@ react_compiler     = { workspace = true }
 react_compiler_ast = { workspace = true }
 react_compiler_hir = { workspace = true }
 rustc-hash         = { workspace = true }
-serde_json         = { workspace = true }
 
 [dev-dependencies]
 biome_js_parser = { path = "../biome_js_parser" }
