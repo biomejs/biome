@@ -4,7 +4,6 @@ use biome_deserialize::json::deserialize_from_json_str;
 use biome_fs::{BiomePath, FileSystem, MemoryFileSystem, OsFileSystem};
 use biome_json_parser::JsonParserOptions;
 use camino::{Utf8Path, Utf8PathBuf};
-#[cfg(unix)]
 use rustc_hash::FxHashSet;
 
 use crate::WatcherInstruction;
@@ -118,15 +117,10 @@ fn scanner_watches_external_symlink_directories() {
         })
         .unwrap();
 
-    let instructions = watcher_rx.try_iter().collect::<Vec<_>>();
+    let folders = acknowledge_watches(&workspace, &watcher_rx);
     assert!(
-        instructions.iter().any(|instruction| {
-            matches!(
-                instruction,
-                WatcherInstruction::WatchFolders(paths) if paths.contains(&external_path)
-            )
-        }),
-        "watcher instructions: {instructions:?}"
+        folders.contains(&external_path),
+        "watched folders: {folders:?}"
     );
     drop(workspace);
     std::fs::remove_dir_all(fs.working_directory).unwrap();
@@ -161,7 +155,7 @@ fn scanner_skips_dependency_folders_behind_symlinks() {
     symlink(&package_a, project_path.join("node_modules/a")).unwrap();
     symlink(&package_b, store_path.join("a@1.0.0/node_modules/b")).unwrap();
 
-    let (workspace, project_key, _watcher_rx) =
+    let (workspace, project_key, watcher_rx) =
         setup_workspace_and_open_project_and_get_watcher_instruction_receiver(
             fs.create_os(),
             project_path.as_str(),
@@ -176,6 +170,7 @@ fn scanner_skips_dependency_folders_behind_symlinks() {
         })
         .unwrap();
 
+    acknowledge_watches(&workspace, &watcher_rx);
     for package_path in [&package_a, &package_b] {
         let manifest_path = package_path.join("package.json");
         assert!(
@@ -242,11 +237,64 @@ fn scanner_does_not_watch_dependency_folders_without_watching() {
     std::fs::remove_dir_all(fs.working_directory).unwrap();
 }
 
+fn acknowledge_watches(
+    workspace: &crate::LocalWorkspace,
+    watcher_rx: &crossbeam::channel::Receiver<WatcherInstruction>,
+) -> FxHashSet<Utf8PathBuf> {
+    let bridge = ScannerWatcherBridge::new((&workspace.scanner, workspace));
+    let mut watched = FxHashSet::default();
+    for instruction in watcher_rx.try_iter() {
+        let unused = match instruction {
+            WatcherInstruction::WatchFolders(paths) => {
+                let (physical, unused) = bridge.register_watch_folders(paths);
+                for path in physical {
+                    bridge.insert_watched_folder(path.clone());
+                    watched.insert(path);
+                }
+                unused
+            }
+            WatcherInstruction::UnwatchFolder(path) => {
+                bridge.remove_watch_aliases(|logical| logical.starts_with(&path))
+            }
+            WatcherInstruction::UnwatchExactFolders(paths) => {
+                bridge.remove_watch_aliases(|logical| paths.contains(logical))
+            }
+            WatcherInstruction::ReindexFile(_) | WatcherInstruction::Stop => continue,
+        };
+        for path in unused {
+            bridge.remove_watched_folder(&path);
+        }
+    }
+    watched
+}
+
+#[test]
+fn watcher_applies_queued_unload_before_reregistering_a_folder() {
+    let mut fs = biome_fs::TemporaryFs::new("watcher_queued_unload");
+    fs.create_file("project/file.js", "statement();");
+    let path = fs.working_directory.join("project");
+    let (workspace, _) = setup_workspace_and_open_project(fs.create_os(), path.as_str());
+    let (mut watcher, channel) = crate::Watcher::new(crate::WatcherOptions::default()).unwrap();
+    let scanner = Scanner::new(channel.sender.clone());
+    scanner.watch_folders(FxHashSet::from_iter([path.clone()]));
+    scanner.unload_folder(path.clone());
+    scanner.watch_folders(FxHashSet::from_iter([path.clone()]));
+    assert!(!scanner.is_watched(&path));
+
+    channel.sender.send(WatcherInstruction::Stop).unwrap();
+    watcher.run(&ScannerWatcherBridge::new((&scanner, &workspace)));
+    assert!(scanner.is_watched(&path));
+
+    drop(watcher);
+    drop(workspace);
+    std::fs::remove_dir_all(fs.working_directory).unwrap();
+}
+
 #[test]
 fn watcher_registers_large_dependency_trees_without_quadratic_work() {
     use std::time::{Duration, Instant};
 
-    let (watcher_tx, watcher_rx) = crossbeam::channel::unbounded();
+    let (watcher_tx, _) = crossbeam::channel::unbounded();
     let scanner = Scanner::new(watcher_tx);
     let fs = MemoryFileSystem::default();
     let folders = (0..10_000)
@@ -254,12 +302,10 @@ fn watcher_registers_large_dependency_trees_without_quadratic_work() {
         .collect();
 
     let start = Instant::now();
-    scanner.watch_folders(&fs, folders);
+    let (paths, unused) = scanner.register_watch_folders(&fs, folders);
     let elapsed = start.elapsed();
 
-    let Ok(WatcherInstruction::WatchFolders(paths)) = watcher_rx.try_recv() else {
-        panic!("expected watcher folders");
-    };
+    assert!(unused.is_empty());
     assert_eq!(paths.len(), 10_000);
     assert!(
         elapsed < Duration::from_secs(5),
@@ -282,16 +328,14 @@ fn watcher_projects_events_to_every_symlink_alias() {
     symlink(&external_path, &first_alias).unwrap();
     symlink(&external_path, &second_alias).unwrap();
 
-    let (watcher_tx, watcher_rx) = crossbeam::channel::unbounded();
+    let (watcher_tx, _) = crossbeam::channel::unbounded();
     let scanner = Scanner::new(watcher_tx);
-    scanner.watch_folders(
+    let (physical_paths, unused) = scanner.register_watch_folders(
         &fs.create_os(),
         FxHashSet::from_iter([first_alias.clone(), second_alias.clone()]),
     );
 
-    let Ok(WatcherInstruction::WatchFolders(physical_paths)) = watcher_rx.try_recv() else {
-        panic!("expected watcher folders");
-    };
+    assert!(unused.is_empty());
     assert_eq!(
         physical_paths,
         FxHashSet::from_iter([external_path.clone()])
@@ -310,20 +354,19 @@ fn watcher_projects_events_to_every_symlink_alias() {
     expected.sort();
     assert_eq!(projected, expected);
 
-    let mut unwatched = Vec::new();
-    scanner.remove_watch_aliases(&first_alias, |path| unwatched.push(path.to_path_buf()));
-    assert_eq!(
-        scanner.watch_aliases.lock().symlink_targets,
-        rustc_hash::FxHashMap::from_iter([(second_alias.clone(), external_path.clone())])
-    );
+    let unwatched = scanner.remove_watch_aliases(|logical| logical.starts_with(&first_alias));
+    let targets = scanner.watch_aliases.symlink_targets.pin();
+    assert_eq!(targets.len(), 1);
+    assert_eq!(targets.get(&second_alias), Some(&external_path));
     assert!(unwatched.is_empty());
     assert!(!scanner.is_watched(&first_alias));
     assert!(scanner.is_watched(&second_alias));
     projected = scanner.logical_paths_for_watcher_event(&physical_file);
     assert_eq!(projected, vec![second_alias.join("linked.js")]);
 
-    scanner.remove_watch_aliases(&second_alias, |path| unwatched.push(path.to_path_buf()));
-    assert_eq!(unwatched, vec![external_path]);
+    let unwatched = scanner.remove_watch_aliases(|logical| logical.starts_with(&second_alias));
+    assert_eq!(unwatched, FxHashSet::from_iter([external_path]));
+    drop(targets);
     drop(scanner);
     std::fs::remove_dir_all(fs.working_directory).unwrap();
 }
@@ -344,16 +387,14 @@ fn watcher_projects_events_through_nested_physical_roots() {
     symlink(external_path.join("sub"), &nested_alias).unwrap();
     symlink(&external_path, &parent_alias).unwrap();
 
-    let (watcher_tx, watcher_rx) = crossbeam::channel::unbounded();
+    let (watcher_tx, _) = crossbeam::channel::unbounded();
     let scanner = Scanner::new(watcher_tx);
-    scanner.watch_folders(
+    let (physical_paths, unused) = scanner.register_watch_folders(
         &fs.create_os(),
         FxHashSet::from_iter([nested_alias.clone(), parent_alias.clone()]),
     );
 
-    let Ok(WatcherInstruction::WatchFolders(physical_paths)) = watcher_rx.try_recv() else {
-        panic!("expected watcher folders");
-    };
+    assert!(unused.is_empty());
     assert_eq!(
         physical_paths,
         FxHashSet::from_iter([external_path.clone(), external_path.join("sub")])
@@ -385,17 +426,15 @@ fn watcher_keeps_descendant_aliases_when_releasing_an_exact_watch() {
     let target = fs.working_directory.join("real");
     symlink(&target, &link).unwrap();
 
-    let (watcher_tx, watcher_rx) = crossbeam::channel::unbounded();
+    let (watcher_tx, _) = crossbeam::channel::unbounded();
     let scanner = Scanner::new(watcher_tx);
     let os = fs.create_os();
-    scanner.watch_folders(&os, FxHashSet::from_iter([link.clone(), link.join("api")]));
-    scanner.remove_exact_watch_aliases(&FxHashSet::from_iter([link.clone()]));
-    assert!(scanner.watch_aliases.lock().symlink_targets.is_empty());
-    scanner.watch_folders(&os, FxHashSet::from_iter([link.join("api/src")]));
+    scanner.register_watch_folders(&os, FxHashSet::from_iter([link.clone(), link.join("api")]));
+    scanner.remove_watch_aliases(|logical| logical == link);
+    assert!(scanner.watch_aliases.symlink_targets.is_empty());
+    let (paths, _) =
+        scanner.register_watch_folders(&os, FxHashSet::from_iter([link.join("api/src")]));
 
-    let Some(WatcherInstruction::WatchFolders(paths)) = watcher_rx.try_iter().last() else {
-        panic!("expected watcher folders");
-    };
     assert_eq!(paths, FxHashSet::from_iter([target.join("api/src")]));
 
     drop(scanner);
@@ -416,29 +455,22 @@ fn watcher_moves_retargeted_symlink_aliases_to_the_new_target() {
     let new_target = fs.working_directory.join("new");
     symlink(&old_target, &link).unwrap();
 
-    let (watcher_tx, watcher_rx) = crossbeam::channel::unbounded();
+    let (watcher_tx, _) = crossbeam::channel::unbounded();
     let scanner = Scanner::new(watcher_tx);
     let os = fs.create_os();
-    scanner.watch_folders(&os, FxHashSet::from_iter([link.clone(), link.join("sub")]));
-    let Ok(WatcherInstruction::WatchFolders(physical_paths)) = watcher_rx.try_recv() else {
-        panic!("expected watcher folders");
-    };
+    let (physical_paths, _) =
+        scanner.register_watch_folders(&os, FxHashSet::from_iter([link.clone(), link.join("sub")]));
     for physical_path in physical_paths {
         assert!(scanner.insert_watched_folder(physical_path));
     }
 
     std::fs::remove_file(&link).unwrap();
     symlink(&new_target, &link).unwrap();
-    scanner.watch_folders(&os, FxHashSet::from_iter([link.clone(), link.join("sub")]));
-
-    let instructions = watcher_rx.try_iter().collect::<Vec<_>>();
-    assert!(
-        instructions.iter().any(|instruction| matches!(
-            instruction,
-            WatcherInstruction::UnwatchUnusedFolders(paths)
-                if *paths == FxHashSet::from_iter([old_target.clone(), old_target.join("sub")])
-        )),
-        "watcher instructions: {instructions:?}"
+    let (_, unused) =
+        scanner.register_watch_folders(&os, FxHashSet::from_iter([link.clone(), link.join("sub")]));
+    assert_eq!(
+        unused,
+        FxHashSet::from_iter([old_target.clone(), old_target.join("sub")])
     );
     let old_file = old_target.join("sub/file.js");
     assert_eq!(
@@ -449,8 +481,8 @@ fn watcher_moves_retargeted_symlink_aliases_to_the_new_target() {
         scanner.logical_paths_for_watcher_event(&new_target.join("sub/file.js")),
         vec![link.join("sub/file.js")]
     );
-    assert!(scanner.remove_unused_watched_folder(&old_target));
-    assert!(!scanner.remove_unused_watched_folder(&new_target));
+    assert!(scanner.remove_watched_folder(&old_target));
+    assert!(!scanner.remove_watched_folder(&new_target));
 
     drop(scanner);
     std::fs::remove_dir_all(fs.working_directory).unwrap();
@@ -479,7 +511,7 @@ fn watched_scan_indexes_a_project_whose_vcs_watch_was_acknowledged_early() {
     fs.insert(Utf8PathBuf::from("/project/.gitignore"), "ignored.js\n");
     fs.insert(Utf8PathBuf::from("/project/package.json"), "{}");
 
-    let (workspace, project_key, _watcher_rx) =
+    let (workspace, project_key, watcher_rx) =
         setup_workspace_and_open_project_and_get_watcher_instruction_receiver(fs, "/project");
     workspace
         .update_settings(UpdateSettingsParams {
@@ -494,7 +526,9 @@ fn watched_scan_indexes_a_project_whose_vcs_watch_was_acknowledged_early() {
     // folder, before the scan reaches its setup phase.
     workspace
         .scanner
-        .insert_watched_folder(Utf8PathBuf::from("/project"));
+        .watch_project_vcs_paths(&workspace, project_key);
+    acknowledge_watches(&workspace, &watcher_rx);
+    assert!(workspace.scanner.is_watched(Utf8Path::new("/project")));
 
     workspace
         .scan_project(ScanProjectParams {
@@ -588,27 +622,7 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
             })
             .unwrap();
     }
-    let acknowledge = || {
-        for instruction in watcher_rx.try_iter() {
-            match instruction {
-                WatcherInstruction::WatchFolders(paths) => {
-                    for path in paths {
-                        workspace.scanner.insert_watched_folder(path);
-                    }
-                }
-                WatcherInstruction::UnwatchFolder(path) => {
-                    workspace.scanner.remove_watch_aliases(&path, |_| {});
-                }
-                WatcherInstruction::UnwatchUnusedFolders(paths) => {
-                    for path in paths {
-                        workspace.scanner.remove_unused_watched_folder(&path);
-                    }
-                }
-                WatcherInstruction::ReindexFile(_) | WatcherInstruction::Stop => {}
-            }
-        }
-    };
-    acknowledge();
+    acknowledge_watches(&workspace, &watcher_rx);
     assert!(workspace.scanner.is_watched(Utf8Path::new("/repo")));
 
     workspace
@@ -616,7 +630,7 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
             project_key: web_key,
         })
         .unwrap();
-    acknowledge();
+    acknowledge_watches(&workspace, &watcher_rx);
     assert!(workspace.scanner.is_watched(Utf8Path::new("/repo")));
 
     workspace
@@ -624,7 +638,7 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
             project_key: api_key,
         })
         .unwrap();
-    acknowledge();
+    acknowledge_watches(&workspace, &watcher_rx);
     assert!(!workspace.scanner.is_watched(Utf8Path::new("/repo")));
     assert!(
         !workspace

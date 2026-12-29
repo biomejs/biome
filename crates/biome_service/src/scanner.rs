@@ -66,7 +66,7 @@ use crossbeam::channel::{Receiver, Sender, unbounded};
 use papaya::{HashMap, HashSet, HashSetRef, LocalGuard, Operation};
 use parking_lot::{Condvar, Mutex};
 use rayon::Scope;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use std::hash::RandomState;
 use std::mem;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -178,7 +178,7 @@ pub(crate) struct Scanner {
     watched_folders: HashSet<Utf8PathBuf>,
 
     /// Projects physical watcher roots back to every logical path alias.
-    watch_aliases: Mutex<WatchAliases>,
+    watch_aliases: WatchAliases,
 
     /// The logical folders watched for the VCS ignore files of each project.
     ///
@@ -193,55 +193,93 @@ pub(crate) struct Scanner {
 /// Connects the logical folder paths the scanner uses to the physical paths
 /// it gives the filesystem watcher. Several symbolic links can point to the
 /// same folder, so one watcher event can affect multiple logical paths.
+///
+/// Only the watcher thread updates the maps. It finishes each instruction
+/// before projecting events or applying the next change. Scans can check
+/// whether a folder is watched while the watcher processes a batch.
 #[derive(Default)]
 struct WatchAliases {
+    /// Logical folders whose physical watches the backend has confirmed.
+    /// Scans read a single entry even while a symlink moves between targets.
+    confirmed: HashSet<Utf8PathBuf, FxBuildHasher>,
     /// Maps each physical folder to all its registered logical paths, including
     /// the physical path itself when the scanner registers it directly.
-    by_physical: FxHashMap<Utf8PathBuf, FxHashSet<Utf8PathBuf>>,
+    by_physical: HashMap<Utf8PathBuf, FxHashSet<Utf8PathBuf>, FxBuildHasher>,
     /// Maps each logical path to its physical folder when the two differ.
     /// This includes folders reached through a symbolic link in an ancestor.
-    by_logical: FxHashMap<Utf8PathBuf, Utf8PathBuf>,
+    by_logical: HashMap<Utf8PathBuf, Utf8PathBuf, FxBuildHasher>,
     /// Tracks the last physical target of each watched symbolic link so a
     /// rescan can invalidate aliases derived from a previous target.
-    symlink_targets: FxHashMap<Utf8PathBuf, Utf8PathBuf>,
+    symlink_targets: HashMap<Utf8PathBuf, Utf8PathBuf, FxBuildHasher>,
 }
 
 impl WatchAliases {
-    fn register(&mut self, physical: &Utf8Path, logical: Utf8PathBuf) {
-        let mut paths = logical_watch_paths(physical, &self.by_physical);
+    fn register(
+        &self,
+        physical: &Utf8Path,
+        logical: Utf8PathBuf,
+        installed: bool,
+        displaced: &mut FxHashSet<Utf8PathBuf>,
+    ) {
+        let mut paths = self.logical_watch_paths(physical);
         paths.insert(logical);
+        let by_logical = self.by_logical.pin();
         for path in &paths {
+            if installed {
+                displaced.remove(path);
+                self.confirmed.pin().insert(path.clone());
+            }
             if path != physical {
-                self.by_logical.insert(path.clone(), physical.to_path_buf());
+                by_logical.insert(path.clone(), physical.to_path_buf());
             }
         }
-        self.by_physical
-            .entry(physical.to_path_buf())
-            .or_default()
-            .extend(paths);
+        // The ancestor lookup includes the folder itself and all its existing aliases.
+        self.by_physical.pin().insert(physical.to_path_buf(), paths);
+    }
+
+    /// Returns every logical path to a physical folder or file.
+    fn logical_watch_paths(&self, physical: &Utf8Path) -> FxHashSet<Utf8PathBuf> {
+        let by_physical = self.by_physical.pin();
+        physical
+            .ancestors()
+            .filter_map(|root| {
+                let paths = by_physical.get(root)?;
+                let relative = physical.strip_prefix(root).ok()?;
+                Some(paths.iter().map(move |path| path.join(relative)))
+            })
+            .flatten()
+            .collect()
     }
 
     /// Removes matching aliases and reports physical folders that lost their last alias.
     fn remove(
-        &mut self,
-        mut matches: impl FnMut(&Utf8Path, &Utf8Path) -> bool,
+        &self,
+        matches: impl Fn(&Utf8Path, &Utf8Path) -> bool,
+        mut removed: impl FnMut(&Utf8Path),
         mut unused: impl FnMut(&Utf8Path),
     ) {
-        self.by_physical.retain(|physical, paths| {
-            paths.retain(|logical| {
+        let by_physical = self.by_physical.pin();
+        let by_logical = self.by_logical.pin();
+        for (physical, paths) in by_physical.iter() {
+            if !paths.iter().any(|path| matches(physical, path)) {
+                continue;
+            }
+            let mut remaining = paths.clone();
+            remaining.retain(|logical| {
                 if !matches(physical, logical) {
                     return true;
                 }
-                self.by_logical.remove(logical);
+                by_logical.remove(logical);
+                removed(logical);
                 false
             });
-            if paths.is_empty() {
+            if remaining.is_empty() {
+                by_physical.remove(physical);
                 unused(physical);
-                false
             } else {
-                true
+                by_physical.insert(physical.clone(), remaining);
             }
-        });
+        }
     }
 }
 
@@ -714,7 +752,7 @@ impl Scanner {
             index,
         );
         if watch {
-            self.watch_folders(workspace.fs(), folders_to_watch);
+            self.watch_folders(folders_to_watch);
         }
         Ok(diagnostics)
     }
@@ -796,13 +834,7 @@ impl Scanner {
     ///
     /// Passing the path to a file always returns `false`.
     fn is_watched(&self, path: &Utf8Path) -> bool {
-        let aliases = self.watch_aliases.lock();
-        aliases
-            .by_physical
-            .iter()
-            .any(|(physical_path, logical_paths)| {
-                logical_paths.contains(path) && self.watched_folders.pin().contains(physical_path)
-            })
+        self.watch_aliases.confirmed.pin().contains(path)
     }
 
     /// Returns whether the project was scanned with a watcher that still watches its folder,
@@ -819,87 +851,94 @@ impl Scanner {
             && self.is_watched(project_path)
     }
 
-    /// Registers logical folders and asks the watcher to watch their physical locations.
-    ///
-    /// Physical folders that lose their last alias because a symbolic link now resolves to a new
-    /// target are unwatched.
-    fn watch_folders(&self, fs: &dyn FileSystem, folders: FxHashSet<Utf8PathBuf>) {
-        if folders.is_empty() {
-            return;
-        }
-
-        let mut folders: Vec<_> = folders.into_iter().collect();
-        folders.sort_by_key(|path| path.components().count());
-
-        let (physical_folders, unused_folders) = {
-            let mut aliases = self.watch_aliases.lock();
-            let mut physical_folders = FxHashSet::default();
-            let mut unused_folders = FxHashSet::default();
-
-            for logical_path in folders {
-                let is_symlink = fs.path_is_symlink(&logical_path);
-                let physical_path = physical_watch_path(fs, &logical_path, is_symlink, &aliases);
-                if is_symlink
-                    && aliases
-                        .symlink_targets
-                        .insert(logical_path.clone(), physical_path.clone())
-                        .is_some_and(|previous_target| previous_target != physical_path)
-                {
-                    aliases.remove(
-                        |physical, logical| {
-                            !physical.starts_with(&physical_path)
-                                && logical.starts_with(&logical_path)
-                        },
-                        |unused| {
-                            unused_folders.insert(unused.to_path_buf());
-                        },
-                    );
-                }
-                aliases.register(&physical_path, logical_path);
-                physical_folders.insert(physical_path);
-            }
-
-            unused_folders.retain(|physical_path| !aliases.by_physical.contains_key(physical_path));
-            (physical_folders, unused_folders)
-        };
-
-        let _ = self
-            .watcher_tx
-            .try_send(WatcherInstruction::WatchFolders(physical_folders));
-        self.unwatch_unused_folders(unused_folders);
-    }
-
-    /// Asks the watcher to unwatch physical folders that no longer have a logical alias.
-    fn unwatch_unused_folders(&self, physical_folders: FxHashSet<Utf8PathBuf>) {
-        if !physical_folders.is_empty() {
+    fn watch_folders(&self, folders: FxHashSet<Utf8PathBuf>) {
+        if !folders.is_empty() {
             let _ = self
                 .watcher_tx
-                .try_send(WatcherInstruction::UnwatchUnusedFolders(physical_folders));
+                .try_send(WatcherInstruction::WatchFolders(folders));
         }
+    }
+
+    /// Resolves logical folders in parent-first order and returns the physical
+    /// folders to watch and those left unused by retargeted symbolic links.
+    fn register_watch_folders(
+        &self,
+        fs: &dyn FileSystem,
+        folders: FxHashSet<Utf8PathBuf>,
+    ) -> (FxHashSet<Utf8PathBuf>, FxHashSet<Utf8PathBuf>) {
+        let mut folders: Vec<_> = folders.into_iter().collect();
+        folders.sort_by_key(|path| path.components().count());
+        let aliases = &self.watch_aliases;
+        let mut physical_folders = FxHashSet::default();
+        let mut unused_folders = FxHashSet::default();
+
+        let mut displaced = FxHashSet::default();
+        for logical_path in folders {
+            let is_symlink = fs.path_is_symlink(&logical_path);
+            // A scan can see the replacement before the removal event arrives.
+            let replaced_link = !is_symlink
+                && aliases
+                    .symlink_targets
+                    .pin()
+                    .remove(&logical_path)
+                    .is_some();
+            if replaced_link {
+                aliases.by_logical.pin().remove(&logical_path);
+            }
+            let physical_path = physical_watch_path(fs, &logical_path, is_symlink, aliases);
+            let changed_target = is_symlink && {
+                let targets = aliases.symlink_targets.pin();
+                let previous = targets.insert(logical_path.clone(), physical_path.clone());
+                if let Some(previous) = previous {
+                    previous != &physical_path
+                } else {
+                    aliases.by_logical.pin().contains_key(&logical_path)
+                        || aliases
+                            .by_physical
+                            .pin()
+                            .get(&logical_path)
+                            .is_some_and(|paths| paths.contains(&logical_path))
+                }
+            };
+            if replaced_link || changed_target {
+                aliases.remove(
+                    |physical, logical| {
+                        logical.strip_prefix(&logical_path).is_ok_and(|relative| {
+                            physical.strip_prefix(&physical_path).ok() != Some(relative)
+                        })
+                    },
+                    |logical| {
+                        displaced.insert(logical.to_path_buf());
+                    },
+                    |unused| {
+                        unused_folders.insert(unused.to_path_buf());
+                    },
+                );
+            }
+            let installed = self.watched_folders.pin().contains(&physical_path);
+            aliases.register(&physical_path, logical_path, installed, &mut displaced);
+            physical_folders.insert(physical_path);
+        }
+
+        // Keep a logical folder continuously confirmed when both targets are watched.
+        for logical in displaced {
+            aliases.confirmed.pin().remove(&logical);
+        }
+        unused_folders.retain(|path| !aliases.by_physical.pin().contains_key(path));
+        (physical_folders, unused_folders)
     }
 
     /// Projects a physical watcher event to every registered logical alias.
     fn logical_paths_for_watcher_event(&self, path: &Utf8Path) -> Vec<Utf8PathBuf> {
-        let aliases = self.watch_aliases.lock();
-        let mut paths: Vec<_> = aliases
-            .by_physical
-            .iter()
-            .flat_map(|(root, logical_paths)| {
-                path.strip_prefix(root)
-                    .ok()
-                    .into_iter()
-                    .flat_map(move |relative_path| {
-                        logical_paths
-                            .iter()
-                            .map(move |logical_path| logical_path.join(relative_path))
-                    })
-            })
+        let mut paths: Vec<_> = self
+            .watch_aliases
+            .logical_watch_paths(path)
+            .into_iter()
             .collect();
         if paths.is_empty() {
             return vec![path.to_path_buf()];
         }
         paths.sort();
-        paths.dedup();
         paths
     }
 
@@ -907,63 +946,46 @@ impl Scanner {
     ///
     /// Returns `true` if the folder was not yet watched, `false` otherwise.
     fn insert_watched_folder(&self, path: Utf8PathBuf) -> bool {
+        if let Some(paths) = self.watch_aliases.by_physical.pin().get(&path) {
+            let confirmed = self.watch_aliases.confirmed.pin();
+            for logical in paths {
+                confirmed.insert(logical.clone());
+            }
+        }
         self.watched_folders.pin().insert(path)
     }
 
-    /// Stops tracking the physical folder `path` as watched when no logical alias maps to it.
+    /// Acknowledges removal of a physical watch in registration order.
     ///
     /// Returns `true` if the folder was watched and must be unwatched, `false` otherwise.
-    fn remove_unused_watched_folder(&self, path: &Utf8Path) -> bool {
-        // Holding the alias lock orders this check after any registration of a new alias.
-        let aliases = self.watch_aliases.lock();
-        !aliases.by_physical.contains_key(path) && self.watched_folders.pin().remove(path)
-    }
-
-    /// Removes the logical aliases `logical_paths` and unwatches physical folders left without
-    /// an alias.
-    ///
-    /// Unlike [`Self::remove_watch_aliases()`], aliases below `logical_paths` are kept.
-    fn remove_exact_watch_aliases(&self, logical_paths: &FxHashSet<Utf8PathBuf>) {
-        if logical_paths.is_empty() {
-            return;
-        }
-        let unused_folders = {
-            let mut aliases = self.watch_aliases.lock();
-            let mut unused_folders = FxHashSet::default();
-            aliases.remove(
-                |_, logical| logical_paths.contains(logical),
-                |unused| {
-                    unused_folders.insert(unused.to_path_buf());
-                },
-            );
-            aliases
-                .symlink_targets
-                .retain(|logical_path, _| !logical_paths.contains(logical_path));
-            unused_folders
-        };
-        self.unwatch_unused_folders(unused_folders);
-    }
-
-    /// Removes logical aliases under `path` and unwatches unused physical folders.
-    fn remove_watch_aliases(&self, path: &Utf8Path, mut callback: impl FnMut(&Utf8Path)) {
-        let unused_physical_paths = {
-            let mut aliases = self.watch_aliases.lock();
-            aliases
-                .symlink_targets
-                .retain(|logical_path, _| !logical_path.starts_with(path));
-            let mut unused_physical_paths = Vec::new();
-            aliases.remove(
-                |_, logical| logical.starts_with(path),
-                |unused| unused_physical_paths.push(unused.to_path_buf()),
-            );
-            unused_physical_paths
-        };
-
-        for physical_path in unused_physical_paths {
-            if self.watched_folders.pin().remove(&physical_path) {
-                callback(&physical_path);
+    fn remove_watched_folder(&self, path: &Utf8Path) -> bool {
+        if let Some(paths) = self.watch_aliases.by_physical.pin().get(path) {
+            let confirmed = self.watch_aliases.confirmed.pin();
+            for logical in paths {
+                confirmed.remove(logical);
             }
         }
+        self.watched_folders.pin().remove(path)
+    }
+
+    /// Returns the physical folders left unused by removal of matching logical aliases.
+    fn remove_watch_aliases(&self, matches: impl Fn(&Utf8Path) -> bool) -> FxHashSet<Utf8PathBuf> {
+        let aliases = &self.watch_aliases;
+        aliases
+            .symlink_targets
+            .pin()
+            .retain(|logical, _| !matches(logical));
+        let mut unused_folders = FxHashSet::default();
+        aliases.remove(
+            |_, logical| matches(logical),
+            |logical| {
+                aliases.confirmed.pin().remove(logical);
+            },
+            |unused| {
+                unused_folders.insert(unused.to_path_buf());
+            },
+        );
+        unused_folders
     }
 
     fn watch_project_vcs_paths<W: WorkspaceScannerBridge>(
@@ -981,7 +1003,7 @@ impl Scanner {
             .entry(project_key)
             .or_default()
             .extend(folders.iter().cloned());
-        self.watch_folders(workspace.fs(), folders);
+        self.watch_folders(folders);
     }
 
     /// Performs a file system scan and indexes all supported documents that
@@ -1106,7 +1128,7 @@ impl Scanner {
                         // A large project has thousands of dependency folders,
                         // so only keep track of them when they're watched.
                         if scan_options.watch {
-                            self.watch_folders(workspace.fs(), folders_to_watch);
+                            self.watch_folders(folders_to_watch);
                         }
                     }
                 }
@@ -1178,7 +1200,7 @@ impl Scanner {
                 }
             }
         }
-        self.watch_folders(fs, folders_to_watch);
+        self.watch_folders(folders_to_watch);
         if kind == ScanFolderKind::Project {
             ctx.record_found(configs.len() + manifests.len() + handleable_paths.len());
             fs.traversal(Box::new(|scope: &dyn TraversalScope| {
@@ -1236,7 +1258,11 @@ impl Scanner {
         self.scan_trackers.pin().remove(&project_key);
         let vcs_folders = self.release_vcs_watch_folders(project_key, &project_path);
         self.unload_folder(project_path);
-        self.remove_exact_watch_aliases(&vcs_folders);
+        if !vcs_folders.is_empty() {
+            let _ = self
+                .watcher_tx
+                .try_send(WatcherInstruction::UnwatchExactFolders(vcs_folders));
+        }
     }
 
     /// Returns the VCS watch folders of `project_key` that no other open project uses.
@@ -1404,14 +1430,15 @@ fn physical_watch_path(
     // Looking up the closest logical ancestor bounds the number of lookups
     // by path depth even when the scanner watches thousands of folders.
     if !aliases.by_logical.is_empty() {
+        let by_logical = aliases.by_logical.pin();
+        let by_physical = aliases.by_physical.pin();
         for ancestor in logical_path.ancestors() {
-            if let Some(target) = aliases.by_logical.get(ancestor)
+            if let Some(target) = by_logical.get(ancestor)
                 && let Ok(relative) = logical_path.strip_prefix(ancestor)
             {
                 return target.join(relative);
             }
-            if aliases
-                .by_physical
+            if by_physical
                 .get(ancestor)
                 .is_some_and(|paths| paths.contains(ancestor))
             {
@@ -1420,28 +1447,6 @@ fn physical_watch_path(
         }
     }
     logical_path.to_path_buf()
-}
-
-/// Returns every logical alias of a physical watcher folder.
-fn logical_watch_paths(
-    physical_path: &Utf8Path,
-    aliases: &FxHashMap<Utf8PathBuf, FxHashSet<Utf8PathBuf>>,
-) -> FxHashSet<Utf8PathBuf> {
-    // Look up the ancestors of `physical_path` instead of iterating over every
-    // alias, which made watching thousands of folders quadratic.
-    physical_path
-        .ancestors()
-        .filter_map(|physical_root| {
-            let logical_roots = aliases.get(physical_root)?;
-            let relative = physical_path.strip_prefix(physical_root).ok()?;
-            Some(
-                logical_roots
-                    .iter()
-                    .map(move |logical_root| logical_root.join(relative)),
-            )
-        })
-        .flatten()
-        .collect()
 }
 
 #[instrument(level = "debug", skip(ctx))]

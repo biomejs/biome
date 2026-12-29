@@ -206,6 +206,13 @@ pub trait WorkspaceWatcherBridge {
     /// Reloads projects affected by a change to an exact VCS ignore file.
     fn refresh_vcs_watch_path(&self, path: &Utf8Path) -> Result<Vec<Diagnostic>, WorkspaceError>;
 
+    /// Registers a batch on the watcher thread. Returns physical folders
+    /// to watch and folders that lost their last alias.
+    fn register_watch_folders(
+        &self,
+        folders: FxHashSet<Utf8PathBuf>,
+    ) -> (FxHashSet<Utf8PathBuf>, FxHashSet<Utf8PathBuf>);
+
     /// Informs the workspace the given folder is watched.
     ///
     /// Returns `true` if the folder was not yet watched, `false` otherwise.
@@ -214,16 +221,22 @@ pub trait WorkspaceWatcherBridge {
     /// Returns every logical alias for a physical watcher event path.
     fn logical_paths_for_watcher_event(&self, path: &Utf8Path) -> Vec<Utf8PathBuf>;
 
-    /// Removes logical watch aliases under `path`.
-    ///
-    /// `callback` is invoked for every physical folder that no longer has a
-    /// logical alias and must be unwatched.
-    fn remove_watch_aliases(&self, path: &Utf8Path, callback: impl FnMut(&Utf8Path));
+    /// Releases matching aliases on the watcher thread and returns unused physical folders.
+    fn remove_watch_aliases(&self, matches: impl Fn(&Utf8Path) -> bool) -> FxHashSet<Utf8PathBuf>;
 
-    /// Stops tracking the physical folder `path` as watched when no logical alias maps to it.
+    /// Returns whether the path now resolves through a logical alias.
+    fn is_watch_alias(&self, path: &Utf8Path) -> bool;
+
+    /// Returns whether the backend has confirmed the physical watch.
+    fn is_watching_folder(&self, path: &Utf8Path) -> bool;
+
+    /// Invalidates all confirmations and returns physical paths for backend cleanup.
+    fn take_watched_folders(&self) -> FxHashSet<Utf8PathBuf>;
+
+    /// Acknowledges removal of a physical watch in registration order.
     ///
     /// Returns `true` if the folder was watched and must be unwatched, `false` otherwise.
-    fn remove_unused_watched_folder(&self, path: &Utf8Path) -> bool;
+    fn remove_watched_folder(&self, path: &Utf8Path) -> bool;
 
     /// Unloads the index of the file with the given `path` within the
     /// workspace.
@@ -448,6 +461,14 @@ where
     }
 
     #[inline]
+    fn register_watch_folders(
+        &self,
+        folders: FxHashSet<Utf8PathBuf>,
+    ) -> (FxHashSet<Utf8PathBuf>, FxHashSet<Utf8PathBuf>) {
+        self.scanner.register_watch_folders(self.fs(), folders)
+    }
+
+    #[inline]
     fn insert_watched_folder(&self, path: Utf8PathBuf) -> bool {
         self.scanner.insert_watched_folder(path)
     }
@@ -458,13 +479,32 @@ where
     }
 
     #[inline]
-    fn remove_watch_aliases(&self, path: &Utf8Path, callback: impl FnMut(&Utf8Path)) {
-        self.scanner.remove_watch_aliases(path, callback)
+    fn remove_watch_aliases(&self, matches: impl Fn(&Utf8Path) -> bool) -> FxHashSet<Utf8PathBuf> {
+        self.scanner.remove_watch_aliases(matches)
+    }
+
+    fn is_watch_alias(&self, path: &Utf8Path) -> bool {
+        let aliases = self.scanner.watch_aliases.by_logical.pin();
+        path.ancestors()
+            .any(|ancestor| aliases.contains_key(ancestor))
     }
 
     #[inline]
-    fn remove_unused_watched_folder(&self, path: &Utf8Path) -> bool {
-        self.scanner.remove_unused_watched_folder(path)
+    fn is_watching_folder(&self, path: &Utf8Path) -> bool {
+        self.scanner.watched_folders.pin().contains(path)
+    }
+
+    fn take_watched_folders(&self) -> FxHashSet<Utf8PathBuf> {
+        self.scanner.watch_aliases.confirmed.pin().clear();
+        let watched = self.scanner.watched_folders.pin();
+        let paths = watched.iter().cloned().collect();
+        watched.clear();
+        paths
+    }
+
+    #[inline]
+    fn remove_watched_folder(&self, path: &Utf8Path) -> bool {
+        self.scanner.remove_watched_folder(path)
     }
 
     fn unload_file(
