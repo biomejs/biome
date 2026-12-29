@@ -2,7 +2,7 @@ use crate::{
     AddVisitor, AnalysisFilter, GroupCategory, QueryMatcher, Rule, RuleCategory,
     RuleExecutionContext, RuleGroup, RuleKey, RuleMetadata, ServiceBag, SignalEntry, SignalRuleKey,
     Visitor,
-    context::RuleContext,
+    context::{RuleContext, RuleInputs},
     diagnostics::AnalyzerPanicDiagnostic,
     matcher::{GroupKey, MatchQueryParams, Query},
     query::{QueryKey, Queryable},
@@ -401,7 +401,7 @@ impl RegistryRuleMetadata {
 
 /// All kinds matched by one rule share an executor and its suppression set.
 struct RegistryRule<L: Language> {
-    run: RuleExecutor<L>,
+    run: Box<RuleExecutor<L>>,
     state: RuleState<L>,
     key: RuleKey,
     category: RuleCategory,
@@ -426,30 +426,37 @@ impl<L: Language> RuleSuppressions<L> {
     }
 }
 
-/// Executor for rule as a generic function pointer
-type RuleExecutor<L> = fn(&mut MatchQueryParams<L>, &mut RuleState<L>) -> Result<(), Error>;
+/// Runs a concrete rule through the registry's common interface. The closure
+/// reuses the rule's options and services across matches in the same phase.
+type RuleExecutor<L> = dyn FnMut(&mut MatchQueryParams<L>, &mut RuleState<L>) -> Result<(), Error>;
 
-impl<L: Language + Default> RegistryRule<L> {
+impl<L: Language + Default + 'static> RegistryRule<L> {
     fn new<R>() -> Self
     where
         R: Rule<Options: Default, Query: Queryable<Language = L, Output: Clone>> + 'static,
     {
-        /// Generic implementation of RuleExecutor for any rule type R
+        let mut inputs = None;
         // This is compiled once per rule. Code that doesn't need the types of `R`
         // belongs in `match_query` or `push_rule_signal`.
-        fn run<R>(
-            params: &mut MatchQueryParams<RuleLanguage<R>>,
-            state: &mut RuleState<RuleLanguage<R>>,
-        ) -> Result<(), Error>
-        where
-            R: Rule<Options: Default, Query: Queryable<Output: Clone>> + 'static,
-        {
+        let run: Box<RuleExecutor<L>> = Box::new(move |params, state| {
             // SAFETY: The rule should never get executed in the first place
             // if the query doesn't match
             let query_result = params.query.downcast_ref().unwrap();
             let query_result = <R::Query as Queryable>::unwrap_match(params.services, query_result);
-            let ctx =
-                RuleContext::new(&query_result, params.root, params.services, params.options)?;
+            // The analyzer consumes the registry in one run. Each executor
+            // belongs to one phase, with fixed options and services. Resolve
+            // them inside the panic boundary and retry failed lookups.
+            let bound = match &inputs {
+                Some(bound) => bound,
+                None => inputs.insert(RuleInputs::<R>::new(params.services, params.options)?),
+            };
+            let ctx = RuleContext::from_inputs(
+                &query_result,
+                params.root,
+                params.services,
+                bound,
+                params.options,
+            );
 
             let rule_timer = crate::profiling::start_rule::<R>();
             let signals = R::run(&ctx);
@@ -481,10 +488,10 @@ impl<L: Language + Default> RegistryRule<L> {
             }
 
             Ok(())
-        }
+        });
 
         Self {
-            run: run::<R>,
+            run,
             state: RuleState::default(),
             key: RuleKey::rule::<R>(),
             category: <R::Group as RuleGroup>::Category::CATEGORY,
@@ -752,6 +759,124 @@ mod tests {
             )),
             2
         );
+    }
+
+    #[test]
+    fn rule_inputs_are_created_once_per_analysis() {
+        use crate::{
+            AnalyzerConfiguration, AnalyzerRules, FromServices, ServicesDiagnostic,
+            options::RuleOptions,
+        };
+        use std::cell::{Cell, RefCell};
+        use std::sync::Arc;
+
+        struct CountingService;
+
+        impl FromServices for CountingService {
+            fn from_services(
+                _: &RuleKey,
+                _: &RuleMetadata,
+                services: &ServiceBag,
+            ) -> Result<Self, ServicesDiagnostic> {
+                let calls = services.get_service::<Cell<usize>>().unwrap();
+                calls.set(calls.get() + 1);
+                Ok(Self)
+            }
+        }
+
+        impl Phase for CountingService {
+            fn phase() -> Phases {
+                Phases::Syntax
+            }
+        }
+
+        impl Queryable for CountingService {
+            type Input = SyntaxNode<RawLanguage>;
+            type Output = RawLanguageRoot;
+            type Language = RawLanguage;
+            type Services = Self;
+
+            fn build_visitor(analyzer: &mut impl AddVisitor<RawLanguage>, root: &RawLanguageRoot) {
+                Ast::<RawLanguageRoot>::build_visitor(analyzer, root);
+            }
+
+            fn key() -> QueryKey<RawLanguage> {
+                Ast::<RawLanguageRoot>::key()
+            }
+
+            fn unwrap_match(services: &ServiceBag, node: &Self::Input) -> Self::Output {
+                Ast::<RawLanguageRoot>::unwrap_match(services, node)
+            }
+        }
+
+        enum Capture {}
+
+        impl RuleMeta for Capture {
+            type Group = TestGroup;
+            const METADATA: RuleMetadata =
+                RuleMetadata::new("next", "capture", "Test rule.", "raw");
+        }
+
+        impl Rule for Capture {
+            type Query = CountingService;
+            type State = ();
+            type Signals = Option<()>;
+            type Options = Arc<usize>;
+
+            fn run(ctx: &RuleContext<Self>) -> Self::Signals {
+                ctx.get_service::<RefCell<Vec<usize>>>()
+                    .unwrap()
+                    .borrow_mut()
+                    .push(**ctx.options());
+                None
+            }
+        }
+
+        let root = RawLanguageRoot::unwrap_cast(RawSyntaxTreeBuilder::wrap_with_node(
+            RawLanguageKind::ROOT,
+            |builder| {
+                builder.token(RawLanguageKind::NUMBER_TOKEN, "1");
+            },
+        ));
+        for value in [1usize, 2] {
+            let input = Arc::new(value);
+            let mut rules = AnalyzerRules::default();
+            rules.push_rule(
+                RuleKey::rule::<Capture>(),
+                RuleOptions::new(input.clone(), None),
+            );
+            let options = AnalyzerOptions::default()
+                .with_configuration(AnalyzerConfiguration::default().with_rules(rules));
+            let filter = AnalysisFilter::default();
+            let mut builder = RuleRegistry::builder(&filter, &root);
+            builder.record_rule::<Capture>();
+            let (mut registry, mut services, _, _) = builder.build();
+            services.insert_service(Cell::new(0usize));
+            services.insert_service(RefCell::new(Vec::<usize>::new()));
+            assert_eq!(Arc::strong_count(&input), 2);
+            for _ in 0..2 {
+                registry.match_query(MatchQueryParams {
+                    phase: Phases::Syntax,
+                    root: &root,
+                    query: Query::Syntax(root.syntax()),
+                    services: &services,
+                    signal_queue: &mut BinaryHeap::new(),
+                    suppression_action: &TestSuppressionAction,
+                    options: &options,
+                });
+            }
+            assert_eq!(services.get_service::<Cell<usize>>().unwrap().get(), 1);
+            assert_eq!(Arc::strong_count(&input), 3);
+            assert_eq!(
+                *services
+                    .get_service::<RefCell<Vec<usize>>>()
+                    .unwrap()
+                    .borrow(),
+                [value, value]
+            );
+            drop(registry);
+            assert_eq!(Arc::strong_count(&input), 2);
+        }
     }
 
     #[test]

@@ -26,6 +26,10 @@ impl ServicesDiagnostic {
     }
 }
 
+/// Builds the services a rule needs from the [ServiceBag].
+///
+/// The analyzer reuses the returned value across all matches of that rule
+/// in a phase. Keep state specific to a single match in the rule instead.
 pub trait FromServices: Sized {
     fn from_services(
         rule_key: &RuleKey,

@@ -9,11 +9,33 @@ use std::ops::Deref;
 type RuleQueryResult<R> = <<R as Rule>::Query as Queryable>::Output;
 type RuleServiceBag<R> = <<R as Rule>::Query as Queryable>::Services;
 
+pub(crate) struct RuleInputs<R: Rule> {
+    services: RuleServiceBag<R>,
+    options: R::Options,
+}
+
+impl<R> RuleInputs<R>
+where
+    R: Rule + 'static,
+{
+    pub(crate) fn new(bag: &ServiceBag, options: &AnalyzerOptions) -> Result<Self, Error> {
+        Ok(Self {
+            services: FromServices::from_services(&RuleKey::rule::<R>(), &R::METADATA, bag)?,
+            options: options.rule_options::<R>().cloned().unwrap_or_default(),
+        })
+    }
+}
+
+enum Services<'a, T> {
+    Owned(T),
+    Borrowed(&'a T),
+}
+
 pub struct RuleContext<'a, R: Rule> {
     query_result: &'a RuleQueryResult<R>,
     root: &'a RuleRoot<R>,
     bag: &'a ServiceBag,
-    services: RuleServiceBag<R>,
+    services: Services<'a, RuleServiceBag<R>>,
     analyzer_options: &'a AnalyzerOptions,
     options: Cow<'a, R::Options>,
 }
@@ -35,12 +57,34 @@ where
             query_result,
             root,
             bag: services,
-            services: FromServices::from_services(&rule_key, &R::METADATA, services)?,
+            services: Services::Owned(FromServices::from_services(
+                &rule_key,
+                &R::METADATA,
+                services,
+            )?),
             analyzer_options,
             options: analyzer_options
                 .rule_options::<R>()
                 .map_or_else(|| Cow::Owned(R::Options::default()), Cow::Borrowed),
         })
+    }
+
+    #[inline]
+    pub(crate) fn from_inputs(
+        query_result: &'a RuleQueryResult<R>,
+        root: &'a RuleRoot<R>,
+        bag: &'a ServiceBag,
+        inputs: &'a RuleInputs<R>,
+        analyzer_options: &'a AnalyzerOptions,
+    ) -> Self {
+        Self {
+            query_result,
+            root,
+            bag,
+            services: Services::Borrowed(&inputs.services),
+            analyzer_options,
+            options: Cow::Borrowed(&inputs.options),
+        }
     }
 
     pub fn query(&self) -> &RuleQueryResult<R> {
@@ -208,6 +252,9 @@ where
     type Target = RuleServiceBag<R>;
 
     fn deref(&self) -> &Self::Target {
-        &self.services
+        match &self.services {
+            Services::Owned(services) => services,
+            Services::Borrowed(services) => services,
+        }
     }
 }
