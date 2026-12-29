@@ -9,9 +9,9 @@ use crate::{
     JsBigintLiteralExpression, JsBinaryExpression, JsBinaryOperator, JsBooleanLiteralExpression,
     JsCallExpression, JsClassExpression, JsComputedMemberAssignment, JsComputedMemberExpression,
     JsComputedMemberName, JsConditionalExpression, JsExpressionStatement, JsExpressionTemplateRoot,
-    JsExtendsClause, JsForStatement, JsFunctionExpression, JsIdentifierExpression,
-    JsImportCallExpression, JsImportMetaExpression, JsInExpression, JsInstanceofExpression,
-    JsLogicalExpression, JsLogicalOperator, JsMetavariable, JsNewExpression, JsNewTargetExpression,
+    JsForStatement, JsFunctionExpression, JsIdentifierExpression, JsImportCallExpression,
+    JsImportMetaExpression, JsInExpression, JsInstanceofExpression, JsLogicalExpression,
+    JsLogicalOperator, JsMetavariable, JsNewExpression, JsNewTargetExpression,
     JsNullLiteralExpression, JsNumberLiteralExpression, JsObjectExpression,
     JsParenthesizedExpression, JsPostUpdateExpression, JsPreUpdateExpression, JsPreUpdateOperator,
     JsRegexLiteralExpression, JsSequenceExpression, JsStaticMemberExpression,
@@ -693,6 +693,11 @@ impl NeedsParentheses for JsUnaryExpression {
             // A user typing `!foo in bar` probably intended `!(foo instanceof Bar)`,
             // so format to `(!foo) in bar` to what is really happening
             Some(AnyJsExpression::JsInExpression(_)) => true,
+            Some(AnyJsExpression::JsBinaryExpression(_))
+                if ends_with_instantiation_expression(self.syntax()) =>
+            {
+                true
+            }
             _ => unary_like_expression_needs_parens(self.syntax()),
         }
     }
@@ -751,78 +756,140 @@ impl NeedsParentheses for TsAsExpression {
 }
 
 impl NeedsParentheses for TsInstantiationExpression {
-    #[inline]
-    fn needs_parentheses(&self) -> bool {
-        // `(a<T>)<U>` and `(a<T>)!`: `a<T><U>` and `a<T>!` do not parse
-        if self.parent::<Self>().is_some()
-            || self.parent::<TsNonNullAssertionExpression>().is_some()
-        {
-            return true;
-        }
-
-        // `class A extends (B<T>)<U> {}`: `extends B<T><U>` does not parse
-        if self
-            .parent::<JsExtendsClause>()
-            .is_some_and(|clause| clause.type_arguments().is_some())
-        {
-            return true;
-        }
-
-        if is_followed_by_operator_after_type_arguments(self) {
-            return true;
-        }
-
-        self.parent::<AnyJsMemberExpression>()
-            .is_some_and(|member_expr| {
-                member_expr
-                    .object()
-                    .is_ok_and(|object| object.syntax() == self.syntax())
-            })
-    }
-}
-
-/// TypeScript reads `a<T> + b` as `a < T > +b` and rejects `a<T> >> b`,
-/// also when `a<T>` only ends the left operand (`(c + a<T>) - b`, `(typeof a<T>) + b`).
-fn is_followed_by_operator_after_type_arguments(node: &TsInstantiationExpression) -> bool {
-    let mut expression = AnyJsExpression::from(node.clone());
-    while let Some(parent) = expression.parent::<AnyJsExpression>() {
-        match &parent {
-            AnyJsExpression::JsBinaryExpression(binary) => {
-                if binary.right().is_ok_and(|right| right == expression) {
-                    expression = parent;
-                    continue;
-                }
-
-                return binary.left().is_ok_and(|left| left == expression)
-                    && matches!(
-                        binary.operator(),
-                        Ok(JsBinaryOperator::Plus
-                            | JsBinaryOperator::Minus
-                            | JsBinaryOperator::LessThan
-                            | JsBinaryOperator::GreaterThan
-                            | JsBinaryOperator::GreaterThanOrEqual
-                            | JsBinaryOperator::RightShift
-                            | JsBinaryOperator::UnsignedRightShift)
-                    );
-            }
-            AnyJsExpression::JsUnaryExpression(_)
-            | AnyJsExpression::TsTypeAssertionExpression(_) => expression = parent,
-            _ => return false,
-        }
-    }
-
-    false
-}
-
-impl NeedsParentheses for TsNonNullAssertionExpression {
-    #[inline]
     fn needs_parentheses(&self) -> bool {
         let Some(parent) = self.syntax().parent() else {
             return false;
         };
-        parent.kind() == JsSyntaxKind::JS_EXTENDS_CLAUSE
-            || (parent.kind() == JsSyntaxKind::JS_NEW_EXPRESSION
-                && member_chain_callee_needs_parens(self.clone().into()))
+        let operand = match parent.kind() {
+            // `a<T><U>` and `a<T>!` don't parse, and `extends B<T>` passes the type arguments
+            // to the class.
+            JsSyntaxKind::TS_INSTANTIATION_EXPRESSION
+            | JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION
+            | JsSyntaxKind::JS_EXTENDS_CLAUSE
+            // TypeScript reads `a<T> + b` as `a < T > +b`.
+            | JsSyntaxKind::JS_BINARY_EXPRESSION => return true,
+            JsSyntaxKind::JS_EXPORT_DEFAULT_EXPRESSION_CLAUSE => {
+                return starts_with_unparenthesized_class_or_function(self.clone().into());
+            }
+            // `a<T>()` and `new A<T>()` pass the type arguments to the call.
+            JsSyntaxKind::JS_CALL_EXPRESSION => JsCallExpression::unwrap_cast(parent)
+                .callee()
+                .ok()
+                .map(AstNode::into_syntax),
+            JsSyntaxKind::JS_NEW_EXPRESSION => JsNewExpression::unwrap_cast(parent)
+                .callee()
+                .ok()
+                .map(AstNode::into_syntax),
+            JsSyntaxKind::JS_TEMPLATE_EXPRESSION => JsTemplateExpression::unwrap_cast(parent)
+                .tag()
+                .map(AstNode::into_syntax),
+            // `a in b<T>` and `a instanceof B<T>` parse without the parentheses.
+            JsSyntaxKind::JS_IN_EXPRESSION | JsSyntaxKind::JS_INSTANCEOF_EXPRESSION => {
+                AnyJsBinaryLikeExpression::cast(parent)
+                    .and_then(|binary| binary.left().ok())
+                    .map(AstNode::into_syntax)
+            }
+            _ => AnyJsMemberExpression::cast(parent.clone())
+                .and_then(|member| member.object().ok())
+                .or_else(|| {
+                    AnyJsMemberAssignment::cast(parent).and_then(|member| member.object().ok())
+                })
+                .map(AstNode::into_syntax),
+        };
+        operand.as_ref() == Some(self.syntax())
+    }
+}
+
+/// Returns `true` if `expression` is an instantiation expression, or a unary, `await`,
+/// `yield`, or type assertion expression whose operand ends with one: `typeof a<T>`.
+fn ends_with_instantiation_expression(expression: &JsSyntaxNode) -> bool {
+    let mut current = AnyJsExpression::cast_ref(expression);
+    while let Some(expression) = current {
+        current = match expression {
+            AnyJsExpression::TsInstantiationExpression(_) => return true,
+            AnyJsExpression::JsUnaryExpression(unary) => unary.argument().ok(),
+            AnyJsExpression::JsAwaitExpression(await_expression) => {
+                await_expression.argument().ok()
+            }
+            AnyJsExpression::JsYieldExpression(yield_expression) => yield_expression
+                .argument()
+                .and_then(|argument| argument.expression().ok()),
+            AnyJsExpression::TsTypeAssertionExpression(assertion) => assertion.expression().ok(),
+            _ => None,
+        };
+    }
+    false
+}
+
+/// Returns `true` if `expression` starts with a class or function expression that has no
+/// parentheses of its own. `export default` must parenthesize such an expression, or the
+/// class or function parses as a declaration.
+fn starts_with_unparenthesized_class_or_function(expression: AnyJsExpression) -> bool {
+    let mut current = AnyJsExpressionLeftSide::from(expression);
+    while let Some(left) = current.left_expression() {
+        let AnyJsExpressionLeftSide::AnyJsExpression(expression) = &left else {
+            return false;
+        };
+        if expression.needs_parentheses() {
+            return false;
+        }
+        if matches!(
+            expression,
+            AnyJsExpression::JsClassExpression(_) | AnyJsExpression::JsFunctionExpression(_)
+        ) {
+            return true;
+        }
+        current = left;
+    }
+    false
+}
+
+impl NeedsParentheses for TsNonNullAssertionExpression {
+    fn needs_parentheses(&self) -> bool {
+        let Some(parent) = self.syntax().parent() else {
+            return false;
+        };
+        match parent.kind() {
+            JsSyntaxKind::JS_NEW_EXPRESSION => {
+                member_chain_callee_needs_parens(self.clone().into())
+            }
+            JsSyntaxKind::JS_EXTENDS_CLAUSE => {
+                asserted_expression_needs_extends_parens(self.expression())
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Returns `true` if `class A extends expression! {}` must parenthesize `expression!`,
+/// because `expression` needs parentheses when it is the super class itself: `extends ({}!)`.
+fn asserted_expression_needs_extends_parens(mut expression: SyntaxResult<AnyJsExpression>) -> bool {
+    while let Ok(AnyJsExpression::TsNonNullAssertionExpression(non_null)) = &expression {
+        expression = non_null.expression();
+    }
+
+    match expression {
+        Ok(AnyJsExpression::JsClassExpression(class)) => !class.decorators().is_empty(),
+        Ok(AnyJsExpression::JsTemplateExpression(template)) => template.tag().is_some(),
+        Ok(expression) => matches!(
+            expression,
+            AnyJsExpression::JsArrowFunctionExpression(_)
+                | AnyJsExpression::JsAssignmentExpression(_)
+                | AnyJsExpression::JsAwaitExpression(_)
+                | AnyJsExpression::JsBinaryExpression(_)
+                | AnyJsExpression::JsInExpression(_)
+                | AnyJsExpression::JsInstanceofExpression(_)
+                | AnyJsExpression::JsConditionalExpression(_)
+                | AnyJsExpression::JsLogicalExpression(_)
+                | AnyJsExpression::JsNewExpression(_)
+                | AnyJsExpression::JsObjectExpression(_)
+                | AnyJsExpression::JsSequenceExpression(_)
+                | AnyJsExpression::JsUnaryExpression(_)
+                | AnyJsExpression::JsPreUpdateExpression(_)
+                | AnyJsExpression::JsPostUpdateExpression(_)
+                | AnyJsExpression::JsYieldExpression(_)
+        ),
+        Err(_) => false,
     }
 }
 
@@ -842,6 +909,13 @@ impl NeedsParentheses for TsTypeAssertionExpression {
         match parent.kind() {
             JsSyntaxKind::TS_AS_EXPRESSION => true,
             JsSyntaxKind::TS_SATISFIES_EXPRESSION => true,
+            JsSyntaxKind::JS_BINARY_EXPRESSION
+            | JsSyntaxKind::JS_IN_EXPRESSION
+            | JsSyntaxKind::JS_INSTANCEOF_EXPRESSION
+                if ends_with_instantiation_expression(self.syntax()) =>
+            {
+                true
+            }
             JsSyntaxKind::JS_BINARY_EXPRESSION => {
                 JsBinaryExpression::unwrap_cast(parent).operator()
                     == Ok(JsBinaryOperator::LeftShift)
@@ -1099,7 +1173,8 @@ pub(crate) fn is_first_in_statement(node: &JsSyntaxNode, mode: FirstInStatementM
             | JsSyntaxKind::TS_AS_EXPRESSION
             | JsSyntaxKind::TS_SATISFIES_EXPRESSION
             | JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION
-            | JsSyntaxKind::TS_NON_NULL_ASSERTION_ASSIGNMENT => parent,
+            | JsSyntaxKind::TS_NON_NULL_ASSERTION_ASSIGNMENT
+            | JsSyntaxKind::TS_INSTANTIATION_EXPRESSION => parent,
             JsSyntaxKind::JS_SEQUENCE_EXPRESSION => {
                 let expr = JsSequenceExpression::unwrap_cast(parent);
                 let is_left = expr

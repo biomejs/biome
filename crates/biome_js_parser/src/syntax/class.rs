@@ -308,16 +308,24 @@ fn parse_extends_clause(p: &mut JsParser) -> ParsedSyntax {
     let extends_end = p.cur_range().end();
     p.expect(T![extends]);
 
-    if parse_extends_expression(p).is_absent() {
-        p.error(p.err_builder("'extends' list cannot be empty.", extends_end..extends_end))
-    } else {
-        TypeScript
-            .parse_exclusive_syntax(
-                p,
-                |p| parse_ts_type_arguments(p, TypeContext::default()),
-                |p, arguments| ts_only_syntax_error(p, "type arguments", arguments.range(p)),
-            )
-            .ok();
+    match parse_extends_expression(p) {
+        Absent => {
+            p.error(p.err_builder("'extends' list cannot be empty.", extends_end..extends_end))
+        }
+        // `extends B<T>` followed by a line break parses `B<T>` as an instantiation expression.
+        // Like TypeScript, read it as the class `B` with type arguments.
+        Present(expression) if expression.kind(p) == TS_INSTANTIATION_EXPRESSION => {
+            expression.undo_completion(p).abandon(p);
+        }
+        Present(_) => {
+            TypeScript
+                .parse_exclusive_syntax(
+                    p,
+                    |p| parse_ts_type_arguments(p, TypeContext::default()),
+                    |p, arguments| ts_only_syntax_error(p, "type arguments", arguments.range(p)),
+                )
+                .ok();
+        }
     }
 
     while p.at(T![,]) {
@@ -1250,7 +1258,7 @@ fn parse_class_member_modifiers(
     let mut progress = ParserProgress::default();
     let mut flags = ModifierFlags::empty();
 
-    while let Some(modifier) = parse_modifier(p, constructor_parameter) {
+    while let Some(modifier) = parse_modifier(p, constructor_parameter, flags) {
         progress.assert_progressing(p);
         flags |= modifier.kind.as_flags();
         modifiers.add_modifier(modifier);
@@ -1263,7 +1271,17 @@ fn parse_class_member_modifiers(
     ClassMemberModifiers::new(modifiers, list, flags)
 }
 
-fn parse_modifier(p: &mut JsParser, constructor_parameter: bool) -> Option<ClassMemberModifier> {
+fn parse_modifier(
+    p: &mut JsParser,
+    constructor_parameter: bool,
+    seen: ModifierFlags,
+) -> Option<ClassMemberModifier> {
+    // A second `static` followed by a line break is the member name: `static static\n a() {}`.
+    if p.at(T![static]) && seen.contains(ModifierFlags::STATIC) && p.has_nth_preceding_line_break(1)
+    {
+        return None;
+    }
+
     // decorator modifiers can't be valid member names.
     let is_at_decorator_modifier = p.cur() == T![@] || p.nth_at(1, T![@]);
 

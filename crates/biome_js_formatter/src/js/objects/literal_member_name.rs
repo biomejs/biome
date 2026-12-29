@@ -21,7 +21,7 @@ impl FormatNodeRule<JsLiteralMemberName> for FormatJsLiteralMemberName {
                     f,
                     [FormatLiteralStringToken::new(
                         &value,
-                        StringLiteralParentKind::Member
+                        StringLiteralParentKind::from_member_name(node, f.options().source_type())
                     )]
                 ]
             }

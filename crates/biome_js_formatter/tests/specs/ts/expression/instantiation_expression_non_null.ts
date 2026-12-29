@@ -5,7 +5,8 @@ const a = (make<T>)!;
 y = (make<T>)!.c<U>;
 class D extends (B<T>)<T> {}
 (class E extends (B<T>)<T> {});
+// `extends B<T>` passes the type arguments to the class.
+class C extends (B<T>) {}
 
 // These don't need them.
-class C extends (B<T>) {}
 x = make<T>;

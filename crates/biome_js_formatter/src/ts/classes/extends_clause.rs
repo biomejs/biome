@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::utils::format_class::FormatHeritageTypes;
 
 use biome_formatter::write;
 use biome_js_syntax::{TsExtendsClause, TsExtendsClauseFields};
@@ -13,12 +14,12 @@ impl FormatNodeRule<TsExtendsClause> for FormatTsExtendsClause {
             types,
         } = node.as_fields();
 
-        write!(f, [extends_token.format(), space()])?;
-
-        if types.len() == 1 {
-            write!(f, [types.format()])
-        } else {
-            write!(f, [indent(&types.format())])
-        }
+        write!(
+            f,
+            [
+                extends_token.format(),
+                FormatHeritageTypes::new(&types, false)
+            ]
+        )
     }
 }
