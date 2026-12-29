@@ -1,6 +1,7 @@
 //! Provides traits for parsing pattern like nodes
 use crate::ParsedSyntax::{Absent, Present};
 use crate::prelude::*;
+use crate::state::DuplicateBindingParent;
 use crate::syntax::expr::ExpressionContext;
 use crate::{JsParser, ParseRecoveryTokenSet, ParsedSyntax};
 use biome_js_syntax::JsSyntaxKind::{EOF, JS_ARRAY_HOLE};
@@ -26,7 +27,9 @@ pub(crate) trait ParseWithDefaultPattern {
         self.parse_pattern(p).and_then(|pattern| {
             let m = pattern.precede(p);
 
-            parse_initializer_clause(p, ExpressionContext::default()).ok();
+            p.with_state(DuplicateBindingParent(None), |p| {
+                parse_initializer_clause(p, ExpressionContext::default()).ok()
+            });
             Present(m.complete(p, Self::pattern_with_default_kind()))
         })
     }

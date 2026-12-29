@@ -11,8 +11,9 @@ use super::typescript::*;
 use crate::parser::RecoveryResult;
 use crate::prelude::*;
 use crate::state::{
-    BreakableKind, ChangeParserState, EnableStrictMode, EnableStrictModeSnapshot, EnterBreakable,
-    LabelledItem, StrictMode as StrictModeState, WithLabel,
+    BreakableKind, ChangeParserState, DuplicateBindingParent, EnableStrictMode,
+    EnableStrictModeSnapshot, EnterBindingScope, EnterBreakable, LabelledItem,
+    StrictMode as StrictModeState, WithLabel,
 };
 use crate::syntax::assignment::expression_to_assignment_pattern;
 use crate::syntax::class::{parse_class_declaration, parse_decorators, parse_initializer_clause};
@@ -926,9 +927,10 @@ fn eat_variable_declaration(
         declarator_context: context,
         remaining_declarator_range: None,
     };
-    let list = variable_declarator_list.parse_list(p);
+    let list = p.with_state(EnterBindingScope(None), |p| {
+        variable_declarator_list.parse_list(p)
+    });
 
-    p.state_mut().name_map.clear();
     Some((list, variable_declarator_list.remaining_declarator_range))
 }
 
@@ -937,9 +939,9 @@ pub(super) fn parse_svelte_legacy_const_declarator(p: &mut JsParser) -> ParsedSy
         kind_name: Some("const"),
         ..VariableDeclaratorContext::new(VariableDeclarationParent::VariableStatement)
     };
-    let declarator = parse_variable_declarator(p, &context);
-    p.state_mut().name_map.clear();
-    declarator
+    p.with_state(EnterBindingScope(None), |p| {
+        parse_variable_declarator(p, &context)
+    })
 }
 
 struct VariableDeclaratorList {
@@ -1037,9 +1039,9 @@ fn parse_variable_declarator(
     p: &mut JsParser,
     context: &VariableDeclaratorContext,
 ) -> ParsedSyntax {
-    p.state_mut().duplicate_binding_parent = context.kind_name;
-    let id = parse_binding_pattern(p, ExpressionContext::default());
-    p.state_mut().duplicate_binding_parent = None;
+    let id = p.with_state(DuplicateBindingParent(context.kind_name), |p| {
+        parse_binding_pattern(p, ExpressionContext::default())
+    });
 
     id.map(|id| {
         let id_kind = id.kind(p);
@@ -1058,9 +1060,6 @@ fn parse_variable_declarator(
             })
             .ok();
 
-        let last_name_map = std::mem::take(&mut p.state_mut().name_map);
-        let duplicate_binding_parent = p.state_mut().duplicate_binding_parent.take();
-
         let mut initializer = parse_initializer_clause(
             p,
             ExpressionContext::default()
@@ -1078,9 +1077,6 @@ fn parse_variable_declarator(
                         .with_detail(ts_annotation.range(p), "Annotation")
                 );
             }
-
-        p.state_mut().name_map = last_name_map;
-        p.state_mut().duplicate_binding_parent = duplicate_binding_parent;
 
         // Heuristic to determine if we're in a for of or for in loop. This may be off if
         // the user uses a for of/in with multiple declarations but this isn't allowed anyway.
