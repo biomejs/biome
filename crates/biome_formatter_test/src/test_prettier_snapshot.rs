@@ -265,6 +265,7 @@ where
                 workspace_directory: None,
                 extended_configurations: vec![],
                 module_graph_resolution_kind: Default::default(),
+                inline_config: None,
             })
             .map_err(|error| PrettierSnapshotError::Format(error.to_string()))?;
 

@@ -227,6 +227,7 @@ fn nested_ignore_file_events_refresh_matchers() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
     workspace
@@ -347,6 +348,7 @@ fn shared_ignore_file_refreshes_every_project_when_one_project_fails() {
                 configuration: git_configuration(Some("..")),
                 extended_configurations: Default::default(),
                 module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+                inline_config: None,
             })
             .expect("can update settings");
         workspace
@@ -448,6 +450,7 @@ fn root_ignore_file_events_refresh_matcher() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
     workspace
@@ -533,6 +536,7 @@ fn root_ignore_file_events_preserve_coexisting_ignore_files() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
     workspace
@@ -615,6 +619,7 @@ fn git_info_exclude_events_refresh_root_matcher() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
     workspace

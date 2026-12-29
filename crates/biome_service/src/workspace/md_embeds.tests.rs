@@ -47,6 +47,7 @@ fn open_markdown(content: &str, configuration: Configuration) -> (LocalWorkspace
             configuration,
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 

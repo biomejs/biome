@@ -92,6 +92,7 @@ fn tsconfig_change_reresolves_existing_importers() {
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -213,6 +214,7 @@ fn scanned_lsp_workspace(
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -623,6 +625,7 @@ import Card from './Card.vue';
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
     watcher(&workspace)
@@ -1182,6 +1185,7 @@ fn added_dependency_directory_reresolves_existing_importers() {
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -1298,6 +1302,7 @@ fn package_types_change_discovers_unrecorded_target() {
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -1409,6 +1414,7 @@ fn shared_manifest_refresh_preserves_project_settings_and_dependency_ownership()
                 configuration: Configuration::default(),
                 extended_configurations: vec![],
                 module_graph_resolution_kind: resolution_kind,
+                inline_config: None,
             })
             .unwrap();
         workspace
@@ -1627,6 +1633,7 @@ fn assert_settings_query_routes(db_state: fn(Arc<dyn FsWithResolverProxy>) -> Db
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -1729,6 +1736,7 @@ fn json_language_hint_preserves_path_specific_sources() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -1827,6 +1835,7 @@ fn settings_query_preserves_sequential_analyzer_rule_options() {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Vec::new(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -1899,6 +1908,7 @@ fn settings_query_uses_inline_analyzer_override_indices() {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Vec::new(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -2050,6 +2060,7 @@ fn parser_options_change_parses_open_documents_again() {
                 },
                 extended_configurations: vec![],
                 module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                inline_config: None,
             })
             .unwrap();
     };
@@ -2110,6 +2121,7 @@ fn update_configuration(
             configuration,
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 }
@@ -2447,6 +2459,7 @@ fn process_file_preserves_embedded_content_after_formatting() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -2518,6 +2531,7 @@ fn process_file_reports_syntax_errors_for_formatted_output() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -2586,6 +2600,7 @@ fn process_file_reports_syntax_errors_added_by_formatting() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -2653,6 +2668,7 @@ fn process_html_file_with_syntax_category(
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -2775,6 +2791,7 @@ fn change_file_resumes_module_update_after_cancellation() {
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -2905,6 +2922,7 @@ fn lsp_workspace_with_project(
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: resolution_kind,
+            inline_config: None,
         })
         .unwrap();
     (workspace, project_key)
@@ -3381,6 +3399,7 @@ fn vcs_ignore_refresh_keeps_concurrent_settings_updates() {
                 },
                 extended_configurations: vec![],
                 module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                inline_config: None,
             })
             .unwrap();
     };
@@ -3455,6 +3474,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -3496,6 +3516,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
                             configuration: Configuration::default(),
                             extended_configurations: vec![],
                             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                            inline_config: None,
                         })
                 })
             });
@@ -3579,6 +3600,7 @@ fn incremental_index_retries_pending_write() {
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -3604,6 +3626,7 @@ fn incremental_index_retries_pending_write() {
                         configuration: Configuration::default(),
                         extended_configurations: vec![],
                         module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                        inline_config: None,
                     })
             });
             let setter_pending = wait_until(TIMEOUT, || workspace.db_state.pending_setters() == 1);
@@ -3811,6 +3834,7 @@ fn pnpm_workspace_update_reapplies_catalogs() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -4139,6 +4163,7 @@ function Foo({cond}) {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -4259,6 +4284,7 @@ function Foo({cond}) {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -4618,6 +4644,7 @@ const Bar = styled(Component)`
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -4708,6 +4735,7 @@ const Grault = graphql(A).b()`
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -4810,6 +4838,7 @@ fn format_js_with_embedded_css_with_interpolations() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -4912,6 +4941,7 @@ fn format_js_with_embedded_css_breaking_interpolations() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -4972,6 +5002,7 @@ const Empty = <div style />;"#;
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -5047,6 +5078,7 @@ styled.div`
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5124,6 +5156,7 @@ fn parses_embedded_css_with_interpolations() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5198,6 +5231,7 @@ const PortfolioIcon = styled.div`
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5262,6 +5296,7 @@ fn issue_9994() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5370,6 +5405,7 @@ const Container = styled.div`
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5495,6 +5531,7 @@ const Baz = graphql`
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5582,6 +5619,7 @@ const highlight = foo`some tagged template` // unknown tagged template
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5649,6 +5687,7 @@ graphql(`
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5706,6 +5745,7 @@ fn issue_9484_propagate_expand_after_embed() {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -5773,6 +5813,7 @@ const Table = () => {
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -6479,6 +6520,7 @@ fn virtual_documents_bypass_filesystem_overrides() {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -6574,6 +6616,7 @@ fn virtual_full_html_documents_parse_embedded_scripts() {
             workspace_directory: None,
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -7000,6 +7043,7 @@ fn virtual_documents_keep_client_project_contexts() {
                 workspace_directory: None,
                 extended_configurations: vec![],
                 module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                inline_config: None,
             })
             .unwrap();
     }
@@ -7097,6 +7141,7 @@ fn assert_virtual_document_rebinds_after_its_project_closes(
                 workspace_directory: None,
                 extended_configurations: vec![],
                 module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                inline_config: None,
             })
             .unwrap();
     }
@@ -7736,6 +7781,7 @@ fn go_to_definition_vue_class_to_inline_style() {
             workspace_directory: Some(BiomePath::new("/")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
 
@@ -7833,6 +7879,7 @@ foo();
             workspace_directory: Some(BiomePath::new("/")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
 
@@ -7923,6 +7970,7 @@ fn go_to_definition_vue_class_to_external_css() {
             workspace_directory: Some(BiomePath::new("/")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
 
@@ -8159,6 +8207,7 @@ fn fix_file_respects_inline_format_with_errors() {
                 workspace_directory: Some(BiomePath::new("/project")),
                 extended_configurations: vec![],
                 module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                inline_config: None,
             })
             .unwrap();
         workspace
@@ -8304,6 +8353,7 @@ const x = 1;
             workspace_directory: Some(BiomePath::new("/")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
 
@@ -8404,6 +8454,7 @@ export const useLet = defineRule({
                 },
                 extended_configurations: vec![],
                 module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                inline_config: None,
             })
             .unwrap();
         workspace
@@ -8565,6 +8616,7 @@ export const reportArguments = defineRule({
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -8814,5 +8866,309 @@ mod scan_progress {
 
         assert_eq!(waited, ScanWait::NotRunning);
         assert!(start.elapsed() < TIMEOUT);
+    }
+}
+
+mod inline_configuration {
+    use super::*;
+    use biome_diagnostics::PrintDescription;
+
+    fn configuration(source: &str) -> Configuration {
+        biome_deserialize::json::deserialize_from_json_str::<Configuration>(
+            source,
+            biome_json_parser::JsonParserOptions::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap()
+    }
+
+    fn update_settings(
+        workspace: &LocalWorkspace,
+        project_key: ProjectKey,
+        directory: &str,
+        project_configuration: &str,
+        inline_config: Option<&str>,
+    ) {
+        workspace
+            .update_settings(UpdateSettingsParams {
+                project_key,
+                configuration: configuration(project_configuration),
+                workspace_directory: Some(BiomePath::new(directory)),
+                extended_configurations: Vec::new(),
+                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                inline_config: inline_config.map(|source| Box::new(configuration(source))),
+            })
+            .unwrap();
+    }
+
+    fn open_file(workspace: &LocalWorkspace, project_key: ProjectKey, path: &str, source: &str) {
+        workspace
+            .open_file(OpenFileParams {
+                project_key,
+                path: BiomePath::new(path),
+                content: FileContent::from_client(source),
+                document_file_source: None,
+                persist_node_cache: false,
+                inline_config: None,
+                editor_features: None,
+            })
+            .unwrap();
+    }
+
+    fn lint_messages(
+        workspace: &LocalWorkspace,
+        project_key: ProjectKey,
+        path: &str,
+        inline_config: &str,
+    ) -> Vec<String> {
+        workspace
+            .pull_diagnostics(PullDiagnosticsParams {
+                project_key,
+                path: BiomePath::new(path),
+                categories: RuleCategoriesBuilder::default().with_lint().build(),
+                only: Vec::new(),
+                skip: Vec::new(),
+                enabled_rules: Vec::new(),
+                include_code_fix: false,
+                inline_config: Some(Box::new(configuration(inline_config))),
+                max_diagnostics: None,
+                diagnostic_level: Severity::Hint,
+                enforce_assist: false,
+            })
+            .unwrap()
+            .diagnostics
+            .iter()
+            .map(|diagnostic| {
+                format!(
+                    "{}: {}",
+                    diagnostic.category().map_or("", |category| category.name()),
+                    PrintDescription(diagnostic)
+                )
+            })
+            .collect()
+    }
+
+    fn format(
+        workspace: &LocalWorkspace,
+        project_key: ProjectKey,
+        path: &str,
+        inline_config: &str,
+    ) -> String {
+        workspace
+            .format_file(FormatFileParams {
+                project_key,
+                path: BiomePath::new(path),
+                inline_config: Some(Box::new(configuration(inline_config))),
+            })
+            .unwrap()
+            .into_code()
+    }
+
+    const OBJECT: &str = "const value = { aaaa: 1, bbbbbbbb: 2 };\n";
+    const OBJECT_WIDTH_20_INDENT_4: &str = "const value = {\n    aaaa: 1,\n    bbbbbbbb: 2,\n};\n";
+
+    #[test]
+    fn keeps_the_linter_options_of_the_project() {
+        const PATH: &str = "/project/file.js";
+        let fs = MemoryFileSystem::default();
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        update_settings(
+            &workspace,
+            project_key,
+            "/project",
+            r#"{ "linter": { "rules": { "suspicious": { "noDebugger": "off" } } } }"#,
+            None,
+        );
+        open_file(&workspace, project_key, PATH, "debugger;\n");
+
+        let messages = lint_messages(
+            &workspace,
+            project_key,
+            PATH,
+            r#"{ "linter": { "rules": { "suspicious": { "noConsole": "off" } } } }"#,
+        );
+
+        assert_eq!(messages, Vec::<String>::new());
+    }
+
+    #[test]
+    fn keeps_the_formatter_options_of_the_project() {
+        const PATH: &str = "/project/file.js";
+        let fs = MemoryFileSystem::default();
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        update_settings(
+            &workspace,
+            project_key,
+            "/project",
+            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#,
+            None,
+        );
+        open_file(&workspace, project_key, PATH, OBJECT);
+
+        let code = format(
+            &workspace,
+            project_key,
+            PATH,
+            r#"{ "formatter": { "indentWidth": 4 } }"#,
+        );
+
+        assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
+    }
+
+    /// The language server passes the same inline configuration when it loads
+    /// the settings and with every request.
+    #[test]
+    fn applies_the_inline_configuration_of_the_settings_once() {
+        const PATH: &str = "/project/package.json";
+        const INLINE: &str = r#"{
+            "linter": {
+                "rules": {
+                    "suspicious": {
+                        "useRequiredScripts": {
+                            "level": "error",
+                            "options": { "requiredScripts": ["build"] }
+                        }
+                    }
+                }
+            },
+            "overrides": [{
+                "includes": ["**/package.json"],
+                "linter": { "rules": { "suspicious": { "noDuplicateObjectKeys": "off" } } }
+            }]
+        }"#;
+        let fs = MemoryFileSystem::default();
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        update_settings(&workspace, project_key, "/project", "{}", Some(INLINE));
+        open_file(&workspace, project_key, PATH, "{}\n");
+
+        let messages = lint_messages(&workspace, project_key, PATH, INLINE);
+
+        assert_eq!(
+            messages,
+            vec![
+                "lint/suspicious/useRequiredScripts: The required script build is missing from package.json."
+                    .to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn keeps_the_formatter_options_of_nested_settings() {
+        const PATH: &str = "/project/packages/a/file.js";
+        let fs = MemoryFileSystem::default();
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        update_settings(&workspace, project_key, "/project", "{}", None);
+        update_settings(
+            &workspace,
+            project_key,
+            "/project/packages/a",
+            r#"{ "root": false, "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#,
+            None,
+        );
+        open_file(&workspace, project_key, PATH, OBJECT);
+
+        let code = format(
+            &workspace,
+            project_key,
+            PATH,
+            r#"{ "formatter": { "indentWidth": 4 } }"#,
+        );
+
+        assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
+    }
+
+    #[test]
+    fn nested_settings_resolve_the_inline_stylesheet_from_the_root() {
+        const PATH: &str = "/project/packages/a/file.js";
+        const INLINE: &str = r#"{ "tailwind": { "stylesheet": "theme.css" } }"#;
+        let fs = MemoryFileSystem::default();
+        fs.insert(Utf8PathBuf::from("/project/biome.json"), "{}".as_bytes());
+        fs.insert(
+            Utf8PathBuf::from("/project/packages/a/biome.json"),
+            r#"{ "root": false, "extends": "//" }"#.as_bytes(),
+        );
+        fs.insert(Utf8PathBuf::from("/project/theme.css"), "".as_bytes());
+        fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        update_settings(&workspace, project_key, "/project", "{}", Some(INLINE));
+        workspace
+            .scan_project(ScanProjectParams {
+                project_key,
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::KnownFiles,
+                verbose: false,
+            })
+            .unwrap();
+
+        let server = workspace.server.with_db_state(&workspace.db_state);
+        let db = server.get_db();
+        let path = BiomePath::new(PATH);
+        let (_, settings, query) = server
+            .project_get_settings_query(&db, project_key, &path, None)
+            .unwrap();
+        assert_eq!(
+            query.effective_settings(&settings).tailwind.stylesheet(),
+            Some(Utf8Path::new("/project/theme.css"))
+        );
+
+        let inline_config = Some(Box::new(configuration(INLINE)));
+        let (_, settings, query) = server
+            .project_get_settings_query(&db, project_key, &path, inline_config)
+            .unwrap();
+        assert_eq!(
+            query.effective_settings(&settings).tailwind.stylesheet(),
+            Some(Utf8Path::new("/project/theme.css"))
+        );
+    }
+
+    #[test]
+    fn inline_configuration_takes_precedence_over_nested_settings_that_extend_the_root() {
+        const PATH: &str = "/project/packages/a/file.js";
+        const INLINE: &str = r#"{ "formatter": { "indentWidth": 4 } }"#;
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#.as_bytes(),
+        );
+        fs.insert(
+            Utf8PathBuf::from("/project/packages/a/biome.json"),
+            r#"{ "root": false, "extends": "//", "formatter": { "indentWidth": 2 } }"#.as_bytes(),
+        );
+        fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        update_settings(
+            &workspace,
+            project_key,
+            "/project",
+            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#,
+            Some(INLINE),
+        );
+        workspace
+            .scan_project(ScanProjectParams {
+                project_key,
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::KnownFiles,
+                verbose: false,
+            })
+            .unwrap();
+        open_file(&workspace, project_key, PATH, OBJECT);
+
+        // The inline configuration takes precedence over the nested one, with
+        // and without the request passing it again.
+        let code = workspace
+            .format_file(FormatFileParams {
+                project_key,
+                path: BiomePath::new(PATH),
+                inline_config: None,
+            })
+            .unwrap()
+            .into_code();
+        assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
+
+        let code = format(&workspace, project_key, PATH, INLINE);
+        assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
     }
 }

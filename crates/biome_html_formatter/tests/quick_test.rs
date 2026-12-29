@@ -39,6 +39,7 @@ fn quick_test() {
             workspace_directory: None,
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 

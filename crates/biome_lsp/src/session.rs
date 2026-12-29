@@ -1628,10 +1628,9 @@ impl Session {
 
         configuration.merge_with(fs_configuration);
 
-        let inline_configuration = self.inline_config();
-        if let Some(inline_configuration) = inline_configuration {
-            configuration.merge_with(*inline_configuration);
-        }
+        // The workspace applies the inline configuration on top of the project
+        // one, and keeps them apart so that requests don't apply it twice.
+        let inline_config = self.inline_config();
 
         // If the configuration from the LSP or the workspace, the directory path is used as
         // the working directory. Otherwise, the base path of the session is used, then the current
@@ -1691,7 +1690,14 @@ impl Session {
             }
         };
 
-        let scan_kind = self.scan_kind_for_configuration(&configuration);
+        let scan_kind = match &inline_config {
+            Some(inline_config) => {
+                let mut configuration = configuration.clone();
+                configuration.merge_with(inline_config.as_ref().clone());
+                self.scan_kind_for_configuration(&configuration)
+            }
+            None => self.scan_kind_for_configuration(&configuration),
+        };
 
         let result = self.workspace().update_settings(UpdateSettingsParams {
             project_key,
@@ -1699,6 +1705,7 @@ impl Session {
             configuration,
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
+            inline_config,
         });
         if let Ok(update_result) = &result {
             for diagnostic in &update_result.diagnostics {

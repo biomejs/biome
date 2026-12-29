@@ -3070,7 +3070,8 @@ impl WorkspaceServerWithDb<'_> {
     /// The first tuple element is the directory of the selected settings: the
     /// deepest nested settings directory containing `path`, or the project root
     /// when no nested settings match. It is not the input file path. The second
-    /// element is the selected project settings without inline configuration.
+    /// element is the selected project settings. They include the inline
+    /// configuration passed when they were loaded, but not `inline_config`.
     /// The third is a request-scoped query with the matching override indices;
     /// when `inline_config` is present, this query selects a settings snapshot
     /// created by merging it into the project settings.
@@ -3089,8 +3090,12 @@ impl WorkspaceServerWithDb<'_> {
             let settings = Arc::new(settings_without_overrides(
                 project.root_settings(db).as_ref(),
             ));
+            let inline_directory = settings.source_path();
             let inline_settings = inline_config.map(|inline_config| {
-                settings_without_overrides(&settings.with_inline_configuration(*inline_config))
+                settings_without_overrides(
+                    &settings
+                        .with_inline_configuration(*inline_config, inline_directory.as_deref()),
+                )
             });
             let query = SettingsQuery::new_without_overrides(
                 project,
@@ -3103,8 +3108,10 @@ impl WorkspaceServerWithDb<'_> {
         let (project, selection, working_directory, settings) =
             db.get_settings_context_for_path(project_key, path.as_path())?;
         let settings = settings.clone_arc();
-        let inline_settings =
-            inline_config.map(|inline_config| settings.with_inline_configuration(*inline_config));
+        let inline_directory = project.root_settings(db).as_ref().source_path();
+        let inline_settings = inline_config.map(|inline_config| {
+            settings.with_inline_configuration(*inline_config, inline_directory.as_deref())
+        });
         let query = SettingsQuery::new(
             project,
             selection,
@@ -3244,6 +3251,46 @@ enum ScanSetupOutcome {
 }
 
 impl WorkspaceServerWithDb<'_> {
+    /// Resolves the plugin paths and the Tailwind stylesheet path of
+    /// `configuration` relative to `base`, the directory of the configuration
+    /// that declares them. Nested configurations that extend this one then
+    /// inherit the absolute paths.
+    fn resolve_configuration_paths(
+        &self,
+        configuration: &mut Configuration,
+        base: &Utf8Path,
+    ) -> Result<(), WorkspaceError> {
+        #[cfg(feature = "plugins")]
+        {
+            if let Some(plugins) = configuration.plugins.as_mut() {
+                plugins
+                    .resolve_paths(self.fs.as_ref(), base)
+                    .map_err(|diagnostic| WorkspaceError::plugin_errors(vec![diagnostic]))?;
+            }
+            if let Some(overrides) = configuration.overrides.as_mut() {
+                for pattern in overrides.0.iter_mut() {
+                    if let Some(plugins) = pattern.plugins.as_mut() {
+                        plugins
+                            .resolve_paths(self.fs.as_ref(), base)
+                            .map_err(|diagnostic| {
+                                WorkspaceError::plugin_errors(vec![diagnostic])
+                            })?;
+                    }
+                }
+            }
+        }
+
+        if let Some(stylesheet) = configuration
+            .tailwind
+            .as_mut()
+            .and_then(|tailwind| tailwind.stylesheet.as_mut())
+        {
+            *stylesheet = normalize_path(&base.join(stylesheet.as_str())).into_string();
+        }
+
+        Ok(())
+    }
+
     /// Returns this workspace for the same client, reading from `db_state`,
     /// such as the view of a scan.
     fn with_db_state<'a>(&'a self, db_state: &'a DbState) -> WorkspaceServerWithDb<'a> {
@@ -3554,6 +3601,7 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             project_key,
             extended_configurations,
             module_graph_resolution_kind,
+            inline_config,
         } = params;
         let mut diagnostics: Vec<biome_diagnostics::serde::Diagnostic> = vec![];
         let workspace_directory = workspace_directory.map(|p| p.to_path_buf());
@@ -3577,46 +3625,18 @@ impl Workspace for WorkspaceServerWithDb<'_> {
         };
         settings.module_graph_resolution_kind = module_graph_resolution_kind;
 
-        #[cfg(feature = "plugins")]
-        let configuration = {
-            let mut configuration = configuration;
-            let plugin_resolution_base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
-            if let Some(plugins) = configuration.plugins.as_mut() {
-                plugins
-                    .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
-                    .map_err(|diagnostic| WorkspaceError::plugin_errors(vec![diagnostic]))?;
-            }
-            if let Some(overrides) = configuration.overrides.as_mut() {
-                for pattern in overrides.0.iter_mut() {
-                    if let Some(plugins) = pattern.plugins.as_mut() {
-                        plugins
-                            .resolve_paths(self.fs.as_ref(), &plugin_resolution_base)
-                            .map_err(|diagnostic| {
-                                WorkspaceError::plugin_errors(vec![diagnostic])
-                            })?;
-                    }
-                }
-            }
-            configuration
-        };
-
-        // Resolve the stylesheet from the configuration that declares it. Nested
-        // configurations that extend this one then inherit the absolute path.
+        let path_resolution_base = workspace_directory
+            .clone()
+            .or_else(|| self.project_get_path(project_key))
+            .unwrap_or_default();
         let mut configuration = configuration;
-        if let Some(stylesheet) = configuration
-            .tailwind
-            .as_mut()
-            .and_then(|tailwind| tailwind.stylesheet.as_mut())
-        {
-            let base = workspace_directory
-                .clone()
-                .or_else(|| self.project_get_path(project_key))
-                .unwrap_or_default();
-            *stylesheet = normalize_path(&base.join(stylesheet.as_str())).into_string();
-        }
+        self.resolve_configuration_paths(&mut configuration, &path_resolution_base)?;
+        let inline_config = inline_config
+            .map(|mut inline_config| {
+                self.resolve_configuration_paths(&mut inline_config, &path_resolution_base)?;
+                Ok::<_, WorkspaceError>(*inline_config)
+            })
+            .transpose()?;
 
         settings.merge_with_configuration(
             configuration,
@@ -3626,6 +3646,9 @@ impl Workspace for WorkspaceServerWithDb<'_> {
                 .map(|(path, config)| (path.into(), config))
                 .collect(),
         )?;
+        if let Some(inline_config) = inline_config {
+            settings.merge_with_inline_configuration(inline_config)?;
+        }
 
         if let Some(stylesheet) = settings.tailwind.stylesheet() {
             // Scans index the files inside the project folder only.
@@ -5364,7 +5387,9 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
                 continue;
             }
 
-            let nested_configuration = if nested_configuration.extends_root() {
+            // A nested configuration that extends the root one also inherits
+            // the inline configuration of the root.
+            let (nested_configuration, inline_config) = if nested_configuration.extends_root() {
                 let root_settings = self
                     .project_get_root_settings(project_key)
                     .ok_or_else(WorkspaceError::no_project)?;
@@ -5376,12 +5401,19 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
                 // We need to be careful that our merge doesn't leave
                 // `root: true` from the root config.
                 root_configuration.root = Some(Bool(false));
-                root_configuration
+                (root_configuration, root_settings.inline_configuration())
             } else {
-                nested_configuration
+                (nested_configuration, None)
             };
 
-            let scan_kind = ProjectScanComputer::new(&nested_configuration).compute();
+            let scan_kind = match &inline_config {
+                Some(inline_config) => {
+                    let mut configuration = nested_configuration.clone();
+                    configuration.merge_with(inline_config.clone());
+                    ProjectScanComputer::new(&configuration).compute()
+                }
+                None => ProjectScanComputer::new(&nested_configuration).compute(),
+            };
             let params = UpdateSettingsParams {
                 project_key,
                 workspace_directory: nested_directory_path
@@ -5393,6 +5425,7 @@ impl WorkspaceScannerBridge for WorkspaceServerWithDb<'_> {
                     .map(|(path, config)| (self.fs.biome_path(&path), config))
                     .collect(),
                 module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
+                inline_config: inline_config.map(Box::new),
             };
             let result = self.update_settings(params)?;
 

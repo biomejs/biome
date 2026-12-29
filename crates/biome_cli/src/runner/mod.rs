@@ -513,6 +513,7 @@ pub(crate) trait CommandRunner {
                 .map(|(path, config)| (fs.biome_path(&path), config))
                 .collect(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
+            inline_config: None,
         })?;
         if self.should_validate_configuration_diagnostics() {
             print_diagnostics_from_workspace_result(

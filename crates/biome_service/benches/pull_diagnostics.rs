@@ -281,6 +281,7 @@ fn setup_benchmark(
             workspace_directory: Some(BiomePath::new(PROJECT_ROOT)),
             extended_configurations: Vec::new(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
+            inline_config: None,
         })
         .expect("settings should be updated");
 

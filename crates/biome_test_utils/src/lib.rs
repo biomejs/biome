@@ -470,6 +470,7 @@ pub fn module_graph_for_html_test_file(
             workspace_directory: None,
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -1345,6 +1346,7 @@ pub fn analyze_with_workspace(
             workspace_directory: Some(BiomePath::new(&project_root)),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
+            inline_config: None,
         })
         .expect("failed to update settings");
 

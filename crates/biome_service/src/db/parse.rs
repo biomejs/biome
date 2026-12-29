@@ -77,7 +77,9 @@ impl ParseDb for WorkspaceDb {
             .configuration_index(self)
             .and_then(|index| self.inline_configuration(index))
             .map(|configuration| {
-                let settings = project_settings.with_inline_configuration(configuration.clone());
+                let inline_directory = project.root_settings(self).as_ref().source_path();
+                let settings = project_settings
+                    .with_inline_configuration(configuration.clone(), inline_directory.as_deref());
                 if is_virtual {
                     settings_without_overrides(&settings)
                 } else {

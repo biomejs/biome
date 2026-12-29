@@ -130,6 +130,7 @@ impl Project {
                 configuration,
                 extended_configurations: Default::default(),
                 module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                inline_config: None,
             })
             .expect("can update settings")
             .diagnostics

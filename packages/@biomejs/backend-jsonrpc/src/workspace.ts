@@ -15935,6 +15935,12 @@ export type SupportKind =
 export interface UpdateSettingsParams {
 	configuration: Configuration;
 	extendedConfigurations?: [BiomePath, Configuration][];
+	/**
+	 * A configuration that overrides the options of `configuration`, such as
+	 * the one an editor provides. Requests that pass the same inline
+	 * configuration apply it once.
+	 */
+	inlineConfig?: Configuration;
 	moduleGraphResolutionKind?: ModuleGraphResolutionKind;
 	projectKey: ProjectKey;
 	workspaceDirectory?: BiomePath;

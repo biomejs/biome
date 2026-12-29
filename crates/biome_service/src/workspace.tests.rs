@@ -75,6 +75,7 @@ fn local_server_retries_reads_interrupted_by_module_updates() {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
     workspace
@@ -645,6 +646,7 @@ fn too_large_files_are_tracked_but_not_parsed() {
             workspace_directory: None,
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -707,6 +709,7 @@ fn plugins_are_loaded_and_used_during_analysis() {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -785,6 +788,7 @@ fn failed_plugin_updates_preserve_loaded_plugins() {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -799,6 +803,7 @@ fn failed_plugin_updates_preserve_loaded_plugins() {
         workspace_directory: Some(BiomePath::new("/project")),
         extended_configurations: Default::default(),
         module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+        inline_config: None,
     });
     assert!(matches!(result, Err(WorkspaceError::PluginErrors(_))));
 
@@ -873,6 +878,7 @@ language css;
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -944,6 +950,7 @@ fn plugins_may_use_invalid_span() {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -1069,6 +1076,7 @@ const hasOwn = Object.hasOwn({ foo: 'bar' }, 'foo');"#,
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
@@ -1181,6 +1189,7 @@ fn correctly_scope_plugin_with_includes() {
             workspace_directory: Some(BiomePath::new("/project")),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 

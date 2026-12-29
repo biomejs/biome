@@ -71,6 +71,7 @@ pub(crate) fn inspect_file(payload: InspectFile) -> Result<(), CliDiagnostic> {
             .map(|(path, config)| (fs.biome_path(&path), config))
             .collect(),
         module_graph_resolution_kind: ModuleGraphResolutionKind::default(),
+        inline_config: None,
     })?;
 
     let file_content = fs

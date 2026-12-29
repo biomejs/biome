@@ -802,6 +802,11 @@ pub struct UpdateSettingsParams {
     pub extended_configurations: Vec<(BiomePath, Configuration)>,
     #[serde(default)]
     pub module_graph_resolution_kind: ModuleGraphResolutionKind,
+    /// A configuration that overrides the options of `configuration`, such as
+    /// the one an editor provides. Requests that pass the same inline
+    /// configuration apply it once.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub inline_config: Option<Box<Configuration>>,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]

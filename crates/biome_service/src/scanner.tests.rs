@@ -431,6 +431,7 @@ fn watched_scan_indexes_a_project_whose_vcs_watch_was_acknowledged_early() {
             configuration: git_settings_with_root(None),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
     // The watcher can acknowledge the folder of the root ignore file, which is the project
@@ -473,6 +474,7 @@ fn scan_reports_an_unreadable_nested_ignore_file_and_keeps_indexing() {
             configuration: git_settings_with_root(None),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
     let result = workspace.scan_project(ScanProjectParams {
@@ -519,6 +521,7 @@ fn closing_a_project_releases_its_vcs_watches_outside_the_project() {
                 configuration: git_settings_with_root(Some("..")),
                 extended_configurations: Default::default(),
                 module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+                inline_config: None,
             })
             .unwrap();
         workspace
@@ -724,6 +727,7 @@ fn scanner_only_loads_used_type_definitions_from_node_modules() {
             workspace_directory: Some(fixtures_path.clone().into()),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
 
@@ -805,6 +809,7 @@ fn scanner_ignored_files_are_not_loaded() {
             workspace_directory: Some(fixtures_path.clone().into()),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
 
@@ -859,6 +864,7 @@ fn scanner_required_files_are_only_ignored_in_ignored_directories() {
             workspace_directory: Some(fixtures_path.clone().into()),
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .unwrap();
 

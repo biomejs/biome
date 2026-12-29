@@ -164,6 +164,7 @@ pub fn build_module_db_via_workspace(files: &[(&str, &str)]) -> WorkspaceDb {
             workspace_directory: None,
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::Modules,
+            inline_config: None,
         })
         .unwrap();
     workspace.index_files_for_test(

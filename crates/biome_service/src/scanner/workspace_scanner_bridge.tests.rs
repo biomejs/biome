@@ -243,6 +243,7 @@ fn should_not_index_an_ignored_file_inside_vcs_ignore_file() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -288,6 +289,7 @@ fn nested_ignore_at_project_root_overrides_parent_vcs_root() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -337,6 +339,7 @@ fn intermediate_ancestor_ignore_applies_to_nested_project() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -380,6 +383,7 @@ fn rescanning_replaces_and_removes_root_ignore_matcher() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -450,6 +454,7 @@ fn rescanning_replaces_and_removes_nested_ignore_matchers() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -508,6 +513,7 @@ fn scanner_ignore_entries_do_not_match_directories_that_contain_the_project() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -556,6 +562,7 @@ fn should_not_index_an_ignored_file_inside_file_includes() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -598,6 +605,7 @@ fn should_index_an_ignored_file_if_it_is_a_dependency_of_a_non_ignored_file() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -647,6 +655,7 @@ fn should_not_index_a_force_ignored_file_even_if_it_is_a_dependency() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -691,6 +700,7 @@ fn should_not_index_dependency_with_scan_kind_known_files() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -733,6 +743,7 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -774,6 +785,7 @@ fn should_not_index_inside_an_ignored_folder_inside_file_includes_in_memory() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 
@@ -817,6 +829,7 @@ fn should_not_index_inside_an_ignored_folder_inside_vcs_ignore_file() {
             },
             extended_configurations: Default::default(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
+            inline_config: None,
         })
         .expect("can update settings");
 

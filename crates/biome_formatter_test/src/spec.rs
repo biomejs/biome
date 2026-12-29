@@ -134,6 +134,7 @@ impl<'a> SpecSnapshot<'a> {
                 workspace_directory: None,
                 extended_configurations: vec![],
                 module_graph_resolution_kind: Default::default(),
+                inline_config: None,
             })
             .unwrap();
 
@@ -174,6 +175,7 @@ impl<'a> SpecSnapshot<'a> {
                     workspace_directory: None,
                     extended_configurations: vec![],
                     module_graph_resolution_kind: Default::default(),
+                    inline_config: None,
                 })
                 .unwrap();
 
@@ -244,6 +246,7 @@ impl<'a> SpecSnapshot<'a> {
                         workspace_directory: None,
                         extended_configurations: vec![],
                         module_graph_resolution_kind: Default::default(),
+                        inline_config: None,
                     })
                     .unwrap();
 

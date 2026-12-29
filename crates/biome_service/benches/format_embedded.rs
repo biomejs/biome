@@ -123,6 +123,7 @@ fn setup_workspace(source: &str) -> (Box<dyn Workspace>, ProjectKey) {
             workspace_directory: Some(BiomePath::new(PROJECT_ROOT)),
             extended_configurations: Vec::new(),
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .expect("settings should be updated");
 

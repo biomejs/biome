@@ -29,6 +29,7 @@ fn prepare_workspace(file: &str, content: &str) -> (LocalWorkspace, ProjectKey) 
             },
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            inline_config: None,
         })
         .unwrap();
 
