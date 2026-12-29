@@ -1,0 +1,25 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/expression/non_null_assignment_first_in_statement.ts
+---
+
+# Input
+
+```ts
+({}).x!++;
+({}).x! = 1;
+({}).x!.y = 1;
+(function () {}).x!++;
+
+```
+
+
+# Formatted
+
+```ts
+({}).x!++;
+({}).x! = 1;
+({}).x!.y = 1;
+(function () {}).x!++;
+
+```

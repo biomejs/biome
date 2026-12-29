@@ -24,28 +24,28 @@ export * from "./test.json" /* with */ assert /* with */  { type: "json" }
 @@ -1,6 +1,22 @@
 -import "./test.json" /* with */ /* with */ assert { type: "json" };
 -import { default as b } from "./test.json" /* with */ /* with */ assert { type: "json" };
-+import "./test.json"; /* with */
-+assert; /* with */
-+{
++import "./test.json";
++/* with */ assert;
++/* with */ {
 +  type: "json";
 +}
-+import { default as b } from "./test.json"; /* with */
-+assert; /* with */
-+{
++import { default as b } from "./test.json";
++/* with */ assert;
++/* with */ {
 +  type: "json";
 +}
  
 -export { default as e } from "./test.json" /* with */ /* with */ assert { type: "json" };
-+export { default as e } from "./test.json"; /* with */
-+assert; /* with */
-+{
++export { default as e } from "./test.json";
++/* with */ assert;
++/* with */ {
 +  type: "json";
 +}
  
 -export * from "./test.json" /* with */ /* with */ assert { type: "json" };
-+export * from "./test.json"; /* with */
-+assert; /* with */
-+{
++export * from "./test.json";
++/* with */ assert;
++/* with */ {
 +  type: "json";
 +}
 ```
@@ -53,26 +53,26 @@ export * from "./test.json" /* with */ assert /* with */  { type: "json" }
 # Output
 
 ```js
-import "./test.json"; /* with */
-assert; /* with */
-{
+import "./test.json";
+/* with */ assert;
+/* with */ {
   type: "json";
 }
-import { default as b } from "./test.json"; /* with */
-assert; /* with */
-{
-  type: "json";
-}
-
-export { default as e } from "./test.json"; /* with */
-assert; /* with */
-{
+import { default as b } from "./test.json";
+/* with */ assert;
+/* with */ {
   type: "json";
 }
 
-export * from "./test.json"; /* with */
-assert; /* with */
-{
+export { default as e } from "./test.json";
+/* with */ assert;
+/* with */ {
+  type: "json";
+}
+
+export * from "./test.json";
+/* with */ assert;
+/* with */ {
   type: "json";
 }
 ```

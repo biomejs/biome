@@ -19,8 +19,8 @@ export defer /* c */ { a } from "x";
 @@ -1 +1,7 @@
 -export defer { /* c */ a } from "x";
 +export
-+defer; /* c */
-+{
++defer;
++/* c */ {
 +  a;
 +}
 +from;
@@ -31,8 +31,8 @@ export defer /* c */ { a } from "x";
 
 ```js
 export
-defer; /* c */
-{
+defer;
+/* c */ {
   a;
 }
 from;

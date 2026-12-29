@@ -8,16 +8,16 @@ use biome_js_syntax::{JsAssignmentExpression, JsSequenceExpression};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsAssignmentExpression {
-    /// Whether the assignment needs parentheses, if the enclosing sequence already decided.
-    sequence_operand_needs_parentheses: Option<bool>,
+    /// Whether the assignment needs parentheses, if its parent already decided.
+    needs_parentheses_override: Option<bool>,
 }
 
 impl FormatRuleWithOptions<JsAssignmentExpression> for FormatJsAssignmentExpression {
-    /// Whether the assignment, an operand of a sequence, needs parentheses.
+    /// Whether the assignment needs parentheses.
     type Options = bool;
 
     fn with_options(mut self, options: Self::Options) -> Self {
-        self.sequence_operand_needs_parentheses = Some(options);
+        self.needs_parentheses_override = Some(options);
         self
     }
 }
@@ -28,14 +28,14 @@ impl FormatNodeRule<JsAssignmentExpression> for FormatJsAssignmentExpression {
     }
 
     fn needs_parentheses(&self, item: &JsAssignmentExpression) -> bool {
-        self.sequence_operand_needs_parentheses
+        self.needs_parentheses_override
             .unwrap_or_else(|| item.needs_parentheses())
     }
 
     /// An assignment in a `for` head sequence only omits its parens when the sequence isn't
     /// nested in another one, so `for ((a = 1, b), c;;)` keeps them.
     fn needs_source_parentheses(&self, item: &JsAssignmentExpression, f: &JsFormatter) -> bool {
-        if self.sequence_operand_needs_parentheses.is_some() {
+        if self.needs_parentheses_override.is_some() {
             return false;
         }
         let (Some(source_map), Some(mut sequence)) = (

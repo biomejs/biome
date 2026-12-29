@@ -117,7 +117,7 @@ impl Format<JsFormatContext> for AnyJsBinaryLikeExpression {
             }
         }
 
-        let inline_logical_expression = self.should_inline_logical_expression();
+        let should_inline_logical_expression = self.should_inline_logical_expression();
         let should_indent_if_inlines = should_indent_if_parent_inlines(parent.as_ref());
         // Like Prettier, a chain that is a whole Vue template expression, such
         // as the value of `v-if`, keeps its operands at the same indentation.
@@ -130,11 +130,9 @@ impl Format<JsFormatContext> for AnyJsBinaryLikeExpression {
         let should_not_indent =
             is_vue_template_expression || self.should_not_indent_if_parent_indents(parent);
 
-        let flattened = parts.len() > 2;
-
         if should_not_indent
-            || (inline_logical_expression && !flattened)
-            || (!inline_logical_expression && should_indent_if_inlines)
+            || self.is_inline_logical_expression()
+            || (!should_inline_logical_expression && should_indent_if_inlines)
         {
             return write!(
                 f,
@@ -381,15 +379,7 @@ impl Format<JsFormatContext> for FormatBinaryLikeOperatorAndRight<'_> {
     fn fmt(&self, f: &mut JsFormatter) -> FormatResult<()> {
         let right = self.expression.right()?;
         let operator_token = self.expression.operator_token()?;
-        // Retain the break before a commented final operand so its comment keeps
-        // the same attachment when a unary argument is formatted again.
-        let should_inline = self.expression.should_inline_logical_expression()
-            && !(self
-                .expression
-                .syntax()
-                .parent()
-                .is_some_and(|parent| JsUnaryExpression::can_cast(parent.kind()))
-                && f.comments().has_trailing_line_comment(right.syntax()));
+        let should_inline = self.expression.should_inline_logical_expression();
         let options: &JsFormatOptions = f.options();
         let op_linebreak = options.operator_linebreak();
 
@@ -443,7 +433,18 @@ impl Format<JsFormatContext> for FormatBinaryLikeOperatorAndRight<'_> {
         }
 
         if should_inline {
-            write!(f, [space(), operator_token.format(), space()])?;
+            write!(f, [space(), operator_token.format()])?;
+            // An own-line comment before an inlined operand keeps its line.
+            if f.comments().has_leading_own_line_comment(right.syntax()) {
+                return write!(
+                    f,
+                    [indent(&format_args![
+                        soft_line_break_or_space(),
+                        right.format()
+                    ])]
+                );
+            }
+            write!(f, [space()])?;
         } else if let OperatorLinebreak::Before = op_linebreak {
             write!(
                 f,

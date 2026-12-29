@@ -20,8 +20,8 @@ export { /* e */ e } as ns2 from "x";
 @@ -1,2 +1,10 @@
 -import { /* a */ a, /* b */ b /* c */ /* d */ } as ns from "x";
 -export { /* e */ e } as ns2 from "x";
-+import { /* a */ a, /* b */ b /* c */ } /* d */
-+as;
++import { /* a */ a, /* b */ b /* c */ }
++/* d */ as;
 +ns;
 +from;
 +("x");
@@ -35,8 +35,8 @@ export { /* e */ e } as ns2 from "x";
 # Output
 
 ```js
-import { /* a */ a, /* b */ b /* c */ } /* d */
-as;
+import { /* a */ a, /* b */ b /* c */ }
+/* d */ as;
 ns;
 from;
 ("x");

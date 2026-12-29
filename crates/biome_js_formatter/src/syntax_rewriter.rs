@@ -186,10 +186,10 @@ impl JsFormatSyntaxRewriter {
                     // Don't remove parentheses if the expression is a decorator
                     || inner.grand_parent().is_some_and(|node| node.kind() == JsSyntaxKind::JS_DECORATOR && decorator_expression_needs_parens(&inner))
                     // Don't remove parentheses if they have skipped trivia. We don't know for certain what the intended syntax is.
-                    // Nor if there's a leading type cast comment
-                    || has_type_cast_comment_or_skipped(&l_paren.leading_trivia())
-                    || prev_token.is_some_and(|prev_token| has_type_cast_comment_or_skipped(&prev_token.trailing_trivia()))
+                    || l_paren.leading_trivia().has_skipped()
+                    || prev_token.as_ref().is_some_and(|prev_token| prev_token.trailing_trivia().has_skipped())
                     || r_paren.leading_trivia().has_skipped()
+                    || is_type_cast(&l_paren, prev_token.as_ref())
                     || optional_chain_needs_parens(&parenthesized, &inner)
                     || is_commented_function_callee(&parenthesized, &inner)
                 {
@@ -262,6 +262,14 @@ impl JsFormatSyntaxRewriter {
                     .peek()
                     .is_some_and(|piece| piece.is_skipped() || piece.is_comments());
 
+                let l_paren_starts_line = !l_paren_trailing_non_whitespace_trivia
+                    && l_paren
+                        .leading_trivia()
+                        .pieces()
+                        .rev()
+                        .find(|piece| !piece.is_whitespace())
+                        .is_some_and(|piece| piece.is_newline());
+
                 let l_paren_trivia =
                     chain_trivia_pieces(l_paren.leading_trivia().pieces(), l_paren_trailing);
 
@@ -295,8 +303,9 @@ impl JsFormatSyntaxRewriter {
                 }
 
                 // Remove all leading new lines directly in front of the token but keep the leading new-line if it precedes a skipped token trivia or a comment.
-                if !l_paren_trailing_non_whitespace_trivia
-                    && leading_trivia.peek().is_none()
+                // The line break before a `(` that starts a line already separates the comment.
+                if (l_paren_starts_line
+                    || (!l_paren_trailing_non_whitespace_trivia && leading_trivia.peek().is_none()))
                     && first_new_line.is_some()
                 {
                     let (inner_offset, _) = first_new_line.take().unwrap();
@@ -600,14 +609,18 @@ fn is_optional_chain_through_non_null(expression: AnyJsExpression) -> bool {
     .any(|chain| chain.is_optional())
 }
 
-fn has_type_cast_comment_or_skipped(trivia: &JsSyntaxTrivia) -> bool {
-    trivia.pieces().any(|piece| {
-        if let Some(comment) = piece.as_comments() {
-            is_type_comment(&comment)
-        } else {
-            piece.is_skipped()
-        }
-    })
+/// Returns `true` if a type cast comment precedes `l_paren` with no line comment between them,
+/// as in `/** @type {T} */ (value)`.
+fn is_type_cast(l_paren: &JsSyntaxToken, prev_token: Option<&JsSyntaxToken>) -> bool {
+    let prev_trailing = prev_token.map(JsSyntaxToken::trailing_trivia);
+    prev_trailing
+        .iter()
+        .flat_map(JsSyntaxTrivia::pieces)
+        .chain(l_paren.leading_trivia().pieces())
+        .filter_map(|piece| piece.as_comments())
+        .rev()
+        .take_while(|comment| !comment.text().starts_with("//"))
+        .any(|comment| is_type_comment(&comment))
 }
 
 #[cfg(test)]

@@ -14,6 +14,36 @@ use biome_rowan::{AstNode, AstNodeList, SyntaxNodeOptionExt};
 pub(crate) struct FormatJsExpressionStatement;
 
 impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
+    fn fmt_leading_comments(
+        &self,
+        node: &JsExpressionStatement,
+        f: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        // Insert an empty line when the previous statement has an empty line before semicolon,
+        // or before the comments in front of it that lead this statement.
+        if let Some(token) = node
+            .syntax()
+            .prev_sibling()
+            .and_then(|sibling| sibling.last_token())
+            && token.kind() == T![;]
+            && get_lines_before_token(&token) > 1
+            && (!token.has_leading_comments()
+                || f.comments()
+                    .leading_comments(node.syntax())
+                    .first()
+                    .is_some_and(|comment| {
+                        token
+                            .leading_trivia()
+                            .text_range()
+                            .contains_range(comment.piece().text_range())
+                    }))
+        {
+            write!(f, [empty_line()])?;
+        }
+
+        write!(f, [format_leading_comments(node.syntax())])
+    }
+
     fn fmt_node(&self, node: &JsExpressionStatement, f: &mut JsFormatter) -> FormatResult<()> {
         let needs_parentheses = self.needs_parentheses(node);
         let is_after_bogus = f
@@ -23,18 +53,6 @@ impl FormatNodeRule<JsExpressionStatement> for FormatJsExpressionStatement {
                 Tag::StartVerbatim(kind) => kind.is_bogus(),
                 _ => unreachable!(),
             });
-
-        // Insert an empty line when the previous statement has an empty line before semicolon
-        if let Some(token) = node
-            .syntax()
-            .prev_sibling()
-            .and_then(|sibling| sibling.last_token())
-            && token.kind() == T![;]
-            && !token.has_leading_comments()
-            && get_lines_before_token(&token) > 1
-        {
-            write!(f, [empty_line()])?;
-        }
 
         if f.options().semicolons().is_as_needed()
             // Don't perform semicolon insertion if the previous statement is an bogus statement.
