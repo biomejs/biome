@@ -64,6 +64,10 @@ gen-css-baseline:
 gen-css-keywords:
   cargo run -p xtask_codegen --features xtask_codegen/external_data -- css-keywords
 
+# Generates the functions of Sass's built-in modules
+gen-sass-functions:
+  cargo run -p xtask_codegen -- sass-functions
+
 # Generates module-replacements data from e18e
 gen-module-replacements:
   cargo run -p xtask_codegen --features xtask_codegen/external_data -- module-replacements

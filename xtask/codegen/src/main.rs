@@ -16,6 +16,7 @@ mod generate_migrate_stylelint;
 mod generate_module_replacements;
 #[cfg(feature = "rules_metadata")]
 mod generate_rules_metadata;
+mod generate_sass_functions;
 use xtask_glue::{Result, project_root, pushd};
 
 #[cfg(feature = "schema")]
@@ -38,6 +39,7 @@ use crate::generate_migrate_stylelint::generate_migrate_stylelint;
 use crate::generate_module_replacements::generate_module_replacements;
 #[cfg(feature = "rules_metadata")]
 use crate::generate_rules_metadata::generate_rules_metadata;
+use crate::generate_sass_functions::generate_sass_functions;
 
 #[cfg(feature = "global_types")]
 use xtask_codegen::generate_global_types;
@@ -111,6 +113,9 @@ fn main() -> Result<()> {
         TaskCommand::CssKeywords => {
             #[cfg(feature = "external_data")]
             generate_css_keywords(Overwrite)?;
+        }
+        TaskCommand::SassFunctions => {
+            generate_sass_functions(Overwrite)?;
         }
         TaskCommand::ModuleReplacements => {
             #[cfg(feature = "external_data")]

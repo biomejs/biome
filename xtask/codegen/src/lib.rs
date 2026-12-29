@@ -144,6 +144,9 @@ pub enum TaskCommand {
     /// Generates CSS keywords from @webref/css
     #[bpaf(command, long("css-keywords"))]
     CssKeywords,
+    /// Generates the functions of Sass's built-in modules
+    #[bpaf(command, long("sass-functions"))]
+    SassFunctions,
     /// Generates e18e module replacement data
     #[bpaf(command, long("module-replacements"))]
     ModuleReplacements,
