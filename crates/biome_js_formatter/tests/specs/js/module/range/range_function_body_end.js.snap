@@ -1,0 +1,25 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/range/range_function_body_end.js
+---
+
+# Input
+
+```js
+function f( a ) {
+first ( );
+second ( )
+}
+
+```
+
+
+# Formatted
+
+```js
+function f( a ) {
+	first();
+	second();
+}
+
+```
