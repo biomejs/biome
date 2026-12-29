@@ -134,6 +134,10 @@ impl WorkspaceWatcherBridge for MockWorkspaceWatcherBridge<'_> {
         self.index_folder(path)
     }
 
+    fn reload_plugins(&self, _is_changed: &dyn Fn(&Utf8Path) -> bool) -> Vec<Diagnostic> {
+        Vec::new()
+    }
+
     fn is_vcs_watch_path(&self, _path: &Utf8Path) -> bool {
         false
     }

@@ -7,20 +7,18 @@ use boa_engine::{JsNativeError, JsResult, JsString, Module, Source};
 use camino::{Utf8Path, Utf8PathBuf};
 use rustc_hash::FxHashMap;
 
-use biome_resolver::{FsWithResolverProxy, ResolveOptions, resolve};
-
-use crate::source::read_module_source;
+use crate::JsModuleSources;
 
 pub struct JsModuleLoader {
-    fs: Arc<dyn FsWithResolverProxy>,
+    sources: Arc<JsModuleSources>,
     builtins: RefCell<FxHashMap<JsString, Module>>,
     modules: RefCell<FxHashMap<Utf8PathBuf, Module>>,
 }
 
 impl JsModuleLoader {
-    pub fn new(fs: Arc<dyn FsWithResolverProxy>) -> Self {
+    pub fn new(sources: Arc<JsModuleSources>) -> Self {
         Self {
-            fs,
+            sources,
             builtins: Default::default(),
             modules: Default::default(),
         }
@@ -50,20 +48,16 @@ impl ModuleLoader for JsModuleLoader {
             .and_then(|path| path.parent())
             .and_then(Utf8Path::from_path)
             .map(Utf8Path::to_path_buf)
-            .or_else(|| self.fs.working_directory())
+            .or_else(|| self.sources.working_directory())
             .unwrap_or_default();
 
-        let options = ResolveOptions {
-            ..Default::default()
-        };
-
-        match resolve(&specifier, &base_dir, self.fs.as_ref(), &options) {
+        match self.sources.resolve(&specifier, &base_dir) {
             Ok(path) => {
                 if let Some(module) = self.modules.borrow().get(&path).cloned() {
                     return Ok(module);
                 }
 
-                let source = read_module_source(&self.fs, &path)?;
+                let source = self.sources.read(&path)?;
                 let source = Source::from_bytes(source.as_bytes()).with_path(path.as_std_path());
                 let module = Module::parse(source, None, &mut context.borrow_mut());
 

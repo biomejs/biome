@@ -15,7 +15,7 @@ use biome_grit_patterns::{
     CompilePatternOptions, GritQuery, GritTargetFile, GritTargetLanguage, GritTargetLanguageNode,
     compile_pattern_with_options,
 };
-use biome_js_runtime::{JsExecContext, JsPluginRule};
+use biome_js_runtime::{JsExecContext, JsModuleSources, JsPluginRule};
 use biome_js_syntax::{JsSyntaxElement, JsSyntaxNode};
 use biome_languages::JsFileSource;
 use biome_parser::{AnyParse, NodeParse};
@@ -40,10 +40,10 @@ struct LoadedRule {
 }
 
 fn load_plugin(
-    fs: Arc<dyn FsWithResolverProxy>,
+    sources: Arc<JsModuleSources>,
     path: &Utf8Path,
 ) -> Result<LoadedPlugin, PluginDiagnostic> {
-    let mut ctx = JsExecContext::new(fs)?;
+    let mut ctx = JsExecContext::new(sources)?;
     let module = ctx.import_module(path)?;
     let rules = ctx.load_rules(&module)?;
 
@@ -114,7 +114,7 @@ fn collect_rule_entries(
 /// As the JS engine is intended to run in single thread, plugins are lazily loaded in each thread
 /// just before executing it.
 pub struct AnalyzerJsPlugin {
-    fs: Arc<dyn FsWithResolverProxy>,
+    sources: Arc<JsModuleSources>,
     path: Utf8PathBuf,
     name: Option<Box<str>>,
     loaded: ThreadLocalCell<LoadedPlugin>,
@@ -144,9 +144,18 @@ impl AnalyzerJsPlugin {
         path: &Utf8Path,
         includes: Option<PluginIncludes>,
     ) -> Result<Self, PluginDiagnostic> {
+        Self::load_from_sources(Arc::new(JsModuleSources::new(fs)), path, includes)
+    }
+
+    /// Loads the plugin at `path`, reading its modules from `sources`.
+    pub(crate) fn load_from_sources(
+        sources: Arc<JsModuleSources>,
+        path: &Utf8Path,
+        includes: Option<PluginIncludes>,
+    ) -> Result<Self, PluginDiagnostic> {
         // Load the plugin in the main thread here to catch errors while loading,
         // and to extract the queried kinds.
-        let plugin = load_plugin(fs.clone(), path)?;
+        let plugin = load_plugin(sources.clone(), path)?;
 
         let mut kinds: Vec<RawSyntaxKind> = plugin
             .rules
@@ -158,7 +167,7 @@ impl AnalyzerJsPlugin {
         kinds.dedup();
 
         Ok(Self {
-            fs,
+            sources,
             path: path.to_owned(),
             name: None,
             loaded: ThreadLocalCell::new(),
@@ -223,7 +232,7 @@ impl AnalyzerPlugin for AnalyzerJsPlugin {
         };
         let mut plugin = match self
             .loaded
-            .get_mut_or_try_init(|| load_plugin(self.fs.clone(), &self.path))
+            .get_mut_or_try_init(|| load_plugin(self.sources.clone(), &self.path))
         {
             Ok(plugin) => plugin,
             Err(err) => {
@@ -1584,7 +1593,7 @@ mod tests {
     }
 
     #[test]
-    fn workers_see_changes_to_typescript_modules() {
+    fn reloading_sees_changes_to_typescript_modules() {
         let fs = Arc::new(MemoryFileSystem::default());
         let source = r#"import { ast, defineRule, registerDiagnostic } from "@biomejs/runtime/plugin";
             import { suffix } from "./helper.ts";
@@ -1596,7 +1605,7 @@ mod tests {
         fs.insert("/plugin.ts".into(), source);
         fs.insert("/helper.ts".into(), "export const suffix: string = '1';");
         let plugin = AnalyzerJsPlugin::load(fs.clone(), "/plugin.ts".into(), None).unwrap();
-        let evaluate = || {
+        let evaluate = |plugin: &AnalyzerJsPlugin| {
             let source_type = JsFileSource::js_module();
             let parse = biome_js_parser::parse("", source_type, JsParserOptions::default());
             let result = plugin.evaluate(
@@ -1610,10 +1619,13 @@ mod tests {
             PrintDescription(&entry.diagnostic).to_string()
         };
         std::thread::scope(|scope| {
-            assert_eq!(scope.spawn(evaluate).join().unwrap(), "A1");
+            assert_eq!(scope.spawn(|| evaluate(&plugin)).join().unwrap(), "A1");
             fs.insert("/helper.ts".into(), "export const suffix: string = '2';");
             fs.insert("/plugin.ts".into(), source.replace("\"A\"", "\"B\""));
-            assert_eq!(scope.spawn(evaluate).join().unwrap(), "B2");
+            assert_eq!(scope.spawn(|| evaluate(&plugin)).join().unwrap(), "A1");
+
+            let reloaded = AnalyzerJsPlugin::load(fs, "/plugin.ts".into(), None).unwrap();
+            assert_eq!(evaluate(&reloaded), "B2");
         });
     }
 
@@ -1709,6 +1721,117 @@ mod tests {
             &[("/foo.js", "let foo;"), ("/bar.js", "let bar;")],
             content,
         );
+    }
+
+    #[test]
+    fn rejects_a_module_that_never_finishes_loading() {
+        let fs = MemoryFileSystem::default();
+        fs.insert("/plugin.js".into(), "await new Promise(() => {});");
+        let error = AnalyzerJsPlugin::load(Arc::new(fs), "/plugin.js".into(), None)
+            .expect_err("the module never settles");
+        assert!(format!("{error:?}").contains("never settles"), "{error:?}");
+    }
+
+    #[test]
+    fn manifests_that_affect_imports_are_tracked() {
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            "/package.json".into(),
+            r##"{ "imports": { "#helper": "./helper.js" } }"##,
+        );
+        fs.insert("/helper.js".into(), "");
+        fs.insert(
+            "/node_modules/dep/package.json".into(),
+            r#"{ "exports": "./a.js" }"#,
+        );
+        fs.insert("/node_modules/dep/a.js".into(), "");
+        fs.insert("/src/plugin.js".into(), "import '#helper'; import 'dep';");
+        let sources = Arc::new(JsModuleSources::new(Arc::new(fs)));
+        AnalyzerJsPlugin::load_from_sources(sources.clone(), "/src/plugin.js".into(), None)
+            .expect_err("the plugin has no rules");
+
+        let mut paths = sources.imported_paths();
+        paths.sort();
+        assert_eq!(
+            paths,
+            [
+                "/helper.js",
+                "/node_modules/dep/a.js",
+                "/node_modules/dep/package.json",
+                "/package.json",
+                "/src/package.json",
+                "/tsconfig.json",
+            ]
+        );
+    }
+
+    #[test]
+    fn missing_imports_are_tracked_without_their_query() {
+        let fs = MemoryFileSystem::default();
+        fs.insert("/plugin.js".into(), "import './helper.js?v=1#a';");
+        let sources = Arc::new(JsModuleSources::new(Arc::new(fs)));
+        AnalyzerJsPlugin::load_from_sources(sources.clone(), "/plugin.js".into(), None)
+            .expect_err("the import is missing");
+        assert_eq!(sources.imported_paths(), ["/helper.js"]);
+    }
+
+    #[test]
+    fn worker_threads_run_the_loaded_version_after_files_change() {
+        let write_plugin = |fs: &MemoryFileSystem, version: &str| {
+            fs.insert(
+                "/plugin.js".into(),
+                format!(
+                    r#"import {{ ast, defineRule, registerDiagnostic }} from "@biomejs/runtime/plugin";
+                    import {{ helper }} from "./helper.js";
+                    export const versions = defineRule({{
+                        query: ast("JS_MODULE"),
+                        run(root) {{
+                            registerDiagnostic(root, "information", `{version} ${{helper}}`);
+                        }},
+                    }});"#
+                ),
+            );
+            fs.insert(
+                "/helper.js".into(),
+                format!(r#"export const helper = "{version}";"#),
+            );
+        };
+        let evaluate_in_new_thread = |plugin: &AnalyzerJsPlugin| {
+            std::thread::scope(|scope| {
+                scope
+                    .spawn(|| {
+                        let source_type = JsFileSource::js_module();
+                        let parse =
+                            biome_js_parser::parse("", source_type, JsParserOptions::default());
+                        let result = plugin.evaluate(
+                            parse.syntax().into(),
+                            "/file.js".into(),
+                            &services(source_type),
+                        );
+                        let [entry] = result.entries.as_slice() else {
+                            panic!("expected one diagnostic: {result:?}");
+                        };
+                        PrintDescription(&entry.diagnostic).to_string()
+                    })
+                    .join()
+                    .unwrap()
+            })
+        };
+
+        let fs = Arc::new(MemoryFileSystem::default());
+        write_plugin(&fs, "old");
+        let plugin = AnalyzerJsPlugin::load(fs.clone(), "/plugin.js".into(), None).unwrap();
+        assert_eq!(evaluate_in_new_thread(&plugin), "old old");
+
+        write_plugin(&fs, "new");
+        assert_eq!(evaluate_in_new_thread(&plugin), "old old");
+
+        fs.remove("/helper.js".into());
+        assert_eq!(evaluate_in_new_thread(&plugin), "old old");
+
+        write_plugin(&fs, "new");
+        let reloaded = AnalyzerJsPlugin::load(fs, "/plugin.js".into(), None).unwrap();
+        assert_eq!(evaluate_in_new_thread(&reloaded), "new new");
     }
 
     mod mutations {
@@ -2285,8 +2408,11 @@ mod tests {
 
             let fs = MemoryFileSystem::default();
             fs.insert("/plugin.js".into(), plugin_source);
-            let LoadedPlugin { mut ctx, rules } =
-                load_plugin(Arc::new(fs), "/plugin.js".into()).unwrap();
+            let LoadedPlugin { mut ctx, rules } = load_plugin(
+                Arc::new(JsModuleSources::new(Arc::new(fs))),
+                "/plugin.js".into(),
+            )
+            .unwrap();
             let ast = ctx.create_js_ast(parse.syntax());
             ctx.call_function(
                 &rules[0].rule.run,

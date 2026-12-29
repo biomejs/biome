@@ -261,6 +261,38 @@ impl Watcher {
         workspace: &impl WorkspaceWatcherBridge,
         event: NotifyEvent,
     ) -> Vec<Diagnostic> {
+        let mut diagnostics = Self::reload_plugins(workspace, &event);
+        diagnostics.extend(Self::handle_index_event(workspace, event));
+        diagnostics
+    }
+
+    /// Reloads the plugins that depend on the files affected by `event`.
+    fn reload_plugins(
+        workspace: &impl WorkspaceWatcherBridge,
+        event: &NotifyEvent,
+    ) -> Vec<Diagnostic> {
+        let affects_descendants = match event.kind {
+            EventKind::Create(_)
+            | EventKind::Remove(_)
+            | EventKind::Modify(ModifyKind::Name(_)) => true,
+            EventKind::Modify(_) => false,
+            EventKind::Access(_) | EventKind::Any | EventKind::Other => return Vec::new(),
+        };
+        workspace.reload_plugins(&|source_path| {
+            event.paths.iter().any(|path| {
+                if affects_descendants {
+                    source_path.as_std_path().starts_with(path)
+                } else {
+                    source_path.as_std_path() == path
+                }
+            })
+        })
+    }
+
+    fn handle_index_event(
+        workspace: &impl WorkspaceWatcherBridge,
+        event: NotifyEvent,
+    ) -> Vec<Diagnostic> {
         if matches!(
             &event.kind,
             EventKind::Modify(ModifyKind::Name(RenameMode::Both))
@@ -495,14 +527,19 @@ impl Watcher {
         workspace: &impl WorkspaceWatcherBridge,
         paths: FxHashSet<Utf8PathBuf>,
     ) {
-        if let Some(mut watcher_paths) = self.watcher.as_mut().map(|w| w.paths_mut()) {
-            for path in paths {
-                let std_path = path.as_std_path();
-                if !workspace.insert_watched_folder(path.clone()) {
-                    continue; // Already watching.
-                }
+        let new_paths: FxHashSet<_> = paths
+            .into_iter()
+            .filter(|path| workspace.insert_watched_folder(path.clone()))
+            .collect();
+        if new_paths.is_empty() {
+            return;
+        }
 
-                if let Err(error) = watcher_paths.add(std_path, RecursiveMode::NonRecursive) {
+        if let Some(mut watcher_paths) = self.watcher.as_mut().map(|w| w.paths_mut()) {
+            for path in &new_paths {
+                if let Err(error) =
+                    watcher_paths.add(path.as_std_path(), RecursiveMode::NonRecursive)
+                {
                     // TODO: Improve error propagation.
                     warn!("Error watching path {path}: {error}");
                 }
@@ -512,6 +549,17 @@ impl Watcher {
                 // TODO: Improve error propagation.
                 warn!("Error committing the watched paths: {error}");
             }
+        }
+
+        // Files can change before their folder is watched. The new folders themselves don't match,
+        // because they would be watched again endlessly.
+        let diagnostics = workspace.reload_plugins(&|path| {
+            path.ancestors()
+                .skip(1)
+                .any(|folder| new_paths.contains(folder))
+        });
+        for diagnostic in diagnostics {
+            error!("{}", PrintDescription(&diagnostic));
         }
     }
 

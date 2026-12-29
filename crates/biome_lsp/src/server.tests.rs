@@ -9,7 +9,7 @@ use biome_configuration::{Configuration, FormatterConfiguration, LinterConfigura
 use biome_diagnostics::PrintDescription;
 use biome_fs::{BiomePath, MemoryFileSystem, TemporaryFs};
 use biome_service::workspace::{
-    FeatureName, FeaturesBuilder, FileContent, FileExistsParams, GetFileContentParams,
+    ClientId, FeatureName, FeaturesBuilder, FileContent, FileExistsParams, GetFileContentParams,
     GetModuleGraphParams, GetModuleGraphResult, GetSyntaxTreeParams, GetSyntaxTreeResult,
     IgnoreKind, OpenFileParams, OpenFileResult, OpenProjectParams, OpenProjectResult,
     PathIsIgnoredParams, PullDiagnosticsParams, PullDiagnosticsResult, ScanKind, ScanProjectParams,
@@ -3498,6 +3498,190 @@ export const renameReference = defineRule({
     server.shutdown().await?;
     reader.abort();
 
+    Ok(())
+}
+
+#[tokio::test]
+async fn reloads_js_plugin_when_its_files_change() -> Result<()> {
+    let write_plugin = |fs: &MemoryFileSystem, message: &str| {
+        fs.insert(
+            to_utf8_file_path_buf(uri!("plugin.js")),
+            format!(
+                r#"import {{ ast, defineRule, registerDiagnostic }} from "@biomejs/runtime/plugin";
+                import {{ suffix }} from "./helper.js";
+                export default defineRule({{
+                    query: ast("JS_MODULE"),
+                    run: (node) => registerDiagnostic(node, "error", `{message} ${{suffix}}`),
+                }});"#
+            ),
+        );
+    };
+    let write_helper = |fs: &MemoryFileSystem, suffix: &str| {
+        fs.insert(
+            to_utf8_file_path_buf(uri!("helper.js")),
+            format!(r#"export const suffix = "{suffix}";"#),
+        );
+    };
+
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(
+        to_utf8_file_path_buf(uri!("biome.json")),
+        r#"{ "plugins": ["./plugin.js"], "linter": { "rules": { "recommended": false } } }"#,
+    );
+    write_plugin(&fs, "one");
+    write_helper(&fs, "a");
+
+    let factory = ServerFactory::new_with_fs(fs.clone());
+    let (service, client) = factory.create().into_inner();
+    let (stream, sink) = client.split();
+    let mut server = Server::new(service);
+    let (sender, mut receiver) = channel(CHANNEL_BUFFER_SIZE);
+    let reader = tokio::spawn(client_handler(stream, sink, sender));
+
+    server.initialize().await?;
+    server.initialized().await?;
+    server.load_configuration().await?;
+    server.open_document("export {};").await?;
+
+    let published_messages = |messages: &'static [&'static str]| {
+        move |notification: &ServerNotification| {
+            matches!(
+                notification,
+                ServerNotification::PublishDiagnostics(params)
+                    if params.diagnostics.iter().map(|d| d.message.as_str()).eq(messages.iter().copied())
+            )
+        }
+    };
+    // Handles a change like the workspace watcher, which can't watch a file system in memory.
+    let workspace = factory.workspace();
+    let db_state = factory.db_state();
+    let change = |uri: Uri| {
+        let changed_path = to_utf8_file_path_buf(uri);
+        workspace
+            .with_client(&db_state, ClientId::new(0))
+            .reload_plugins(|path| path == changed_path);
+    };
+
+    wait_for_notification(&mut receiver, published_messages(&["one a"]))
+        .await
+        .context("expected the diagnostic of the initial plugin")?;
+
+    write_plugin(&fs, "two");
+    change(uri!("plugin.js"));
+    wait_for_notification(&mut receiver, published_messages(&["two a"]))
+        .await
+        .context("expected the diagnostic of the changed plugin")?;
+
+    write_helper(&fs, "b");
+    change(uri!("helper.js"));
+    wait_for_notification(&mut receiver, published_messages(&["two b"]))
+        .await
+        .context("expected the diagnostic of the changed import")?;
+
+    // A plugin that fails to load must be loaded again once its files are fixed.
+    fs.remove(&to_utf8_file_path_buf(uri!("helper.js")));
+    change(uri!("helper.js"));
+    wait_for_notification(&mut receiver, published_messages(&[]))
+        .await
+        .context("expected no diagnostics while the plugin is broken")?;
+
+    // The plugin stays broken because of another import.
+    fs.insert(
+        to_utf8_file_path_buf(uri!("plugin.js")),
+        r#"import "./created-later.js";"#,
+    );
+    change(uri!("plugin.js"));
+    write_plugin(&fs, "two");
+    write_helper(&fs, "c");
+    change(uri!("helper.js"));
+    wait_for_notification(&mut receiver, published_messages(&["two c"]))
+        .await
+        .context("expected the diagnostic of the fixed plugin")?;
+
+    server.close_document().await?;
+    server.shutdown().await?;
+    reader.abort();
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn recovers_from_plugin_errors_outside_of_the_workspace_folders() -> Result<()> {
+    let uri = |name: &str| Uri::from_str(&format!("{}/{name}", external_root())).unwrap();
+    fn external_root() -> &'static str {
+        if cfg!(windows) {
+            "file:///z%3A/external"
+        } else {
+            "file:///external"
+        }
+    }
+    let plugin_path = to_utf8_file_path_buf(uri("plugin.grit"));
+    let write_plugin = |fs: &MemoryFileSystem, message: &str| {
+        fs.insert(
+            plugin_path.clone(),
+            format!(
+                "language js\n`foo()` as $call where {{ register_diagnostic(span=$call, message=\"{message}\") }}"
+            ),
+        );
+    };
+
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(to_utf8_file_path_buf(uri!("biome.json")), "{}");
+    fs.insert(
+        to_utf8_file_path_buf(uri("biome.json")),
+        r#"{ "plugins": ["./plugin.grit"], "linter": { "rules": { "recommended": false } } }"#,
+    );
+    write_plugin(&fs, "one");
+
+    let factory = ServerFactory::new_with_fs(fs.clone());
+    let (service, client) = factory.create().into_inner();
+    let (stream, sink) = client.split();
+    let mut server = Server::new(service);
+    let (sender, mut receiver) = channel(CHANNEL_BUFFER_SIZE);
+    let reader = tokio::spawn(client_handler(stream, sink, sender));
+
+    server.initialize().await?;
+    server.initialized().await?;
+    server.load_configuration().await?;
+    server
+        .open_named_document("foo();", uri("file.js"), "javascript")
+        .await?;
+
+    let published_messages = |messages: &'static [&'static str]| {
+        move |notification: &ServerNotification| {
+            matches!(
+                notification,
+                ServerNotification::PublishDiagnostics(params)
+                    if params.diagnostics.iter().map(|d| d.message.as_str()).eq(messages.iter().copied())
+            )
+        }
+    };
+    let workspace = factory.workspace();
+    let db_state = factory.db_state();
+    let reload = || {
+        workspace
+            .with_client(&db_state, ClientId::new(0))
+            .reload_plugins(|path| path == plugin_path);
+    };
+
+    wait_for_notification(&mut receiver, published_messages(&["one"]))
+        .await
+        .context("expected the diagnostic of the initial plugin")?;
+
+    fs.insert(plugin_path.clone(), "language js\n`");
+    reload();
+    wait_for_notification(&mut receiver, published_messages(&[]))
+        .await
+        .context("expected no diagnostics while the plugin is broken")?;
+
+    write_plugin(&fs, "two");
+    reload();
+    wait_for_notification(&mut receiver, published_messages(&["two"]))
+        .await
+        .context("expected the diagnostic of the fixed plugin")?;
+
+    server.shutdown().await?;
+    reader.abort();
     Ok(())
 }
 
