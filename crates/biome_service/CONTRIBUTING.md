@@ -17,32 +17,38 @@ Note that there are two implementations of the `Workspace` trait:
 
 ## Watcher
 
-The state inside our workspace is kept in sync with the filesystem using the
-[`WorkspaceWatcher`](src/workspace_watcher.rs). The watcher is only active in
-daemon mode and not used by the CLI.
+The [language server](../biome_lsp/src/session.rs) and the
+[CLI with `--watch`](../biome_cli/src/runner/mod.rs) both request watched
+scans through [`ScanProjectParams::watch`](src/workspace.rs). Both use the
+[scanner](src/scanner.rs) to register folders during the initial scan.
+
+The daemon runs the [workspace watcher](src/scanner/watcher.rs) to keep the
+project index in sync with the filesystem. The CLI has its own
+[watcher](../biome_cli/src/runner/impls/watchers/default.rs) that monitors
+the command's input paths and reruns the command on changed files.
 
 ### Debugging
 
-Debugging the watcher can be tricky, because you need to run the daemon,
-interact with the filesystem, and observe the daemon's state somehow.
+To debug CLI watch mode, run `cargo run --bin=biome -- lint --watch <path>`
+and edit a file under the watched path.
 
-Debugging is possible with the VS Code extension or Zed extension, but for an easier experience,
-you can use these CLI commands:
+To debug the workspace watcher, use the VS Code or Zed extension, or
+run the CLI against the daemon.
 
 1. Start the daemon using `cargo run --bin=biome -- start`. Note there won't be
    much output to inspect, but the daemon will write its logs in your
-   [cache folder](../../crates/biome_fs/src/dir.rs).
-2. Run commands against the daemon, such as
-   `cargo run --bin=biome -- lint --use-server <path>`.
-
-The rule `noImportCycles` is currently the best candidate to observe the state
-in the project layout and the module graph.
+   [cache folder](../biome_fs/src/utils.rs).
+2. Run `cargo run --bin=biome -- lint --use-server --watch --only=suspicious/noImportCycles <path>`.
+   `--use-server` connects to the daemon and `--watch` requests a watched scan.
+   Selecting `noImportCycles` triggers a project scan so the daemon watches
+   every folder the scanner traverses.
+3. Edit an import in a JavaScript file under the watched path.
 
 ### Tests
 
-The watcher has tests related to its workspace methods in
-[`watcher.tests.rs`](src/workspace/watcher.tests.rs), but there are also more
-end-to-end tests inside the [LSP tests](../biome_lsp/src/server.tests.rs).
+See the [workspace watcher tests](src/scanner/watcher.tests.rs),
+[CLI watch mode tests](../biome_cli/tests/cases/watcher.rs), and
+[end-to-end LSP tests](../biome_lsp/src/server.tests.rs).
 
 ## Add a new language to the Workspace
 
