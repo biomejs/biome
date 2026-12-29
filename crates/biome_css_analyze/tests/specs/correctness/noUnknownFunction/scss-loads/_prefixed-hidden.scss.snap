@@ -1,0 +1,10 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: _prefixed-hidden.scss
+---
+# Input
+```css
+/* should not generate diagnostics */
+@forward "functions" as y-* hide y-to-px;
+
+```

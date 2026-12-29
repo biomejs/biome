@@ -1,0 +1,6 @@
+/* should not generate diagnostics */
+@import "legacy";
+
+.a {
+  width: old-to-em(1);
+}

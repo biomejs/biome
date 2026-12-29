@@ -1,0 +1,14 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: prefixed-visibility.valid.scss
+---
+# Input
+```css
+/* should not generate diagnostics */
+@use "prefixed-shown" as *;
+
+.a {
+  width: x-to-px(1);
+}
+
+```

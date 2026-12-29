@@ -1,0 +1,6 @@
+/* should generate diagnostics */
+@use "legacy" as *;
+
+.a {
+  width: old-to-em(1);
+}

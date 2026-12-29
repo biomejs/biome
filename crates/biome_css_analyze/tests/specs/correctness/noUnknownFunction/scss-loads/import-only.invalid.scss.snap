@@ -1,0 +1,35 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: import-only.invalid.scss
+---
+# Input
+```css
+/* should generate diagnostics */
+@use "legacy" as *;
+
+.a {
+  width: old-to-em(1);
+}
+
+```
+
+# Diagnostics
+```
+import-only.invalid.scss:5:10 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected unknown function: old-to-em
+  
+    4 │ .a {
+  > 5 │   width: old-to-em(1);
+      │          ^^^^^^^^^
+    6 │ }
+    7 │ 
+  
+  i Browsers ignore a declaration that contains an unknown function, so the style is not applied.
+  
+  i Use a known function instead.
+  
+  i See MDN web docs for more details.
+  
+
+```

@@ -1,0 +1,4 @@
+/* should not generate diagnostics */
+@function to-em($n) {
+  @return $n * 1em;
+}

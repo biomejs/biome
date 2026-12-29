@@ -1,0 +1,6 @@
+/* should not generate diagnostics */
+@use "prefixed-shown" as *;
+
+.a {
+  width: x-to-px(1);
+}

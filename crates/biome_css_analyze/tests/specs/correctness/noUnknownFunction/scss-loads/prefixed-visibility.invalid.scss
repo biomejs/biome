@@ -1,0 +1,8 @@
+/* should generate diagnostics */
+@use "prefixed-hidden" as *;
+@use "prefixed-shown-unprefixed" as *;
+
+.a {
+  width: y-to-px(1);
+  height: z-to-px(1);
+}

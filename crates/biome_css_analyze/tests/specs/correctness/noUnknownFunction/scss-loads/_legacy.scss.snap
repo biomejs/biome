@@ -1,0 +1,12 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: _legacy.scss
+---
+# Input
+```css
+/* should not generate diagnostics */
+@function to-em($n) {
+  @return $n * 1em;
+}
+
+```
