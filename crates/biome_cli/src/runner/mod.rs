@@ -119,8 +119,8 @@ use biome_service::configuration::ProjectScanComputer;
 use biome_service::diagnostics::ConfigurationOutsideProject;
 use biome_service::projects::ProjectKey;
 use biome_service::workspace::{
-    OpenProjectParams, ScanKind, ScanProjectParams, TraversalDiagnosticOptions, TraverseParams,
-    UpdateSettingsParams, ProjectConfiguration
+    OpenProjectParams, ProjectConfiguration, ScanKind, ScanProjectParams,
+    TraversalDiagnosticOptions, TraverseParams,
 };
 use biome_service::{Workspace, WorkspaceError};
 use camino::{Utf8Path, Utf8PathBuf};

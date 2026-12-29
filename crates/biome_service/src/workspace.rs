@@ -1778,7 +1778,6 @@ pub trait Workspace: Send + Sync + RefUnwindSafe {
     /// not rolled back if the traversal fails. Do not retry the whole request after an error.
     fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError>;
 
-
     /// Tells the workspace that files were created, changed or removed, when
     /// the client watches the file system on its own, like an editor does.
     ///

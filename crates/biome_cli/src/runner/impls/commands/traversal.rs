@@ -14,54 +14,6 @@ use camino::Utf8PathBuf;
 use std::ffi::OsString;
 use std::ops::{Deref, DerefMut};
 
-pub trait LoadEditorConfig: TraversalCommand {
-    /// Whether this command should load the `.editorconfig` file.
-    fn should_load_editor_config(&self, fs_configuration: &Configuration) -> bool;
-
-    /// It loads the `.editorconfig` from the file system, parses it and deserialize it into a [Configuration]
-    fn load_editor_config(
-        &self,
-        configuration_path: Option<Utf8PathBuf>,
-        fs_configuration: &Configuration,
-        fs: &dyn FileSystem,
-    ) -> Result<Option<Configuration>, WorkspaceError> {
-        Ok(if self.should_load_editor_config(fs_configuration) {
-            let (editorconfig, _editorconfig_diagnostics) = {
-                let search_path = fs.working_directory().unwrap_or_default();
-
-                load_editorconfig(fs, search_path, configuration_path)?
-            };
-            editorconfig
-        } else {
-            Default::default()
-        })
-    }
-
-    fn combine_configuration(
-        &self,
-        configuration_path: Option<Utf8PathBuf>,
-        biome_configuration: Configuration,
-        fs: &dyn FileSystem,
-    ) -> Result<Configuration, WorkspaceError> {
-        Ok(
-            if let Some(mut fs_configuration) =
-                self.load_editor_config(configuration_path, &biome_configuration, fs)?
-            {
-                // If both `biome.json` and `.editorconfig` exist, formatter settings from the biome.json take precedence.
-                fs_configuration.merge_with(biome_configuration);
-                fs_configuration
-            } else {
-                biome_configuration
-            },
-        )
-    }
-}
-/// A trait that returns a [TraverseResult] from a traversal command.
-pub(crate) struct TraversalCommandImpl<C, P>(pub C)
-where
-    P: ProcessFile,
-    C: TraversalCommand<ProcessFile = P>;
-
 pub(crate) struct TraversalCommandImpl<C>(pub C);
 
 impl<C> Deref for TraversalCommandImpl<C> {

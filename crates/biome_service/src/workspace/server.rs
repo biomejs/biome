@@ -3785,44 +3785,6 @@ impl WorkspaceServerWithDb<'_> {
         }
     }
 
-    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
-        let workspace = RetryingWorkspace {
-            inner: self.with_db_state(self.db_state),
-            retry_propagated_panic: self.client != ClientId::default(),
-        };
-        workspace
-            .retry(|| self.project_get_path(params.project_key))
-            .ok_or_else(WorkspaceError::no_project)?;
-
-        let run = || traversal::traverse(&workspace, params);
-        if !self.db_state.is_owned() {
-            return Ok(run());
-        }
-
-        // A scan holds the setter gate while it runs tasks on the global pool.
-        // Opening or closing a temporary document waits on that gate, so daemon
-        // traversals must not occupy the workers needed to finish the scan.
-        static POOL: std::sync::LazyLock<Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>> =
-            std::sync::LazyLock::new(|| {
-                rayon::ThreadPoolBuilder::new()
-                    .thread_name(|index| format!("biome::traversal_worker_{index}"))
-                    .build()
-            });
-        let pool = POOL
-            .as_ref()
-            .map_err(|err| crate::TransportError::RPCError(err.to_string()))?;
-        Ok(pool.install(run))
-    }
-
-    fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
-        // A scan of a project that isn't open fails, and closing the project
-        // already removed what the scanner tracks for it.
-        let _running_scan = self
-            .project_get_path(params.project_key)
-            .map(|_| self.scanner.start_scan(params.project_key));
-        #[cfg(test)]
-        self.scanner_test_state.enter_project_scan();
-
     /// Applies the configuration in `state` to its project, unless the files
     /// it was loaded from have errors, and replaces the stored state of the
     /// project with `state`.
@@ -4289,6 +4251,35 @@ impl Workspace for WorkspaceServerWithDb<'_> {
             .insert(self.client);
 
         Ok(OpenProjectResult { project_key })
+    }
+
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
+        let workspace = RetryingWorkspace {
+            inner: self.with_db_state(self.db_state),
+            retry_propagated_panic: self.client != ClientId::default(),
+        };
+        workspace
+            .retry(|| self.project_get_path(params.project_key))
+            .ok_or_else(WorkspaceError::no_project)?;
+
+        let run = || traversal::traverse(&workspace, params);
+        if !self.db_state.is_owned() {
+            return Ok(run());
+        }
+
+        // A scan holds the setter gate while it runs tasks on the global pool.
+        // Opening or closing a temporary document waits on that gate, so daemon
+        // traversals must not occupy the workers needed to finish the scan.
+        static POOL: std::sync::LazyLock<Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>> =
+            std::sync::LazyLock::new(|| {
+                rayon::ThreadPoolBuilder::new()
+                    .thread_name(|index| format!("biome::traversal_worker_{index}"))
+                    .build()
+            });
+        let pool = POOL
+            .as_ref()
+            .map_err(|err| crate::TransportError::RPCError(err.to_string()))?;
+        Ok(pool.install(run))
     }
 
     fn scan_project(&self, params: ScanProjectParams) -> Result<ScanProjectResult, WorkspaceError> {
@@ -5024,16 +5015,16 @@ impl Workspace for WorkspaceServerWithDb<'_> {
 
     /// Retrieves the list of diagnostics associated with a file
     #[tracing::instrument(
-        level = "debug",
-        skip(self, params),
-        fields(
-            rule_categories = display(&params.categories),
-            path = display(&params.path),
-            project_key = debug(&params.project_key),
-            skip = debug(&params.skip),
-            only = debug(&params.only),
-        )
-    )]
+            level = "debug",
+            skip(self, params),
+            fields(
+                rule_categories = display(&params.categories),
+                path = display(&params.path),
+                project_key = debug(&params.project_key),
+                skip = debug(&params.skip),
+                only = debug(&params.only),
+            )
+        )]
     fn pull_diagnostics(
         &self,
         params: PullDiagnosticsParams,
@@ -5175,14 +5166,14 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     /// Retrieves the list of code actions available for a given cursor
     /// position within a file
     #[tracing::instrument(
-        level = "debug",
-        skip_all,
-        fields(
-            only = debug(&params.only),
-            skip = debug(&params.skip),
-            range = debug(&params.range)
-        )
-    )]
+            level = "debug",
+            skip_all,
+            fields(
+                only = debug(&params.only),
+                skip = debug(&params.skip),
+                range = debug(&params.range)
+            )
+        )]
     fn pull_actions(&self, params: PullActionsParams) -> Result<PullActionsResult, WorkspaceError> {
         let PullActionsParams {
             project_key,
@@ -5328,12 +5319,12 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     /// Runs the given file through the formatter using the provided options
     /// and returns the resulting source code
     #[instrument(
-        level = "debug",
-        skip_all,
-        fields(
-            path = display(&params.path),
-        )
-    )]
+            level = "debug",
+            skip_all,
+            fields(
+                path = display(&params.path),
+            )
+        )]
     fn format_file(&self, params: FormatFileParams) -> Result<Printed, WorkspaceError> {
         let FormatFileParams {
             project_key,
@@ -5490,16 +5481,16 @@ impl Workspace for WorkspaceServerWithDb<'_> {
     }
 
     #[instrument(
-        level = "debug",
-        skip_all,
-        fields(
-            path = display(&params.path),
-            rule_categories = display(&params.rule_categories),
-            skip = debug(&params.skip),
-            only = debug(&params.only),
-            should_format = display(&params.should_format),
-        )
-    )]
+            level = "debug",
+            skip_all,
+            fields(
+                path = display(&params.path),
+                rule_categories = display(&params.rule_categories),
+                skip = debug(&params.skip),
+                only = debug(&params.only),
+                should_format = display(&params.should_format),
+            )
+        )]
     fn fix_file(&self, mut params: FixFileParams) -> Result<FixFileResult, WorkspaceError> {
         let project_key = params.project_key;
         let path = params.path.clone();

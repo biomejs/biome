@@ -7,7 +7,8 @@ use super::{
     OpenFileResult, ProcessFileParams, ProcessFileResult, PullActionsParams, PullActionsResult,
     PullDiagnosticsAndActionsParams, PullDiagnosticsAndActionsResult, PullDiagnosticsParams,
     PullDiagnosticsResult, RenameParams, RenameResult, ScanProjectParams, ScanProjectResult,
-    SearchPatternParams, SearchResults, SupportsFeatureParams, TraverseParams, TraverseResult,UpdateModuleGraphParams,
+    SearchPatternParams, SearchResults, SupportsFeatureParams, TraverseParams, TraverseResult,
+    UpdateModuleGraphParams,
 };
 use crate::workspace::{
     CheckFileSizeParams, CheckFileSizeResult, CloseProjectParams, FileFeaturesResult,

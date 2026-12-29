@@ -1,8 +1,8 @@
 use crate::projects::ProjectKey;
 use crate::test_utils::setup_workspace_and_open_project;
 use crate::workspace::{
-    FileContent, FixFileMode, FixFileParams, OpenFileParams, PullDiagnosticsParams,
-    UpdateSettingsParams, ProjectConfiguration
+    FileContent, FixFileMode, FixFileParams, OpenFileParams, ProjectConfiguration,
+    PullDiagnosticsParams, ScanKind, ScanProjectParams,
 };
 use crate::{LocalWorkspace, Workspace};
 use biome_analyze::RuleCategoriesBuilder;
