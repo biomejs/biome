@@ -1,0 +1,51 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/instantiation-expression/super-class.ts
+---
+
+# Input
+
+```ts
+  class ClassDeclaration_1 extends B<T> {}
+( class ClassExpresssion_1 extends B<T> {} );
+  class ClassDeclaration_2 extends (B<T>) {}
+( class ClassExpresssion_2 extends (B<T>) {} );
+
+// This not really make sense
+// https://github.com/typescript-eslint/typescript-eslint/issues/12012
+  class ClassDeclaration_3 extends (B<T>)<T> {}
+( class ClassExpresssion_3 extends (B<T>)<T> {} );
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,7 +1,7 @@
+ class ClassDeclaration_1 extends B<T> {}
+ (class ClassExpresssion_1 extends B<T> {});
+-class ClassDeclaration_2 extends (B<T>) {}
+-(class ClassExpresssion_2 extends (B<T>) {});
++class ClassDeclaration_2 extends B<T> {}
++(class ClassExpresssion_2 extends B<T> {});
+ 
+ // This not really make sense
+ // https://github.com/typescript-eslint/typescript-eslint/issues/12012
+```
+
+# Output
+
+```ts
+class ClassDeclaration_1 extends B<T> {}
+(class ClassExpresssion_1 extends B<T> {});
+class ClassDeclaration_2 extends B<T> {}
+(class ClassExpresssion_2 extends B<T> {});
+
+// This not really make sense
+// https://github.com/typescript-eslint/typescript-eslint/issues/12012
+class ClassDeclaration_3 extends (B<T>)<T> {}
+(class ClassExpresssion_3 extends (B<T>)<T> {});
+```

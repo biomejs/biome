@@ -1,0 +1,141 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/parse/invalid-duplicate-struct-binding.js
+---
+
+# Input
+
+```js
+struct S {};
+struct \u0053 {};
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,2 +1,8 @@
+-struct S {}
+-struct S {}
++struct;
++S;
++{
++}
++struct;
++\u0053;
++{
++}
+```
+
+# Output
+
+```js
+struct;
+S;
+{
+}
+struct;
+\u0053;
+{
+}
+```
+
+# Errors
+```
+invalid-duplicate-struct-binding.js:1:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S {};
+      │        ^
+    2 │ struct \u0053 {};
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S {};
+      │        ^
+    2 │ struct \u0053 {};
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S {};
+      │ ^^^^^^^^
+    2 │ struct \u0053 {};
+    3 │ 
+  
+invalid-duplicate-struct-binding.js:1:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ struct S {};
+      │          ^
+    2 │ struct \u0053 {};
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ struct S {};
+      │          ^
+    2 │ struct \u0053 {};
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ struct S {};
+      │        ^^^
+    2 │ struct \u0053 {};
+    3 │ 
+  
+invalid-duplicate-struct-binding.js:2:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct S {};
+  > 2 │ struct \u0053 {};
+      │        ^^^^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct S {};
+  > 2 │ struct \u0053 {};
+      │        ^^^^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct S {};
+  > 2 │ struct \u0053 {};
+      │ ^^^^^^^^^^^^^
+    3 │ 
+  
+invalid-duplicate-struct-binding.js:2:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ struct S {};
+  > 2 │ struct \u0053 {};
+      │               ^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ struct S {};
+  > 2 │ struct \u0053 {};
+      │               ^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ struct S {};
+  > 2 │ struct \u0053 {};
+      │        ^^^^^^^^
+    3 │ 
+  
+
+```

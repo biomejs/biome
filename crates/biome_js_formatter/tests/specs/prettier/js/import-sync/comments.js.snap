@@ -1,0 +1,113 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/import-sync/comments.js
+---
+
+# Input
+
+```js
+/* 0 */
+import
+/* 1 */
+.
+/* 2 */
+sync
+/* 3 */
+("./foo.js", /* 4 */);
+
+/* 0 */
+import
+/* 1 */
+.
+/* 2 */
+sync
+/* 3 */
+("./foo.json", { with: { type: "json" } }, /* 4 */);
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,15 +1,19 @@
+ /* 0 */
+-import.sync(
+-  /* 1 */
+-  /* 2 */
++import
++/* 1 */
++.
++/* 2 */
++sync(
+   /* 3 */
+   "./foo.js" /* 4 */,
+ );
+ 
+ /* 0 */
+-import.sync(
+-  /* 1 */
+-  /* 2 */
++import
++/* 1 */
++.
++/* 2 */
++sync(
+   /* 3 */
+   "./foo.json",
+   { with: { type: "json" } } /* 4 */,
+```
+
+# Output
+
+```js
+/* 0 */
+import
+/* 1 */
+.
+/* 2 */
+sync(
+  /* 3 */
+  "./foo.js" /* 4 */,
+);
+
+/* 0 */
+import
+/* 1 */
+.
+/* 2 */
+sync(
+  /* 3 */
+  "./foo.json",
+  { with: { type: "json" } } /* 4 */,
+);
+```
+
+# Errors
+```
+comments.js:6:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected `meta`, `source()`, or `defer()` following an import keyword, but found `sync`
+  
+    4 │ .
+    5 │ /* 2 */
+  > 6 │ sync
+      │ ^^^^
+    7 │ /* 3 */
+    8 │ ("./foo.js", /* 4 */);
+  
+comments.js:15:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected `meta`, `source()`, or `defer()` following an import keyword, but found `sync`
+  
+    13 │ .
+    14 │ /* 2 */
+  > 15 │ sync
+       │ ^^^^
+    16 │ /* 3 */
+    17 │ ("./foo.json", { with: { type: "json" } }, /* 4 */);
+  
+
+```

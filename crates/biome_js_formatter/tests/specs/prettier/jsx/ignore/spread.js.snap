@@ -1,0 +1,85 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: jsx/ignore/spread.js
+---
+
+# Input
+
+```js
+// #8736
+
+function HelloWorld() {
+  return (
+    <div
+      {...{} /*
+      // @ts-ignore */ /* prettier-ignore */}
+      invalidProp="HelloWorld"
+    >
+      test
+    </div>
+  );
+}
+
+a = <div {.../* prettier-ignore */b}/>
+a = <div {...b/* prettier-ignore */}/>
+a = <div {.../* prettier-ignore */{}}/>
+a = <div {...{/* prettier-ignore */}}/>
+a = <div {...{}/* prettier-ignore */}/>
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -3,10 +3,8 @@
+ function HelloWorld() {
+   return (
+     <div
+-      {
+-        ...{} /*
+-      // @ts-ignore */ /* prettier-ignore */
+-      }
++      {...{} /*
++      // @ts-ignore */ /* prettier-ignore */}
+       invalidProp="HelloWorld"
+     >
+       test
+@@ -14,8 +12,8 @@
+   );
+ }
+ 
+-a = <div {/* prettier-ignore */ ...b} />;
++a = <div {.../* prettier-ignore */ b} />;
+ a = <div {...b /* prettier-ignore */} />;
+-a = <div {/* prettier-ignore */ ...{}} />;
++a = <div {.../* prettier-ignore */ {}} />;
+ a = <div {...{/* prettier-ignore */}} />;
+ a = <div {...{} /* prettier-ignore */} />;
+```
+
+# Output
+
+```js
+// #8736
+
+function HelloWorld() {
+  return (
+    <div
+      {...{} /*
+      // @ts-ignore */ /* prettier-ignore */}
+      invalidProp="HelloWorld"
+    >
+      test
+    </div>
+  );
+}
+
+a = <div {.../* prettier-ignore */ b} />;
+a = <div {...b /* prettier-ignore */} />;
+a = <div {.../* prettier-ignore */ {}} />;
+a = <div {...{/* prettier-ignore */}} />;
+a = <div {...{} /* prettier-ignore */} />;
+```

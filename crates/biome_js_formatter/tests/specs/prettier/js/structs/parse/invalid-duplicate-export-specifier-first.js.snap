@@ -1,0 +1,106 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/structs/parse/invalid-duplicate-export-specifier-first.js
+---
+
+# Input
+
+```js
+export { S };
+export struct S {}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,2 +1,6 @@
+ export { S };
+-export struct S {}
++export
++struct;
++S;
++{
++}
+```
+
+# Output
+
+```js
+export { S };
+export
+struct;
+S;
+{
+}
+```
+
+# Errors
+```
+invalid-duplicate-export-specifier-first.js:2:8 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a class, a function, or a variable declaration but instead found 'struct'.
+  
+    1 │ export { S };
+  > 2 │ export struct S {}
+      │        ^^^^^^
+    3 │ 
+  
+  i Expected a class, a function, or a variable declaration here.
+  
+    1 │ export { S };
+  > 2 │ export struct S {}
+      │        ^^^^^^
+    3 │ 
+  
+invalid-duplicate-export-specifier-first.js:2:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ export { S };
+  > 2 │ export struct S {}
+      │               ^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ export { S };
+  > 2 │ export struct S {}
+      │               ^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ export { S };
+  > 2 │ export struct S {}
+      │        ^^^^^^^^
+    3 │ 
+  
+invalid-duplicate-export-specifier-first.js:2:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ export { S };
+  > 2 │ export struct S {}
+      │                 ^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ export { S };
+  > 2 │ export struct S {}
+      │                 ^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ export { S };
+  > 2 │ export struct S {}
+      │               ^^^
+    3 │ 
+  
+
+```
