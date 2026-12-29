@@ -425,7 +425,7 @@ fn format_traverses_and_writes_on_the_server_in_one_request() {
         socket: socket_transport(Arc::new(fs)),
         methods: methods.clone(),
     };
-    let workspace = workspace::client(transport, Box::new(MemoryFileSystem::default())).unwrap();
+    let workspace = workspace::client(transport, Arc::new(MemoryFileSystem::default())).unwrap();
     let mut console = BufferConsole::default();
     let session = CliSession {
         app: App::new(&mut console, WorkspaceRef::Owned(workspace)),
@@ -499,9 +499,9 @@ fn run_cli_with_session_options<F: FsWithResolverProxy + 'static>(
     let fs = Arc::<F>::from(fs);
     let transport = socket_transport(fs.clone());
     let workspace = if fs.working_directory().is_some() {
-        workspace::client(transport, Box::new(fs))
+        workspace::client(transport, Arc::new(fs))
     } else {
-        workspace::client(RootlessTransport(transport), Box::new(fs))
+        workspace::client(RootlessTransport(transport), Arc::new(fs))
     }
     .unwrap();
     let app = App::new(console, WorkspaceRef::Owned(workspace));
