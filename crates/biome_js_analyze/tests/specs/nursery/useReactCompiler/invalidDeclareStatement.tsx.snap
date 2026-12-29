@@ -1,0 +1,72 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidDeclareStatement.tsx
+---
+# Input
+```tsx
+// should generate diagnostics
+
+declare const version: string;
+declare let first: number, second: string;
+declare function format(value: number): string;
+declare class Store {}
+declare abstract class Base {}
+declare enum Direction {
+    Up,
+}
+declare const enum Flag {
+    On,
+}
+declare type Id = string;
+declare interface Shape {}
+declare namespace Config {
+    const debug: boolean;
+}
+declare module "virtual:config" {
+    export const value: string;
+}
+declare global {
+    interface Window {
+        version: string;
+    }
+}
+
+export declare const exportedVersion: string;
+export declare function exportedFormat(value: number): string;
+export declare class ExportedStore {}
+export declare enum ExportedDirection {
+    Up,
+}
+export declare type ExportedId = string;
+export declare interface ExportedShape {}
+export declare namespace ExportedConfig {}
+
+export function Counter(props: { count: number }) {
+    props.count = 1;
+    return <b title={version}>{format(props.count)}</b>;
+}
+
+```
+
+# Diagnostics
+```
+invalidDeclareStatement.tsx:39:5 lint/nursery/useReactCompiler ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This component mutates a value that React treats as immutable.
+  
+    38 │ export function Counter(props: { count: number }) {
+  > 39 │     props.count = 1;
+       │     ^^^^^
+    40 │     return <b title={version}>{format(props.count)}</b>;
+    41 │ }
+  
+  i Props, state, and values derived from hooks should be treated as immutable during render. Mutating them can make renders inconsistent.
+  
+  i Create a new value instead of mutating this one, or move the update into state with the appropriate setter.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/10974 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
