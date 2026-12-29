@@ -171,6 +171,13 @@ pub(crate) struct JsLexer<'src> {
 
     /// Ranges of the Grit metavariables in the source.
     metavariables: &'src [TextRange],
+
+    /// `true` if `<!--` and `-->` start single-line comments, as Annex B of ECMAScript allows in
+    /// scripts but not in modules.
+    html_like_comments: bool,
+
+    /// The start of the first token that isn't trivia or a byte order mark, once lexed.
+    first_token_start: Option<TextSize>,
 }
 
 impl<'src> Lexer<'src> for JsLexer<'src> {
@@ -230,6 +237,9 @@ impl<'src> Lexer<'src> for JsLexer<'src> {
 
         if !kind.is_trivia() {
             self.after_newline = false;
+            if kind != UNICODE_BOM && self.first_token_start.is_none() {
+                self.first_token_start = Some(self.current_start);
+            }
         }
 
         kind
@@ -358,6 +368,8 @@ impl<'src> JsLexer<'src> {
             position: 0,
             diagnostics: vec![],
             metavariables: &[],
+            html_like_comments: false,
+            first_token_start: None,
         }
     }
 
@@ -365,6 +377,15 @@ impl<'src> JsLexer<'src> {
     pub(crate) fn with_metavariables(self, metavariables: &'src [TextRange]) -> Self {
         Self {
             metavariables,
+            ..self
+        }
+    }
+
+    /// Lexes `<!--` anywhere and `-->` at the start of a line as single-line comments, as in
+    /// the script goal of ECMAScript.
+    pub(crate) fn with_html_like_comments(self, html_like_comments: bool) -> Self {
+        Self {
+            html_like_comments,
             ..self
         }
     }
@@ -1561,30 +1582,40 @@ impl<'src> JsLexer<'src> {
 
                 JsSyntaxKind::COMMENT
             }
-            Some(b'/') => {
-                self.advance(2); // eats //
-                while let Some(chr) = self.current_byte() {
-                    if let b'\r' | b'\n' = chr {
-                        return COMMENT;
-                    } else if chr.is_ascii() {
-                        self.advance(1);
-                    } else {
-                        let chr = self.current_char_unchecked();
-                        if is_linebreak(chr) {
-                            return COMMENT;
-                        } else {
-                            self.advance(chr.len_utf8());
-                        }
-                    }
-                }
-                COMMENT
-            }
+            Some(b'/') => self.consume_single_line_comment(2),
             Some(b'=') => {
                 self.advance(2); // eats /=
                 SLASHEQ
             }
             _ => self.eat_byte(T![/]),
         }
+    }
+
+    /// Returns `true` if only trivia and a byte order mark precede the current position.
+    fn is_before_first_token(&self) -> bool {
+        self.first_token_start
+            .is_none_or(|start| self.position <= usize::from(start))
+    }
+
+    /// Consumes a single-line comment whose opening delimiter is `opening_len` bytes long, up to
+    /// but excluding the line break that ends it.
+    fn consume_single_line_comment(&mut self, opening_len: usize) -> JsSyntaxKind {
+        self.advance(opening_len);
+        while let Some(chr) = self.current_byte() {
+            if let b'\r' | b'\n' = chr {
+                return COMMENT;
+            } else if chr.is_ascii() {
+                self.advance(1);
+            } else {
+                let chr = self.current_char_unchecked();
+                if is_linebreak(chr) {
+                    return COMMENT;
+                } else {
+                    self.advance(chr.len_utf8());
+                }
+            }
+        }
+        COMMENT
     }
 
     #[inline]
@@ -1878,6 +1909,16 @@ impl<'src> JsLexer<'src> {
 
     #[inline]
     fn resolve_minus(&mut self) -> JsSyntaxKind {
+        // `-->` is a comment only when nothing but whitespace and comments precede it on its
+        // line or at the start of the input. `after_newline` also covers a block comment that
+        // contains a line break.
+        if self.html_like_comments
+            && (self.after_newline || self.is_before_first_token())
+            && self.source.as_bytes()[self.position..].starts_with(b"-->")
+        {
+            return self.consume_single_line_comment(3);
+        }
+
         match self.next_byte() {
             Some(b'-') => {
                 self.next_byte();
@@ -1893,6 +1934,10 @@ impl<'src> JsLexer<'src> {
 
     #[inline]
     fn resolve_less_than(&mut self) -> JsSyntaxKind {
+        if self.html_like_comments && self.source.as_bytes()[self.position..].starts_with(b"<!--") {
+            return self.consume_single_line_comment(4);
+        }
+
         match self.next_byte() {
             Some(b'<') => {
                 if let Some(b'=') = self.next_byte() {

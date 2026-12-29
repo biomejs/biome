@@ -6,7 +6,8 @@ use crate::source_map::{DeletedRangeEntry, DeletedRanges};
 use crate::{TextRange, TextSize};
 use biome_rowan::syntax::SyntaxElementKey;
 use biome_rowan::{
-    Direction, Language, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, WalkEvent,
+    Direction, Language, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken,
+    SyntaxTriviaPieceComments, WalkEvent,
 };
 use biome_suppression::SuppressionKind;
 use rustc_hash::FxHashSet;
@@ -263,6 +264,12 @@ where
                 break;
             } else if let Some(comment) = leading.as_comments() {
                 let kind = Style::get_comment_kind(&comment);
+                self.break_before_line_start_comment(
+                    &comment,
+                    &mut lines_before,
+                    &mut position,
+                    &mut trailing_end,
+                );
 
                 self.queue_comment(DecoratedComment {
                     enclosing: self.enclosing_node().clone(),
@@ -331,6 +338,22 @@ where
                 .get(index)
                 .expect("Expected following node index to point to a valid parent node")
         })
+    }
+
+    /// Records a line break before `comment` if it must start a line but follows other text on
+    /// its line in the source.
+    fn break_before_line_start_comment(
+        &self,
+        comment: &SyntaxTriviaPieceComments<Style::Language>,
+        lines_before: &mut u32,
+        position: &mut CommentTextPosition,
+        trailing_end: &mut Option<usize>,
+    ) {
+        if *lines_before == 0 && Style::is_line_start_comment(comment) {
+            *lines_before = 1;
+            *position = CommentTextPosition::OwnLine;
+            trailing_end.get_or_insert(self.pending_comments.len());
+        }
     }
 
     fn queue_comment(&mut self, comment: DecoratedComment<Style::Language>) {
@@ -527,6 +550,12 @@ where
                     trailing_end = Some(self.pending_comments.len());
                 }
             } else if let Some(comment) = piece.as_comments() {
+                self.break_before_line_start_comment(
+                    &comment,
+                    &mut lines_before,
+                    &mut position,
+                    &mut trailing_end,
+                );
                 self.queue_comment(DecoratedComment {
                     enclosing: self.enclosing_node().clone(),
                     preceding: self.preceding_node.clone(),

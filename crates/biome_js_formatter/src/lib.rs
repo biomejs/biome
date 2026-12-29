@@ -760,6 +760,25 @@ while(
     }
 
     #[test]
+    fn test_range_formatting_escaped_identifier() {
+        let input = "let x   =   1;\nconst   \\u0061b   =   \\u0063d;\nlet y   =   2;\n";
+
+        let range_start = TextSize::try_from(input.find("const").unwrap()).unwrap();
+        let range_end = TextSize::try_from(input.find("let y").unwrap() - 1).unwrap();
+
+        let tree = parse_script(input, JsParserOptions::default());
+        let result = format_range(
+            JsFormatOptions::new(JsFileSource::js_script()),
+            &tree.syntax(),
+            TextRange::new(range_start, range_end),
+        );
+
+        let result = result.expect("range formatting failed");
+        assert_eq!(result.as_code(), "const ab = cd;");
+        assert_eq!(result.range(), Some(TextRange::new(range_start, range_end)));
+    }
+
+    #[test]
     fn test_range_formatting_indentation() {
         let input = "
 function() {

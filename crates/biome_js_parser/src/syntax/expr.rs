@@ -279,7 +279,13 @@ fn parse_assignment_expression_or_higher_base(
     p: &mut JsParser,
     context: ExpressionContext,
 ) -> ParsedSyntax {
-    if p.at(T![yield]) && (p.state().in_generator() || is_nth_at_expression(p, 1)) {
+    // Outside generators, a `yield` expression only recovers from an error. In sloppy code, a
+    // line break after `yield` makes it an identifier reference.
+    if p.at(T![yield])
+        && (p.state().in_generator()
+            || (is_nth_at_expression(p, 1)
+                && !(p.state().strict().is_none() && p.has_nth_preceding_line_break(1))))
+    {
         return Present(parse_yield_expression(p, context));
     }
 
@@ -1530,10 +1536,12 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
         token_set![T![delete], T![void], T![typeof], T![+], T![-], T![~], T![!]];
 
     // Outside async functions in a script, `await` is an identifier: `await(a)`, `await + 1`.
+    // A line break before an expression that doesn't continue it ends the statement by ASI.
     if p.at(T![await])
         && !p.state().in_async()
         && !p.source_type().is_module()
-        && is_nth_at_await_identifier_continuation(p, 1, context)
+        && (is_nth_at_await_identifier_continuation(p, 1, context)
+            || p.has_nth_preceding_line_break(1))
     {
         return parse_postfix_expr(p, context);
     }

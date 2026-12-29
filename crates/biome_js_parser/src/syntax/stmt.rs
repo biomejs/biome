@@ -348,15 +348,15 @@ fn parse_labeled_statement(p: &mut JsParser, context: StatementContext) -> Parse
 
 		let identifier_range = identifier.range(p);
 		let is_valid_identifier = !identifier.kind(p).is_bogus();
-        let label = p.text(identifier_range);
+        let label = unescape_js_identifier(p.text(identifier_range));
 
-		let body = match p.state().get_labelled_item(label) {
+		let body = match p.state().get_labelled_item(&label) {
 			None => {
 				let labelled_item = match p.cur() {
 					T![for] | T![do] | T![while] => LabelledItem::Iteration(identifier_range),
 					_ => LabelledItem::Other(identifier_range)
 				};
-				let change = WithLabel(String::from(label), labelled_item);
+				let change = WithLabel(label.into_owned(), labelled_item);
 				p.with_state(change, |p| parse_body(p, context))
 			},
 			Some(label_item) if is_valid_identifier => {
@@ -463,9 +463,9 @@ fn parse_break_statement(p: &mut JsParser) -> ParsedSyntax {
     p.expect(T![break]); // break keyword
 
     let error = if !p.has_preceding_line_break() && is_at_identifier(p) {
-        let label_name = p.cur_text();
+        let label_name = unescape_js_identifier(p.cur_text());
 
-        let error = match p.state().get_labelled_item(label_name) {
+        let error = match p.state().get_labelled_item(&label_name) {
             Some(_) => None,
             None => Some(
                 p.err_builder(
@@ -503,9 +503,9 @@ fn parse_continue_statement(p: &mut JsParser) -> ParsedSyntax {
     p.expect(T![continue]); // continue keyword
 
     let error = if !p.has_preceding_line_break() && is_at_identifier(p) {
-        let label_name = p.cur_text();
+        let label_name = unescape_js_identifier(p.cur_text());
 
-        let error = match p.state().get_labelled_item(label_name) {
+        let error = match p.state().get_labelled_item(&label_name) {
 			Some(LabelledItem::Iteration(_)) => None,
 			Some(LabelledItem::Other(range)) => {
 				Some(p.err_builder("A `continue` statement can only jump to a label of an enclosing `for`, `while` or `do while` statement.", p.cur_range())

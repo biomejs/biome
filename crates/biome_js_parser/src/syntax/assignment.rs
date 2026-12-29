@@ -347,8 +347,8 @@ impl RewriteParseEvents for ReparseAssignment {
 
             match kind {
                 JS_IDENTIFIER_ASSIGNMENT => {
-                    let name = completed.text(p);
-                    if matches!(name, "eval" | "arguments") && p.is_strict_mode() {
+                    let name = unescape_js_identifier(completed.text(p));
+                    if matches!(name.as_ref(), "eval" | "arguments") && p.is_strict_mode() {
                         let error = p.err_builder(
                             format!("Illegal use of `{name}` as an identifier in strict mode"),
                             completed.range(p),
