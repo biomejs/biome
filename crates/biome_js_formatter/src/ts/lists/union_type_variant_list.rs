@@ -34,7 +34,7 @@ use crate::ts::types::undefined_type::FormatTsUndefinedType;
 use crate::ts::types::union_type::FormatTsUnionType;
 use crate::ts::types::unknown_type::FormatTsUnknownType;
 use crate::ts::types::void_type::FormatTsVoidType;
-use crate::verbatim::format_suppressed_node_skip_comments;
+use crate::verbatim::{SuppressedParentheses, format_suppressed_node_skip_comments};
 use crate::{js::auxiliary::metavariable::FormatJsMetavariable, prelude::*};
 use biome_formatter::{FormatRuleWithOptions, format_args, write};
 use biome_js_syntax::{AnyTsType, JsLanguage, TsUnionType, TsUnionTypeVariantList};
@@ -93,7 +93,11 @@ impl Format<JsFormatContext> for FormatTypeVariant<'_> {
         // This is a hack: It by passes the regular format node to only format the node without its comments.
         let format_node = format_with(|f: &mut JsFormatter| {
             if is_suppressed {
-                write!(f, [format_suppressed_node_skip_comments(node.syntax())])
+                write!(
+                    f,
+                    [format_suppressed_node_skip_comments(node.syntax())
+                        .with_parentheses(SuppressedParentheses::Source)]
+                )
             } else {
                 match node {
                     AnyTsType::TsAnyType(ty) => FormatTsAnyType.fmt_node(ty, f),
@@ -270,33 +274,32 @@ fn is_type_suppressed(
 ) -> bool {
     comments.mark_suppression_checked(ty.syntax());
 
-    if let AnyTsType::TsUnionType(union) = ty {
-        // If the union isn't empty, than the suppression applies to the first variant
-        if !union.types().is_empty() {
-            return false;
+    // The suppression comments of a union that isn't empty apply to its first variant.
+    let is_union_with_variants =
+        matches!(ty, AnyTsType::TsUnionType(union) if !union.types().is_empty());
+
+    if !is_union_with_variants {
+        // Check if the node has a suppression in its leading, dangling, or same line trailing
+        // comments.
+        let leading_dangling = comments
+            .leading_comments(ty.syntax())
+            .iter()
+            .chain(comments.dangling_comments(ty.syntax()));
+
+        for comment in leading_dangling {
+            if JsCommentStyle::is_suppression(comment.piece().text()) {
+                return true;
+            }
         }
-    }
 
-    // Otherwise check if the node has a suppression in its leading or dangling comments
-    // before then checking the previous variants trailing "OwnLine" comments (comments that are on their own line)
-    let leading_dangling = comments
-        .leading_comments(ty.syntax())
-        .iter()
-        .chain(comments.dangling_comments(ty.syntax()));
-
-    for comment in leading_dangling {
-        if JsCommentStyle::is_suppression(comment.piece().text()) {
-            return true;
-        }
-    }
-
-    for comment in comments
-        .trailing_comments(ty.syntax())
-        .iter()
-        .take_while(|comment| comment.lines_before() == 0)
-    {
-        if JsCommentStyle::is_suppression(comment.piece().text()) {
-            return true;
+        for comment in comments
+            .trailing_comments(ty.syntax())
+            .iter()
+            .take_while(|comment| comment.lines_before() == 0)
+        {
+            if JsCommentStyle::is_suppression(comment.piece().text()) {
+                return true;
+            }
         }
     }
 

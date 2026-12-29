@@ -12,7 +12,7 @@ use crate::utils::object::write_member_name;
 use crate::utils::{
     FormatLiteralStringToken, StringLiteralParentKind, should_hug_type, single_member_chain,
 };
-use crate::verbatim::format_suppressed_node;
+use crate::verbatim::{SuppressedParentheses, format_suppressed_node};
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
     CstFormatContext, FormatOptions, FormatRuleWithOptions, VecBuffer, format_args, write,
@@ -696,6 +696,21 @@ impl AnyJsAssignmentLike {
         {
             return Ok(AssignmentLikeLayout::SuppressedInitializer);
         }
+
+        // Keeps the line comment that suppresses the value before it: `key: // biome-ignore format`.
+        if let Self::JsPropertyObjectMember(property) = self
+            && f.context()
+                .comments()
+                .is_suppressed(property.value()?.syntax())
+            && f.context()
+                .comments()
+                .trailing_comments(property.name()?.syntax())
+                .iter()
+                .any(|comment| comment.kind().is_line())
+        {
+            return Ok(AssignmentLikeLayout::Fluid);
+        }
+
         let right_expression = right.as_expression();
 
         if let Some(layout) = self.chain_formatting_layout(right_expression.as_ref())? {
@@ -1005,8 +1020,10 @@ pub(crate) fn should_break_after_operator(
     comments: &JsComments,
     f: &Formatter<JsFormatContext>,
 ) -> SyntaxResult<bool> {
+    // A JSX tag prints its comments in its own parentheses, unless it's suppressed.
     if comments.has_leading_own_line_comment(right.syntax())
-        && !matches!(right, AnyJsExpression::JsxTagExpression(_))
+        && (!matches!(right, AnyJsExpression::JsxTagExpression(_))
+            || comments.is_suppressed(right.syntax()))
     {
         return Ok(true);
     }
@@ -1435,11 +1452,7 @@ impl Format<JsFormatContext> for FormatParenthesizedExpression<'_> {
         if f.comments().is_suppressed(node) {
             return write!(
                 f,
-                [
-                    token("("),
-                    with_assignment_layout(self.expression, Some(self.layout)),
-                    token(")")
-                ]
+                [format_suppressed_node(node).with_parentheses(SuppressedParentheses::Needed)]
             );
         }
 

@@ -121,19 +121,28 @@ impl FormatNodeRule<JsSequenceExpression> for FormatJsSequenceExpression {
         if self.continued.is_some() {
             return false;
         }
-        let (Some(source_map), Some(parent)) = (
-            f.context().source_map(),
-            item.parent::<JsSequenceExpression>(),
-        ) else {
-            return false;
-        };
-        is_left_operand(item, &parent)
-            && is_left_operand_parenthesized(
-                &parent,
-                item.syntax().text_trimmed_range().start(),
-                source_map,
-            )
+        f.context()
+            .source_map()
+            .is_some_and(|source_map| sequence_needs_source_parentheses(item, source_map))
     }
+}
+
+/// Returns `true` if `sequence` is the left operand of a sequence and had parentheses in the
+/// source, as in `(a, b), c`.
+pub(crate) fn sequence_needs_source_parentheses(
+    sequence: &JsSequenceExpression,
+    source_map: &TransformSourceMap,
+) -> bool {
+    sequence
+        .parent::<JsSequenceExpression>()
+        .is_some_and(|parent| {
+            is_left_operand(sequence, &parent)
+                && is_left_operand_parenthesized(
+                    &parent,
+                    sequence.syntax().text_trimmed_range().start(),
+                    source_map,
+                )
+        })
 }
 
 /// Formats an operand of a sequence, passing assignments the parentheses decision of the chain.

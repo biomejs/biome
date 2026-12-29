@@ -1,0 +1,33 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/suppression/union_member_comments.ts
+---
+
+# Input
+
+```ts
+// A union prints the comments of a suppressed member outside of it.
+type A = B | (/* biome-ignore format: test */ C  [ ] /* trailing */) | D;
+type E =
+	| B
+	// biome-ignore format: test
+	| (
+		C  [ ] /* trailing */
+	)
+	| D;
+
+```
+
+
+# Formatted
+
+```ts
+// A union prints the comments of a suppressed member outside of it.
+type A = B | /* biome-ignore format: test */ C  [ ] /* trailing */ | D;
+type E =
+	| B
+	// biome-ignore format: test
+	| C  [ ] /* trailing */
+	| D;
+
+```

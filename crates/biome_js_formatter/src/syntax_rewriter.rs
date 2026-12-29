@@ -242,7 +242,7 @@ impl JsFormatSyntaxRewriter {
                 );
 
                 let l_paren_trimmed_range = l_paren.text_trimmed_range();
-                self.source_map.add_deleted_range(l_paren_trimmed_range);
+                self.source_map.add_deleted_l_paren(l_paren_trimmed_range);
                 self.l_paren_source_position
                     .insert(l_paren_trimmed_range.start());
 

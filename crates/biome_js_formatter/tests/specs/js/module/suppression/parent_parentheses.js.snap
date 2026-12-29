@@ -1,0 +1,76 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/module/suppression/parent_parentheses.js
+---
+
+# Input
+
+```js
+// The parentheses of the parent replace the source parentheses of the suppressed node.
+function r() {
+	return (
+		// biome-ignore format: test
+		a  +  b // trailing
+	);
+}
+function t() {
+	throw (
+		// biome-ignore format: test
+		a  +  b /* trailing */
+	);
+}
+function* y() {
+	yield (
+		// biome-ignore format: test
+		a  =  b // trailing
+	);
+	yield (/* biome-ignore format: test */ a  ,  b);
+	yield ( // other
+	/* biome-ignore format: test */ a  =  b);
+}
+!(
+	// biome-ignore format: test
+	c  ?  a  :  b /* trailing */
+);
+
+```
+
+
+# Formatted
+
+```js
+// The parentheses of the parent replace the source parentheses of the suppressed node.
+function r() {
+	return (
+		// biome-ignore format: test
+		a  +  b // trailing
+	);
+}
+function t() {
+	throw (
+		// biome-ignore format: test
+		a  +  b /* trailing */
+	);
+}
+function* y() {
+	yield (
+		// biome-ignore format: test
+		a  =  b // trailing
+	);
+	yield (/* biome-ignore format: test */ a  ,  b);
+	yield (
+		// other
+		/* biome-ignore format: test */ a  =  b
+	);
+}
+!(
+	// biome-ignore format: test
+	(c  ?  a  :  b /* trailing */)
+);
+
+```
+
+# Lines exceeding max width of 80 characters
+```
+    1: // The parentheses of the parent replace the source parentheses of the suppressed node.
+```

@@ -1,0 +1,40 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/no-semi/verbatim_asi_guard.ts
+---
+
+# Input
+
+```ts
+foo();
+(new FooClass<a,
+>());
+(new FooClass<a,
+>());
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "semicolons": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```ts
+foo()
+;(new FooClass<a,
+>());
+;(new FooClass<a,
+>());
+
+```

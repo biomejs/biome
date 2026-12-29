@@ -234,8 +234,20 @@ where
                 )
             };
 
+        // The innermost node in removed parentheses whose `(` precedes the next comment.
+        let mut parenthesized_after = None;
+
         // Process the leading trivia of the current token. the trailing trivia is handled as part of the next token
         for leading in token.leading_trivia().pieces() {
+            let offset = leading.text_range().start();
+            if let Some(l_paren) = self.parentheses.l_paren_source_range(offset) {
+                let inner_most = self
+                    .parentheses
+                    .inner_most_parenthesized_node(&token, l_paren);
+                let outer_most = self.parentheses.outer_most_node_at_same_start(&inner_most);
+                parenthesized_after = Some((offset, inner_most, outer_most));
+            }
+
             if leading.is_newline() {
                 lines_before += 1;
                 // All comments following from here are own line comments
@@ -264,6 +276,15 @@ where
                     suppression_kind: None,
                     removed_r_paren_offset: None,
                     parenthesized_node_before: self.parenthesized_before.clone(),
+                    removed_l_paren_offset: parenthesized_after
+                        .as_ref()
+                        .map(|(offset, ..)| *offset),
+                    parenthesized_node_after: parenthesized_after
+                        .as_ref()
+                        .map(|(_, node, _)| node.clone()),
+                    outermost_node_at_l_paren: parenthesized_after
+                        .as_ref()
+                        .map(|(.., node)| node.clone()),
                     comment,
                 });
 
@@ -518,6 +539,9 @@ where
                     suppression_kind: None,
                     removed_r_paren_offset: None,
                     parenthesized_node_before: self.parenthesized_before.clone(),
+                    removed_l_paren_offset: None,
+                    parenthesized_node_after: None,
+                    outermost_node_at_l_paren: None,
                     comment,
                 });
 
@@ -803,17 +827,30 @@ impl<'a> SourceParentheses<'a> {
 
     /// Tests if the next offset is at a position where the original source document used to have an `)`.
     ///
-    /// Must be called with offsets in increasing order.
+    /// Must be called with offsets in increasing order, also across calls to
+    /// [Self::l_paren_source_range].
     ///
     /// Returns the source range of the `)` if there's any `)` in the deleted range at this offset. Returns `None` otherwise
     fn r_paren_source_range(&mut self, offset: TextSize) -> Option<TextRange> {
+        self.deleted_range_at(offset)?.r_paren
+    }
+
+    /// Returns the source range of the last `(` in the deleted range at `offset`, if any.
+    ///
+    /// Must be called with offsets in increasing order, also across calls to
+    /// [Self::r_paren_source_range].
+    fn l_paren_source_range(&mut self, offset: TextSize) -> Option<TextRange> {
+        self.deleted_range_at(offset)?.l_paren
+    }
+
+    fn deleted_range_at(&mut self, offset: TextSize) -> Option<DeletedRangeEntry> {
         match self {
             SourceParentheses::Empty => None,
             SourceParentheses::SourceMap { next, tail, .. } => {
                 while let Some(range) = next {
                     #[expect(clippy::comparison_chain)]
                     if range.transformed == offset {
-                        return range.r_paren;
+                        return Some(*range);
                     } else if range.transformed > offset {
                         return None;
                     } else {
@@ -824,6 +861,34 @@ impl<'a> SourceParentheses<'a> {
                 None
             }
         }
+    }
+
+    /// Returns the innermost ancestor of `token` that the parentheses opened by the `(` at
+    /// `l_paren_source_range` enclose.
+    fn inner_most_parenthesized_node<L: Language>(
+        &self,
+        token: &SyntaxToken<L>,
+        l_paren_source_range: TextRange,
+    ) -> SyntaxNode<L> {
+        // A node's trimmed source range includes its own parentheses, so the first node whose
+        // range covers the `(` is the node in the parentheses.
+        token
+            .ancestors()
+            .filter(|node| !node.kind().is_list())
+            .find(|node| self.parenthesized_range(node).start() <= l_paren_source_range.start())
+            // SAFETY: The builder starts with a node which guarantees that every token has a parent node.
+            .unwrap_or_else(|| token.parent().unwrap())
+    }
+
+    /// Returns the outermost ancestor of `node` whose source range, including parentheses, starts
+    /// where the range of `node` starts.
+    fn outer_most_node_at_same_start<L: Language>(&self, node: &SyntaxNode<L>) -> SyntaxNode<L> {
+        let start = self.parenthesized_range(node).start();
+        node.ancestors()
+            .skip(1)
+            .take_while(|ancestor| self.parenthesized_range(ancestor).start() == start)
+            .last()
+            .unwrap_or_else(|| node.clone())
     }
 
     /// Searches the outer most node that still is inside of the parentheses specified by the `parentheses_source_range`.
@@ -1419,7 +1484,7 @@ b;"#;
         assert_eq!(&source[l_paren_range], "(");
         assert_eq!(&source[r_paren_range], ")");
 
-        source_map_builder.add_deleted_range(l_paren_range);
+        source_map_builder.add_deleted_l_paren(l_paren_range);
         source_map_builder.add_deleted_r_paren(r_paren_range);
         source_map_builder.extend_trimmed_node_range(
             TextRange::new(TextSize::from(7), TextSize::from(8)),
