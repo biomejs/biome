@@ -20,15 +20,7 @@ g = <div {...{}} />;
 # Formatted
 
 ```jsx
-a = (
-	<div
-		{
-			...{
-				/* comment */
-			}
-		}
-	/>
-);
+a = <div {...{/* comment */}} />;
 b = (
 	<div
 		{
@@ -39,15 +31,7 @@ b = (
 		}
 	/>
 );
-c = (
-	<div
-		{
-			...[
-				/* comment */
-			]
-		}
-	/>
-);
+c = <div {...[/* comment */]} />;
 d = (
 	<div
 		{
@@ -57,24 +41,8 @@ d = (
 		}
 	/>
 );
-e = (
-	<div>
-		{
-			...{
-				/* comment */
-			}
-		}
-	</div>
-);
-f = (
-	<div>
-		{
-			...[
-				/* comment */
-			]
-		}
-	</div>
-);
+e = <div>{...{/* comment */}}</div>;
+f = <div>{...[/* comment */]}</div>;
 g = <div {...{}} />;
 
 ```

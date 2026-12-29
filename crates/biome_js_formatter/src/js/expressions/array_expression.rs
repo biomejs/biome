@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::utils::format_empty_container_comments;
 
 use biome_formatter::{Expand, FormatRuleWithOptions, write};
 use biome_js_syntax::JsArrayExpression;
@@ -37,7 +38,7 @@ impl FormatNodeRule<JsArrayExpression> for FormatJsArrayExpression {
                 f,
                 [
                     l_brack_token.format(),
-                    format_dangling_comments(node.syntax()).with_block_indent(),
+                    format_empty_container_comments(node.syntax(), f),
                     r_brack_token.format(),
                 ]
             )

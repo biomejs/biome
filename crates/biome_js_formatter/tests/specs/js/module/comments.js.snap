@@ -128,9 +128,7 @@ expression(
 	"something",
 );
 
-const array0 = [
-	/*0*/
-];
+const array0 = [/*0*/];
 const array1 = [/*0*/ /*1*/ ,];
 const array2 = [/*0*/ , /*1*/ /*2*/ ,];
 

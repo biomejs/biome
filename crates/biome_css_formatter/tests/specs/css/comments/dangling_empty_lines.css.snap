@@ -1,0 +1,56 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: css/comments/dangling_empty_lines.css
+---
+
+# Input
+
+```css
+/* Dangling comments keep one empty line between them */
+a {
+  /* a */
+
+  /* b */
+
+
+  /* c */
+}
+
+@media screen {
+  /* a */
+
+  /* b */
+}
+
+@font-face {
+  /* a */
+  /* b */
+}
+
+```
+
+
+# Formatted
+
+```css
+/* Dangling comments keep one empty line between them */
+a {
+	/* a */
+
+	/* b */
+
+	/* c */
+}
+
+@media screen {
+	/* a */
+
+	/* b */
+}
+
+@font-face {
+	/* a */
+	/* b */
+}
+
+```

@@ -545,7 +545,7 @@ where
 }
 
 impl<'a, L: Language> FormatDanglingComments<'a, L> {
-    /// Formats dangling comments with normal line breaks.
+    /// Formats dangling comments on separate lines, keeping an empty line where the source has one.
     ///
     /// Example output: `(\n\t/* one */\n\t/* two */\n)`.
     fn fmt_multiline_dangling_comments<Context>(
@@ -567,13 +567,15 @@ impl<'a, L: Language> FormatDanglingComments<'a, L> {
                     should_nestle_adjacent_doc_comments(previous_comment, comment)
                 });
 
-                write!(
-                    f,
-                    [
-                        (previous_comment.is_some() && !should_nestle).then_some(hard_line_break()),
-                        format_comment
-                    ]
-                )?;
+                if previous_comment.is_some() && !should_nestle {
+                    if comment.lines_before() > 1 {
+                        write!(f, [empty_line()])?;
+                    } else {
+                        write!(f, [hard_line_break()])?;
+                    }
+                }
+
+                write!(f, [format_comment])?;
 
                 previous_comment = Some(comment);
                 comment.mark_formatted();

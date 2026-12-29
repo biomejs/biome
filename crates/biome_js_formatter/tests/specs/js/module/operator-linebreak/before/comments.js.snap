@@ -150,15 +150,11 @@ foo || /* inline block */ bar;
 
 foo
 	// object
-	|| {
-		/* inner */
-	};
+	|| {/* inner */};
 
 foo
 	// array
-	+ [
-		/* inner */
-	];
+	+ [/* inner */];
 
 foo
 	// class
