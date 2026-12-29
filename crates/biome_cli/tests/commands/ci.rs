@@ -6,11 +6,11 @@ use crate::configs::{
 use crate::snap_test::{SnapshotPayload, assert_file_contents};
 use crate::{
     CUSTOM_FORMAT_BEFORE, FORMATTED, LINT_ERROR, PARSE_ERROR, UNFORMATTED, assert_cli_snapshot,
-    run_cli, run_cli_with_environment,
+    run_cli, run_cli_with_dyn_fs, run_cli_with_environment,
 };
 use biome_console::{BufferConsole, LogLevel, MarkupBuf};
 use biome_flags::MemoryEnvironment;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{MemoryFileSystem, TemporaryFs};
 use camino::{Utf8Path, Utf8PathBuf};
 
 const INCORRECT_CODE: &str = "let a = !b || !c";
@@ -1052,6 +1052,45 @@ fn ci_skip_takes_precedence_over_only() {
         error_count, 0,
         "expected skip to override only, found {error_count:?}: {messages:?}"
     );
+}
+
+#[test]
+fn ci_only_project_rule() {
+    let mut fs = TemporaryFs::new("ci_only_project_rule");
+    fs.create_file(
+        "a.js",
+        "import { b } from \"./b.js\";\n\nexport const a = () => b;\n",
+    );
+    fs.create_file(
+        "b.js",
+        "import { a } from \"./a.js\";\n\nexport const b = () => a;\n",
+    );
+
+    let mut console = BufferConsole::default();
+
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
+        &mut console,
+        Args::from(
+            [
+                "ci",
+                "--error-on-warnings",
+                "--only=suspicious/noImportCycles",
+                fs.cli_path(),
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_err(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "ci_only_project_rule",
+        fs.create_mem(),
+        console,
+        result,
+    ));
 }
 
 #[test]
