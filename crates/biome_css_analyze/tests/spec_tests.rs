@@ -171,7 +171,9 @@ pub(crate) fn analyze_and_snap(
 
     let mut code_fixes = Vec::new();
 
-    let needs_module_graph = NeedsModuleGraph::new(filter.enabled_rules).compute();
+    // `noUnknownFunction` looks up other files when it can, but doesn't require a project scan.
+    let needs_module_graph = working_directory.ends_with("scss-loads")
+        || NeedsModuleGraph::new(filter.enabled_rules).compute();
     let project_layout = project_layout_for_test_file(input_file, &mut diagnostics);
 
     let mut services = CssAnalyzerServices::default()

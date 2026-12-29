@@ -1,0 +1,14 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: unresolved.valid.scss
+---
+# Input
+```css
+/* should not generate diagnostics */
+@use "missing" as *;
+
+.a {
+  width: to-px(1);
+}
+
+```

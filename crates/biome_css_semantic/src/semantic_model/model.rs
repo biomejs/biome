@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::SyntheticCustomProperty;
+use super::scss_load::ScssLoad;
 
 /// The façade for all semantic information of a CSS document.
 ///
@@ -196,6 +197,12 @@ impl SemanticModel {
             .map(|mixin| mixin.node.to_node(self.data.root().syntax()))
     }
 
+    /// Returns the stylesheets whose members the document can use, or forwards, without a
+    /// namespace, in source order.
+    pub fn scss_loads(&self) -> &[ScssLoad] {
+        &self.data.scss_loads
+    }
+
     pub fn is_media_rule(&self, rule: &Rule) -> bool {
         matches!(rule.node(&self.root()), AnyRuleStart::CssMediaAtRule(_))
     }
@@ -250,6 +257,8 @@ pub(crate) struct SemanticModelData {
     pub(crate) scss_function_names: Vec<TokenText>,
     /// The SCSS `@mixin` rules declared anywhere in the document, in source order.
     pub(crate) scss_mixins: Vec<ScssMixinData>,
+    /// The SCSS loads that don't add a namespace, in source order.
+    pub(crate) scss_loads: Vec<ScssLoad>,
     /// Map from text range to RuleId
     pub(crate) range_to_rule_id: BTreeMap<TextRange, RuleId>,
 }
@@ -298,6 +307,7 @@ impl PartialEq for SemanticModel {
                 .all(|(this, other)| this.semantic_eq(other, &self_root, &other_root))
             && self.data.scss_function_names == other.data.scss_function_names
             && self.data.scss_mixins == other.data.scss_mixins
+            && self.data.scss_loads == other.data.scss_loads
             && self.data.global_custom_variables.len() == other.data.global_custom_variables.len()
             && self.data.global_custom_variables.iter().all(|(key, val)| {
                 other

@@ -1,7 +1,11 @@
+use biome_css_semantic::db::css_semantic_model;
+use biome_db::Db;
 use biome_fs::BiomePath;
 use biome_module_graph::{
-    ModuleDb, SymbolFromModuleInfo, is_class_referenced_by_importers, module_dependencies,
+    ModuleDb, SymbolFromModuleInfo, is_class_referenced_by_importers, may_load_scss_function,
+    module_dependencies,
 };
+use biome_parser::db::AnalyzedSource;
 use biome_service::db::WorkspaceDb;
 use camino::{Utf8Path, Utf8PathBuf};
 
@@ -133,4 +137,35 @@ fn test_bare_scss_load_falls_back_to_packages() {
             "/node_modules/normalize.css/normalize.css"
         )]
     );
+}
+
+#[test]
+fn test_unindexed_scss_load_may_contain_any_function() {
+    let (fs, db) = build_css_db(&[("/src/main.scss", "@use \"functions\" as *;\n")]);
+    fs.insert(
+        "/src/_functions.scss".into(),
+        "@function to-px($n) { @return $n * 1px; }\n",
+    );
+    let path = Utf8Path::new("/src/main.scss");
+    let source = db.parsed_source_for_path(path).unwrap();
+    let model = css_semantic_model(&db, &AnalyzedSource::Source(source)).unwrap();
+    assert!(may_load_scss_function(&db, path, model, "anything"));
+    assert!(!may_load_scss_function(&db, path, model, "-private"));
+}
+
+#[test]
+fn test_scss_function_lookup_ends_on_load_cycles() {
+    let (_, db) = build_css_db(&[
+        ("/src/main.scss", "@use \"a\" as *;\n"),
+        ("/src/_a.scss", "@forward \"b\";\n"),
+        (
+            "/src/_b.scss",
+            "@forward \"a\";\n@function found() { @return 1; }\n",
+        ),
+    ]);
+    let path = Utf8Path::new("/src/main.scss");
+    let source = db.parsed_source_for_path(path).unwrap();
+    let model = css_semantic_model(&db, &AnalyzedSource::Source(source)).unwrap();
+    assert!(may_load_scss_function(&db, path, model, "found"));
+    assert!(!may_load_scss_function(&db, path, model, "missing"));
 }

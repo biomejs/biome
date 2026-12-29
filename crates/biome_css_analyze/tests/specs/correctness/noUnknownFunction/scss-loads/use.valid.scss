@@ -1,0 +1,7 @@
+/* should not generate diagnostics */
+@use "functions" as *;
+
+.a {
+  width: to-px(1);
+  height: to_px(1);
+}

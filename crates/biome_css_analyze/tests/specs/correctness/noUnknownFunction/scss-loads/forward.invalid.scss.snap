@@ -1,0 +1,38 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: forward.invalid.scss
+---
+# Input
+```css
+/* should generate diagnostics */
+@forward "functions";
+@use "prefixed" as *;
+@use "hidden" as *;
+@use "uses" as *;
+
+.a {
+  width: to-px(1);
+}
+
+```
+
+# Diagnostics
+```
+forward.invalid.scss:8:10 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected unknown function: to-px
+  
+     7 │ .a {
+   > 8 │   width: to-px(1);
+       │          ^^^^^
+     9 │ }
+    10 │ 
+  
+  i Browsers ignore a declaration that contains an unknown function, so the style is not applied.
+  
+  i Use a known function instead.
+  
+  i See MDN web docs for more details.
+  
+
+```

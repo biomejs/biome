@@ -1,0 +1,9 @@
+/* should generate diagnostics */
+@forward "functions";
+@use "prefixed" as *;
+@use "hidden" as *;
+@use "uses" as *;
+
+.a {
+  width: to-px(1);
+}

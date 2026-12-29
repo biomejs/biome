@@ -1,0 +1,8 @@
+/* should not generate diagnostics */
+@function to-px($n) {
+  @return $n * 1px;
+}
+
+@function -private($n) {
+  @return $n;
+}

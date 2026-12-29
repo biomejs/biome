@@ -1,0 +1,8 @@
+/* should not generate diagnostics */
+@import "functions", "prefixed";
+
+.a {
+  width: to-px(1);
+  height: -private(1);
+  margin: x-to-px(1);
+}

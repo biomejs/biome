@@ -1,0 +1,58 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: use.invalid.scss
+---
+# Input
+```css
+/* should generate diagnostics */
+@use "functions" as *;
+@use "uses" as *;
+
+.a {
+  width: to-pxx(1);
+  height: -private(1);
+}
+
+```
+
+# Diagnostics
+```
+use.invalid.scss:6:10 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected unknown function: to-pxx
+  
+    5 │ .a {
+  > 6 │   width: to-pxx(1);
+      │          ^^^^^^
+    7 │   height: -private(1);
+    8 │ }
+  
+  i Browsers ignore a declaration that contains an unknown function, so the style is not applied.
+  
+  i Use a known function instead.
+  
+  i See MDN web docs for more details.
+  
+
+```
+
+```
+use.invalid.scss:7:11 lint/correctness/noUnknownFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected unknown function: -private
+  
+    5 │ .a {
+    6 │   width: to-pxx(1);
+  > 7 │   height: -private(1);
+      │           ^^^^^^^^
+    8 │ }
+    9 │ 
+  
+  i Browsers ignore a declaration that contains an unknown function, so the style is not applied.
+  
+  i Use a known function instead.
+  
+  i See MDN web docs for more details.
+  
+
+```

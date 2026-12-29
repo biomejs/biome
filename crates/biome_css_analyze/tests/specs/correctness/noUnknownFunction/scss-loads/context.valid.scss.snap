@@ -1,0 +1,14 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: context.valid.scss
+---
+# Input
+```css
+/* should not generate diagnostics */
+@function from-importer($n) {
+  @return $n * 1px;
+}
+
+@import "partial";
+
+```

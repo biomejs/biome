@@ -12,6 +12,7 @@ use super::model::{
     RuleData, RuleId, ScssMixinData, SelectorData, SemanticModel, SemanticModelData, Specificity,
     compare_scss_function_names, selector_tokens,
 };
+use super::scss_load::ScssLoad;
 use super::{SemanticModelOptions, SyntheticCustomProperty};
 use crate::events::SemanticEvent;
 use crate::model::{AnyCssSelectorLike, AnyRuleStart};
@@ -43,6 +44,7 @@ pub struct SemanticModelBuilder {
     last_at_property_by_name: FxHashMap<TokenText, usize>,
     scss_function_names: Vec<TokenText>,
     scss_mixins: Vec<ScssMixinData>,
+    scss_loads: Vec<ScssLoad>,
     /// Stack of rule IDs to keep track of the current rule hierarchy
     current_rule_stack: Vec<RuleId>,
     /// Map from text range to RuleId
@@ -67,6 +69,7 @@ impl SemanticModelBuilder {
             last_at_property_by_name: FxHashMap::default(),
             scss_function_names: Vec::new(),
             scss_mixins: Vec::new(),
+            scss_loads: Vec::new(),
             range_to_rule_id: BTreeMap::default(),
             is_in_root_selector: false,
         }
@@ -174,6 +177,7 @@ impl SemanticModelBuilder {
             last_at_property_by_name: self.last_at_property_by_name,
             scss_function_names: self.scss_function_names,
             scss_mixins: self.scss_mixins,
+            scss_loads: self.scss_loads,
             range_to_rule_id: self.range_to_rule_id,
         };
         SemanticModel::new(data)
@@ -357,6 +361,7 @@ impl SemanticModelBuilder {
                     scope: scope.text_trimmed_range(),
                 });
             }
+            SemanticEvent::ScssLoad(load) => self.scss_loads.push(load),
         }
     }
 }

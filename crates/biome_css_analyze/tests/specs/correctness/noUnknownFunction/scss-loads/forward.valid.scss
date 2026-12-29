@@ -1,0 +1,8 @@
+/* should not generate diagnostics */
+@use "prefixed" as *;
+@use "shown" as *;
+
+.a {
+  width: x-to-px(1);
+  height: to-px(1);
+}

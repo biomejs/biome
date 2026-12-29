@@ -1,0 +1,16 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: _functions.scss
+---
+# Input
+```css
+/* should not generate diagnostics */
+@function to-px($n) {
+  @return $n * 1px;
+}
+
+@function -private($n) {
+  @return $n;
+}
+
+```

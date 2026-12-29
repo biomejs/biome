@@ -1,0 +1,6 @@
+/* should generate diagnostics */
+@use "functions";
+
+.a {
+  width: to-px(1);
+}
