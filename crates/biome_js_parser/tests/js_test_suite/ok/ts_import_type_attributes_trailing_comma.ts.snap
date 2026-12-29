@@ -1,0 +1,190 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```ts
+type A = typeof import("a.json", { with: { type: "json" }, });
+type B = import("a.json", {
+  with: {
+    type: "json",
+  },
+});
+
+```
+
+
+## AST
+
+```
+JsModule {
+    bom_token: missing (optional),
+    interpreter_token: missing (optional),
+    directives: JsDirectiveList [],
+    items: JsModuleItemList [
+        TsTypeAliasDeclaration {
+            type_token: TYPE_KW@0..5 "type" [] [Whitespace(" ")],
+            binding_identifier: TsIdentifierBinding {
+                name_token: IDENT@5..7 "A" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            eq_token: EQ@7..9 "=" [] [Whitespace(" ")],
+            ty: TsImportType {
+                typeof_token: TYPEOF_KW@9..16 "typeof" [] [Whitespace(" ")],
+                import_token: IMPORT_KW@16..22 "import" [] [],
+                arguments: TsImportTypeArguments {
+                    l_paren_token: L_PAREN@22..23 "(" [] [],
+                    argument: TsStringLiteralType {
+                        literal_token: JS_STRING_LITERAL@23..31 "\"a.json\"" [] [],
+                    },
+                    comma_token: COMMA@31..33 "," [] [Whitespace(" ")],
+                    ts_import_type_assertion_block: TsImportTypeAssertionBlock {
+                        l_curly_token: L_CURLY@33..35 "{" [] [Whitespace(" ")],
+                        type_assertion: TsImportTypeAssertion {
+                            with_token: WITH_KW@35..39 "with" [] [],
+                            colon_token: COLON@39..41 ":" [] [Whitespace(" ")],
+                            l_curly_token: L_CURLY@41..43 "{" [] [Whitespace(" ")],
+                            assertions: JsImportAssertionEntryList [
+                                JsImportAssertionEntry {
+                                    key: IDENT@43..47 "type" [] [],
+                                    colon_token: COLON@47..49 ":" [] [Whitespace(" ")],
+                                    value_token: JS_STRING_LITERAL@49..56 "\"json\"" [] [Whitespace(" ")],
+                                },
+                            ],
+                            r_curly_token: R_CURLY@56..57 "}" [] [],
+                        },
+                        comma_token: COMMA@57..59 "," [] [Whitespace(" ")],
+                        r_curly_token: R_CURLY@59..60 "}" [] [],
+                    },
+                    r_paren_token: R_PAREN@60..61 ")" [] [],
+                },
+                qualifier_clause: missing (optional),
+                type_arguments: missing (optional),
+            },
+            semicolon_token: SEMICOLON@61..62 ";" [] [],
+        },
+        TsTypeAliasDeclaration {
+            type_token: TYPE_KW@62..68 "type" [Newline("\n")] [Whitespace(" ")],
+            binding_identifier: TsIdentifierBinding {
+                name_token: IDENT@68..70 "B" [] [Whitespace(" ")],
+            },
+            type_parameters: missing (optional),
+            eq_token: EQ@70..72 "=" [] [Whitespace(" ")],
+            ty: TsImportType {
+                typeof_token: missing (optional),
+                import_token: IMPORT_KW@72..78 "import" [] [],
+                arguments: TsImportTypeArguments {
+                    l_paren_token: L_PAREN@78..79 "(" [] [],
+                    argument: TsStringLiteralType {
+                        literal_token: JS_STRING_LITERAL@79..87 "\"a.json\"" [] [],
+                    },
+                    comma_token: COMMA@87..89 "," [] [Whitespace(" ")],
+                    ts_import_type_assertion_block: TsImportTypeAssertionBlock {
+                        l_curly_token: L_CURLY@89..90 "{" [] [],
+                        type_assertion: TsImportTypeAssertion {
+                            with_token: WITH_KW@90..97 "with" [Newline("\n"), Whitespace("  ")] [],
+                            colon_token: COLON@97..99 ":" [] [Whitespace(" ")],
+                            l_curly_token: L_CURLY@99..100 "{" [] [],
+                            assertions: JsImportAssertionEntryList [
+                                JsImportAssertionEntry {
+                                    key: IDENT@100..109 "type" [Newline("\n"), Whitespace("    ")] [],
+                                    colon_token: COLON@109..111 ":" [] [Whitespace(" ")],
+                                    value_token: JS_STRING_LITERAL@111..117 "\"json\"" [] [],
+                                },
+                                COMMA@117..118 "," [] [],
+                            ],
+                            r_curly_token: R_CURLY@118..122 "}" [Newline("\n"), Whitespace("  ")] [],
+                        },
+                        comma_token: COMMA@122..123 "," [] [],
+                        r_curly_token: R_CURLY@123..125 "}" [Newline("\n")] [],
+                    },
+                    r_paren_token: R_PAREN@125..126 ")" [] [],
+                },
+                qualifier_clause: missing (optional),
+                type_arguments: missing (optional),
+            },
+            semicolon_token: SEMICOLON@126..127 ";" [] [],
+        },
+    ],
+    eof_token: EOF@127..128 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_MODULE@0..128
+  0: (empty)
+  1: (empty)
+  2: JS_DIRECTIVE_LIST@0..0
+  3: JS_MODULE_ITEM_LIST@0..127
+    0: TS_TYPE_ALIAS_DECLARATION@0..62
+      0: TYPE_KW@0..5 "type" [] [Whitespace(" ")]
+      1: TS_IDENTIFIER_BINDING@5..7
+        0: IDENT@5..7 "A" [] [Whitespace(" ")]
+      2: (empty)
+      3: EQ@7..9 "=" [] [Whitespace(" ")]
+      4: TS_IMPORT_TYPE@9..61
+        0: TYPEOF_KW@9..16 "typeof" [] [Whitespace(" ")]
+        1: IMPORT_KW@16..22 "import" [] []
+        2: TS_IMPORT_TYPE_ARGUMENTS@22..61
+          0: L_PAREN@22..23 "(" [] []
+          1: TS_STRING_LITERAL_TYPE@23..31
+            0: JS_STRING_LITERAL@23..31 "\"a.json\"" [] []
+          2: COMMA@31..33 "," [] [Whitespace(" ")]
+          3: TS_IMPORT_TYPE_ASSERTION_BLOCK@33..60
+            0: L_CURLY@33..35 "{" [] [Whitespace(" ")]
+            1: TS_IMPORT_TYPE_ASSERTION@35..57
+              0: WITH_KW@35..39 "with" [] []
+              1: COLON@39..41 ":" [] [Whitespace(" ")]
+              2: L_CURLY@41..43 "{" [] [Whitespace(" ")]
+              3: JS_IMPORT_ASSERTION_ENTRY_LIST@43..56
+                0: JS_IMPORT_ASSERTION_ENTRY@43..56
+                  0: IDENT@43..47 "type" [] []
+                  1: COLON@47..49 ":" [] [Whitespace(" ")]
+                  2: JS_STRING_LITERAL@49..56 "\"json\"" [] [Whitespace(" ")]
+              4: R_CURLY@56..57 "}" [] []
+            2: COMMA@57..59 "," [] [Whitespace(" ")]
+            3: R_CURLY@59..60 "}" [] []
+          4: R_PAREN@60..61 ")" [] []
+        3: (empty)
+        4: (empty)
+      5: SEMICOLON@61..62 ";" [] []
+    1: TS_TYPE_ALIAS_DECLARATION@62..127
+      0: TYPE_KW@62..68 "type" [Newline("\n")] [Whitespace(" ")]
+      1: TS_IDENTIFIER_BINDING@68..70
+        0: IDENT@68..70 "B" [] [Whitespace(" ")]
+      2: (empty)
+      3: EQ@70..72 "=" [] [Whitespace(" ")]
+      4: TS_IMPORT_TYPE@72..126
+        0: (empty)
+        1: IMPORT_KW@72..78 "import" [] []
+        2: TS_IMPORT_TYPE_ARGUMENTS@78..126
+          0: L_PAREN@78..79 "(" [] []
+          1: TS_STRING_LITERAL_TYPE@79..87
+            0: JS_STRING_LITERAL@79..87 "\"a.json\"" [] []
+          2: COMMA@87..89 "," [] [Whitespace(" ")]
+          3: TS_IMPORT_TYPE_ASSERTION_BLOCK@89..125
+            0: L_CURLY@89..90 "{" [] []
+            1: TS_IMPORT_TYPE_ASSERTION@90..122
+              0: WITH_KW@90..97 "with" [Newline("\n"), Whitespace("  ")] []
+              1: COLON@97..99 ":" [] [Whitespace(" ")]
+              2: L_CURLY@99..100 "{" [] []
+              3: JS_IMPORT_ASSERTION_ENTRY_LIST@100..118
+                0: JS_IMPORT_ASSERTION_ENTRY@100..117
+                  0: IDENT@100..109 "type" [Newline("\n"), Whitespace("    ")] []
+                  1: COLON@109..111 ":" [] [Whitespace(" ")]
+                  2: JS_STRING_LITERAL@111..117 "\"json\"" [] []
+                1: COMMA@117..118 "," [] []
+              4: R_CURLY@118..122 "}" [Newline("\n"), Whitespace("  ")] []
+            2: COMMA@122..123 "," [] []
+            3: R_CURLY@123..125 "}" [Newline("\n")] []
+          4: R_PAREN@125..126 ")" [] []
+        3: (empty)
+        4: (empty)
+      5: SEMICOLON@126..127 ";" [] []
+  4: EOF@127..128 "" [Newline("\n")] []
+
+```

@@ -74,6 +74,7 @@ JsModule {
                             assertions: JsImportAssertionEntryList [],
                             r_curly_token: R_CURLY@66..67 "}" [] [],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@67..68 "}" [] [],
                     },
                     r_paren_token: R_PAREN@68..69 ")" [] [],
@@ -114,6 +115,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@115..116 "}" [] [],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@116..117 "}" [] [],
                     },
                     r_paren_token: R_PAREN@117..118 ")" [] [],
@@ -154,6 +156,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@166..167 "}" [] [],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@167..168 "}" [] [],
                     },
                     r_paren_token: R_PAREN@168..169 ")" [] [],
@@ -201,6 +204,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@223..224 "}" [] [],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@224..225 "}" [] [],
                     },
                     r_paren_token: R_PAREN@225..226 ")" [] [],
@@ -241,6 +245,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@289..291 "}" [] [Whitespace(" ")],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@291..292 "}" [] [],
                     },
                     r_paren_token: R_PAREN@292..293 ")" [] [],
@@ -305,7 +310,8 @@ JsModule {
               2: L_CURLY@65..66 "{" [] []
               3: JS_IMPORT_ASSERTION_ENTRY_LIST@66..66
               4: R_CURLY@66..67 "}" [] []
-            2: R_CURLY@67..68 "}" [] []
+            2: (empty)
+            3: R_CURLY@67..68 "}" [] []
           4: R_PAREN@68..69 ")" [] []
         3: (empty)
         4: (empty)
@@ -336,7 +342,8 @@ JsModule {
                   1: COLON@111..112 ":" [] []
                   2: JS_STRING_LITERAL@112..115 "\"1\"" [] []
               4: R_CURLY@115..116 "}" [] []
-            2: R_CURLY@116..117 "}" [] []
+            2: (empty)
+            3: R_CURLY@116..117 "}" [] []
           4: R_PAREN@117..118 ")" [] []
         3: (empty)
         4: (empty)
@@ -367,7 +374,8 @@ JsModule {
                   1: COLON@162..163 ":" [] []
                   2: JS_STRING_LITERAL@163..166 "\"1\"" [] []
               4: R_CURLY@166..167 "}" [] []
-            2: R_CURLY@167..168 "}" [] []
+            2: (empty)
+            3: R_CURLY@167..168 "}" [] []
           4: R_PAREN@168..169 ")" [] []
         3: (empty)
         4: (empty)
@@ -404,7 +412,8 @@ JsModule {
                   2: JS_STRING_LITERAL@219..222 "\"2\"" [] []
                 3: COMMA@222..223 "," [] []
               4: R_CURLY@223..224 "}" [] []
-            2: R_CURLY@224..225 "}" [] []
+            2: (empty)
+            3: R_CURLY@224..225 "}" [] []
           4: R_PAREN@225..226 ")" [] []
         3: (empty)
         4: (empty)
@@ -435,7 +444,8 @@ JsModule {
                   1: COLON@278..280 ":" [] [Whitespace(" ")]
                   2: JS_STRING_LITERAL@280..289 "\"import\"" [] [Whitespace(" ")]
               4: R_CURLY@289..291 "}" [] [Whitespace(" ")]
-            2: R_CURLY@291..292 "}" [] []
+            2: (empty)
+            3: R_CURLY@291..292 "}" [] []
           4: R_PAREN@292..293 ")" [] []
         3: (empty)
         4: (empty)

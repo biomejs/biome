@@ -1,13 +1,14 @@
 use crate::JsLabels;
 use crate::js::expressions::computed_member_expression::FormatObjectCommentBoundary;
 use crate::prelude::*;
+use crate::utils::omit_non_null_and_parentheses;
 
 use biome_formatter::{format_args, write};
 use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsAssignmentPattern, AnyJsComputedMember, AnyJsExpression, AnyJsName,
     JsAssignmentExpression, JsInitializerClause, JsStaticMemberAssignment,
-    JsStaticMemberExpression, JsSyntaxToken,
+    JsStaticMemberExpression, JsSyntaxKind, JsSyntaxToken,
 };
 use biome_rowan::{AstNode, SyntaxResult, declare_node_union};
 
@@ -107,7 +108,12 @@ impl AnyJsStaticMemberLike {
     }
 
     fn layout(&self, is_member_chain: bool) -> SyntaxResult<StaticMemberLikeLayout> {
-        let parent = self.syntax().parent();
+        // Non-null assertions are transparent: `a.b!` is laid out like `a.b`.
+        let parent = self
+            .syntax()
+            .ancestors()
+            .skip(1)
+            .find(|ancestor| ancestor.kind() != JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION);
         let object = self.object()?;
 
         let is_nested = match &parent {
@@ -115,17 +121,10 @@ impl AnyJsStaticMemberLike {
                 if JsAssignmentExpression::can_cast(parent.kind())
                     || JsInitializerClause::can_cast(parent.kind())
                 {
-                    let no_break = match &object {
+                    // Parentheses are transparent too, as in `(a?.b(c))!.d`.
+                    let no_break = match omit_non_null_and_parentheses(object.clone())? {
                         AnyJsExpression::JsCallExpression(call_expression) => {
                             !call_expression.arguments()?.args().is_empty()
-                        }
-                        AnyJsExpression::TsNonNullAssertionExpression(non_null_assertion) => {
-                            match non_null_assertion.expression()? {
-                                AnyJsExpression::JsCallExpression(call_expression) => {
-                                    !call_expression.arguments()?.args().is_empty()
-                                }
-                                _ => false,
-                            }
                         }
                         _ => false,
                     };
@@ -145,7 +144,9 @@ impl AnyJsStaticMemberLike {
         }
 
         let first_non_static_member_ancestor = self.syntax().ancestors().find(|parent| {
-            !(Self::can_cast(parent.kind()) || AnyJsComputedMember::can_cast(parent.kind()))
+            !(Self::can_cast(parent.kind())
+                || AnyJsComputedMember::can_cast(parent.kind())
+                || parent.kind() == JsSyntaxKind::TS_NON_NULL_ASSERTION_EXPRESSION)
         });
 
         let layout = match first_non_static_member_ancestor.and_then(AnyJsExpression::cast) {

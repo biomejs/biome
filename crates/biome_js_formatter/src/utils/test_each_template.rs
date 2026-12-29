@@ -1,7 +1,8 @@
 use crate::js::auxiliary::template_element::TemplateElementOptions;
-use crate::js::lists::template_element_list::TemplateElementIndention;
 use crate::prelude::*;
+use biome_formatter::format_element::Interned;
 use biome_formatter::printer::Printer;
+use biome_formatter::rowan::RowanSource;
 use biome_formatter::{
     CstFormatContext, FormatOptions, RemoveSoftLinesBuffer, VecBuffer, format_args, write,
 };
@@ -27,12 +28,13 @@ struct EachTemplateColumn {
     width: TextSize,
     /// Corresponding range for the text to replace it.
     range: TextRange,
-    /// Indicates the line break in the text.
-    will_break: bool,
+    /// The formatted content of a column that contains a line break. It's written instead of
+    /// `text` so that its lines are indented relative to the row.
+    breaking_content: Option<Interned<RowanSource>>,
 }
 
 impl EachTemplateColumn {
-    fn new(text: String, range: TextRange, will_break: bool) -> Self {
+    fn new(text: String, range: TextRange) -> Self {
         let width = TextSize::try_from(text.width())
             .expect("integer overflow while converting a text width to `TextSize`");
 
@@ -40,8 +42,21 @@ impl EachTemplateColumn {
             text,
             width,
             range,
-            will_break,
+            breaking_content: None,
         }
+    }
+
+    fn new_breaking(content: Interned<RowanSource>, range: TextRange) -> Self {
+        Self {
+            text: String::new(),
+            width: TextSize::default(),
+            range,
+            breaking_content: Some(content),
+        }
+    }
+
+    fn will_break(&self) -> bool {
+        self.breaking_content.is_some()
     }
 }
 
@@ -70,7 +85,7 @@ impl EachTemplateTableBuilder {
     fn entry(&mut self, element: EachTemplateElement) {
         match &element {
             EachTemplateElement::Column(column) => {
-                if column.will_break {
+                if column.will_break() {
                     self.current_row.has_line_break_column = true;
                 }
 
@@ -202,7 +217,7 @@ impl EachTemplateTable {
             let text = column.trim().to_string();
             let range = header.text_range();
 
-            let column = EachTemplateColumn::new(text, range, false);
+            let column = EachTemplateColumn::new(text, range);
 
             builder.entry(EachTemplateElement::Column(column));
         }
@@ -241,9 +256,8 @@ impl EachTemplateTable {
                     let mut recording = buffer.start_recording();
 
                     let options = TemplateElementOptions {
-                        after_new_line: false,
-                        indention: TemplateElementIndention::default(),
                         is_test_each_cell: true,
+                        ..Default::default()
                     };
 
                     // print the current column with infinite print width
@@ -253,14 +267,17 @@ impl EachTemplateTable {
                     // whether there was a line break when formatting the column
                     let will_break = recorded.will_break();
 
-                    let root = Document::from(vec_buffer.into_vec());
-
+                    let elements = vec_buffer.into_vec();
                     let range = element.range();
-                    let print_options = f.options().as_print_options();
-                    let printed = Printer::new(print_options).print(&root)?;
-                    let text = printed.into_code();
 
-                    let column = EachTemplateColumn::new(text, range, will_break);
+                    let column = if will_break {
+                        EachTemplateColumn::new_breaking(Interned::new(elements), range)
+                    } else {
+                        let root = Document::from(elements);
+                        let print_options = f.options().as_print_options();
+                        let printed = Printer::new(print_options).print(&root)?;
+                        EachTemplateColumn::new(printed.into_code(), range)
+                    };
 
                     builder.entry(EachTemplateElement::Column(column));
                 }
@@ -291,35 +308,46 @@ impl Format<JsFormatContext> for EachTemplateTable {
 
                 match element {
                     EachTemplateElement::Column(column) => {
-                        let mut column_text = column.text.clone();
+                        if let Some(content) = &column.breaking_content {
+                            // A breaking column's row isn't aligned, so it needs no padding.
+                            if current_column != 0 {
+                                write!(f, [space()])?;
+                            }
+                            f.write_element(FormatElement::Interned(content.clone()))?;
+                            if !is_last_in_row {
+                                write!(f, [space()])?;
+                            }
+                        } else {
+                            let mut column_text = column.text.clone();
 
-                        if current_column != 0 && (!is_last_in_row || !column_text.is_empty()) {
-                            column_text = std::format!(" {column_text}");
-                        }
-
-                        // align the column based on the maximum column width in the table
-                        if !is_last_in_row {
-                            if !self.rows[current_row].has_line_break_column {
-                                let column_width = self
-                                    .columns_width
-                                    .get(current_column)
-                                    .copied()
-                                    .unwrap_or_default();
-
-                                let padding = " ".repeat(
-                                    column_width
-                                        .checked_sub(column.width)
-                                        .unwrap_or_default()
-                                        .into(),
-                                );
-
-                                column_text.push_str(&padding);
+                            if current_column != 0 && (!is_last_in_row || !column_text.is_empty()) {
+                                column_text = std::format!(" {column_text}");
                             }
 
-                            column_text.push(' ');
-                        }
+                            // align the column based on the maximum column width in the table
+                            if !is_last_in_row {
+                                if !self.rows[current_row].has_line_break_column {
+                                    let column_width = self
+                                        .columns_width
+                                        .get(current_column)
+                                        .copied()
+                                        .unwrap_or_default();
 
-                        write!(f, [text(&column_text, Some(column.range.start()))])?;
+                                    let padding = " ".repeat(
+                                        column_width
+                                            .checked_sub(column.width)
+                                            .unwrap_or_default()
+                                            .into(),
+                                    );
+
+                                    column_text.push_str(&padding);
+                                }
+
+                                column_text.push(' ');
+                            }
+
+                            write!(f, [text(&column_text, Some(column.range.start()))])?;
+                        }
 
                         if !is_last_in_row {
                             write!(f, [EachTemplateSeparator])?;

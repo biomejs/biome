@@ -1,0 +1,30 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidCommentedArguments.js
+---
+# Input
+```js
+/* should generate diagnostics */
+describe("a test", /* c */ () => { expect(1).toBe(1); })
+export const myThing = "invalid";
+
+```
+
+# Diagnostics
+```
+invalidCommentedArguments.js:3:1 lint/suspicious/noExportsInTest ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Do not export from a test file.
+  
+    1 │ /* should generate diagnostics */
+    2 │ describe("a test", /* c */ () => { expect(1).toBe(1); })
+  > 3 │ export const myThing = "invalid";
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ 
+  
+  i Importing a test file runs all of its tests again in the importing file. This causes duplicate test runs.
+  
+  i Move the exported code into a separate file and import it from the tests that need it.
+  
+
+```

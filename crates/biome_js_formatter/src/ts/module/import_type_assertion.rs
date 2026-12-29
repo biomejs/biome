@@ -1,6 +1,6 @@
 use crate::prelude::*;
 
-use biome_formatter::write;
+use biome_formatter::{Expand, write};
 use biome_js_syntax::TsImportTypeAssertion;
 use biome_js_syntax::TsImportTypeAssertionFields;
 #[derive(Debug, Clone, Default)]
@@ -15,36 +15,45 @@ impl FormatNodeRule<TsImportTypeAssertion> for FormatTsImportTypeAssertion {
             with_token,
         } = node.as_fields();
 
+        write!(
+            f,
+            [
+                with_token.format(),
+                colon_token.format(),
+                space(),
+                l_curly_token.format()
+            ]
+        )?;
+
         if assertions.is_empty() {
-            let has_dangling = f.comments().has_dangling_comments(node.syntax());
             write!(
                 f,
-                [
-                    format_removed(&with_token?),
-                    format_removed(&colon_token?),
-                    format_removed(&l_curly_token?),
-                    has_dangling.then_some(space()),
-                    format_dangling_comments(node.syntax()).with_soft_block_indent(),
-                    format_removed(&r_curly_token?),
-                ]
-            )
+                [format_dangling_comments(node.syntax()).with_soft_block_indent()]
+            )?;
         } else {
-            let should_insert_space_around_brackets = f.options().bracket_spacing().value();
+            let should_expand = (f.options().expand() == Expand::Auto
+                && assertions.syntax().has_leading_newline())
+                || f.options().expand() == Expand::Always;
+
             write!(
                 f,
-                [
-                    space(),
-                    with_token.format(),
-                    colon_token.format(),
-                    space(),
-                    l_curly_token.format(),
-                    group(&soft_block_indent_with_maybe_space(
-                        &assertions.format(),
-                        should_insert_space_around_brackets
-                    )),
-                    r_curly_token.format()
-                ]
-            )
+                [group(&soft_block_indent_with_maybe_space(
+                    &assertions.format(),
+                    f.options().bracket_spacing().value()
+                ))
+                .should_expand(should_expand)]
+            )?;
         }
+
+        write!(f, [r_curly_token.format()])
+    }
+
+    fn fmt_dangling_comments(
+        &self,
+        _: &TsImportTypeAssertion,
+        _: &mut JsFormatter,
+    ) -> FormatResult<()> {
+        // Formatted inside of `fmt_fields`
+        Ok(())
     }
 }

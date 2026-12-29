@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::syntax_rewriter::is_optional_chain_parentheses;
 
 use biome_formatter::{CstFormatContext, format_args, write};
 use biome_js_syntax::parentheses::NeedsParentheses;
@@ -26,11 +27,13 @@ impl FormatNodeRule<JsParenthesizedExpression> for FormatJsParenthesizedExpressi
         let comments = f.context().comments();
         let should_insert_space = f.options().delimiter_spacing().value();
 
+        // The parentheses that end an optional chain, as in `(a?.b).c`, hug the chain so that
+        // it breaks like a member chain.
         let should_hug = !comments.has_comments(expression.syntax())
             && (matches!(
                 expression,
                 AnyJsExpression::JsObjectExpression(_) | AnyJsExpression::JsArrayExpression(_)
-            ));
+            ) || is_optional_chain_parentheses(node));
 
         let l_paren = format_with(|f: &mut JsFormatter| {
             if f.options().delimiter_spacing().value() {

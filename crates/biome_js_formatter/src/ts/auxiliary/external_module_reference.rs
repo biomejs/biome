@@ -20,14 +20,17 @@ impl FormatNodeRule<TsExternalModuleReference> for FormatTsExternalModuleReferen
             r_paren_token,
         } = node.as_fields();
 
-        write![
-            f,
-            [
-                require_token.format(),
-                l_paren_token.format(),
-                source.format(),
-                r_paren_token.format(),
-            ]
-        ]
+        let source = source?;
+
+        write!(f, [require_token.format(), l_paren_token.format()])?;
+
+        // A module name without comments never breaks, like the argument of `require("a")`.
+        if f.comments().has_comments(source.syntax()) {
+            write!(f, [group(&soft_block_indent(&source.format()))])?;
+        } else {
+            write!(f, [source.format()])?;
+        }
+
+        write!(f, [r_paren_token.format()])
     }
 }

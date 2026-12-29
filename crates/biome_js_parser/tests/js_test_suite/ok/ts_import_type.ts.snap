@@ -235,6 +235,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@238..240 "}" [] [Whitespace(" ")],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@240..241 "}" [] [],
                     },
                     r_paren_token: R_PAREN@241..242 ")" [] [],
@@ -275,6 +276,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@306..308 "}" [] [Whitespace(" ")],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@308..309 "}" [] [],
                     },
                     r_paren_token: R_PAREN@309..310 ")" [] [],
@@ -320,6 +322,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@389..391 "}" [] [Whitespace(" ")],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@391..392 "}" [] [],
                     },
                     r_paren_token: R_PAREN@392..393 ")" [] [],
@@ -368,6 +371,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@466..468 "}" [] [Whitespace(" ")],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@468..469 "}" [] [],
                     },
                     r_paren_token: R_PAREN@469..470 ")" [] [],
@@ -421,6 +425,7 @@ JsModule {
                             ],
                             r_curly_token: R_CURLY@552..554 "}" [] [Whitespace(" ")],
                         },
+                        comma_token: missing (optional),
                         r_curly_token: R_CURLY@554..555 "}" [] [],
                     },
                     r_paren_token: R_PAREN@555..556 ")" [] [],
@@ -635,7 +640,8 @@ JsModule {
                   1: COLON@227..229 ":" [] [Whitespace(" ")]
                   2: JS_STRING_LITERAL@229..238 "\"import\"" [] [Whitespace(" ")]
               4: R_CURLY@238..240 "}" [] [Whitespace(" ")]
-            2: R_CURLY@240..241 "}" [] []
+            2: (empty)
+            3: R_CURLY@240..241 "}" [] []
           4: R_PAREN@241..242 ")" [] []
         3: (empty)
         4: (empty)
@@ -666,7 +672,8 @@ JsModule {
                   1: COLON@295..297 ":" [] [Whitespace(" ")]
                   2: JS_STRING_LITERAL@297..306 "\"import\"" [] [Whitespace(" ")]
               4: R_CURLY@306..308 "}" [] [Whitespace(" ")]
-            2: R_CURLY@308..309 "}" [] []
+            2: (empty)
+            3: R_CURLY@308..309 "}" [] []
           4: R_PAREN@309..310 ")" [] []
         3: TS_IMPORT_TYPE_QUALIFIER@310..325
           0: DOT@310..311 "." [] []
@@ -700,7 +707,8 @@ JsModule {
                   1: COLON@378..380 ":" [] [Whitespace(" ")]
                   2: JS_STRING_LITERAL@380..389 "\"import\"" [] [Whitespace(" ")]
               4: R_CURLY@389..391 "}" [] [Whitespace(" ")]
-            2: R_CURLY@391..392 "}" [] []
+            2: (empty)
+            3: R_CURLY@391..392 "}" [] []
           4: R_PAREN@392..393 ")" [] []
         3: (empty)
         4: TS_TYPE_ARGUMENTS@393..401
@@ -736,7 +744,8 @@ JsModule {
                   1: COLON@454..456 ":" [] [Whitespace(" ")]
                   2: JS_STRING_LITERAL@456..466 "\"require\"" [] [Whitespace(" ")]
               4: R_CURLY@466..468 "}" [] [Whitespace(" ")]
-            2: R_CURLY@468..469 "}" [] []
+            2: (empty)
+            3: R_CURLY@468..469 "}" [] []
           4: R_PAREN@469..470 ")" [] []
         3: TS_IMPORT_TYPE_QUALIFIER@470..472
           0: DOT@470..471 "." [] []
@@ -775,7 +784,8 @@ JsModule {
                   1: COLON@540..542 ":" [] [Whitespace(" ")]
                   2: JS_STRING_LITERAL@542..552 "\"require\"" [] [Whitespace(" ")]
               4: R_CURLY@552..554 "}" [] [Whitespace(" ")]
-            2: R_CURLY@554..555 "}" [] []
+            2: (empty)
+            3: R_CURLY@554..555 "}" [] []
           4: R_PAREN@555..556 ")" [] []
         3: TS_IMPORT_TYPE_QUALIFIER@556..568
           0: DOT@556..557 "." [] []

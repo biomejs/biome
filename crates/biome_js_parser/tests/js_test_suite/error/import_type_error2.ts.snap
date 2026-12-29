@@ -37,6 +37,7 @@ JsModule {
                     ts_import_type_assertion_block: TsImportTypeAssertionBlock {
                         l_curly_token: L_CURLY@32..33 "{" [] [],
                         type_assertion: missing (required),
+                        comma_token: missing (optional),
                         r_curly_token: missing (required),
                     },
                     r_paren_token: missing (required),
@@ -77,6 +78,7 @@ JsModule {
             0: L_CURLY@32..33 "{" [] []
             1: (empty)
             2: (empty)
+            3: (empty)
           4: (empty)
         3: (empty)
         4: (empty)

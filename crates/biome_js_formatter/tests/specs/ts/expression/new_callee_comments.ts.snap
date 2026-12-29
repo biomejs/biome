@@ -1,0 +1,60 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/expression/new_callee_comments.ts
+---
+
+# Input
+
+```ts
+new Foo
+// 22
+<string>(1);
+new Foo
+/* 32 */
+<string>(1);
+new Foo // 12
+<string>(1);
+new Foo /* c1 */ // c2
+<string>(1);
+const x = new Foo
+// 22
+<string>(1);
+call(new Foo
+/* 32 */
+<string>(1));
+new Foo
+// a
+// b
+<string>(1);
+
+```
+
+
+# Formatted
+
+```ts
+new Foo
+// 22
+<string>(1);
+new Foo
+/* 32 */
+<string>(1);
+new Foo // 12
+<string>(1);
+new Foo /* c1 */ // c2
+<string>(1);
+const x =
+	new Foo
+	// 22
+	<string>(1);
+call(
+	new Foo
+	/* 32 */
+	<string>(1),
+);
+new Foo
+// a
+// b
+<string>(1);
+
+```
