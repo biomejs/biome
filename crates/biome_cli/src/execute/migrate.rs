@@ -4,8 +4,7 @@ use crate::execute::migrate::eslint_to_biome::MigrationOptions;
 use crate::runner::diagnostics::{ContentDiffAdvice, MigrateDiffDiagnostic};
 use crate::{CliDiagnostic, CliSession};
 use biome_analyze::{ActionFilter, AnalysisFilter};
-use biome_configuration::bool::Bool;
-use biome_configuration::{Configuration, ConfigurationPathHint};
+use biome_configuration::Configuration;
 use biome_console::fmt::{Display, Formatter};
 use biome_console::{Console, ConsoleExt, markup};
 use biome_deserialize::Merge;
@@ -18,10 +17,8 @@ use biome_json_parser::{JsonParserOptions, parse_json_with_cache};
 use biome_json_syntax::JsonRoot;
 use biome_languages::JsonFileSource;
 use biome_migrate::{ControlFlow, migrate_configuration};
-use biome_resolver::FsWithResolverProxy;
 use biome_rowan::{AstNode, NodeCache};
 use biome_service::Workspace;
-use biome_service::configuration::{LoadedConfiguration, read_config};
 use biome_service::projects::ProjectKey;
 use biome_service::workspace::{
     ChangeFileParams, FileContent, FixAction, FormatFileParams, OpenFileParams,
@@ -58,8 +55,6 @@ pub(crate) struct MigratePayload<'a> {
     pub(crate) configuration_file_path: Utf8PathBuf,
     pub(crate) sub_command: Option<MigrateSubCommand>,
     pub(crate) nested_configuration_files: Vec<BiomePath>,
-    /// The root configuration merged with the configurations it extends.
-    pub(crate) resolved_configuration: Option<Configuration>,
 }
 
 pub(crate) fn run(migrate_payload: MigratePayload) -> Result<(), CliDiagnostic> {
@@ -70,29 +65,16 @@ pub(crate) fn run(migrate_payload: MigratePayload) -> Result<(), CliDiagnostic> 
         configuration_file_path,
         sub_command,
         nested_configuration_files,
-        resolved_configuration,
     } = migrate_payload;
     let workspace = &*session.app.workspace;
     let console = session.app.console;
 
-    let root_configuration_path: BiomePath = configuration_file_path.into();
     let mut configuration_list = BTreeSet::default();
-    configuration_list.insert(root_configuration_path.clone());
+    configuration_list.insert(configuration_file_path.into());
     configuration_list.extend(nested_configuration_files);
     let mut diagnostic_result = MigrationResultDiagnostic::default();
 
     for configuration_file_path in configuration_list {
-        let file_resolved_configuration = if configuration_file_path == root_configuration_path {
-            resolved_configuration.clone()
-        } else if matches!(sub_command, Some(MigrateSubCommand::Prettier)) {
-            resolve_nested_configuration(
-                workspace.fs(),
-                &configuration_file_path,
-                resolved_configuration.as_ref(),
-            )
-        } else {
-            None
-        };
         let migrate_file_payload = MigrateFile {
             workspace,
             console,
@@ -100,7 +82,6 @@ pub(crate) fn run(migrate_payload: MigratePayload) -> Result<(), CliDiagnostic> 
             project_key,
             sub_command: sub_command.as_ref(),
             write,
-            resolved_configuration: file_resolved_configuration.as_ref(),
         };
 
         let result = migrate_file(migrate_file_payload)?;
@@ -114,40 +95,6 @@ pub(crate) fn run(migrate_payload: MigratePayload) -> Result<(), CliDiagnostic> 
     Ok(())
 }
 
-/// Returns the configuration of the nested file at `path` merged with the
-/// configurations it extends, including `root_configuration` for `"//"`.
-/// Returns `None` when the file or a configuration it extends can't be loaded.
-fn resolve_nested_configuration(
-    fs: &dyn FsWithResolverProxy,
-    path: &BiomePath,
-    root_configuration: Option<&Configuration>,
-) -> Option<Configuration> {
-    // Pass the file path like the workspace does. `extends` entries resolve
-    // from it, so passing the directory can pick different files.
-    let payload = read_config(
-        fs,
-        ConfigurationPathHint::FromWorkspace(path.to_path_buf()),
-        false,
-    )
-    .ok()??;
-    let loaded_configuration = LoadedConfiguration::try_from_payload(Some(payload), fs).ok()?;
-    if loaded_configuration.has_errors() {
-        return None;
-    }
-    let nested_configuration = loaded_configuration.resolved_configuration();
-    if nested_configuration.extends_root()
-        && let Some(root_configuration) = root_configuration
-    {
-        let mut configuration = root_configuration.clone();
-        configuration.merge_with(nested_configuration);
-        // Otherwise the merge keeps `root: true` from the root configuration.
-        configuration.root = Some(Bool(false));
-        Some(configuration)
-    } else {
-        Some(nested_configuration)
-    }
-}
-
 struct MigrateFile<'a> {
     pub(crate) workspace: &'a dyn Workspace,
     pub(crate) console: &'a mut dyn Console,
@@ -155,9 +102,6 @@ struct MigrateFile<'a> {
     pub(crate) write: bool,
     pub(crate) configuration_file_path: &'a BiomePath,
     pub(crate) sub_command: Option<&'a MigrateSubCommand>,
-    /// This file's configuration merged with the configurations it extends.
-    /// Nested files have it only in the Prettier migration.
-    pub(crate) resolved_configuration: Option<&'a Configuration>,
 }
 
 #[derive(Debug, Default)]
@@ -238,7 +182,6 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
         write,
         configuration_file_path,
         sub_command,
-        resolved_configuration,
     } = payload;
     let mut cache = NodeCache::default();
     let fs = workspace.fs();
@@ -293,10 +236,7 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                         reason: format!("{err:#}",),
                     })
                 })?;
-            let mut format_configuration = resolved_configuration
-                .cloned()
-                .unwrap_or_else(|| biome_config.clone());
-            format_configuration.merge_with(prettier_biome_config.clone());
+            let format_configuration = prettier_biome_config.clone();
             biome_config.merge_with(prettier_biome_config);
             if let Ok(ignore_patterns) = ignorefile::read_ignore_file(fs, prettier::IGNORE_FILE) {
                 if !ignore_patterns.patterns.is_empty() {
@@ -332,9 +272,8 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                     inline_config: None,
                     editor_features: None,
                 })?;
-                // The project settings predate the migration. The inline
-                // configuration replaces whole sections, so it needs the options
-                // inherited through `extends`.
+                // The project settings predate the migration, so the migrated
+                // options are passed as an inline configuration.
                 let printed = workspace.format_file(FormatFileParams {
                     project_key,
                     path: biome_path,

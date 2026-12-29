@@ -142,7 +142,7 @@ biome format biome.json packages/a/biome.json packages/b/biome.json
 ## `packages/b/base.json`
 
 ```json
-{ "formatter": { "trailingNewline": false } }
+{ "formatter": { "trailingNewline": true } }
 ```
 
 # Emitted Messages

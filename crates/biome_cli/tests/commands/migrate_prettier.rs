@@ -2,7 +2,7 @@ use crate::TestArgs as Args;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot, assert_file_contents};
 use crate::{run_cli, run_cli_with_server_workspace};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{FileSystemExt, MemoryFileSystem};
 use camino::Utf8Path;
 
 #[test]
@@ -786,7 +786,7 @@ fn prettier_migrate_write_keeps_nested_inherited_formatter_options() {
     fs.insert("packages/a/biome.json".into(), r#"{ "extends": "//" }"#);
     fs.insert(
         "packages/b/base.json".into(),
-        r#"{ "formatter": { "trailingNewline": false } }"#,
+        r#"{ "formatter": { "trailingNewline": true } }"#,
     );
     fs.insert(
         "packages/b/biome.json".into(),
@@ -836,12 +836,15 @@ fn prettier_migrate_write_with_unresolved_nested_extends() {
     let fs = MemoryFileSystem::default();
     let mut console = BufferConsole::default();
 
-    fs.insert("biome.json".into(), r#"{}"#);
+    fs.insert(
+        "biome.json".into(),
+        r#"{ "formatter": { "trailingNewline": false } }"#,
+    );
     fs.insert(
         "packages/a/biome.json".into(),
-        r#"{ "root": false, "extends": ["./missing.json"] }"#,
+        r#"{ "root": false, "extends": ["./missing.json"], "formatter": { "trailingNewline": true } }"#,
     );
-    fs.insert(".prettierrc".into(), r#"{}"#);
+    fs.insert(".prettierrc".into(), r#"{ "tabWidth": 4 }"#);
 
     let (fs, result) = run_cli_with_server_workspace(
         fs,
@@ -850,6 +853,27 @@ fn prettier_migrate_write_with_unresolved_nested_extends() {
     );
 
     assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    // The workspace skips the configuration that it can't resolve, so the file
+    // is formatted with the root settings and the migrated options.
+    let mut content = String::new();
+    fs.open(Utf8Path::new("packages/a/biome.json"))
+        .expect("the nested configuration should exist")
+        .read_to_string(&mut content)
+        .expect("the nested configuration should be readable");
+    assert!(
+        !content.ends_with('\n'),
+        "the file should use the trailing newline option of the root:\n{content}"
+    );
+    assert!(
+        content.contains(r#""extends": ["./missing.json"]"#),
+        "{content}"
+    );
+    assert!(content.contains(r#""trailingNewline": true"#), "{content}");
+    assert!(
+        content.contains("\n    \"formatter\""),
+        "the file should use the migrated indent width:\n{content}"
+    );
 
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),

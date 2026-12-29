@@ -16,13 +16,14 @@ biome migrate prettier --write
     "enabled": true,
     "formatWithErrors": false,
     "indentStyle": "space",
-    "indentWidth": 2,
+    "indentWidth": 4,
     "lineEnding": "lf",
     "lineWidth": 80,
     "attributePosition": "auto",
     "bracketSameLine": false,
     "bracketSpacing": true,
     "expand": "auto",
+    "trailingNewline": false,
     "useEditorconfig": true
   },
   "javascript": {
@@ -58,13 +59,14 @@ biome migrate prettier --write
     "enabled": true,
     "formatWithErrors": false,
     "indentStyle": "space",
-    "indentWidth": 2,
+    "indentWidth": 4,
     "lineEnding": "lf",
     "lineWidth": 80,
     "attributePosition": "auto",
     "bracketSameLine": false,
     "bracketSpacing": true,
     "expand": "auto",
+    "trailingNewline": true,
     "useEditorconfig": true
   },
   "javascript": {
@@ -93,7 +95,7 @@ biome migrate prettier --write
 ## `.prettierrc`
 
 ```prettierrc
-{}
+{ "tabWidth": 4 }
 ```
 
 # Emitted Messages
