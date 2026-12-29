@@ -102,7 +102,7 @@ jobs:
     steps:
       - parallel:
           - name: Install cargo-deny
-            uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+            uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
             with:
               tool: cargo-deny
           - name: Checkout PR Branch
