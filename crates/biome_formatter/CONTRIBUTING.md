@@ -360,14 +360,14 @@ Formatter tests are snapshot tests. Each test formats an input file and saves th
 
 ### Set up the tests
 
-Create `tests/spec_tests.rs`. It generates one test for each file that matches the pattern:
+In the Grit formatter crate, create `tests/spec_tests.rs`. It generates one test per Grit fixture:
 
 ```rust
 mod spec_test;
 
 mod formatter {
-    mod html {
-        tests_macros::gen_tests! {"tests/specs/html/**/*.html", crate::spec_test::run, ""}
+    mod grit_module {
+        tests_macros::gen_tests! {"tests/specs/grit/**/*.grit", crate::spec_test::run, ""}
     }
 }
 ```
@@ -394,22 +394,21 @@ Fixtures that need workspace behavior, such as formatting embedded languages, ru
 
 ### Write and run tests
 
-Add an input file to `tests/specs/html/`:
+Create `tests/specs/grit/simple_function.grit`:
 
-```html
-<!-- tests/specs/html/simple_element.html -->
-<div>
-  <p>Hello</p>
-</div>
+```grit
+function lines($string) {
+    return split($string, separator=`\n`)
+}
 ```
 
 Run the tests of the crate:
 
 ```shell
-cargo test -p biome_html_formatter
+cargo test -p biome_grit_formatter
 ```
 
-The first run creates `simple_element.html.snap`, which contains the formatted output. Read it, and accept it when the output is correct:
+The first run creates `simple_function.grit.snap`, which contains the formatted output. Read it, and accept it when the output is correct:
 
 ```shell
 cargo insta accept
