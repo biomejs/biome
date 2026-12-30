@@ -6,9 +6,10 @@ use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsxAttributeName, JsCallExpression, JsObjectExpression, JsVariableDeclarator, JsxAttribute,
+    AnyJsObjectMember, AnyJsxAttributeName, JsCallExpression, JsObjectExpression,
+    JsVariableDeclarator, JsxAttribute,
 };
-use biome_rowan::{AstNode, AstSeparatedList, TextRange, declare_node_union};
+use biome_rowan::{AstNode, AstSeparatedList, SyntaxResult, TextRange, declare_node_union};
 use biome_rule_options::no_script_url::NoScriptUrlOptions;
 use biome_string_case::StrOnlyExtension;
 
@@ -128,8 +129,8 @@ impl Rule for NoScriptUrl {
 
                     // Look for href property in the props object
                     if let Some(props) = props {
-                        let members = props.members();
-                        for member in members {
+                        let members: Vec<_> = props.members().into_iter().collect();
+                        for (index, member) in members.iter().enumerate() {
                             let Ok(member) = member else { continue };
                             let Some(property_member) = member.as_js_property_object_member()
                             else {
@@ -142,18 +143,21 @@ impl Rule for NoScriptUrl {
                                 continue;
                             };
 
-                            if name.syntax().text_trimmed() == "href" {
-                                let value = property_member.value().ok()?;
+                            if name.syntax().text_trimmed() == "href"
+                                && !later_member_may_override_href(&members, index)
+                            {
+                                let Ok(value) = property_member.value() else {
+                                    continue;
+                                };
 
                                 // Check if it's a string literal with javascript:
                                 if let Some(string_literal) = value.as_any_js_literal_expression()
                                     && let Some(string_value) =
                                         string_literal.as_js_string_literal_expression()
+                                    && let Ok(text) = string_value.inner_string_text()
+                                    && text.trim().to_lowercase_cow().starts_with("javascript:")
                                 {
-                                    let text = string_value.inner_string_text().ok()?;
-                                    if text.trim().to_lowercase_cow().starts_with("javascript:") {
-                                        return Some(NoScriptUrlState::ReactProp(value.range()));
-                                    }
+                                    return Some(NoScriptUrlState::ReactProp(value.range()));
                                 }
                             }
                         }
@@ -183,6 +187,26 @@ impl Rule for NoScriptUrl {
 
         Some(diagnostic)
     }
+}
+
+/// Returns whether a member after the matched `href` can replace its value.
+///
+/// A later spread or `href` member wins in an object literal. Computed names
+/// that cannot be resolved statically may also be `href`, so they suppress
+/// the report rather than risk a false positive.
+fn later_member_may_override_href(
+    members: &[SyntaxResult<AnyJsObjectMember>],
+    index: usize,
+) -> bool {
+    members[index + 1..].iter().any(|member| match member {
+        Err(_) => true,
+        Ok(
+            AnyJsObjectMember::JsBogusMember(_)
+            | AnyJsObjectMember::JsMetavariable(_)
+            | AnyJsObjectMember::JsSpread(_),
+        ) => true,
+        Ok(member) => member.name().is_none_or(|name| name.text() == "href"),
+    })
 }
 
 /// Resolves a props argument passed as a variable to the object literal it

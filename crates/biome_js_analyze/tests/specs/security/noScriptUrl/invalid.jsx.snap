@@ -38,6 +38,32 @@ const shadowedProps = { href: 'https://example.com' };
   React.createElement('a', shadowedProps);
 }
 
+const safeProps = { href: '/safe' };
+const spreadBeforeProps = {
+  ...safeProps,
+  href: 'javascript:void(0)',
+};
+React.createElement('a', spreadBeforeProps);
+
+const duplicateUnsafeProps = {
+  href: '/safe',
+  href: 'javascript:void(0)',
+};
+React.createElement('a', duplicateUnsafeProps);
+
+const spreadThenUnsafeProps = {
+  href: '/safe',
+  ...safeProps,
+  href: 'javascript:void(0)',
+};
+React.createElement('a', spreadThenUnsafeProps);
+
+const duplicateJavascriptProps = {
+  href: 'javascript:void(0)',
+  href: 'javascript:alert(1)',
+};
+React.createElement('a', duplicateJavascriptProps);
+
 ```
 
 # Diagnostics
@@ -261,6 +287,82 @@ invalid.jsx:31:33 lint/security/noScriptUrl ━━━━━━━━━━━━
        │                                 ^^^^^^^^^^^^^^^^^^^^
     32 │   React.createElement('a', shadowedProps);
     33 │ }
+  
+  i Using javascript: URLs can lead to security vulnerabilities such as cross-site scripting (XSS).
+  
+  i Consider using regular URLs, or if you need to handle click events, use event handlers instead.
+  
+
+```
+
+```
+invalid.jsx:38:9 lint/security/noScriptUrl ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Avoid using javascript: URLs, as they can be a security risk.
+  
+    36 │ const spreadBeforeProps = {
+    37 │   ...safeProps,
+  > 38 │   href: 'javascript:void(0)',
+       │         ^^^^^^^^^^^^^^^^^^^^
+    39 │ };
+    40 │ React.createElement('a', spreadBeforeProps);
+  
+  i Using javascript: URLs can lead to security vulnerabilities such as cross-site scripting (XSS).
+  
+  i Consider using regular URLs, or if you need to handle click events, use event handlers instead.
+  
+
+```
+
+```
+invalid.jsx:44:9 lint/security/noScriptUrl ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Avoid using javascript: URLs, as they can be a security risk.
+  
+    42 │ const duplicateUnsafeProps = {
+    43 │   href: '/safe',
+  > 44 │   href: 'javascript:void(0)',
+       │         ^^^^^^^^^^^^^^^^^^^^
+    45 │ };
+    46 │ React.createElement('a', duplicateUnsafeProps);
+  
+  i Using javascript: URLs can lead to security vulnerabilities such as cross-site scripting (XSS).
+  
+  i Consider using regular URLs, or if you need to handle click events, use event handlers instead.
+  
+
+```
+
+```
+invalid.jsx:51:9 lint/security/noScriptUrl ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Avoid using javascript: URLs, as they can be a security risk.
+  
+    49 │   href: '/safe',
+    50 │   ...safeProps,
+  > 51 │   href: 'javascript:void(0)',
+       │         ^^^^^^^^^^^^^^^^^^^^
+    52 │ };
+    53 │ React.createElement('a', spreadThenUnsafeProps);
+  
+  i Using javascript: URLs can lead to security vulnerabilities such as cross-site scripting (XSS).
+  
+  i Consider using regular URLs, or if you need to handle click events, use event handlers instead.
+  
+
+```
+
+```
+invalid.jsx:57:9 lint/security/noScriptUrl ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Avoid using javascript: URLs, as they can be a security risk.
+  
+    55 │ const duplicateJavascriptProps = {
+    56 │   href: 'javascript:void(0)',
+  > 57 │   href: 'javascript:alert(1)',
+       │         ^^^^^^^^^^^^^^^^^^^^^
+    58 │ };
+    59 │ React.createElement('a', duplicateJavascriptProps);
   
   i Using javascript: URLs can lead to security vulnerabilities such as cross-site scripting (XSS).
   
