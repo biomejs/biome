@@ -28,6 +28,25 @@ throw utils.getGlobalThis().Error()
 throw (( ((getGlobalThis())).Error ))()
 throw ( getGlobalThis().Error )()
 throw /**1**/ ( /**2**/ getGlobalThis().Error /**3 **/ )()
+throw (lib?.Error)()
+throw (lib?.mod).Error()
+function FunctionError() {}
+throw FunctionError()
+const FunctionExpressionError = function () {};
+throw FunctionExpressionError()
+class ClassError extends Error {}
+throw ClassError()
+let ReassignedError = () => new Error();
+ReassignedError = FunctionError;
+throw ReassignedError()
+const { DestructuredError } = lib;
+throw DestructuredError()
+function throwParameter(ParameterError) {
+	throw ParameterError()
+}
+const throwArrowParameter = ArrowParameterError => {
+	throw ArrowParameterError()
+}
 
 ```
 
@@ -501,7 +520,7 @@ invalid.js:23:7 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━�
   > 23 │ throw ( getGlobalThis().Error )()
        │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     24 │ throw /**1**/ ( /**2**/ getGlobalThis().Error /**3 **/ )()
-    25 │ 
+    25 │ throw (lib?.Error)()
   
   i Instantiate Error with new keyword for consistency with modern builtins.
   
@@ -521,7 +540,8 @@ invalid.js:24:15 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━�
     23 │ throw ( getGlobalThis().Error )()
   > 24 │ throw /**1**/ ( /**2**/ getGlobalThis().Error /**3 **/ )()
        │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    25 │ 
+    25 │ throw (lib?.Error)()
+    26 │ throw (lib?.mod).Error()
   
   i Instantiate Error with new keyword for consistency with modern builtins.
   
@@ -529,5 +549,194 @@ invalid.js:24:15 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━�
   
     24 │ throw·/**1**/·new·(·/**2**/·getGlobalThis().Error·/**3·**/·)()
        │               ++++                                            
+
+```
+
+```
+invalid.js:25:7 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new Error() instead of Error() when throwing an error.
+  
+    23 │ throw ( getGlobalThis().Error )()
+    24 │ throw /**1**/ ( /**2**/ getGlobalThis().Error /**3 **/ )()
+  > 25 │ throw (lib?.Error)()
+       │       ^^^^^^^^^^^^^^
+    26 │ throw (lib?.mod).Error()
+    27 │ function FunctionError() {}
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    25 │ throw·new·(lib?.Error)()
+       │       ++++              
+
+```
+
+```
+invalid.js:26:7 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new Error() instead of Error() when throwing an error.
+  
+    24 │ throw /**1**/ ( /**2**/ getGlobalThis().Error /**3 **/ )()
+    25 │ throw (lib?.Error)()
+  > 26 │ throw (lib?.mod).Error()
+       │       ^^^^^^^^^^^^^^^^^^
+    27 │ function FunctionError() {}
+    28 │ throw FunctionError()
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    26 │ throw·new·(lib?.mod).Error()
+       │       ++++                  
+
+```
+
+```
+invalid.js:28:7 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new FunctionError() instead of FunctionError() when throwing an error.
+  
+    26 │ throw (lib?.mod).Error()
+    27 │ function FunctionError() {}
+  > 28 │ throw FunctionError()
+       │       ^^^^^^^^^^^^^^^
+    29 │ const FunctionExpressionError = function () {};
+    30 │ throw FunctionExpressionError()
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    28 │ throw·new·FunctionError()
+       │       ++++               
+
+```
+
+```
+invalid.js:30:7 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new FunctionExpressionError() instead of FunctionExpressionError() when throwing an error.
+  
+    28 │ throw FunctionError()
+    29 │ const FunctionExpressionError = function () {};
+  > 30 │ throw FunctionExpressionError()
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^
+    31 │ class ClassError extends Error {}
+    32 │ throw ClassError()
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    30 │ throw·new·FunctionExpressionError()
+       │       ++++                         
+
+```
+
+```
+invalid.js:32:7 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new ClassError() instead of ClassError() when throwing an error.
+  
+    30 │ throw FunctionExpressionError()
+    31 │ class ClassError extends Error {}
+  > 32 │ throw ClassError()
+       │       ^^^^^^^^^^^^
+    33 │ let ReassignedError = () => new Error();
+    34 │ ReassignedError = FunctionError;
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    32 │ throw·new·ClassError()
+       │       ++++            
+
+```
+
+```
+invalid.js:35:7 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new ReassignedError() instead of ReassignedError() when throwing an error.
+  
+    33 │ let ReassignedError = () => new Error();
+    34 │ ReassignedError = FunctionError;
+  > 35 │ throw ReassignedError()
+       │       ^^^^^^^^^^^^^^^^^
+    36 │ const { DestructuredError } = lib;
+    37 │ throw DestructuredError()
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    35 │ throw·new·ReassignedError()
+       │       ++++                 
+
+```
+
+```
+invalid.js:37:7 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new DestructuredError() instead of DestructuredError() when throwing an error.
+  
+    35 │ throw ReassignedError()
+    36 │ const { DestructuredError } = lib;
+  > 37 │ throw DestructuredError()
+       │       ^^^^^^^^^^^^^^^^^^^
+    38 │ function throwParameter(ParameterError) {
+    39 │ 	throw ParameterError()
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    37 │ throw·new·DestructuredError()
+       │       ++++                   
+
+```
+
+```
+invalid.js:39:8 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new ParameterError() instead of ParameterError() when throwing an error.
+  
+    37 │ throw DestructuredError()
+    38 │ function throwParameter(ParameterError) {
+  > 39 │ 	throw ParameterError()
+       │ 	      ^^^^^^^^^^^^^^^^
+    40 │ }
+    41 │ const throwArrowParameter = ArrowParameterError => {
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    39 │ → throw·new·ParameterError()
+       │         ++++                
+
+```
+
+```
+invalid.js:42:8 lint/style/useThrowNewError  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use new ArrowParameterError() instead of ArrowParameterError() when throwing an error.
+  
+    40 │ }
+    41 │ const throwArrowParameter = ArrowParameterError => {
+  > 42 │ 	throw ArrowParameterError()
+       │ 	      ^^^^^^^^^^^^^^^^^^^^^
+    43 │ }
+    44 │ 
+  
+  i Instantiate Error with new keyword for consistency with modern builtins.
+  
+  i Unsafe fix: Add new keyword.
+  
+    42 │ → throw·new·ArrowParameterError()
+       │         ++++                     
 
 ```

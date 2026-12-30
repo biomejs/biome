@@ -22,3 +22,22 @@ throw utils.getGlobalThis().Error()
 throw (( ((getGlobalThis())).Error ))()
 throw ( getGlobalThis().Error )()
 throw /**1**/ ( /**2**/ getGlobalThis().Error /**3 **/ )()
+throw (lib?.Error)()
+throw (lib?.mod).Error()
+function FunctionError() {}
+throw FunctionError()
+const FunctionExpressionError = function () {};
+throw FunctionExpressionError()
+class ClassError extends Error {}
+throw ClassError()
+let ReassignedError = () => new Error();
+ReassignedError = FunctionError;
+throw ReassignedError()
+const { DestructuredError } = lib;
+throw DestructuredError()
+function throwParameter(ParameterError) {
+	throw ParameterError()
+}
+const throwArrowParameter = ArrowParameterError => {
+	throw ArrowParameterError()
+}
