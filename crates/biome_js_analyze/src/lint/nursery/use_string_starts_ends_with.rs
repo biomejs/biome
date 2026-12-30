@@ -1,4 +1,8 @@
-use crate::{JsRuleAction, services::typed::Typed, utils::is_node_equal};
+use crate::{
+    JsRuleAction,
+    services::typed::Typed,
+    utils::{is_node_equal, resolve_constant, static_number_value},
+};
 use std::borrow::Cow;
 
 use biome_analyze::{
@@ -280,7 +284,7 @@ fn match_index_expression(
     }
 
     let index = member.member().ok()?;
-    let method = if is_zero_number_expression(ctx, &index) {
+    let method = if is_static_number(ctx, &index, 0.0) {
         PreferredMethod::StartsWith
     } else if is_length_minus_number(&object, &index, 1.0)? {
         PreferredMethod::EndsWith
@@ -326,7 +330,7 @@ fn match_char_at_expression(
     let first_arg = args.first()?.ok()?;
     let first = first_arg.as_any_js_expression()?;
 
-    let method = if is_zero_number_expression(ctx, first) {
+    let method = if is_static_number(ctx, first, 0.0) {
         PreferredMethod::StartsWith
     } else if is_length_minus_number(&object, first, 1.0)? {
         PreferredMethod::EndsWith
@@ -368,7 +372,7 @@ fn match_index_of_expression(
     if call.arguments().ok()?.args().len() != 1 {
         return None;
     }
-    if !is_zero_number_expression(ctx, &comparison.right) {
+    if !is_static_number(ctx, &comparison.right, 0.0) {
         return None;
     }
 
@@ -781,12 +785,17 @@ fn ensure_known_string_type(
         .is_some_and(|ty| ty.is_all_string_like())
 }
 
-fn is_zero_number_expression(
+/// Returns whether `expression` is the number `value`, written as a literal or read from a
+/// `const` variable that holds one.
+fn is_static_number(
     ctx: &RuleContext<UseStringStartsEndsWith>,
     expression: &AnyJsExpression,
+    value: f64,
 ) -> bool {
-    ctx.type_of_expression(expression)
-        .is_some_and(|ty| ty.is_number_literal(0.0))
+    ctx.model()
+        .and_then(|model| resolve_constant(expression.clone(), model))
+        .and_then(|expression| static_number_value(&expression))
+        .is_some_and(|number| number == value)
 }
 
 fn is_length_minus_number(
@@ -1031,9 +1040,7 @@ fn matches_length_expression(
 ) -> bool {
     if let Some(expected_len) = compared_string_utf16_len(value) {
         // Literal strings are the easy case: the target length is known up front.
-        return ctx
-            .type_of_expression(expression)
-            .is_some_and(|ty| ty.is_number_literal(expected_len as f64));
+        return is_static_number(ctx, expression, expected_len as f64);
     }
 
     // Otherwise we only trust `.length` on the exact same expression, e.g. `needle.length`
@@ -1067,7 +1074,7 @@ fn match_slice_pattern(
     first: &AnyJsExpression,
     second: Option<&AnyJsExpression>,
 ) -> Option<PreferredMethod> {
-    if is_zero_number_expression(ctx, first)
+    if is_static_number(ctx, first, 0.0)
         && second.is_some_and(|second| matches_length_expression(ctx, second, value))
     {
         return Some(PreferredMethod::StartsWith);
@@ -1136,7 +1143,7 @@ fn match_substring_pattern(
     first: &AnyJsExpression,
     second: Option<&AnyJsExpression>,
 ) -> Option<PreferredMethod> {
-    if is_zero_number_expression(ctx, first)
+    if is_static_number(ctx, first, 0.0)
         && second.is_some_and(|second| matches_length_expression(ctx, second, value))
     {
         return Some(PreferredMethod::StartsWith);

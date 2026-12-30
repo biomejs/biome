@@ -19,6 +19,10 @@ text.slice(text.length - needle.length, text.length) === needle;
 text.substring(0, 3) === "bar";
 text.substring(text.length - 3, text.length) === "bar";
 
+const partLength = 3;
+text.slice(0, partLength) === "bar";
+text.slice(-partLength) === "bar";
+
 ```
 
 # Diagnostics
@@ -255,6 +259,7 @@ invalidSlice.ts:14:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━
   > 14 │ text.substring(text.length - 3, text.length) === "bar";
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     15 │ 
+    16 │ const partLength = 3;
   
   i Using the built-in string method is clearer and easier to read.
   
@@ -267,6 +272,60 @@ invalidSlice.ts:14:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━
     14    │ - text.substring(text.length·-·3,·text.length)·===·"bar";
        14 │ + text.endsWith("bar");
     15 15 │   
+    16 16 │   const partLength = 3;
+  
+
+```
+
+```
+invalidSlice.ts:17:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This slice() comparison looks like you're checking a string prefix.
+  
+    16 │ const partLength = 3;
+  > 17 │ text.slice(0, partLength) === "bar";
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    18 │ text.slice(-partLength) === "bar";
+    19 │ 
+  
+  i Using the built-in string method is clearer and easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use startsWith() instead.
+  
+    15 15 │   
+    16 16 │   const partLength = 3;
+    17    │ - text.slice(0,·partLength)·===·"bar";
+       17 │ + text.startsWith("bar");
+    18 18 │   text.slice(-partLength) === "bar";
+    19 19 │   
+  
+
+```
+
+```
+invalidSlice.ts:18:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This slice() comparison looks like you're checking a string suffix.
+  
+    16 │ const partLength = 3;
+    17 │ text.slice(0, partLength) === "bar";
+  > 18 │ text.slice(-partLength) === "bar";
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    19 │ 
+  
+  i Using the built-in string method is clearer and easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use endsWith() instead.
+  
+    16 16 │   const partLength = 3;
+    17 17 │   text.slice(0, partLength) === "bar";
+    18    │ - text.slice(-partLength)·===·"bar";
+       18 │ + text.endsWith("bar");
+    19 19 │   
   
 
 ```

@@ -16,6 +16,10 @@ text.charAt(0) === other;
 text.charAt(text.length - 1) === "z";
 "z" === text.charAt(text.length - 1);
 
+const start = 0;
+text.charAt(start) === "a";
+text[start] === "a";
+
 ```
 
 # Diagnostics
@@ -161,6 +165,7 @@ invalidCharAt.ts:11:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━�
   > 11 │ "z" === text.charAt(text.length - 1);
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     12 │ 
+    13 │ const start = 0;
   
   i Using the built-in string method is clearer and easier to read.
   
@@ -173,6 +178,60 @@ invalidCharAt.ts:11:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━�
     11    │ - "z"·===·text.charAt(text.length·-·1);
        11 │ + text.endsWith("z");
     12 12 │   
+    13 13 │   const start = 0;
+  
+
+```
+
+```
+invalidCharAt.ts:14:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This charAt() comparison looks like you're checking a string prefix.
+  
+    13 │ const start = 0;
+  > 14 │ text.charAt(start) === "a";
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    15 │ text[start] === "a";
+    16 │ 
+  
+  i Using the built-in string method is clearer and easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use startsWith() instead.
+  
+    12 12 │   
+    13 13 │   const start = 0;
+    14    │ - text.charAt(start)·===·"a";
+       14 │ + text.startsWith("a");
+    15 15 │   text[start] === "a";
+    16 16 │   
+  
+
+```
+
+```
+invalidCharAt.ts:15:1 lint/nursery/useStringStartsEndsWith  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This index access comparison looks like you're checking a string prefix.
+  
+    13 │ const start = 0;
+    14 │ text.charAt(start) === "a";
+  > 15 │ text[start] === "a";
+       │ ^^^^^^^^^^^^^^^^^^^
+    16 │ 
+  
+  i Using the built-in string method is clearer and easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use startsWith() instead.
+  
+    13 13 │   const start = 0;
+    14 14 │   text.charAt(start) === "a";
+    15    │ - text[start]·===·"a";
+       15 │ + text.startsWith("a");
+    16 16 │   
   
 
 ```
