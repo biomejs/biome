@@ -220,11 +220,12 @@ enum TypeTransformEvent<'db> {
 
 pub(crate) enum TypeTransformAction<'db> {
     Descend(TypeData<'db>),
+    Follow(TypeData<'db>),
     Replace(TypeData<'db>),
 }
 
 pub(crate) trait TypeTransform<'db> {
-    /// Chooses whether to visit a type's slots or replace the type directly.
+    /// Chooses whether to visit a type's slots, follow a reference, or replace it directly.
     fn enter(&mut self, db: &'db dyn TypeDb, ty: TypeData<'db>) -> TypeTransformAction<'db>;
 
     /// Transforms a type after its slots have been transformed.
@@ -274,6 +275,15 @@ impl TypeDataTransformer {
                     let transformed = match operation.enter(db, source) {
                         TypeTransformAction::Replace(transformed) => {
                             results.push(transformed);
+                            continue;
+                        }
+                        TypeTransformAction::Follow(target) => {
+                            active.insert(source);
+                            stack.push(TypeTransformEvent::Exit {
+                                source,
+                                transformed: source,
+                            });
+                            stack.push(TypeTransformEvent::Enter(target));
                             continue;
                         }
                         TypeTransformAction::Descend(transformed) => transformed,
@@ -684,6 +694,15 @@ where
         let ty = (self.resolve)(ty);
         if self.keep_generics && matches!(ty, TypeData::Generic(_)) {
             return TypeTransformAction::Replace(ty);
+        }
+        // Follow aliases before `typeof Job` normalizes to the class. Rebuilding
+        // the outer reference afterwards would turn the constructor into an instance.
+        if let TypeData::InstanceOf(instance) = ty
+            && instance.type_parameters(db).is_empty()
+            && let target @ (TypeData::InstanceOf(_) | TypeData::TypeofType(_)) =
+                (self.resolve)(instance.ty(db))
+        {
+            return TypeTransformAction::Follow(target);
         }
         // A conditional whose check type is generic can't be evaluated yet,
         // and it is normalized again once instantiated. Its operands are often

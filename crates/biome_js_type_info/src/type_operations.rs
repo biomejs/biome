@@ -291,7 +291,10 @@ fn mapped_member_kind<'db>(name: &Text, is_optional: bool) -> TypeMemberKind<'db
 ///     get size(): number;
 /// }
 /// ```
-fn member_value_type<'db>(db: &'db dyn TypeDb, member: &TypeMember<'db>) -> TypeData<'db> {
+pub(crate) fn member_value_type<'db>(
+    db: &'db dyn TypeDb,
+    member: &TypeMember<'db>,
+) -> TypeData<'db> {
     if matches!(
         member.kind,
         TypeMemberKind::Getter(_) | TypeMemberKind::ConstAssertedGetter(_)

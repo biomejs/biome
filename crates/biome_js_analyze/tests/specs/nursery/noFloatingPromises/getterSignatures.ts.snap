@@ -1,0 +1,177 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: getterSignatures.ts
+---
+# Input
+```ts
+// should generate diagnostics
+
+interface Task extends Promise<void> {}
+
+interface Jobs {
+	run(): Task;
+}
+
+interface Client {
+	get jobs(): Jobs;
+}
+
+type WorkerState = { get ready(): Promise<void> };
+
+declare class Job extends Promise<void> {}
+declare const Base: typeof Job;
+declare class Derived extends Base {}
+declare function run(): Derived;
+
+type JobConstructor = typeof Job;
+type ConstructorAlias = JobConstructor;
+
+declare class Queue {
+	static get ready(): Task;
+	get jobs(): Jobs;
+	get jobClass(): ConstructorAlias;
+}
+
+declare class PromiseLike {
+	get then(): number;
+}
+
+declare function read(): PromiseLike;
+declare function getQueue(): Queue;
+declare const client: Client;
+declare const worker: WorkerState;
+declare const queue: Queue;
+
+export async function start() {
+	client.jobs.run();
+	worker.ready;
+	queue.jobs.run();
+	Queue.ready;
+	run();
+
+	queue.jobClass;
+	getQueue().jobClass;
+	read();
+	await client.jobs.run();
+	await worker.ready;
+	await queue.jobs.run();
+	await Queue.ready;
+	await run();
+}
+
+```
+
+# Diagnostics
+```
+getterSignatures.ts:40:2 lint/nursery/noFloatingPromises  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    39 │ export async function start() {
+  > 40 │ 	client.jobs.run();
+       │ 	^^^^^^^^^^^^^^^^^^
+    41 │ 	worker.ready;
+    42 │ 	queue.jobs.run();
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add await operator.
+  
+    40 │ → await·client.jobs.run();
+       │   ++++++                  
+
+```
+
+```
+getterSignatures.ts:41:2 lint/nursery/noFloatingPromises  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    39 │ export async function start() {
+    40 │ 	client.jobs.run();
+  > 41 │ 	worker.ready;
+       │ 	^^^^^^^^^^^^^
+    42 │ 	queue.jobs.run();
+    43 │ 	Queue.ready;
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add await operator.
+  
+    41 │ → await·worker.ready;
+       │   ++++++             
+
+```
+
+```
+getterSignatures.ts:42:2 lint/nursery/noFloatingPromises  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    40 │ 	client.jobs.run();
+    41 │ 	worker.ready;
+  > 42 │ 	queue.jobs.run();
+       │ 	^^^^^^^^^^^^^^^^^
+    43 │ 	Queue.ready;
+    44 │ 	run();
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add await operator.
+  
+    42 │ → await·queue.jobs.run();
+       │   ++++++                 
+
+```
+
+```
+getterSignatures.ts:43:2 lint/nursery/noFloatingPromises  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    41 │ 	worker.ready;
+    42 │ 	queue.jobs.run();
+  > 43 │ 	Queue.ready;
+       │ 	^^^^^^^^^^^^
+    44 │ 	run();
+    45 │ 
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add await operator.
+  
+    43 │ → await·Queue.ready;
+       │   ++++++            
+
+```
+
+```
+getterSignatures.ts:44:2 lint/nursery/noFloatingPromises  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    42 │ 	queue.jobs.run();
+    43 │ 	Queue.ready;
+  > 44 │ 	run();
+       │ 	^^^^^^
+    45 │ 
+    46 │ 	queue.jobClass;
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Add await operator.
+  
+    44 │ → await·run();
+       │   ++++++      
+
+```
