@@ -52,6 +52,18 @@ function propertyPrefixDecrement(param) {
 	--param.count; // Should trigger a diagnostic
 }
 
+// Test case: Property assignment on a destructured parameter
+function destructuredPropertyAssignment({ a, b: [c], ...rest }) {
+	a.key = "value"; // Should trigger a diagnostic
+	c["key"] = "value"; // Should trigger a diagnostic
+	rest.key = "value"; // Should trigger a diagnostic
+}
+
+// Test case: Property assignment on a parameter destructured from a rest parameter
+function destructuredRestPropertyAssignment(...[a]) {
+	a.key = "value"; // Should trigger a diagnostic
+}
+
 ```
 
 # Diagnostics
@@ -151,6 +163,74 @@ parameterMutationDenyInvalid.js:32:2 lint/style/noParameterAssign ━━━━�
        │ 	^^^^^
     33 │ }
     34 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:51:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    49 │ // Test case: Property assignment on a destructured parameter
+    50 │ function destructuredPropertyAssignment({ a, b: [c], ...rest }) {
+  > 51 │ 	a.key = "value"; // Should trigger a diagnostic
+       │ 	^
+    52 │ 	c["key"] = "value"; // Should trigger a diagnostic
+    53 │ 	rest.key = "value"; // Should trigger a diagnostic
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:52:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    50 │ function destructuredPropertyAssignment({ a, b: [c], ...rest }) {
+    51 │ 	a.key = "value"; // Should trigger a diagnostic
+  > 52 │ 	c["key"] = "value"; // Should trigger a diagnostic
+       │ 	^
+    53 │ 	rest.key = "value"; // Should trigger a diagnostic
+    54 │ }
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:53:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    51 │ 	a.key = "value"; // Should trigger a diagnostic
+    52 │ 	c["key"] = "value"; // Should trigger a diagnostic
+  > 53 │ 	rest.key = "value"; // Should trigger a diagnostic
+       │ 	^^^^
+    54 │ }
+    55 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:58:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    56 │ // Test case: Property assignment on a parameter destructured from a rest parameter
+    57 │ function destructuredRestPropertyAssignment(...[a]) {
+  > 58 │ 	a.key = "value"; // Should trigger a diagnostic
+       │ 	^
+    59 │ }
+    60 │ 
   
   i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
   

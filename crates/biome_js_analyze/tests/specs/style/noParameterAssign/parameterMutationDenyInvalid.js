@@ -45,3 +45,15 @@ function propertyPostfixIncrement(param) {
 function propertyPrefixDecrement(param) {
 	--param.count; // Should trigger a diagnostic
 }
+
+// Test case: Property assignment on a destructured parameter
+function destructuredPropertyAssignment({ a, b: [c], ...rest }) {
+	a.key = "value"; // Should trigger a diagnostic
+	c["key"] = "value"; // Should trigger a diagnostic
+	rest.key = "value"; // Should trigger a diagnostic
+}
+
+// Test case: Property assignment on a parameter destructured from a rest parameter
+function destructuredRestPropertyAssignment(...[a]) {
+	a.key = "value"; // Should trigger a diagnostic
+}
