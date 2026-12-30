@@ -584,13 +584,17 @@ fn make_const_variable_statement(
 
 /// Wraps an arrow function expression body in a block body with a `return` statement.
 fn arrow_expr_body_to_function_body(expr: &AnyJsExpression) -> Option<JsFunctionBody> {
-    let expr_to_return = if let Some(paren_expr) = expr.as_js_parenthesized_expression() {
-        paren_expr.expression().ok()?
-    } else {
-        expr.clone()
-    };
-    let return_stmt = make::js_return_statement(make::token(T![return]).with_trailing_space())
-        .with_argument(expr_to_return)
+    // A line break between `return` and its argument ends the statement, so the
+    // trivia in front of the body goes in front of `return` instead.
+    let return_token = make::token(T![return])
+        .with_leading_trivia_pieces(expr.syntax().first_leading_trivia()?.pieces())
+        .with_trailing_space();
+    // A line comment after the body would comment out the closing `; }`. When
+    // the body ends the node that the caller replaces, `replace_node` copies
+    // this trivia to the replacement.
+    let argument = expr.clone().trim_comments_and_trivia()?;
+    let return_stmt = make::js_return_statement(return_token)
+        .with_argument(argument)
         .with_semicolon_token(make::token(T![;]))
         .build();
     Some(make::js_function_body(
