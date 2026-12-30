@@ -1,0 +1,129 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidDeclarationConflict.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+interface Named {
+	id: number;
+}
+
+function enumDeclaration() {
+	enum Direction {
+		Up,
+	}
+	try {
+		enum Direction {
+			Down,
+		}
+		console.log(Direction.Down);
+	} catch (error) {
+		throw error;
+	}
+	return Direction.Up;
+}
+
+function typeAliasDeclaration(value: unknown) {
+	type Name = string;
+	try {
+		type Name = number;
+		console.log(value as Name);
+	} catch (error) {
+		throw error;
+	}
+	return value as Name;
+}
+
+function outerInterfaceUsed(value: unknown) {
+	const named = value as Named;
+	try {
+		interface Named {
+			name: string;
+		}
+		console.log(value as Named, named);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function declaredAsTypeParameter<Name>(value: Name) {
+	try {
+		type Name = string;
+		console.log(value as Name);
+	} catch (error) {
+		throw error;
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalidDeclarationConflict.ts:17:3 lint/complexity/noUselessCatch ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    15 │ 		console.log(Direction.Down);
+    16 │ 	} catch (error) {
+  > 17 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    18 │ 	}
+    19 │ 	return Direction.Up;
+  
+  i An unnecessary catch clause can be confusing.
+  
+
+```
+
+```
+invalidDeclarationConflict.ts:28:3 lint/complexity/noUselessCatch ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    26 │ 		console.log(value as Name);
+    27 │ 	} catch (error) {
+  > 28 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    29 │ 	}
+    30 │ 	return value as Name;
+  
+  i An unnecessary catch clause can be confusing.
+  
+
+```
+
+```
+invalidDeclarationConflict.ts:41:3 lint/complexity/noUselessCatch ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    39 │ 		console.log(value as Named, named);
+    40 │ 	} catch (error) {
+  > 41 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    42 │ 	}
+    43 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+
+```
+
+```
+invalidDeclarationConflict.ts:50:3 lint/complexity/noUselessCatch ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    48 │ 		console.log(value as Name);
+    49 │ 	} catch (error) {
+  > 50 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    51 │ 	}
+    52 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+
+```

@@ -1,0 +1,218 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidBlockScopedDeclarations.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+function enumDeclaration() {
+	try {
+		enum Direction {
+			Up,
+		}
+		console.log(Direction.Up);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function typeAliasDeclaration(value: unknown) {
+	try {
+		type Name = string;
+		console.log(value as Name);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function interfaceDeclaration(value: unknown) {
+	try {
+		interface Named {
+			name: string;
+		}
+		console.log(value as Named);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function sameNameInParameterType(id: string, onDone: (result: string) => void) {
+	try {
+		const result = id.toUpperCase();
+		onDone(result);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function sameNameInReturnType(id: string): (result: string) => void {
+	try {
+		const result = id;
+		return () => console.log(result);
+	} catch (error) {
+		throw error;
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalidBlockScopedDeclarations.ts:10:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+     8 │ 		console.log(Direction.Up);
+     9 │ 	} catch (error) {
+  > 10 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    11 │ 	}
+    12 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     2  2 │   
+     3  3 │   function enumDeclaration() {
+     4    │ - → try·{
+     5    │ - → → enum·Direction·{
+        4 │ + → → enum·Direction·{
+     6  5 │         Up,
+     7  6 │       }
+     8  7 │       console.log(Direction.Up);
+     9    │ - → }·catch·(error)·{
+    10    │ - → → throw·error;
+    11    │ - → }
+    12  8 │   }
+    13  9 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.ts:19:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    17 │ 		console.log(value as Name);
+    18 │ 	} catch (error) {
+  > 19 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    20 │ 	}
+    21 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    13 13 │   
+    14 14 │   function typeAliasDeclaration(value: unknown) {
+    15    │ - → try·{
+    16    │ - → → type·Name·=·string;
+       15 │ + → → type·Name·=·string;
+    17 16 │       console.log(value as Name);
+    18    │ - → }·catch·(error)·{
+    19    │ - → → throw·error;
+    20    │ - → }
+    21 17 │   }
+    22 18 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.ts:30:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    28 │ 		console.log(value as Named);
+    29 │ 	} catch (error) {
+  > 30 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    31 │ 	}
+    32 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    22 22 │   
+    23 23 │   function interfaceDeclaration(value: unknown) {
+    24    │ - → try·{
+    25    │ - → → interface·Named·{
+       24 │ + → → interface·Named·{
+    26 25 │         name: string;
+    27 26 │       }
+    28 27 │       console.log(value as Named);
+    29    │ - → }·catch·(error)·{
+    30    │ - → → throw·error;
+    31    │ - → }
+    32 28 │   }
+    33 29 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.ts:39:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    37 │ 		onDone(result);
+    38 │ 	} catch (error) {
+  > 39 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    40 │ 	}
+    41 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    33 33 │   
+    34 34 │   function sameNameInParameterType(id: string, onDone: (result: string) => void) {
+    35    │ - → try·{
+    36    │ - → → const·result·=·id.toUpperCase();
+       35 │ + → → const·result·=·id.toUpperCase();
+    37 36 │       onDone(result);
+    38    │ - → }·catch·(error)·{
+    39    │ - → → throw·error;
+    40    │ - → }
+    41 37 │   }
+    42 38 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.ts:48:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    46 │ 		return () => console.log(result);
+    47 │ 	} catch (error) {
+  > 48 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    49 │ 	}
+    50 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    42 42 │   
+    43 43 │   function sameNameInReturnType(id: string): (result: string) => void {
+    44    │ - → try·{
+    45    │ - → → const·result·=·id;
+       44 │ + → → const·result·=·id;
+    46 45 │       return () => console.log(result);
+    47    │ - → }·catch·(error)·{
+    48    │ - → → throw·error;
+    49    │ - → }
+    50 46 │   }
+    51 47 │   
+  
+
+```
