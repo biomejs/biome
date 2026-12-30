@@ -1402,35 +1402,37 @@ CssRoot {
                     CssBogus {
                         items: [
                             CssDeclaration {
-                                property: CssGenericProperty {
-                                    name: ScssInterpolatedIdentifier {
-                                        items: ScssInterpolatedIdentifierPartList [
-                                            ScssInterpolation {
-                                                hash_token: HASH@1117..1121 "#" [Newline("\n"), Whitespace("  ")] [],
-                                                l_curly_token: L_CURLY@1121..1122 "{" [] [],
-                                                value: ScssExpression {
-                                                    items: ScssExpressionItemList [
-                                                        ScssVariable {
-                                                            dollar_token: DOLLAR@1122..1123 "$" [] [],
-                                                            name: CssIdentifier {
-                                                                value_token: IDENT@1123..1127 "name" [] [],
-                                                            },
+                                property: CssBogusProperty {
+                                    items: [
+                                        CssBogusSupportsCondition {
+                                            items: [
+                                                ScssInterpolatedIdentifierPartList [
+                                                    ScssInterpolation {
+                                                        hash_token: HASH@1117..1121 "#" [Newline("\n"), Whitespace("  ")] [],
+                                                        l_curly_token: L_CURLY@1121..1122 "{" [] [],
+                                                        value: ScssExpression {
+                                                            items: ScssExpressionItemList [
+                                                                ScssVariable {
+                                                                    dollar_token: DOLLAR@1122..1123 "$" [] [],
+                                                                    name: CssIdentifier {
+                                                                        value_token: IDENT@1123..1127 "name" [] [],
+                                                                    },
+                                                                },
+                                                            ],
                                                         },
-                                                    ],
-                                                },
-                                                r_curly_token: R_CURLY@1127..1128 "}" [] [],
-                                            },
-                                        ],
-                                    },
-                                    colon_token: COLON@1128..1130 ":" [] [Whitespace(" ")],
-                                    value: ScssExpression {
-                                        items: ScssExpressionItemList [
+                                                        r_curly_token: R_CURLY@1127..1128 "}" [] [],
+                                                    },
+                                                ],
+                                            ],
+                                        },
+                                        COLON@1128..1130 ":" [] [Whitespace(" ")],
+                                        CssGenericComponentValueList [
                                             CssRegularDimension {
                                                 value_token: CSS_NUMBER_LITERAL@1130..1131 "1" [] [],
                                                 unit_token: IDENT@1131..1133 "px" [] [],
                                             },
                                         ],
-                                    },
+                                    ],
                                 },
                                 important: missing (optional),
                             },
@@ -1440,38 +1442,40 @@ CssRoot {
                     CssBogus {
                         items: [
                             CssDeclaration {
-                                property: CssGenericProperty {
-                                    name: ScssInterpolatedIdentifier {
-                                        items: ScssInterpolatedIdentifierPartList [
-                                            CssIdentifier {
-                                                value_token: IDENT@1134..1144 "margin-" [Newline("\n"), Whitespace("  ")] [],
-                                            },
-                                            ScssInterpolation {
-                                                hash_token: HASH@1144..1145 "#" [] [],
-                                                l_curly_token: L_CURLY@1145..1146 "{" [] [],
-                                                value: ScssExpression {
-                                                    items: ScssExpressionItemList [
-                                                        ScssVariable {
-                                                            dollar_token: DOLLAR@1146..1147 "$" [] [],
-                                                            name: CssIdentifier {
-                                                                value_token: IDENT@1147..1151 "side" [] [],
-                                                            },
+                                property: CssBogusProperty {
+                                    items: [
+                                        CssBogusSupportsCondition {
+                                            items: [
+                                                ScssInterpolatedIdentifierPartList [
+                                                    CssIdentifier {
+                                                        value_token: IDENT@1134..1144 "margin-" [Newline("\n"), Whitespace("  ")] [],
+                                                    },
+                                                    ScssInterpolation {
+                                                        hash_token: HASH@1144..1145 "#" [] [],
+                                                        l_curly_token: L_CURLY@1145..1146 "{" [] [],
+                                                        value: ScssExpression {
+                                                            items: ScssExpressionItemList [
+                                                                ScssVariable {
+                                                                    dollar_token: DOLLAR@1146..1147 "$" [] [],
+                                                                    name: CssIdentifier {
+                                                                        value_token: IDENT@1147..1151 "side" [] [],
+                                                                    },
+                                                                },
+                                                            ],
                                                         },
-                                                    ],
-                                                },
-                                                r_curly_token: R_CURLY@1151..1152 "}" [] [],
-                                            },
-                                        ],
-                                    },
-                                    colon_token: COLON@1152..1154 ":" [] [Whitespace(" ")],
-                                    value: ScssExpression {
-                                        items: ScssExpressionItemList [
+                                                        r_curly_token: R_CURLY@1151..1152 "}" [] [],
+                                                    },
+                                                ],
+                                            ],
+                                        },
+                                        COLON@1152..1154 ":" [] [Whitespace(" ")],
+                                        CssGenericComponentValueList [
                                             CssRegularDimension {
                                                 value_token: CSS_NUMBER_LITERAL@1154..1155 "1" [] [],
                                                 unit_token: IDENT@1155..1157 "px" [] [],
                                             },
                                         ],
-                                    },
+                                    ],
                                 },
                                 important: missing (optional),
                             },
@@ -1481,41 +1485,43 @@ CssRoot {
                     CssBogus {
                         items: [
                             CssDeclaration {
-                                property: CssGenericProperty {
-                                    name: ScssInterpolatedDashedIdentifier {
-                                        items: ScssInterpolatedIdentifierPartList [
-                                            ScssInterpolatedIdentifierHyphen {
-                                                minus_token: MINUS@1158..1162 "-" [Newline("\n"), Whitespace("  ")] [],
-                                            },
-                                            ScssInterpolatedIdentifierHyphen {
-                                                minus_token: MINUS@1162..1163 "-" [] [],
-                                            },
-                                            ScssInterpolation {
-                                                hash_token: HASH@1163..1164 "#" [] [],
-                                                l_curly_token: L_CURLY@1164..1165 "{" [] [],
-                                                value: ScssExpression {
-                                                    items: ScssExpressionItemList [
-                                                        ScssVariable {
-                                                            dollar_token: DOLLAR@1165..1166 "$" [] [],
-                                                            name: CssIdentifier {
-                                                                value_token: IDENT@1166..1170 "prop" [] [],
-                                                            },
+                                property: CssBogusProperty {
+                                    items: [
+                                        CssBogusSupportsCondition {
+                                            items: [
+                                                ScssInterpolatedIdentifierPartList [
+                                                    ScssInterpolatedIdentifierHyphen {
+                                                        minus_token: MINUS@1158..1162 "-" [Newline("\n"), Whitespace("  ")] [],
+                                                    },
+                                                    ScssInterpolatedIdentifierHyphen {
+                                                        minus_token: MINUS@1162..1163 "-" [] [],
+                                                    },
+                                                    ScssInterpolation {
+                                                        hash_token: HASH@1163..1164 "#" [] [],
+                                                        l_curly_token: L_CURLY@1164..1165 "{" [] [],
+                                                        value: ScssExpression {
+                                                            items: ScssExpressionItemList [
+                                                                ScssVariable {
+                                                                    dollar_token: DOLLAR@1165..1166 "$" [] [],
+                                                                    name: CssIdentifier {
+                                                                        value_token: IDENT@1166..1170 "prop" [] [],
+                                                                    },
+                                                                },
+                                                            ],
                                                         },
-                                                    ],
-                                                },
-                                                r_curly_token: R_CURLY@1170..1171 "}" [] [],
-                                            },
-                                        ],
-                                    },
-                                    colon_token: COLON@1171..1173 ":" [] [Whitespace(" ")],
-                                    value: CssCustomPropertyValue {
-                                        components: CssCustomPropertyComponentList [
+                                                        r_curly_token: R_CURLY@1170..1171 "}" [] [],
+                                                    },
+                                                ],
+                                            ],
+                                        },
+                                        COLON@1171..1173 ":" [] [Whitespace(" ")],
+                                        CssGenericComponentValueList [
                                             CssRegularDimension {
                                                 value_token: CSS_NUMBER_LITERAL@1173..1175 "10" [] [],
                                                 unit_token: IDENT@1175..1177 "px" [] [],
                                             },
                                         ],
-                                    },
+                                    ],
                                 },
                                 important: missing (optional),
                             },
@@ -1525,37 +1531,39 @@ CssRoot {
                     CssBogus {
                         items: [
                             CssDeclaration {
-                                property: CssGenericProperty {
-                                    name: ScssInterpolatedDashedIdentifier {
-                                        items: ScssInterpolatedIdentifierPartList [
-                                            CssIdentifier {
-                                                value_token: IDENT@1178..1189 "--theme-" [Newline("\n"), Whitespace("  ")] [],
-                                            },
-                                            ScssInterpolation {
-                                                hash_token: HASH@1189..1190 "#" [] [],
-                                                l_curly_token: L_CURLY@1190..1191 "{" [] [],
-                                                value: ScssExpression {
-                                                    items: ScssExpressionItemList [
-                                                        ScssVariable {
-                                                            dollar_token: DOLLAR@1191..1192 "$" [] [],
-                                                            name: CssIdentifier {
-                                                                value_token: IDENT@1192..1196 "slot" [] [],
-                                                            },
+                                property: CssBogusProperty {
+                                    items: [
+                                        CssBogusSupportsCondition {
+                                            items: [
+                                                ScssInterpolatedIdentifierPartList [
+                                                    CssIdentifier {
+                                                        value_token: IDENT@1178..1189 "--theme-" [Newline("\n"), Whitespace("  ")] [],
+                                                    },
+                                                    ScssInterpolation {
+                                                        hash_token: HASH@1189..1190 "#" [] [],
+                                                        l_curly_token: L_CURLY@1190..1191 "{" [] [],
+                                                        value: ScssExpression {
+                                                            items: ScssExpressionItemList [
+                                                                ScssVariable {
+                                                                    dollar_token: DOLLAR@1191..1192 "$" [] [],
+                                                                    name: CssIdentifier {
+                                                                        value_token: IDENT@1192..1196 "slot" [] [],
+                                                                    },
+                                                                },
+                                                            ],
                                                         },
-                                                    ],
-                                                },
-                                                r_curly_token: R_CURLY@1196..1197 "}" [] [],
-                                            },
-                                        ],
-                                    },
-                                    colon_token: COLON@1197..1199 ":" [] [Whitespace(" ")],
-                                    value: CssCustomPropertyValue {
-                                        components: CssCustomPropertyComponentList [
-                                            CssCustomIdentifier {
+                                                        r_curly_token: R_CURLY@1196..1197 "}" [] [],
+                                                    },
+                                                ],
+                                            ],
+                                        },
+                                        COLON@1197..1199 ":" [] [Whitespace(" ")],
+                                        CssGenericComponentValueList [
+                                            CssIdentifier {
                                                 value_token: IDENT@1199..1202 "red" [] [],
                                             },
                                         ],
-                                    },
+                                    ],
                                 },
                                 important: missing (optional),
                             },
@@ -2397,8 +2405,8 @@ CssRoot {
         1: CSS_DECLARATION_OR_RULE_LIST@1117..1203
           0: CSS_BOGUS@1117..1134
             0: CSS_DECLARATION@1117..1133
-              0: CSS_GENERIC_PROPERTY@1117..1133
-                0: SCSS_INTERPOLATED_IDENTIFIER@1117..1128
+              0: CSS_BOGUS_PROPERTY@1117..1133
+                0: CSS_BOGUS_SUPPORTS_CONDITION@1117..1128
                   0: SCSS_INTERPOLATED_IDENTIFIER_PART_LIST@1117..1128
                     0: SCSS_INTERPOLATION@1117..1128
                       0: HASH@1117..1121 "#" [Newline("\n"), Whitespace("  ")] []
@@ -2411,17 +2419,16 @@ CssRoot {
                               0: IDENT@1123..1127 "name" [] []
                       3: R_CURLY@1127..1128 "}" [] []
                 1: COLON@1128..1130 ":" [] [Whitespace(" ")]
-                2: SCSS_EXPRESSION@1130..1133
-                  0: SCSS_EXPRESSION_ITEM_LIST@1130..1133
-                    0: CSS_REGULAR_DIMENSION@1130..1133
-                      0: CSS_NUMBER_LITERAL@1130..1131 "1" [] []
-                      1: IDENT@1131..1133 "px" [] []
+                2: CSS_GENERIC_COMPONENT_VALUE_LIST@1130..1133
+                  0: CSS_REGULAR_DIMENSION@1130..1133
+                    0: CSS_NUMBER_LITERAL@1130..1131 "1" [] []
+                    1: IDENT@1131..1133 "px" [] []
               1: (empty)
             1: SEMICOLON@1133..1134 ";" [] []
           1: CSS_BOGUS@1134..1158
             0: CSS_DECLARATION@1134..1157
-              0: CSS_GENERIC_PROPERTY@1134..1157
-                0: SCSS_INTERPOLATED_IDENTIFIER@1134..1152
+              0: CSS_BOGUS_PROPERTY@1134..1157
+                0: CSS_BOGUS_SUPPORTS_CONDITION@1134..1152
                   0: SCSS_INTERPOLATED_IDENTIFIER_PART_LIST@1134..1152
                     0: CSS_IDENTIFIER@1134..1144
                       0: IDENT@1134..1144 "margin-" [Newline("\n"), Whitespace("  ")] []
@@ -2436,17 +2443,16 @@ CssRoot {
                               0: IDENT@1147..1151 "side" [] []
                       3: R_CURLY@1151..1152 "}" [] []
                 1: COLON@1152..1154 ":" [] [Whitespace(" ")]
-                2: SCSS_EXPRESSION@1154..1157
-                  0: SCSS_EXPRESSION_ITEM_LIST@1154..1157
-                    0: CSS_REGULAR_DIMENSION@1154..1157
-                      0: CSS_NUMBER_LITERAL@1154..1155 "1" [] []
-                      1: IDENT@1155..1157 "px" [] []
+                2: CSS_GENERIC_COMPONENT_VALUE_LIST@1154..1157
+                  0: CSS_REGULAR_DIMENSION@1154..1157
+                    0: CSS_NUMBER_LITERAL@1154..1155 "1" [] []
+                    1: IDENT@1155..1157 "px" [] []
               1: (empty)
             1: SEMICOLON@1157..1158 ";" [] []
           2: CSS_BOGUS@1158..1178
             0: CSS_DECLARATION@1158..1177
-              0: CSS_GENERIC_PROPERTY@1158..1177
-                0: SCSS_INTERPOLATED_DASHED_IDENTIFIER@1158..1171
+              0: CSS_BOGUS_PROPERTY@1158..1177
+                0: CSS_BOGUS_SUPPORTS_CONDITION@1158..1171
                   0: SCSS_INTERPOLATED_IDENTIFIER_PART_LIST@1158..1171
                     0: SCSS_INTERPOLATED_IDENTIFIER_HYPHEN@1158..1162
                       0: MINUS@1158..1162 "-" [Newline("\n"), Whitespace("  ")] []
@@ -2463,17 +2469,16 @@ CssRoot {
                               0: IDENT@1166..1170 "prop" [] []
                       3: R_CURLY@1170..1171 "}" [] []
                 1: COLON@1171..1173 ":" [] [Whitespace(" ")]
-                2: CSS_CUSTOM_PROPERTY_VALUE@1173..1177
-                  0: CSS_CUSTOM_PROPERTY_COMPONENT_LIST@1173..1177
-                    0: CSS_REGULAR_DIMENSION@1173..1177
-                      0: CSS_NUMBER_LITERAL@1173..1175 "10" [] []
-                      1: IDENT@1175..1177 "px" [] []
+                2: CSS_GENERIC_COMPONENT_VALUE_LIST@1173..1177
+                  0: CSS_REGULAR_DIMENSION@1173..1177
+                    0: CSS_NUMBER_LITERAL@1173..1175 "10" [] []
+                    1: IDENT@1175..1177 "px" [] []
               1: (empty)
             1: SEMICOLON@1177..1178 ";" [] []
           3: CSS_BOGUS@1178..1203
             0: CSS_DECLARATION@1178..1202
-              0: CSS_GENERIC_PROPERTY@1178..1202
-                0: SCSS_INTERPOLATED_DASHED_IDENTIFIER@1178..1197
+              0: CSS_BOGUS_PROPERTY@1178..1202
+                0: CSS_BOGUS_SUPPORTS_CONDITION@1178..1197
                   0: SCSS_INTERPOLATED_IDENTIFIER_PART_LIST@1178..1197
                     0: CSS_IDENTIFIER@1178..1189
                       0: IDENT@1178..1189 "--theme-" [Newline("\n"), Whitespace("  ")] []
@@ -2488,10 +2493,9 @@ CssRoot {
                               0: IDENT@1192..1196 "slot" [] []
                       3: R_CURLY@1196..1197 "}" [] []
                 1: COLON@1197..1199 ":" [] [Whitespace(" ")]
-                2: CSS_CUSTOM_PROPERTY_VALUE@1199..1202
-                  0: CSS_CUSTOM_PROPERTY_COMPONENT_LIST@1199..1202
-                    0: CSS_CUSTOM_IDENTIFIER@1199..1202
-                      0: IDENT@1199..1202 "red" [] []
+                2: CSS_GENERIC_COMPONENT_VALUE_LIST@1199..1202
+                  0: CSS_IDENTIFIER@1199..1202
+                    0: IDENT@1199..1202 "red" [] []
               1: (empty)
             1: SEMICOLON@1202..1203 ";" [] []
         2: R_CURLY@1203..1205 "}" [Newline("\n")] []

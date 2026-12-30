@@ -12,8 +12,9 @@ use crate::syntax::parse_error::{
     expected_component_value, expected_declaration, expected_selector, scss_only_syntax_error,
 };
 use crate::syntax::property::{
-    END_OF_PROPERTY_VALUE_TOKEN_SET, is_at_generic_property, is_at_legacy_ie_filter_property,
-    is_at_legacy_ie_filter_value, is_nth_at_direct_generic_property, parse_generic_property_name,
+    END_OF_PROPERTY_VALUE_TOKEN_SET, GenericPropertyHead, is_at_generic_property,
+    is_at_legacy_ie_filter_property, is_at_legacy_ie_filter_value,
+    is_nth_at_direct_generic_property, parse_generic_property_name,
     parse_property_value_with_end_set, parse_supports_custom_property_value,
 };
 use crate::syntax::scss::{
@@ -775,8 +776,7 @@ fn complete_scss_supports_declaration(p: &mut CssParser, name: CompletedMarker) 
     p.expect(T![:]);
     parse_property_value_with_end_set(
         p,
-        false,
-        false,
+        GenericPropertyHead::default(),
         END_OF_SUPPORTS_PROPERTY_VALUE_TOKEN_SET.union(token_set![T!['{']]),
         END_OF_PROPERTY_VALUE_TOKEN_SET,
     );
@@ -833,9 +833,7 @@ fn parse_supports_generic_property_from_name(
     } else {
         p.expect(T![:])
     };
-    let is_legacy_filter_value = !CssSyntaxFeatures::Scss.is_supported(p)
-        && is_legacy_ie_filter_property
-        && is_at_legacy_ie_filter_value(p);
+    let is_legacy_filter_value = is_legacy_ie_filter_property && is_at_legacy_ie_filter_value(p);
     let value = parse_supports_property_value(p, is_scss_custom_property, is_legacy_filter_value);
 
     if has_colon
@@ -865,8 +863,10 @@ fn parse_supports_property_value(
     } else {
         parse_property_value_with_end_set(
             p,
-            false,
-            is_legacy_filter_value,
+            GenericPropertyHead {
+                is_legacy_filter: is_legacy_filter_value,
+                ..GenericPropertyHead::default()
+            },
             END_OF_SUPPORTS_PROPERTY_VALUE_TOKEN_SET,
             END_OF_PROPERTY_VALUE_TOKEN_SET,
         )

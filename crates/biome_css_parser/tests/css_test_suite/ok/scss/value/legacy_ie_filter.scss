@@ -8,3 +8,7 @@
         color: blue;
     }
 }
+
+.sass-function {
+    filter: alpha($color);
+}
