@@ -1009,90 +1009,10 @@ impl AnyJsExpression {
     ///
     /// [article]: https://craftinginterpreters.com/scanning-on-demand.html#tries-and-state-machines
     pub fn contains_a_test_pattern(&self) -> bool {
-        let Some(members) = callee_names(self.clone()) else {
-            return false;
-        };
-        if members
-            .iter()
-            .enumerate()
-            .any(|(index, current)| members.iter().skip(index + 1).any(|other| current == other))
-        {
-            return false;
-        }
-
-        let mut members = members.iter().rev();
-        let first = members.next().map(TokenText::text);
-        let second = members.next().map(TokenText::text);
-        let third = members.next().map(TokenText::text);
-        let fourth = members.next().map(TokenText::text);
-        let fifth = members.next().map(TokenText::text);
-
-        match first {
-            Some("describe" | "suite") => match second {
-                None => true,
-                Some(
-                    "concurrent" | "sequential" | "only" | "skip" | "fixme" | "todo" | "shuffle",
-                ) => {
-                    matches!(
-                        third,
-                        None | Some(
-                            "concurrent"
-                                | "sequential"
-                                | "only"
-                                | "skip"
-                                | "fixme"
-                                | "todo"
-                                | "shuffle",
-                        )
-                    )
-                }
-                _ => false,
-            },
-            Some("it" | "test") => match second {
-                None => true,
-                Some("step") => match third {
-                    None => true,
-                    Some("skip" | "fixme") => fourth.is_none(),
-                    _ => false,
-                },
-                Some(
-                    "concurrent" | "sequential" | "only" | "skip" | "fixme" | "todo" | "fails"
-                    | "failing",
-                ) => matches!(
-                    third,
-                    None | Some(
-                        "concurrent"
-                            | "sequential"
-                            | "only"
-                            | "skip"
-                            | "fixme"
-                            | "todo"
-                            | "fails"
-                            | "failing",
-                    )
-                ),
-                Some("describe" | "suite") => match third {
-                    None => true,
-                    Some("only" | "skip" | "fixme") => fourth.is_none(),
-                    Some("parallel" | "serial") => match fourth {
-                        None => true,
-                        Some("only" | "skip" | "fixme") => fifth.is_none(),
-                        _ => false,
-                    },
-                    _ => false,
-                },
-                _ => false,
-            },
-            Some("Deno") => match second {
-                Some("test") => third.is_none(),
-                _ => false,
-            },
-            Some(
-                "skip" | "xit" | "xdescribe" | "xtest" | "fit" | "fdescribe" | "ftest" | "fsuite"
-                | "xsuite",
-            ) => true,
-            _ => false,
-        }
+        callee_names(self.clone()).is_some_and(|names| {
+            let names: SmallVec<[_; 5]> = names.iter().rev().map(TokenText::text).collect();
+            is_test_pattern(&names)
+        })
     }
 
     /// Checks if this expression contains a test.each pattern.
@@ -1179,6 +1099,52 @@ impl AnyJsExpression {
             Some("waitFor") => true,
             Some("Deno") => matches!(second, Some("test")),
             _ => false,
+        }
+    }
+
+    /// Returns the identifier that this callee starts with, if the callee is a
+    /// test body context whenever that identifier is another name for `test`.
+    ///
+    /// A test function can have any name, for example when `test.extend()`
+    /// creates it. This method accepts the same members after that name as
+    /// [`contains_it_call`] accepts after `test`. The caller decides whether
+    /// the returned identifier refers to a test function.
+    ///
+    /// ## Examples
+    ///
+    /// ```javascript
+    /// myTest -> Some(`myTest`)
+    /// myTest.skip.each -> Some(`myTest`)
+    /// myTest.beforeEach -> None
+    /// ```
+    ///
+    /// [`contains_it_call`]: crate::AnyJsExpression::contains_it_call
+    pub fn to_it_call_alias(&self) -> Option<JsReferenceIdentifier> {
+        let names = callee_names(self.clone())?;
+        let (_, members) = names.split_last()?;
+        let names: SmallVec<[_; 5]> = iter::once("test")
+            .chain(members.iter().rev().map(TokenText::text))
+            .collect();
+
+        let is_test_each_pattern = || {
+            matches!(self, Self::JsStaticMemberExpression(_))
+                && matches!(
+                    names.split_last(),
+                    Some((&("each" | "for" | "prop"), rest)) if is_test_pattern(rest)
+                )
+        };
+        if !is_test_pattern(&names) && !is_test_each_pattern() {
+            return None;
+        }
+
+        let mut current = self.clone();
+        loop {
+            current = match current {
+                Self::JsIdentifierExpression(identifier) => return identifier.name().ok(),
+                Self::JsStaticMemberExpression(member) => member.object().ok()?,
+                Self::JsComputedMemberExpression(member) => member.object().ok()?,
+                _ => return None,
+            };
         }
     }
 
@@ -1549,6 +1515,92 @@ pub fn is_transparent_expression_wrapper(node: &JsSyntaxNode) -> bool {
             | JsSyntaxKind::TS_TYPE_ASSERTION_EXPRESSION
             | JsSyntaxKind::TS_INSTANTIATION_EXPRESSION
     )
+}
+
+/// Checks whether `names` form one of the callees that
+/// [`AnyJsExpression::contains_a_test_pattern`] accepts.
+///
+/// `names` are in source order, so `it.only` is `["it", "only"]`.
+fn is_test_pattern(names: &[&str]) -> bool {
+    if names
+        .iter()
+        .enumerate()
+        .any(|(index, current)| names.iter().skip(index + 1).any(|other| current == other))
+    {
+        return false;
+    }
+
+    let mut names = names.iter().copied();
+    let first = names.next();
+    let second = names.next();
+    let third = names.next();
+    let fourth = names.next();
+    let fifth = names.next();
+
+    match first {
+        Some("describe" | "suite") => match second {
+            None => true,
+            Some("concurrent" | "sequential" | "only" | "skip" | "fixme" | "todo" | "shuffle") => {
+                matches!(
+                    third,
+                    None | Some(
+                        "concurrent"
+                            | "sequential"
+                            | "only"
+                            | "skip"
+                            | "fixme"
+                            | "todo"
+                            | "shuffle",
+                    )
+                )
+            }
+            _ => false,
+        },
+        Some("it" | "test") => match second {
+            None => true,
+            Some("step") => match third {
+                None => true,
+                Some("skip" | "fixme") => fourth.is_none(),
+                _ => false,
+            },
+            Some(
+                "concurrent" | "sequential" | "only" | "skip" | "fixme" | "todo" | "fails"
+                | "failing",
+            ) => matches!(
+                third,
+                None | Some(
+                    "concurrent"
+                        | "sequential"
+                        | "only"
+                        | "skip"
+                        | "fixme"
+                        | "todo"
+                        | "fails"
+                        | "failing",
+                )
+            ),
+            Some("describe" | "suite") => match third {
+                None => true,
+                Some("only" | "skip" | "fixme") => fourth.is_none(),
+                Some("parallel" | "serial") => match fourth {
+                    None => true,
+                    Some("only" | "skip" | "fixme") => fifth.is_none(),
+                    _ => false,
+                },
+                _ => false,
+            },
+            _ => false,
+        },
+        Some("Deno") => match second {
+            Some("test") => third.is_none(),
+            _ => false,
+        },
+        Some(
+            "skip" | "xit" | "xdescribe" | "xtest" | "fit" | "fdescribe" | "ftest" | "fsuite"
+            | "xsuite",
+        ) => true,
+        _ => false,
+    }
 }
 
 /// Returns the callee names in "top down order".
@@ -2570,6 +2622,47 @@ mod test {
     fn doesnt_static_member_expression_deep() {
         let call_expression = extract_call_expression("test.describe.parallel.only.AHAHA();");
         assert!(!call_expression.callee().unwrap().contains_a_test_pattern());
+    }
+
+    #[test]
+    fn matches_it_call_alias() {
+        for source in [
+            "myTest();",
+            "myTest.only();",
+            "myTest.concurrent.skip();",
+            "myTest.each(table)();",
+            "myTest.skip.for(table)();",
+            "myTest.each`table`();",
+        ] {
+            let callee = match extract_call_expression(source).callee().unwrap() {
+                AnyJsExpression::JsCallExpression(call) => call.callee().unwrap(),
+                AnyJsExpression::JsTemplateExpression(template) => template.tag().unwrap(),
+                callee => callee,
+            };
+            let alias = callee
+                .to_it_call_alias()
+                .and_then(|alias| alias.value_token().ok());
+            assert_eq!(
+                alias.as_ref().map(|alias| alias.text_trimmed()),
+                Some("myTest"),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn doesnt_match_it_call_alias() {
+        for source in [
+            "myTest.beforeEach();",
+            "myTest.extend();",
+            "myTest.only.only();",
+            "myTest.each.only();",
+            "myTest().only();",
+            "this.myTest();",
+        ] {
+            let callee = extract_call_expression(source).callee().unwrap();
+            assert!(callee.to_it_call_alias().is_none(), "{source}");
+        }
     }
 
     #[test]

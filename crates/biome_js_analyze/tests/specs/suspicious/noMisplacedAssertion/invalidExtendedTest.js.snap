@@ -1,0 +1,207 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidExtendedTest.js
+---
+# Input
+```js
+/* should generate diagnostics */
+import { describe, expect, test } from "vitest";
+import { z } from "zod";
+
+const wrapper = (name, callback) => callback();
+
+wrapper("isn't created with extend", () => {
+	expect(1).toBe(1);
+});
+
+const schema = z.extend({ total: 3 });
+
+schema("extends something that isn't a test", () => {
+	expect(1).toBe(1);
+});
+
+const suite = describe.extend({ total: 3 });
+
+suite("extends describe", () => {
+	expect(1).toBe(1);
+});
+
+const options = test.use({ total: 3 });
+
+options("isn't created with extend", () => {
+	expect(1).toBe(1);
+});
+
+const withTotal = test.extend({ total: 3 });
+
+withTotal.unknown("isn't a test call", ({ total }) => {
+	expect(total).toBe(3);
+});
+
+const first = second.extend({ total: 3 });
+const second = first.extend({ total: 3 });
+
+first("extends itself", () => {
+	expect(1).toBe(1);
+});
+
+function run(parameter) {
+	parameter("isn't created with extend", () => {
+		expect(1).toBe(1);
+	});
+}
+
+function shadow(withTotal) {
+	withTotal("is a parameter with the name of an extended test", () => {
+		expect(1).toBe(1);
+	});
+}
+
+```
+
+# Diagnostics
+```
+invalidExtendedTest.js:8:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+     7 │ wrapper("isn't created with extend", () => {
+   > 8 │ 	expect(1).toBe(1);
+       │ 	^^^^^^
+     9 │ });
+    10 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidExtendedTest.js:14:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    13 │ schema("extends something that isn't a test", () => {
+  > 14 │ 	expect(1).toBe(1);
+       │ 	^^^^^^
+    15 │ });
+    16 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidExtendedTest.js:20:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    19 │ suite("extends describe", () => {
+  > 20 │ 	expect(1).toBe(1);
+       │ 	^^^^^^
+    21 │ });
+    22 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidExtendedTest.js:26:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    25 │ options("isn't created with extend", () => {
+  > 26 │ 	expect(1).toBe(1);
+       │ 	^^^^^^
+    27 │ });
+    28 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidExtendedTest.js:32:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    31 │ withTotal.unknown("isn't a test call", ({ total }) => {
+  > 32 │ 	expect(total).toBe(3);
+       │ 	^^^^^^
+    33 │ });
+    34 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidExtendedTest.js:39:2 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    38 │ first("extends itself", () => {
+  > 39 │ 	expect(1).toBe(1);
+       │ 	^^^^^^
+    40 │ });
+    41 │ 
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidExtendedTest.js:44:3 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    42 │ function run(parameter) {
+    43 │ 	parameter("isn't created with extend", () => {
+  > 44 │ 		expect(1).toBe(1);
+       │ 		^^^^^^
+    45 │ 	});
+    46 │ }
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
+
+```
+invalidExtendedTest.js:50:3 lint/suspicious/noMisplacedAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! The assertion isn't inside a it(), test() or Deno.test() function call.
+  
+    48 │ function shadow(withTotal) {
+    49 │ 	withTotal("is a parameter with the name of an extended test", () => {
+  > 50 │ 		expect(1).toBe(1);
+       │ 		^^^^^^
+    51 │ 	});
+    52 │ }
+  
+  i This will result in unexpected behaviours from your test suite.
+  
+  i Move the assertion inside a it(), test() or Deno.test() function call.
+  
+
+```
