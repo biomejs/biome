@@ -1,10 +1,12 @@
 import type {
 	BiomePath,
+	FeatureKind,
 	FixFileMode,
 	Module,
 	OpenProjectResult,
 	PatternId,
 	ProjectKey,
+	RuleCategories,
 	SearchLanguage,
 	Workspace,
 } from "./wasm";
@@ -347,6 +349,32 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		});
 	}
 
+	/**
+	 * Whether the configuration lets a feature run on a file.
+	 *
+	 * It returns `true` for the files that Biome doesn't support, because opening
+	 * them reports a more specific error. It doesn't check `includes`.
+	 */
+	private isFeatureEnabled(
+		projectKey: ProjectKey,
+		path: BiomePath,
+		feature: FeatureKind,
+	): boolean {
+		const { featuresSupported } = tryCatchWrapper(() =>
+			this.workspace.fileFeatures({
+				projectKey,
+				path,
+				features: [feature],
+				ignoreKind: "path",
+				skipIgnoreCheck: true,
+			}),
+		);
+		const support = featuresSupported[feature];
+		// Biome never processes protected files, and reports them as protected
+		// even when the feature is disabled.
+		return support !== "featureNotEnabled" && support !== "protected";
+	}
+
 	formatContent(
 		projectKey: ProjectKey,
 		content: string,
@@ -361,6 +389,9 @@ export class BiomeCommon<Configuration, Diagnostic> {
 	/**
 	 * It formats some content.
 	 *
+	 * When the formatter is disabled for the file, it returns the content
+	 * unchanged and no diagnostics. In debug mode the IR is then empty.
+	 *
 	 * @param projectKey The identifier of the project
 	 * @param content The content to format
 	 * @param options Options needed when formatting some content
@@ -370,6 +401,11 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		content: string,
 		options: FormatContentOptions | FormatContentDebugOptions,
 	): FormatResult<Diagnostic> | FormatDebugResult<Diagnostic> {
+		if (!this.isFeatureEnabled(projectKey, options.filePath, "format")) {
+			const result = { content, diagnostics: [] };
+			return isFormatContentDebug(options) ? { ...result, ir: "" } : result;
+		}
+
 		return this.withFile(projectKey, options.filePath, content, (path) => {
 			let code = content;
 
@@ -420,6 +456,10 @@ export class BiomeCommon<Configuration, Diagnostic> {
 	/**
 	 * Lint the content of a file.
 	 *
+	 * It also runs the assist actions. When the linter or assist is disabled for
+	 * the file, it runs only the other one. When both are disabled, it returns
+	 * the content unchanged and no diagnostics.
+	 *
 	 * @param projectKey The identifier of the project
 	 * @param content The content to lint
 	 * @param options Options needed when linting some content
@@ -429,6 +469,17 @@ export class BiomeCommon<Configuration, Diagnostic> {
 		content: string,
 		{ filePath, fixFileMode }: LintContentOptions,
 	): LintResult<Diagnostic> {
+		const categories: RuleCategories = ["syntax"];
+		if (this.isFeatureEnabled(projectKey, filePath, "lint")) {
+			categories.push("lint");
+		}
+		if (this.isFeatureEnabled(projectKey, filePath, "assist")) {
+			categories.push("action");
+		}
+		if (categories.length === 1) {
+			return { content, diagnostics: [] };
+		}
+
 		const maybeFixedContent = fixFileMode
 			? this.withFile(projectKey, filePath, content, (path) => {
 					const { code } = this.workspace.fixFile({
@@ -436,7 +487,7 @@ export class BiomeCommon<Configuration, Diagnostic> {
 						path,
 						fixFileMode: fixFileMode,
 						shouldFormat: false,
-						ruleCategories: ["syntax", "lint", "action"],
+						ruleCategories: categories,
 					});
 					return code;
 				})
@@ -446,7 +497,7 @@ export class BiomeCommon<Configuration, Diagnostic> {
 			const { diagnostics } = this.workspace.pullDiagnostics({
 				projectKey,
 				path,
-				categories: ["syntax", "lint", "action"],
+				categories,
 				pullCodeActions: false,
 			});
 

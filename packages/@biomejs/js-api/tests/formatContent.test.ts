@@ -156,4 +156,125 @@ describe("Biome WebAssembly formatContent", () => {
 
 		expect(result.content).toEqual(formatted);
 	});
+
+	describe("disabled formatter", () => {
+		const content = "function f   () {  }";
+
+		it("should return the content unchanged when the formatter is disabled", () => {
+			biome.applyConfiguration(projectKey, { formatter: { enabled: false } });
+
+			const result = biome.formatContent(projectKey, content, {
+				filePath: "example.js",
+			});
+
+			expect(result).toEqual({ content, diagnostics: [] });
+		});
+
+		it("should not format a range when the formatter is disabled", () => {
+			biome.applyConfiguration(projectKey, { formatter: { enabled: false } });
+
+			const result = biome.formatContent(projectKey, content, {
+				filePath: "example.js",
+				range: [0, content.length],
+			});
+
+			expect(result).toEqual({ content, diagnostics: [] });
+		});
+
+		it("should return an empty IR in debug mode when the formatter is disabled", () => {
+			biome.applyConfiguration(projectKey, { formatter: { enabled: false } });
+
+			const result = biome.formatContent(projectKey, content, {
+				filePath: "example.js",
+				debug: true,
+			});
+
+			expect(result).toEqual({ content, diagnostics: [], ir: "" });
+		});
+
+		it("should disable only the language whose formatter is disabled", () => {
+			biome.applyConfiguration(projectKey, {
+				json: { formatter: { enabled: false } },
+			});
+
+			const json = '{ "lorem":   "ipsum" }';
+			const jsonResult = biome.formatContent(projectKey, json, {
+				filePath: "example.json",
+			});
+			const jsResult = biome.formatContent(projectKey, content, {
+				filePath: "example.js",
+			});
+
+			expect(jsonResult.content).toEqual(json);
+			expect(jsResult.content).toEqual("function f() {}\n");
+		});
+
+		it("should format a language that is enabled while the formatter is disabled", () => {
+			biome.applyConfiguration(projectKey, {
+				formatter: { enabled: false },
+				javascript: { formatter: { enabled: true } },
+			});
+
+			const result = biome.formatContent(projectKey, content, {
+				filePath: "example.js",
+			});
+
+			expect(result.content).toEqual("function f() {}\n");
+		});
+
+		it("should format HTML only when its formatter is enabled", () => {
+			const html = "<p   >lorem</p>";
+
+			const defaultResult = biome.formatContent(projectKey, html, {
+				filePath: "example.html",
+			});
+			biome.applyConfiguration(projectKey, {
+				html: { formatter: { enabled: true } },
+			});
+			const enabledResult = biome.formatContent(projectKey, html, {
+				filePath: "example.html",
+			});
+
+			expect(defaultResult.content).toEqual(html);
+			expect(enabledResult.content).toEqual("<p>lorem</p>\n");
+		});
+
+		it("should not format protected files", () => {
+			const json = '{ "lorem":   "ipsum" }';
+
+			const result = biome.formatContent(projectKey, json, {
+				filePath: "package-lock.json",
+			});
+
+			expect(result).toEqual({ content: json, diagnostics: [] });
+		});
+
+		it("should still throw for unsupported files", () => {
+			biome.applyConfiguration(projectKey, { formatter: { enabled: false } });
+
+			expect(() =>
+				biome.formatContent(projectKey, "lorem", {
+					filePath: "example.unknown",
+				}),
+			).toThrow();
+		});
+
+		it("should respect overrides that disable the formatter", () => {
+			biome.applyConfiguration(projectKey, {
+				overrides: [
+					{ includes: ["**/*.gen.js"], formatter: { enabled: false } },
+				],
+			});
+
+			const generated = biome.formatContent(projectKey, content, {
+				filePath: "example.gen.js",
+			});
+			const other = biome.formatContent(projectKey, content, {
+				filePath: "example.js",
+			});
+
+			expect(generated.content).toEqual(content);
+			expect(other.content).toEqual("function f() {}\n");
+		});
+	});
 });

@@ -40,6 +40,29 @@ interface CloseFileParams {
 	projectKey: ProjectKey;
 }
 
+interface FileFeaturesParams {
+	features: FeatureKind[];
+	ignoreKind: "path" | "ancestors";
+	path: BiomePath;
+	projectKey: ProjectKey;
+	/**
+	 * When `true`, `files.includes` and the `includes` of each feature don't
+	 * affect the result
+	 */
+	skipIgnoreCheck?: boolean;
+}
+export type FeatureKind = "format" | "lint" | "assist";
+type SupportKind =
+	| "supported"
+	| "ignored"
+	| "protected"
+	| "featureNotEnabled"
+	| "fileNotSupported"
+	| "notRequested";
+interface FileFeaturesResult {
+	featuresSupported: { [K in FeatureKind]?: SupportKind };
+}
+
 interface GetFormatterIRParams {
 	path: BiomePath;
 	projectKey: ProjectKey;
@@ -55,7 +78,7 @@ interface PullDiagnosticsParams {
 	 */
 	pullCodeActions: boolean;
 }
-type RuleCategories = RuleCategory[];
+export type RuleCategories = RuleCategory[];
 type RuleCategory = "syntax" | "lint" | "action" | "transformation";
 interface PullDiagnosticsResult<Diagnostic> {
 	diagnostics: Diagnostic[];
@@ -157,6 +180,7 @@ export interface Workspace<Configuration, Diagnostic> {
 	openProject(params: OpenProjectParams): OpenProjectResult;
 	openFile(params: OpenFileParams): void;
 	closeFile(params: CloseFileParams): void;
+	fileFeatures(params: FileFeaturesParams): FileFeaturesResult;
 	pullDiagnostics(
 		params: PullDiagnosticsParams,
 	): PullDiagnosticsResult<Diagnostic>;
