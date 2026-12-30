@@ -1,0 +1,390 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidTableTests.js
+---
+# Input
+```js
+/* should generate diagnostics */
+describe.skip.each([1, 2])("suite %i", (n) => {});
+it.skip.each([1, 2])("test %i", (n) => {});
+test.skip.each([1, 2])("test %i", (n) => {});
+suite.skip.each([1, 2])("suite %i", (n) => {});
+test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+test.skip.for([1, 2])("test %i", (n) => {});
+test.skip.prop([fc.integer()])("test property", (n) => {});
+
+// Tagged template tables
+test.skip.each`
+  value
+  ${1}
+  ${2}
+`("test $value", ({ value }) => {});
+
+// Prefixed names
+xdescribe.each([1, 2])("suite %i", (n) => {});
+xit.each([1, 2])("test %i", (n) => {});
+xtest.each([1, 2])("test %i", (n) => {});
+xtest.each`
+  value
+  ${1}
+  ${2}
+`("test $value", ({ value }) => {});
+
+// Bracket notation
+test["skip"].each([1, 2])("test %i", (n) => {});
+
+```
+
+# Diagnostics
+```
+invalidTableTests.js:2:10 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ describe.skip.each([1, 2])("suite %i", (n) => {});
+      │          ^^^^
+    3 │ it.skip.each([1, 2])("test %i", (n) => {});
+    4 │ test.skip.each([1, 2])("test %i", (n) => {});
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+     1  1 │   /* should generate diagnostics */
+     2    │ - describe.skip.each([1,·2])("suite·%i",·(n)·=>·{});
+        2 │ + describe.each([1,·2])("suite·%i",·(n)·=>·{});
+     3  3 │   it.skip.each([1, 2])("test %i", (n) => {});
+     4  4 │   test.skip.each([1, 2])("test %i", (n) => {});
+  
+
+```
+
+```
+invalidTableTests.js:3:4 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    1 │ /* should generate diagnostics */
+    2 │ describe.skip.each([1, 2])("suite %i", (n) => {});
+  > 3 │ it.skip.each([1, 2])("test %i", (n) => {});
+      │    ^^^^
+    4 │ test.skip.each([1, 2])("test %i", (n) => {});
+    5 │ suite.skip.each([1, 2])("suite %i", (n) => {});
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   describe.skip.each([1, 2])("suite %i", (n) => {});
+     3    │ - it.skip.each([1,·2])("test·%i",·(n)·=>·{});
+        3 │ + it.each([1,·2])("test·%i",·(n)·=>·{});
+     4  4 │   test.skip.each([1, 2])("test %i", (n) => {});
+     5  5 │   suite.skip.each([1, 2])("suite %i", (n) => {});
+  
+
+```
+
+```
+invalidTableTests.js:4:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    2 │ describe.skip.each([1, 2])("suite %i", (n) => {});
+    3 │ it.skip.each([1, 2])("test %i", (n) => {});
+  > 4 │ test.skip.each([1, 2])("test %i", (n) => {});
+      │      ^^^^
+    5 │ suite.skip.each([1, 2])("suite %i", (n) => {});
+    6 │ test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+     2  2 │   describe.skip.each([1, 2])("suite %i", (n) => {});
+     3  3 │   it.skip.each([1, 2])("test %i", (n) => {});
+     4    │ - test.skip.each([1,·2])("test·%i",·(n)·=>·{});
+        4 │ + test.each([1,·2])("test·%i",·(n)·=>·{});
+     5  5 │   suite.skip.each([1, 2])("suite %i", (n) => {});
+     6  6 │   test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+  
+
+```
+
+```
+invalidTableTests.js:5:7 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    3 │ it.skip.each([1, 2])("test %i", (n) => {});
+    4 │ test.skip.each([1, 2])("test %i", (n) => {});
+  > 5 │ suite.skip.each([1, 2])("suite %i", (n) => {});
+      │       ^^^^
+    6 │ test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+    7 │ test.skip.for([1, 2])("test %i", (n) => {});
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+     3  3 │   it.skip.each([1, 2])("test %i", (n) => {});
+     4  4 │   test.skip.each([1, 2])("test %i", (n) => {});
+     5    │ - suite.skip.each([1,·2])("suite·%i",·(n)·=>·{});
+        5 │ + suite.each([1,·2])("suite·%i",·(n)·=>·{});
+     6  6 │   test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+     7  7 │   test.skip.for([1, 2])("test %i", (n) => {});
+  
+
+```
+
+```
+invalidTableTests.js:6:17 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    4 │ test.skip.each([1, 2])("test %i", (n) => {});
+    5 │ suite.skip.each([1, 2])("suite %i", (n) => {});
+  > 6 │ test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+      │                 ^^^^
+    7 │ test.skip.for([1, 2])("test %i", (n) => {});
+    8 │ test.skip.prop([fc.integer()])("test property", (n) => {});
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+     4  4 │   test.skip.each([1, 2])("test %i", (n) => {});
+     5  5 │   suite.skip.each([1, 2])("suite %i", (n) => {});
+     6    │ - test.concurrent.skip.each([1,·2])("test·%i",·(n)·=>·{});
+        6 │ + test.concurrent.each([1,·2])("test·%i",·(n)·=>·{});
+     7  7 │   test.skip.for([1, 2])("test %i", (n) => {});
+     8  8 │   test.skip.prop([fc.integer()])("test property", (n) => {});
+  
+
+```
+
+```
+invalidTableTests.js:7:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    5 │ suite.skip.each([1, 2])("suite %i", (n) => {});
+    6 │ test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+  > 7 │ test.skip.for([1, 2])("test %i", (n) => {});
+      │      ^^^^
+    8 │ test.skip.prop([fc.integer()])("test property", (n) => {});
+    9 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+     5  5 │   suite.skip.each([1, 2])("suite %i", (n) => {});
+     6  6 │   test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+     7    │ - test.skip.for([1,·2])("test·%i",·(n)·=>·{});
+        7 │ + test.for([1,·2])("test·%i",·(n)·=>·{});
+     8  8 │   test.skip.prop([fc.integer()])("test property", (n) => {});
+     9  9 │   
+  
+
+```
+
+```
+invalidTableTests.js:8:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+     6 │ test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+     7 │ test.skip.for([1, 2])("test %i", (n) => {});
+   > 8 │ test.skip.prop([fc.integer()])("test property", (n) => {});
+       │      ^^^^
+     9 │ 
+    10 │ // Tagged template tables
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+     6  6 │   test.concurrent.skip.each([1, 2])("test %i", (n) => {});
+     7  7 │   test.skip.for([1, 2])("test %i", (n) => {});
+     8    │ - test.skip.prop([fc.integer()])("test·property",·(n)·=>·{});
+        8 │ + test.prop([fc.integer()])("test·property",·(n)·=>·{});
+     9  9 │   
+    10 10 │   // Tagged template tables
+  
+
+```
+
+```
+invalidTableTests.js:11:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    10 │ // Tagged template tables
+  > 11 │ test.skip.each`
+       │      ^^^^
+    12 │   value
+    13 │   ${1}
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+     9  9 │   
+    10 10 │   // Tagged template tables
+    11    │ - test.skip.each`
+       11 │ + test.each`
+    12 12 │     value
+    13 13 │     ${1}
+  
+
+```
+
+```
+invalidTableTests.js:18:1 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    17 │ // Prefixed names
+  > 18 │ xdescribe.each([1, 2])("suite %i", (n) => {});
+       │ ^^^^^^^^^
+    19 │ xit.each([1, 2])("test %i", (n) => {});
+    20 │ xtest.each([1, 2])("test %i", (n) => {});
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    16 16 │   
+    17 17 │   // Prefixed names
+    18    │ - xdescribe.each([1,·2])("suite·%i",·(n)·=>·{});
+       18 │ + describe.each([1,·2])("suite·%i",·(n)·=>·{});
+    19 19 │   xit.each([1, 2])("test %i", (n) => {});
+    20 20 │   xtest.each([1, 2])("test %i", (n) => {});
+  
+
+```
+
+```
+invalidTableTests.js:19:1 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    17 │ // Prefixed names
+    18 │ xdescribe.each([1, 2])("suite %i", (n) => {});
+  > 19 │ xit.each([1, 2])("test %i", (n) => {});
+       │ ^^^
+    20 │ xtest.each([1, 2])("test %i", (n) => {});
+    21 │ xtest.each`
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    17 17 │   // Prefixed names
+    18 18 │   xdescribe.each([1, 2])("suite %i", (n) => {});
+    19    │ - xit.each([1,·2])("test·%i",·(n)·=>·{});
+       19 │ + it.each([1,·2])("test·%i",·(n)·=>·{});
+    20 20 │   xtest.each([1, 2])("test %i", (n) => {});
+    21 21 │   xtest.each`
+  
+
+```
+
+```
+invalidTableTests.js:20:1 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    18 │ xdescribe.each([1, 2])("suite %i", (n) => {});
+    19 │ xit.each([1, 2])("test %i", (n) => {});
+  > 20 │ xtest.each([1, 2])("test %i", (n) => {});
+       │ ^^^^^
+    21 │ xtest.each`
+    22 │   value
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    18 18 │   xdescribe.each([1, 2])("suite %i", (n) => {});
+    19 19 │   xit.each([1, 2])("test %i", (n) => {});
+    20    │ - xtest.each([1,·2])("test·%i",·(n)·=>·{});
+       20 │ + test.each([1,·2])("test·%i",·(n)·=>·{});
+    21 21 │   xtest.each`
+    22 22 │     value
+  
+
+```
+
+```
+invalidTableTests.js:21:1 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    19 │ xit.each([1, 2])("test %i", (n) => {});
+    20 │ xtest.each([1, 2])("test %i", (n) => {});
+  > 21 │ xtest.each`
+       │ ^^^^^
+    22 │   value
+    23 │   ${1}
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    19 19 │   xit.each([1, 2])("test %i", (n) => {});
+    20 20 │   xtest.each([1, 2])("test %i", (n) => {});
+    21    │ - xtest.each`
+       21 │ + test.each`
+    22 22 │     value
+    23 23 │     ${1}
+  
+
+```
+
+```
+invalidTableTests.js:28:6 lint/suspicious/noSkippedTests  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Don't disable tests.
+  
+    27 │ // Bracket notation
+  > 28 │ test["skip"].each([1, 2])("test %i", (n) => {});
+       │      ^^^^^^
+    29 │ 
+  
+  i Disabling tests is useful when debugging or creating placeholder while working.
+  
+  i If this is intentional, and you want to commit a disabled test, add a suppression comment.
+  
+  i Unsafe fix: Enable the test.
+  
+    28 │ test["skip"].each([1,·2])("test·%i",·(n)·=>·{});
+       │     --------                                    
+
+```

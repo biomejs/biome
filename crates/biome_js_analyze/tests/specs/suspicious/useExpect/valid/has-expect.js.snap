@@ -57,4 +57,40 @@ test.afterAll(async () => {
     // teardown
 });
 
+// table tests with assertions
+test.each([1, 2])("each with assertion", async (n) => {
+    expect(await load(n)).toBe(n);
+});
+
+it.only.each([1, 2])("it.only.each with assertion", async (n) => {
+    expect(await load(n)).toBe(n);
+});
+
+test.for([1, 2])("for with assertion", async (n) => {
+    expect(await load(n)).toBe(n);
+});
+
+test.each`
+    value
+    ${1}
+    ${2}
+`("tagged template each with assertion", async ({ value }) => {
+    expect(await load(value)).toBe(value);
+});
+
+// describe tables are not tests
+describe.each([1, 2])("suite %i", (n) => {
+    load(n);
+});
+
+// fast-check properties pass or fail on the value that the callback returns
+test.prop([fc.integer()])("property", (n) => {
+    return isValid(n);
+});
+
+// tables that do not belong to a test function
+build.each([1, 2])("not a test", (n) => {
+    load(n);
+});
+
 ```

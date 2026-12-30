@@ -18,6 +18,30 @@ it("it function without assertion", async ({ page }) => {
     await page.fill("input", "value");
 });
 
+test.each([1, 2])("each without assertion", async (n) => {
+    await load(n);
+});
+
+it.each([1, 2])("it.each without assertion", async (n) => {
+    await load(n);
+});
+
+test.skip.each([1, 2])("skipped each without assertion", async (n) => {
+    await load(n);
+});
+
+test.for([1, 2])("for without assertion", async (n) => {
+    await load(n);
+});
+
+test.each`
+    value
+    ${1}
+    ${2}
+`("tagged template each without assertion", async ({ value }) => {
+    await load(value);
+});
+
 ```
 
 # Diagnostics
@@ -78,6 +102,120 @@ no-expect.js:11:1 lint/suspicious/useExpect ━━━━━━━━━━━━
   > 13 │ });
        │ ^^
     14 │ 
+    15 │ test.each([1, 2])("each without assertion", async (n) => {
+  
+  i Tests without assertions may pass even when the behavior is broken.
+  
+  i Add an assertion using expect() to verify the expected behavior.
+  
+
+```
+
+```
+no-expect.js:15:1 lint/suspicious/useExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Test callback is missing an expect() assertion.
+  
+    13 │ });
+    14 │ 
+  > 15 │ test.each([1, 2])("each without assertion", async (n) => {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 16 │     await load(n);
+  > 17 │ });
+       │ ^^
+    18 │ 
+    19 │ it.each([1, 2])("it.each without assertion", async (n) => {
+  
+  i Tests without assertions may pass even when the behavior is broken.
+  
+  i Add an assertion using expect() to verify the expected behavior.
+  
+
+```
+
+```
+no-expect.js:19:1 lint/suspicious/useExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Test callback is missing an expect() assertion.
+  
+    17 │ });
+    18 │ 
+  > 19 │ it.each([1, 2])("it.each without assertion", async (n) => {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 20 │     await load(n);
+  > 21 │ });
+       │ ^^
+    22 │ 
+    23 │ test.skip.each([1, 2])("skipped each without assertion", async (n) => {
+  
+  i Tests without assertions may pass even when the behavior is broken.
+  
+  i Add an assertion using expect() to verify the expected behavior.
+  
+
+```
+
+```
+no-expect.js:23:1 lint/suspicious/useExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Test callback is missing an expect() assertion.
+  
+    21 │ });
+    22 │ 
+  > 23 │ test.skip.each([1, 2])("skipped each without assertion", async (n) => {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 24 │     await load(n);
+  > 25 │ });
+       │ ^^
+    26 │ 
+    27 │ test.for([1, 2])("for without assertion", async (n) => {
+  
+  i Tests without assertions may pass even when the behavior is broken.
+  
+  i Add an assertion using expect() to verify the expected behavior.
+  
+
+```
+
+```
+no-expect.js:27:1 lint/suspicious/useExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Test callback is missing an expect() assertion.
+  
+    25 │ });
+    26 │ 
+  > 27 │ test.for([1, 2])("for without assertion", async (n) => {
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 28 │     await load(n);
+  > 29 │ });
+       │ ^^
+    30 │ 
+    31 │ test.each`
+  
+  i Tests without assertions may pass even when the behavior is broken.
+  
+  i Add an assertion using expect() to verify the expected behavior.
+  
+
+```
+
+```
+no-expect.js:31:1 lint/suspicious/useExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Test callback is missing an expect() assertion.
+  
+    29 │ });
+    30 │ 
+  > 31 │ test.each`
+       │ ^^^^^^^^^^
+  > 32 │     value
+  > 33 │     ${1}
+  > 34 │     ${2}
+  > 35 │ `("tagged template each without assertion", async ({ value }) => {
+  > 36 │     await load(value);
+  > 37 │ });
+       │ ^^
+    38 │ 
   
   i Tests without assertions may pass even when the behavior is broken.
   

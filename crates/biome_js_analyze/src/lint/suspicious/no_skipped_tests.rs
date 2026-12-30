@@ -103,6 +103,20 @@ impl Rule for NoSkippedTests {
             return Some(skip_state);
         }
 
+        // Path 3: Table tests (e.g., test.skip.each(table)("name", fn)), which keep
+        // skip/fixme/x-prefix inside the callee of the table
+        if let Some(test_callee) = table_test_callee(&callee)
+            && test_callee.contains_a_test_pattern()
+            && let Some((range, name)) =
+                collect_callee_names(&test_callee).and_then(|mut names| names.pop())
+            && FUNCTION_NAMES.contains(&name.text())
+        {
+            return Some(SkipState {
+                range,
+                annotation: annotation_for(name.text()),
+            });
+        }
+
         None
     }
 
@@ -123,6 +137,9 @@ impl Rule for NoSkippedTests {
     fn action(ctx: &RuleContext<Self>, state: &Self::State) -> Option<JsRuleAction> {
         let node = ctx.query();
         let callee = node.callee().ok()?;
+        // The fix edits the callee that holds skip/fixme/x-prefix. A table test
+        // keeps it inside the callee of the table.
+        let callee = table_test_callee(&callee).unwrap_or(callee);
 
         let mut mutation = ctx.root().begin();
 
@@ -286,6 +303,28 @@ fn detect_bare_skip_call(
         range: name_range,
         annotation,
     })
+}
+
+/// Returns the callee that holds the modifiers of a table test, which is
+/// `test.skip` in `test.skip.each(table)("name", fn)`.
+///
+/// `callee` is the callee of the call that receives the name of the test.
+/// Returns `None` unless `callee` is a table of cases.
+fn table_test_callee(callee: &AnyJsExpression) -> Option<AnyJsExpression> {
+    let table_callee = match callee {
+        // test.skip.each(table)("name", fn)
+        AnyJsExpression::JsCallExpression(table_call) => table_call.callee().ok()?,
+        // test.skip.each`table`("name", fn)
+        AnyJsExpression::JsTemplateExpression(template) => template.tag()?,
+        _ => return None,
+    };
+    let table_callee = table_callee.as_js_static_member_expression()?;
+    // The table functions that `contains_a_test_each_pattern` accepts.
+    let name = table_callee.member().ok()?.as_js_name()?.value_token().ok()?;
+    if !matches!(name.text_trimmed(), "each" | "for" | "prop") {
+        return None;
+    }
+    table_callee.object().ok()
 }
 
 fn annotation_for(name: &str) -> &'static str {
