@@ -301,3 +301,13 @@ function foo(a) { a[b] ??= c; }
 ```cjs
 function foo(arguments) { }
 ```
+
+# Input
+```cjs
+function foo(obj) { let { a } = obj; a = 1; }
+```
+
+# Input
+```cjs
+function foo({ a }) { { let a = 0; a++; } }
+```

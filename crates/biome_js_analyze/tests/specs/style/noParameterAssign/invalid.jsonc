@@ -18,5 +18,10 @@
 	"function foo(a) { a &&= b; }",
 	"function foo(a) { a ||= b; }",
 	"function foo(a) { a ??= b; }",
-	"const doSomething = req => { req = {}; };"
+	"const doSomething = req => { req = {}; };",
+	"function foo({ a }) { a = 1; }",
+	"function foo([a]) { a++; }",
+	"function foo({ a, ...rest }) { rest = {}; }",
+	"function foo([...[a]]) { a = 1; }",
+	"const foo = ({ nested: [a = 0] }) => { a += 1; };"
 ]

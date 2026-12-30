@@ -127,7 +127,7 @@ impl Rule for NoParameterAssign {
         let mut signals = Vec::new();
         let model = ctx.model();
 
-        if let Some(declaration) = binding.declaration() {
+        if let Some(mut declaration) = binding.declaration() {
             let options = ctx.options();
             if options.property_assignment == Some(PropertyAssignmentMode::Deny)
                 && matches!(declaration, AnyJsBindingDeclaration::JsFormalParameter(_))
@@ -179,6 +179,10 @@ impl Rule for NoParameterAssign {
                     .collect();
 
                 signals.extend(expressions);
+            }
+
+            while let Some(parent) = declaration.parent_binding_pattern_declaration() {
+                declaration = parent;
             }
 
             if matches!(

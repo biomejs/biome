@@ -58,5 +58,7 @@
 	"function foo(a) { a.b &&= c; }",
 	"function foo(a) { a.b.c ||= d; }",
 	"function foo(a) { a[b] ??= c; }",
-	"function foo(arguments) { }"
+	"function foo(arguments) { }",
+	"function foo(obj) { let { a } = obj; a = 1; }",
+	"function foo({ a }) { { let a = 0; a++; } }"
 ]

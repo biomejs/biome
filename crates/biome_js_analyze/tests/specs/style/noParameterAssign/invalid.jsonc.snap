@@ -481,3 +481,123 @@ invalid.jsonc:1:30 lint/style/noParameterAssign ━━━━━━━━━━�
   
 
 ```
+
+# Input
+```cjs
+function foo({ a }) { a = 1; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:23 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo({ a }) { a = 1; }
+      │                       ^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo({ a }) { a = 1; }
+      │                ^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo([a]) { a++; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:21 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo([a]) { a++; }
+      │                     ^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo([a]) { a++; }
+      │               ^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo({ a, ...rest }) { rest = {}; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:32 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo({ a, ...rest }) { rest = {}; }
+      │                                ^^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo({ a, ...rest }) { rest = {}; }
+      │                      ^^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo([...[a]]) { a = 1; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:26 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo([...[a]]) { a = 1; }
+      │                          ^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo([...[a]]) { a = 1; }
+      │                   ^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+const foo = ({ nested: [a = 0] }) => { a += 1; };
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:40 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ const foo = ({ nested: [a = 0] }) => { a += 1; };
+      │                                        ^
+  
+  i The parameter is declared here:
+  
+  > 1 │ const foo = ({ nested: [a = 0] }) => { a += 1; };
+      │                         ^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
