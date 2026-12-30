@@ -1,6 +1,9 @@
 use crate::{
     JsRuleAction,
-    ast_utils::{ASI_HAZARD_KINDS, keyword_directly_before, starts_unterminated_statement},
+    ast_utils::{
+        ASI_HAZARD_KINDS, STATEMENT_START_HAZARD_KINDS, keyword_directly_before,
+        starts_statement_like_position, starts_unterminated_statement,
+    },
 };
 use biome_analyze::{
     Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
@@ -9,8 +12,8 @@ use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::{
-    AnyJsExpression, AnyJsStatement, JsArrowFunctionExpression, JsAwaitExpression,
-    JsBinaryExpression, JsBinaryOperator, JsExportDefaultExpressionClause, JsExpressionStatement,
+    AnyJsExpression, AnyJsStatement, JsAwaitExpression,
+    JsBinaryExpression, JsBinaryOperator,
     JsInExpression, JsInstanceofExpression, JsLanguage, JsParenthesizedExpression, JsSyntaxKind,
     JsUnaryExpression, JsUnaryOperator, T, TsAsExpression, TsNonNullAssertionExpression,
     TsSatisfiesExpression, TsTypeAssertionExpression, is_negation,
@@ -221,7 +224,7 @@ fn keeps_parentheses(negation: &JsUnaryExpression, comparison: &JsBinaryExpressi
         .syntax()
         .first_token()
         .is_some_and(|token| STATEMENT_START_HAZARD_KINDS.contains(token.kind()))
-        && starts_statement_like_position(negation)
+        && starts_statement_like_position(&negation.clone().into())
 }
 
 /// Returns `true` if `negation` is inside the first part of a `for` or `for...in` loop, such as
@@ -242,30 +245,6 @@ fn is_in_for_initializer(negation: &JsUnaryExpression) -> bool {
             .is_ok_and(|initializer| initializer.range().contains(start)),
         _ => false,
     }
-}
-
-/// Returns `true` if `negation` is the first part of an expression statement, an arrow
-/// function body, or an `export default` declaration.
-fn starts_statement_like_position(negation: &JsUnaryExpression) -> bool {
-    let first_token = negation.syntax().first_token();
-    let mut child = negation.syntax().clone();
-    for ancestor in negation.syntax().ancestors().skip(1) {
-        if let Some(arrow) = JsArrowFunctionExpression::cast_ref(&ancestor) {
-            return arrow.body().is_ok_and(|body| body.syntax() == &child);
-        }
-        // The only expression in `export default` is the exported one.
-        if JsExportDefaultExpressionClause::can_cast(ancestor.kind()) {
-            return true;
-        }
-        if ancestor.first_token() != first_token {
-            return false;
-        }
-        if JsExpressionStatement::can_cast(ancestor.kind()) {
-            return true;
-        }
-        child = ancestor;
-    }
-    false
 }
 
 /// Returns `replacement` with the comments and whitespace of the tokens in `negation` that are
@@ -324,10 +303,6 @@ const OPERAND_PARENT_KINDS: SyntaxKindSet<JsLanguage> = JsBinaryExpression::KIND
     .union(TsSatisfiesExpression::KIND_SET)
     .union(TsNonNullAssertionExpression::KIND_SET)
     .union(TsTypeAssertionExpression::KIND_SET);
-
-/// The first tokens that change meaning at the start of a statement.
-const STATEMENT_START_HAZARD_KINDS: TokenSet<JsSyntaxKind> =
-    token_set![T!['{'], T![function], T![class], T![async], T![let]];
 
 /// The keywords after which a line break ends the statement.
 const LINE_BREAK_SENSITIVE_KEYWORDS: TokenSet<JsSyntaxKind> =

@@ -1,6 +1,7 @@
 use crate::JsRuleAction;
 use crate::ast_utils::{
-    ASI_HAZARD_KINDS, replace_with_preceding_semicolon, starts_unterminated_statement,
+    ASI_HAZARD_KINDS, STATEMENT_START_HAZARD_KINDS, replace_with_preceding_semicolon,
+    starts_statement_like_position, starts_unterminated_statement,
 };
 use crate::services::semantic::Semantic;
 use biome_analyze::context::RuleContext;
@@ -161,12 +162,18 @@ impl Rule for UseExponentiationOperator {
             make::token_decorated_with_space(T![**]),
             exponent,
         ));
-        let new_node = if let Some(true) = does_exponentiation_expression_need_parens(node) {
+        let old_node = AnyJsExpression::from(node.clone());
+        let needs_parens = does_exponentiation_expression_need_parens(node) == Some(true)
+            || new_node
+                .syntax()
+                .first_token()
+                .is_some_and(|token| STATEMENT_START_HAZARD_KINDS.contains(token.kind()))
+                && starts_statement_like_position(&old_node);
+        let new_node = if needs_parens {
             make::parenthesized(new_node).into()
         } else {
             new_node
         };
-        let old_node = AnyJsExpression::from(node.clone());
         if new_node
             .syntax()
             .first_token()
