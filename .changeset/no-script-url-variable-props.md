@@ -9,4 +9,4 @@ const props = { href: "javascript:void(0)" };
 React.createElement("a", props);
 ```
 
-The rule now resolves that direct binding and checks the `href` the same way it does for inline props, matching ESLint's `no-script-url`. Reassigned variables, destructured bindings, imported values, and spread sources are not resolved. A later spread or `href` member suppresses the report because it can override the matched value.
+The rule now resolves that direct binding and checks the `href` the same way it does for inline props, matching ESLint's `no-script-url`. Reassigned variables, destructured bindings, imported values, and spreads are not resolved.
