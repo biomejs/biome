@@ -122,7 +122,7 @@ declare_lint_rule! {
     pub NoMissingScssInterpolation {
         version: "2.6.5",
         name: "noMissingScssInterpolation",
-        language: "css",
+        language: "scss",
         recommended: false,
         severity: Severity::Error,
         sources: &[RuleSource::StylelintScss("dollar-variable-no-missing-interpolation").inspired()],

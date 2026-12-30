@@ -68,7 +68,7 @@ declare_lint_rule! {
     pub NoScssDeprecatedColorFunctions {
         version: "2.6.10",
         name: "noScssDeprecatedColorFunctions",
-        language: "css",
+        language: "scss",
         recommended: false,
         sources: &[RuleSource::StylelintScss("function-color-channel").same()],
     }

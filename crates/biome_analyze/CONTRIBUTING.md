@@ -1331,6 +1331,15 @@ For instance, for the rule `noVar`, the file `invalidScript.jsonc` contains:
 Note that the code in those `.jsonc` files is interpreted in a _script environment_.
 This means that you cannot use syntax that belongs to _ECMAScript modules_ such as `import` and `export`.
 
+##### CSS files and SCSS
+
+Every `.css` file of a CSS rule is also analyzed as SCSS, and the diagnostics and code fixes must be the same.
+Rules whose `language` is `scss` are excluded.
+SCSS files can have a different syntax tree for the same code. For example, the value of `float: left` is a `CssGenericComponentValueList` in CSS and a `ScssExpression` in SCSS.
+
+If the `scss_parity` test of your file fails, handle the SCSS syntax tree in the rule.
+Only if the difference is intentional, add the file, the number of differences, and the reason to `SCSS_DIFFERENCES` in `crates/biome_css_analyze/tests/spec_tests.rs`.
+
 #### Run the Snapshot Tests
 
 Run the command:
@@ -1389,6 +1398,7 @@ The documentation needs to adhere to the following rules:
 - Update the `language` field in the `declare_lint_rule!` macro to the language the rule primarily applies to.
   - If your rule applies to any JavaScript, you can leave it as `js`.
   - If your rule only makes sense in a specific JavaScript dialect, you should set it to `jsx`, `ts`, or `tsx`, whichever is most appropriate.
+  - If your rule applies to CSS, set it to `css`. If it only makes sense in SCSS, set it to `scss`.
 
 #### Code Blocks
 

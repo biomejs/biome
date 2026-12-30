@@ -57,7 +57,7 @@ declare_lint_rule! {
     pub NoScssNullComparison {
         version: "2.6.7",
         name: "noScssNullComparison",
-        language: "css",
+        language: "scss",
         recommended: true,
         sources: &[RuleSource::StylelintScss("at-if-no-null").inspired()],
     }
