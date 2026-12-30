@@ -267,14 +267,19 @@ fn get_new_date_issue(expr: &JsNewExpression) -> Option<(AnyJsExpression, UseDat
                 .get_callee_member_name()?
                 .token_text_trimmed();
 
-            if call_name == "Number" || call_name == "BigInt" {
-                return Some((
-                    AnyJsExpression::cast(call_expr.into_syntax())?,
+            match call_name.text() {
+                "Number" => Some((
+                    call_expr.into(),
                     UseDateNowIssueKind::ReplaceNumberConstructor,
-                ));
+                )),
+                // `BigInt(new Date())` is a bigint and `Date.now()` is a number, so the
+                // `BigInt()` call has to stay.
+                "BigInt" => Some((
+                    expr.clone().into(),
+                    UseDateNowIssueKind::ReplaceConstructor,
+                )),
+                _ => None,
             }
-
-            None
         }
         _ => None,
     }

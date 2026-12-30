@@ -4,6 +4,7 @@ expression: invalid.js
 ---
 # Input
 ```js
+/* should generate diagnostics */
 const ts = new Date().getTime();
 const ts1 = (new Date()).getTime();
 const ts2 = (new Date().getTime());
@@ -46,103 +47,86 @@ function foo() {
 }
 await +new Date();
 typeof+new Date();
+
+// `BigInt()` keeps its call
+const tsBigInt2 = BigInt(new Date());
+typeof BigInt((new Date()));
+
 ```
 
 # Diagnostics
 ```
-invalid.js:1:12 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:2:12 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().getTime().
   
-  > 1 │ const ts = new Date().getTime();
+    1 │ /* should generate diagnostics */
+  > 2 │ const ts = new Date().getTime();
       │            ^^^^^^^^^^^^^^^^^^^^
-    2 │ const ts1 = (new Date()).getTime();
-    3 │ const ts2 = (new Date().getTime());
+    3 │ const ts1 = (new Date()).getTime();
+    4 │ const ts2 = (new Date().getTime());
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-     1    │ - const·ts·=·new·Date().getTime();
-        1 │ + const·ts·=·Date.now();
-     2  2 │   const ts1 = (new Date()).getTime();
-     3  3 │   const ts2 = (new Date().getTime());
+     1  1 │   /* should generate diagnostics */
+     2    │ - const·ts·=·new·Date().getTime();
+        2 │ + const·ts·=·Date.now();
+     3  3 │   const ts1 = (new Date()).getTime();
+     4  4 │   const ts2 = (new Date().getTime());
   
 
 ```
 
 ```
-invalid.js:2:13 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:3:13 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().getTime().
   
-    1 │ const ts = new Date().getTime();
-  > 2 │ const ts1 = (new Date()).getTime();
+    1 │ /* should generate diagnostics */
+    2 │ const ts = new Date().getTime();
+  > 3 │ const ts1 = (new Date()).getTime();
       │             ^^^^^^^^^^^^^^^^^^^^^^
-    3 │ const ts2 = (new Date().getTime());
-    4 │ const ts3 = new Date().valueOf();
+    4 │ const ts2 = (new Date().getTime());
+    5 │ const ts3 = new Date().valueOf();
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-     1  1 │   const ts = new Date().getTime();
-     2    │ - const·ts1·=·(new·Date()).getTime();
-        2 │ + const·ts1·=·Date.now();
-     3  3 │   const ts2 = (new Date().getTime());
-     4  4 │   const ts3 = new Date().valueOf();
+     1  1 │   /* should generate diagnostics */
+     2  2 │   const ts = new Date().getTime();
+     3    │ - const·ts1·=·(new·Date()).getTime();
+        3 │ + const·ts1·=·Date.now();
+     4  4 │   const ts2 = (new Date().getTime());
+     5  5 │   const ts3 = new Date().valueOf();
   
 
 ```
 
 ```
-invalid.js:3:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:4:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().getTime().
   
-    1 │ const ts = new Date().getTime();
-    2 │ const ts1 = (new Date()).getTime();
-  > 3 │ const ts2 = (new Date().getTime());
+    2 │ const ts = new Date().getTime();
+    3 │ const ts1 = (new Date()).getTime();
+  > 4 │ const ts2 = (new Date().getTime());
       │              ^^^^^^^^^^^^^^^^^^^^
-    4 │ const ts3 = new Date().valueOf();
-    5 │ const ts4 = (new Date()).valueOf();
+    5 │ const ts3 = new Date().valueOf();
+    6 │ const ts4 = (new Date()).valueOf();
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-     1  1 │   const ts = new Date().getTime();
-     2  2 │   const ts1 = (new Date()).getTime();
-     3    │ - const·ts2·=·(new·Date().getTime());
-        3 │ + const·ts2·=·(Date.now());
-     4  4 │   const ts3 = new Date().valueOf();
-     5  5 │   const ts4 = (new Date()).valueOf();
-  
-
-```
-
-```
-invalid.js:4:13 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Use Date.now() instead of new Date().valueOf().
-  
-    2 │ const ts1 = (new Date()).getTime();
-    3 │ const ts2 = (new Date().getTime());
-  > 4 │ const ts3 = new Date().valueOf();
-      │             ^^^^^^^^^^^^^^^^^^^^
-    5 │ const ts4 = (new Date()).valueOf();
-    6 │ const ts5 = (new Date().valueOf());
-  
-  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
-  
-  i Unsafe fix: Replace with Date.now().
-  
-     2  2 │   const ts1 = (new Date()).getTime();
-     3  3 │   const ts2 = (new Date().getTime());
-     4    │ - const·ts3·=·new·Date().valueOf();
-        4 │ + const·ts3·=·Date.now();
-     5  5 │   const ts4 = (new Date()).valueOf();
-     6  6 │   const ts5 = (new Date().valueOf());
+     2  2 │   const ts = new Date().getTime();
+     3  3 │   const ts1 = (new Date()).getTime();
+     4    │ - const·ts2·=·(new·Date().getTime());
+        4 │ + const·ts2·=·(Date.now());
+     5  5 │   const ts3 = new Date().valueOf();
+     6  6 │   const ts4 = (new Date()).valueOf();
   
 
 ```
@@ -152,182 +136,178 @@ invalid.js:5:13 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━
 
   ! Use Date.now() instead of new Date().valueOf().
   
-    3 │ const ts2 = (new Date().getTime());
-    4 │ const ts3 = new Date().valueOf();
-  > 5 │ const ts4 = (new Date()).valueOf();
-      │             ^^^^^^^^^^^^^^^^^^^^^^
-    6 │ const ts5 = (new Date().valueOf());
-    7 │ 
+    3 │ const ts1 = (new Date()).getTime();
+    4 │ const ts2 = (new Date().getTime());
+  > 5 │ const ts3 = new Date().valueOf();
+      │             ^^^^^^^^^^^^^^^^^^^^
+    6 │ const ts4 = (new Date()).valueOf();
+    7 │ const ts5 = (new Date().valueOf());
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-     3  3 │   const ts2 = (new Date().getTime());
-     4  4 │   const ts3 = new Date().valueOf();
-     5    │ - const·ts4·=·(new·Date()).valueOf();
-        5 │ + const·ts4·=·Date.now();
-     6  6 │   const ts5 = (new Date().valueOf());
-     7  7 │   
+     3  3 │   const ts1 = (new Date()).getTime();
+     4  4 │   const ts2 = (new Date().getTime());
+     5    │ - const·ts3·=·new·Date().valueOf();
+        5 │ + const·ts3·=·Date.now();
+     6  6 │   const ts4 = (new Date()).valueOf();
+     7  7 │   const ts5 = (new Date().valueOf());
   
 
 ```
 
 ```
-invalid.js:6:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:6:13 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().valueOf().
   
-    4 │ const ts3 = new Date().valueOf();
-    5 │ const ts4 = (new Date()).valueOf();
-  > 6 │ const ts5 = (new Date().valueOf());
+    4 │ const ts2 = (new Date().getTime());
+    5 │ const ts3 = new Date().valueOf();
+  > 6 │ const ts4 = (new Date()).valueOf();
+      │             ^^^^^^^^^^^^^^^^^^^^^^
+    7 │ const ts5 = (new Date().valueOf());
+    8 │ 
+  
+  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
+  
+  i Unsafe fix: Replace with Date.now().
+  
+     4  4 │   const ts2 = (new Date().getTime());
+     5  5 │   const ts3 = new Date().valueOf();
+     6    │ - const·ts4·=·(new·Date()).valueOf();
+        6 │ + const·ts4·=·Date.now();
+     7  7 │   const ts5 = (new Date().valueOf());
+     8  8 │   
+  
+
+```
+
+```
+invalid.js:7:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Use Date.now() instead of new Date().valueOf().
+  
+    5 │ const ts3 = new Date().valueOf();
+    6 │ const ts4 = (new Date()).valueOf();
+  > 7 │ const ts5 = (new Date().valueOf());
       │              ^^^^^^^^^^^^^^^^^^^^
-    7 │ 
-    8 │ // `Number()` and `BigInt()`
+    8 │ 
+    9 │ // `Number()` and `BigInt()`
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-     4  4 │   const ts3 = new Date().valueOf();
-     5  5 │   const ts4 = (new Date()).valueOf();
-     6    │ - const·ts5·=·(new·Date().valueOf());
-        6 │ + const·ts5·=·(Date.now());
-     7  7 │   
-     8  8 │   // `Number()` and `BigInt()`
+     5  5 │   const ts3 = new Date().valueOf();
+     6  6 │   const ts4 = (new Date()).valueOf();
+     7    │ - const·ts5·=·(new·Date().valueOf());
+        7 │ + const·ts5·=·(Date.now());
+     8  8 │   
+     9  9 │   // `Number()` and `BigInt()`
   
 
 ```
 
 ```
-invalid.js:9:21 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:10:21 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of Number(new Date()).
   
-     8 │ // `Number()` and `BigInt()`
-   > 9 │ const ts6 = /* 1 */ Number(/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */); /* 6 */
+     9 │ // `Number()` and `BigInt()`
+  > 10 │ const ts6 = /* 1 */ Number(/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */); /* 6 */
        │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    10 │ const tsBigInt = /* 1 */ BigInt(
-    11 │ 	/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */
+    11 │ const tsBigInt = /* 1 */ BigInt(
+    12 │ 	/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-     7  7 │   
-     8  8 │   // `Number()` and `BigInt()`
-     9    │ - const·ts6·=·/*·1·*/·Number(/*·2·*/·new·/*·3·*/·Date(/*·4·*/)·/*·5·*/);·/*·6·*/
-        9 │ + const·ts6·=·/*·1·*/·Date.now();·/*·6·*/
-    10 10 │   const tsBigInt = /* 1 */ BigInt(
-    11 11 │   	/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */
+     8  8 │   
+     9  9 │   // `Number()` and `BigInt()`
+    10    │ - const·ts6·=·/*·1·*/·Number(/*·2·*/·new·/*·3·*/·Date(/*·4·*/)·/*·5·*/);·/*·6·*/
+       10 │ + const·ts6·=·/*·1·*/·Date.now();·/*·6·*/
+    11 11 │   const tsBigInt = /* 1 */ BigInt(
+    12 12 │   	/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */
   
 
 ```
 
 ```
-invalid.js:10:26 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Use Date.now() instead of Number(new Date()).
-  
-     8 │ // `Number()` and `BigInt()`
-     9 │ const ts6 = /* 1 */ Number(/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */); /* 6 */
-  > 10 │ const tsBigInt = /* 1 */ BigInt(
-       │                          ^^^^^^^
-  > 11 │ 	/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */
-  > 12 │ ); /* 6 */
-       │ ^
-    13 │ 
-    14 │ // `BinaryExpression`
-  
-  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
-  
-  i Unsafe fix: Replace with Date.now().
-  
-     8  8 │   // `Number()` and `BigInt()`
-     9  9 │   const ts6 = /* 1 */ Number(/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */); /* 6 */
-    10    │ - const·tsBigInt·=·/*·1·*/·BigInt(
-    11    │ - → /*·2·*/·new·/*·3·*/·Date(/*·4·*/)·/*·5·*/
-    12    │ - );·/*·6·*/
-       10 │ + const·tsBigInt·=·/*·1·*/·Date.now();·/*·6·*/
-    13 11 │   
-    14 12 │   // `BinaryExpression`
-  
-
-```
-
-```
-invalid.js:15:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:12:10 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    14 │ // `BinaryExpression`
-  > 15 │ const ts10 = new Date() - 0;
+    10 │ const ts6 = /* 1 */ Number(/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */); /* 6 */
+    11 │ const tsBigInt = /* 1 */ BigInt(
+  > 12 │ 	/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */
+       │ 	        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ ); /* 6 */
+    14 │ 
+  
+  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
+  
+  i Unsafe fix: Replace with Date.now().
+  
+     9  9 │   // `Number()` and `BigInt()`
+    10 10 │   const ts6 = /* 1 */ Number(/* 2 */ new /* 3 */ Date(/* 4 */) /* 5 */); /* 6 */
+    11    │ - const·tsBigInt·=·/*·1·*/·BigInt(
+    12    │ - → /*·2·*/·new·/*·3·*/·Date(/*·4·*/)·/*·5·*/
+       11 │ + const·tsBigInt·=·/*·1·*/·BigInt(Date.now()
+    13 12 │   ); /* 6 */
+    14 13 │   
+  
+
+```
+
+```
+invalid.js:16:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Use Date.now() instead of new Date().
+  
+    15 │ // `BinaryExpression`
+  > 16 │ const ts10 = new Date() - 0;
        │              ^^^^^^^^^^
-    16 │ const bar = bar - new Date();
-    17 │ const bar1 = new Date() * bar;
+    17 │ const bar = bar - new Date();
+    18 │ const bar1 = new Date() * bar;
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    13 13 │   
-    14 14 │   // `BinaryExpression`
-    15    │ - const·ts10·=·new·Date()·-·0;
-       15 │ + const·ts10·=·Date.now()-·0;
-    16 16 │   const bar = bar - new Date();
-    17 17 │   const bar1 = new Date() * bar;
+    14 14 │   
+    15 15 │   // `BinaryExpression`
+    16    │ - const·ts10·=·new·Date()·-·0;
+       16 │ + const·ts10·=·Date.now()-·0;
+    17 17 │   const bar = bar - new Date();
+    18 18 │   const bar1 = new Date() * bar;
   
 
 ```
 
 ```
-invalid.js:16:19 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:17:19 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    14 │ // `BinaryExpression`
-    15 │ const ts10 = new Date() - 0;
-  > 16 │ const bar = bar - new Date();
+    15 │ // `BinaryExpression`
+    16 │ const ts10 = new Date() - 0;
+  > 17 │ const bar = bar - new Date();
        │                   ^^^^^^^^^^
-    17 │ const bar1 = new Date() * bar;
-    18 │ const ts11 = new Date() / 1;
+    18 │ const bar1 = new Date() * bar;
+    19 │ const ts11 = new Date() / 1;
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    14 14 │   // `BinaryExpression`
-    15 15 │   const ts10 = new Date() - 0;
-    16    │ - const·bar·=·bar·-·new·Date();
-       16 │ + const·bar·=·bar·-·Date.now();
-    17 17 │   const bar1 = new Date() * bar;
-    18 18 │   const ts11 = new Date() / 1;
-  
-
-```
-
-```
-invalid.js:17:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Use Date.now() instead of new Date().
-  
-    15 │ const ts10 = new Date() - 0;
-    16 │ const bar = bar - new Date();
-  > 17 │ const bar1 = new Date() * bar;
-       │              ^^^^^^^^^^
-    18 │ const ts11 = new Date() / 1;
-    19 │ const ts12 = new Date() % Infinity;
-  
-  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
-  
-  i Unsafe fix: Replace with Date.now().
-  
-    15 15 │   const ts10 = new Date() - 0;
-    16 16 │   const bar = bar - new Date();
-    17    │ - const·bar1·=·new·Date()·*·bar;
-       17 │ + const·bar1·=·Date.now()*·bar;
-    18 18 │   const ts11 = new Date() / 1;
-    19 19 │   const ts12 = new Date() % Infinity;
+    15 15 │   // `BinaryExpression`
+    16 16 │   const ts10 = new Date() - 0;
+    17    │ - const·bar·=·bar·-·new·Date();
+       17 │ + const·bar·=·bar·-·Date.now();
+    18 18 │   const bar1 = new Date() * bar;
+    19 19 │   const ts11 = new Date() / 1;
   
 
 ```
@@ -337,23 +317,23 @@ invalid.js:18:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━�
 
   ! Use Date.now() instead of new Date().
   
-    16 │ const bar = bar - new Date();
-    17 │ const bar1 = new Date() * bar;
-  > 18 │ const ts11 = new Date() / 1;
+    16 │ const ts10 = new Date() - 0;
+    17 │ const bar = bar - new Date();
+  > 18 │ const bar1 = new Date() * bar;
        │              ^^^^^^^^^^
-    19 │ const ts12 = new Date() % Infinity;
-    20 │ const ts13 = new Date() ** 1;
+    19 │ const ts11 = new Date() / 1;
+    20 │ const ts12 = new Date() % Infinity;
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    16 16 │   const bar = bar - new Date();
-    17 17 │   const bar1 = new Date() * bar;
-    18    │ - const·ts11·=·new·Date()·/·1;
-       18 │ + const·ts11·=·Date.now()/·1;
-    19 19 │   const ts12 = new Date() % Infinity;
-    20 20 │   const ts13 = new Date() ** 1;
+    16 16 │   const ts10 = new Date() - 0;
+    17 17 │   const bar = bar - new Date();
+    18    │ - const·bar1·=·new·Date()·*·bar;
+       18 │ + const·bar1·=·Date.now()*·bar;
+    19 19 │   const ts11 = new Date() / 1;
+    20 20 │   const ts12 = new Date() % Infinity;
   
 
 ```
@@ -363,23 +343,23 @@ invalid.js:19:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━�
 
   ! Use Date.now() instead of new Date().
   
-    17 │ const bar1 = new Date() * bar;
-    18 │ const ts11 = new Date() / 1;
-  > 19 │ const ts12 = new Date() % Infinity;
+    17 │ const bar = bar - new Date();
+    18 │ const bar1 = new Date() * bar;
+  > 19 │ const ts11 = new Date() / 1;
        │              ^^^^^^^^^^
-    20 │ const ts13 = new Date() ** 1;
-    21 │ const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
+    20 │ const ts12 = new Date() % Infinity;
+    21 │ const ts13 = new Date() ** 1;
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    17 17 │   const bar1 = new Date() * bar;
-    18 18 │   const ts11 = new Date() / 1;
-    19    │ - const·ts12·=·new·Date()·%·Infinity;
-       19 │ + const·ts12·=·Date.now()%·Infinity;
-    20 20 │   const ts13 = new Date() ** 1;
-    21 21 │   const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
+    17 17 │   const bar = bar - new Date();
+    18 18 │   const bar1 = new Date() * bar;
+    19    │ - const·ts11·=·new·Date()·/·1;
+       19 │ + const·ts11·=·Date.now()/·1;
+    20 20 │   const ts12 = new Date() % Infinity;
+    21 21 │   const ts13 = new Date() ** 1;
   
 
 ```
@@ -389,23 +369,23 @@ invalid.js:20:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━�
 
   ! Use Date.now() instead of new Date().
   
-    18 │ const ts11 = new Date() / 1;
-    19 │ const ts12 = new Date() % Infinity;
-  > 20 │ const ts13 = new Date() ** 1;
+    18 │ const bar1 = new Date() * bar;
+    19 │ const ts11 = new Date() / 1;
+  > 20 │ const ts12 = new Date() % Infinity;
        │              ^^^^^^^^^^
-    21 │ const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
-    22 │ 
+    21 │ const ts13 = new Date() ** 1;
+    22 │ const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    18 18 │   const ts11 = new Date() / 1;
-    19 19 │   const ts12 = new Date() % Infinity;
-    20    │ - const·ts13·=·new·Date()·**·1;
-       20 │ + const·ts13·=·Date.now()**·1;
-    21 21 │   const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
-    22 22 │   
+    18 18 │   const bar1 = new Date() * bar;
+    19 19 │   const ts11 = new Date() / 1;
+    20    │ - const·ts12·=·new·Date()·%·Infinity;
+       20 │ + const·ts12·=·Date.now()%·Infinity;
+    21 21 │   const ts13 = new Date() ** 1;
+    22 22 │   const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
   
 
 ```
@@ -415,74 +395,75 @@ invalid.js:21:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━�
 
   ! Use Date.now() instead of new Date().
   
-    19 │ const ts12 = new Date() % Infinity;
-    20 │ const ts13 = new Date() ** 1;
-  > 21 │ const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
+    19 │ const ts11 = new Date() / 1;
+    20 │ const ts12 = new Date() % Infinity;
+  > 21 │ const ts13 = new Date() ** 1;
+       │              ^^^^^^^^^^
+    22 │ const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
+    23 │ 
+  
+  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
+  
+  i Unsafe fix: Replace with Date.now().
+  
+    19 19 │   const ts11 = new Date() / 1;
+    20 20 │   const ts12 = new Date() % Infinity;
+    21    │ - const·ts13·=·new·Date()·**·1;
+       21 │ + const·ts13·=·Date.now()**·1;
+    22 22 │   const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
+    23 23 │   
+  
+
+```
+
+```
+invalid.js:22:14 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Use Date.now() instead of new Date().
+  
+    20 │ const ts12 = new Date() % Infinity;
+    21 │ const ts13 = new Date() ** 1;
+  > 22 │ const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
        │              ^^^^^^^^^^^^^^^^^
-    22 │ 
-    23 │ // `AssignmentExpression`
+    23 │ 
+    24 │ // `AssignmentExpression`
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    19 19 │   const ts12 = new Date() % Infinity;
-    20 20 │   const ts13 = new Date() ** 1;
-    21    │ - const·zero·=·new·Date(/*·1·*/)·/*·2·*/·/*·3·*/·-·/*·4·*/·new·Date();
-       21 │ + const·zero·=·Date.now()-·/*·4·*/·new·Date();
-    22 22 │   
-    23 23 │   // `AssignmentExpression`
+    20 20 │   const ts12 = new Date() % Infinity;
+    21 21 │   const ts13 = new Date() ** 1;
+    22    │ - const·zero·=·new·Date(/*·1·*/)·/*·2·*/·/*·3·*/·-·/*·4·*/·new·Date();
+       22 │ + const·zero·=·Date.now()-·/*·4·*/·new·Date();
+    23 23 │   
+    24 24 │   // `AssignmentExpression`
   
 
 ```
 
 ```
-invalid.js:21:58 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:22:58 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    19 │ const ts12 = new Date() % Infinity;
-    20 │ const ts13 = new Date() ** 1;
-  > 21 │ const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
+    20 │ const ts12 = new Date() % Infinity;
+    21 │ const ts13 = new Date() ** 1;
+  > 22 │ const zero = new Date(/* 1 */) /* 2 */ /* 3 */ - /* 4 */ new Date();
        │                                                          ^^^^^^^^^^
-    22 │ 
-    23 │ // `AssignmentExpression`
+    23 │ 
+    24 │ // `AssignmentExpression`
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    19 19 │   const ts12 = new Date() % Infinity;
-    20 20 │   const ts13 = new Date() ** 1;
-    21    │ - const·zero·=·new·Date(/*·1·*/)·/*·2·*/·/*·3·*/·-·/*·4·*/·new·Date();
-       21 │ + const·zero·=·new·Date(/*·1·*/)·/*·2·*/·/*·3·*/·-·/*·4·*/·Date.now();
-    22 22 │   
-    23 23 │   // `AssignmentExpression`
-  
-
-```
-
-```
-invalid.js:24:8 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Use Date.now() instead of new Date().
-  
-    23 │ // `AssignmentExpression`
-  > 24 │ foo -= new Date();
-       │        ^^^^^^^^^^
-    25 │ foo *= new Date();
-    26 │ foo /= new Date();
-  
-  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
-  
-  i Unsafe fix: Replace with Date.now().
-  
-    22 22 │   
-    23 23 │   // `AssignmentExpression`
-    24    │ - foo·-=·new·Date();
-       24 │ + foo·-=·Date.now();
-    25 25 │   foo *= new Date();
-    26 26 │   foo /= new Date();
+    20 20 │   const ts12 = new Date() % Infinity;
+    21 21 │   const ts13 = new Date() ** 1;
+    22    │ - const·zero·=·new·Date(/*·1·*/)·/*·2·*/·/*·3·*/·-·/*·4·*/·new·Date();
+       22 │ + const·zero·=·new·Date(/*·1·*/)·/*·2·*/·/*·3·*/·-·/*·4·*/·Date.now();
+    23 23 │   
+    24 24 │   // `AssignmentExpression`
   
 
 ```
@@ -492,23 +473,22 @@ invalid.js:25:8 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    23 │ // `AssignmentExpression`
-    24 │ foo -= new Date();
-  > 25 │ foo *= new Date();
+    24 │ // `AssignmentExpression`
+  > 25 │ foo -= new Date();
        │        ^^^^^^^^^^
-    26 │ foo /= new Date();
-    27 │ foo %= new Date();
+    26 │ foo *= new Date();
+    27 │ foo /= new Date();
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    23 23 │   // `AssignmentExpression`
-    24 24 │   foo -= new Date();
-    25    │ - foo·*=·new·Date();
-       25 │ + foo·*=·Date.now();
-    26 26 │   foo /= new Date();
-    27 27 │   foo %= new Date();
+    23 23 │   
+    24 24 │   // `AssignmentExpression`
+    25    │ - foo·-=·new·Date();
+       25 │ + foo·-=·Date.now();
+    26 26 │   foo *= new Date();
+    27 27 │   foo /= new Date();
   
 
 ```
@@ -518,23 +498,23 @@ invalid.js:26:8 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    24 │ foo -= new Date();
-    25 │ foo *= new Date();
-  > 26 │ foo /= new Date();
+    24 │ // `AssignmentExpression`
+    25 │ foo -= new Date();
+  > 26 │ foo *= new Date();
        │        ^^^^^^^^^^
-    27 │ foo %= new Date();
-    28 │ foo **= (new Date());
+    27 │ foo /= new Date();
+    28 │ foo %= new Date();
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    24 24 │   foo -= new Date();
-    25 25 │   foo *= new Date();
-    26    │ - foo·/=·new·Date();
-       26 │ + foo·/=·Date.now();
-    27 27 │   foo %= new Date();
-    28 28 │   foo **= (new Date());
+    24 24 │   // `AssignmentExpression`
+    25 25 │   foo -= new Date();
+    26    │ - foo·*=·new·Date();
+       26 │ + foo·*=·Date.now();
+    27 27 │   foo /= new Date();
+    28 28 │   foo %= new Date();
   
 
 ```
@@ -544,174 +524,176 @@ invalid.js:27:8 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    25 │ foo *= new Date();
-    26 │ foo /= new Date();
-  > 27 │ foo %= new Date();
+    25 │ foo -= new Date();
+    26 │ foo *= new Date();
+  > 27 │ foo /= new Date();
        │        ^^^^^^^^^^
-    28 │ foo **= (new Date());
-    29 │ 
+    28 │ foo %= new Date();
+    29 │ foo **= (new Date());
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    25 25 │   foo *= new Date();
-    26 26 │   foo /= new Date();
-    27    │ - foo·%=·new·Date();
-       27 │ + foo·%=·Date.now();
-    28 28 │   foo **= (new Date());
-    29 29 │   
+    25 25 │   foo -= new Date();
+    26 26 │   foo *= new Date();
+    27    │ - foo·/=·new·Date();
+       27 │ + foo·/=·Date.now();
+    28 28 │   foo %= new Date();
+    29 29 │   foo **= (new Date());
   
 
 ```
 
 ```
-invalid.js:28:9 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:28:8 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    26 │ foo /= new Date();
-    27 │ foo %= new Date();
-  > 28 │ foo **= (new Date());
+    26 │ foo *= new Date();
+    27 │ foo /= new Date();
+  > 28 │ foo %= new Date();
+       │        ^^^^^^^^^^
+    29 │ foo **= (new Date());
+    30 │ 
+  
+  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
+  
+  i Unsafe fix: Replace with Date.now().
+  
+    26 26 │   foo *= new Date();
+    27 27 │   foo /= new Date();
+    28    │ - foo·%=·new·Date();
+       28 │ + foo·%=·Date.now();
+    29 29 │   foo **= (new Date());
+    30 30 │   
+  
+
+```
+
+```
+invalid.js:29:9 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Use Date.now() instead of new Date().
+  
+    27 │ foo /= new Date();
+    28 │ foo %= new Date();
+  > 29 │ foo **= (new Date());
        │         ^^^^^^^^^^^^
-    29 │ 
+    30 │ 
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    26 26 │   foo /= new Date();
-    27 27 │   foo %= new Date();
-    28    │ - foo·**=·(new·Date());
-       28 │ + foo·**=·Date.now();
-    29 29 │   
+    27 27 │   foo /= new Date();
+    28 28 │   foo %= new Date();
+    29    │ - foo·**=·(new·Date());
+       29 │ + foo·**=·Date.now();
     30 30 │   
+    31 31 │   
   
 
 ```
 
 ```
-invalid.js:32:13 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:33:13 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    31 │ `UnaryExpression`
-  > 32 │ const ts7 = +(/* 1 */ new Date());
+    32 │ `UnaryExpression`
+  > 33 │ const ts7 = +(/* 1 */ new Date());
        │             ^^^^^^^^^^^^^^^^^^^^^
-    33 │ const ts8 = -(/* 1 */ new Date());
-    34 │ 
+    34 │ const ts8 = -(/* 1 */ new Date());
+    35 │ 
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    30 30 │   
-    31 31 │   `UnaryExpression`
-    32    │ - const·ts7·=·+(/*·1·*/·new·Date());
-       32 │ + const·ts7·=·Date.now();
-    33 33 │   const ts8 = -(/* 1 */ new Date());
-    34 34 │   
+    31 31 │   
+    32 32 │   `UnaryExpression`
+    33    │ - const·ts7·=·+(/*·1·*/·new·Date());
+       33 │ + const·ts7·=·Date.now();
+    34 34 │   const ts8 = -(/* 1 */ new Date());
+    35 35 │   
   
 
 ```
 
 ```
-invalid.js:33:23 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:34:23 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    31 │ `UnaryExpression`
-    32 │ const ts7 = +(/* 1 */ new Date());
-  > 33 │ const ts8 = -(/* 1 */ new Date());
+    32 │ `UnaryExpression`
+    33 │ const ts7 = +(/* 1 */ new Date());
+  > 34 │ const ts8 = -(/* 1 */ new Date());
        │                       ^^^^^^^^^^
-    34 │ 
-    35 │ function foo() {
+    35 │ 
+    36 │ function foo() {
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    31 31 │   `UnaryExpression`
-    32 32 │   const ts7 = +(/* 1 */ new Date());
-    33    │ - const·ts8·=·-(/*·1·*/·new·Date());
-       33 │ + const·ts8·=·-(/*·1·*/·Date.now());
-    34 34 │   
-    35 35 │   function foo() {
+    32 32 │   `UnaryExpression`
+    33 33 │   const ts7 = +(/* 1 */ new Date());
+    34    │ - const·ts8·=·-(/*·1·*/·new·Date());
+       34 │ + const·ts8·=·-(/*·1·*/·Date.now());
+    35 35 │   
+    36 36 │   function foo() {
   
 
 ```
 
 ```
-invalid.js:36:9 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:37:9 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    35 │ function foo() {
-  > 36 │ 	return +new Date();
+    36 │ function foo() {
+  > 37 │ 	return +new Date();
        │ 	       ^^^^^^^^^^^
-    37 │ }
-    38 │ function foo() {
+    38 │ }
+    39 │ function foo() {
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    34 34 │   
-    35 35 │   function foo() {
-    36    │ - → return·+new·Date();
-       36 │ + → return··Date.now();
-    37 37 │   }
-    38 38 │   function foo() {
+    35 35 │   
+    36 36 │   function foo() {
+    37    │ - → return·+new·Date();
+       37 │ + → return··Date.now();
+    38 38 │   }
+    39 39 │   function foo() {
   
 
 ```
 
 ```
-invalid.js:39:10 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:40:10 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    37 │ }
-    38 │ function foo() {
-  > 39 │ 	return -new Date();
+    38 │ }
+    39 │ function foo() {
+  > 40 │ 	return -new Date();
        │ 	        ^^^^^^^^^^
-    40 │ }
-    41 │ await +new Date();
+    41 │ }
+    42 │ await +new Date();
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    37 37 │   }
-    38 38 │   function foo() {
-    39    │ - → return·-new·Date();
-       39 │ + → return·-Date.now();
-    40 40 │   }
-    41 41 │   await +new Date();
-  
-
-```
-
-```
-invalid.js:41:7 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  ! Use Date.now() instead of new Date().
-  
-    39 │ 	return -new Date();
-    40 │ }
-  > 41 │ await +new Date();
-       │       ^^^^^^^^^^^
-    42 │ typeof+new Date();
-  
-  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
-  
-  i Unsafe fix: Replace with Date.now().
-  
-    39 39 │   	return -new Date();
-    40 40 │   }
-    41    │ - await·+new·Date();
-       41 │ + await··Date.now();
-    42 42 │   typeof+new Date();
+    38 38 │   }
+    39 39 │   function foo() {
+    40    │ - → return·-new·Date();
+       40 │ + → return·-Date.now();
+    41 41 │   }
+    42 42 │   await +new Date();
   
 
 ```
@@ -721,19 +703,98 @@ invalid.js:42:7 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━
 
   ! Use Date.now() instead of new Date().
   
-    40 │ }
-    41 │ await +new Date();
-  > 42 │ typeof+new Date();
+    40 │ 	return -new Date();
+    41 │ }
+  > 42 │ await +new Date();
        │       ^^^^^^^^^^^
+    43 │ typeof+new Date();
+    44 │ 
   
   i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
   
   i Unsafe fix: Replace with Date.now().
   
-    40 40 │   }
-    41 41 │   await +new Date();
-    42    │ - typeof+new·Date();
-       42 │ + typeof·Date.now();
+    40 40 │   	return -new Date();
+    41 41 │   }
+    42    │ - await·+new·Date();
+       42 │ + await··Date.now();
+    43 43 │   typeof+new Date();
+    44 44 │   
+  
+
+```
+
+```
+invalid.js:43:7 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Use Date.now() instead of new Date().
+  
+    41 │ }
+    42 │ await +new Date();
+  > 43 │ typeof+new Date();
+       │       ^^^^^^^^^^^
+    44 │ 
+    45 │ // `BigInt()` keeps its call
+  
+  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
+  
+  i Unsafe fix: Replace with Date.now().
+  
+    41 41 │   }
+    42 42 │   await +new Date();
+    43    │ - typeof+new·Date();
+       43 │ + typeof·Date.now();
+    44 44 │   
+    45 45 │   // `BigInt()` keeps its call
+  
+
+```
+
+```
+invalid.js:46:26 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Use Date.now() instead of new Date().
+  
+    45 │ // `BigInt()` keeps its call
+  > 46 │ const tsBigInt2 = BigInt(new Date());
+       │                          ^^^^^^^^^^
+    47 │ typeof BigInt((new Date()));
+    48 │ 
+  
+  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
+  
+  i Unsafe fix: Replace with Date.now().
+  
+    44 44 │   
+    45 45 │   // `BigInt()` keeps its call
+    46    │ - const·tsBigInt2·=·BigInt(new·Date());
+       46 │ + const·tsBigInt2·=·BigInt(Date.now());
+    47 47 │   typeof BigInt((new Date()));
+    48 48 │   
+  
+
+```
+
+```
+invalid.js:47:16 lint/complexity/useDateNow  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Use Date.now() instead of new Date().
+  
+    45 │ // `BigInt()` keeps its call
+    46 │ const tsBigInt2 = BigInt(new Date());
+  > 47 │ typeof BigInt((new Date()));
+       │                ^^^^^^^^^^
+    48 │ 
+  
+  i Date.now() is more readable and also avoids unnecessary instantiation of Date object.
+  
+  i Unsafe fix: Replace with Date.now().
+  
+    45 45 │   // `BigInt()` keeps its call
+    46 46 │   const tsBigInt2 = BigInt(new Date());
+    47    │ - typeof·BigInt((new·Date()));
+       47 │ + typeof·BigInt((Date.now()));
+    48 48 │   
   
 
 ```
