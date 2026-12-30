@@ -95,3 +95,94 @@ test("catch clause", async ({ page }) => {
         await expect(page).toHaveTitle("Title");
     }
 });
+
+// A function nested in a condition
+test("callback inside if", () => {
+    if (someCondition) {
+        [1, 2].forEach((n) => {
+            expect(load(n)).toBe(n);
+        });
+    }
+});
+
+test("callback inside logical and", () => {
+    someCondition && items.forEach((item) => {
+        expect(item).toBeDefined();
+    });
+});
+
+test("callback inside ternary", () => {
+    someCondition ? items.forEach((item) => expect(item).toBeDefined()) : null;
+});
+
+test("callback inside switch case", () => {
+    switch (value) {
+        case "a":
+            items.forEach((item) => {
+                expect(item).toBeDefined();
+            });
+            break;
+    }
+});
+
+test("callback inside catch clause", async () => {
+    try {
+        await load();
+    } catch (e) {
+        items.forEach((item) => {
+            expect(item).toBeDefined();
+        });
+    }
+});
+
+test("callback inside a callback inside if", () => {
+    if (someCondition) {
+        groups.forEach((group) => {
+            group.items.forEach((item) => {
+                expect(item).toBeDefined();
+            });
+        });
+    }
+});
+
+test("function declaration inside if", () => {
+    if (someCondition) {
+        function check(value) {
+            expect(value).toBeDefined();
+        }
+        check(1);
+    }
+});
+
+test("step inside if", async ({ page }) => {
+    if (someCondition) {
+        await test.step("check the title", async () => {
+            await expect(page).toHaveTitle("Title");
+        });
+    }
+});
+
+it.each([1, 2])("callback inside if in a table test", (n) => {
+    if (someCondition) {
+        items.forEach((item) => {
+            expect(item).toBe(n);
+        });
+    }
+});
+
+test.each`
+    value
+    ${1}
+`("callback inside if in a template table test", ({ value }) => {
+    if (someCondition) {
+        items.forEach((item) => {
+            expect(item).toBe(value);
+        });
+    }
+});
+
+test("argument of a test call inside if", () => {
+    if (someCondition) {
+        test.skip(expect(value).toBe(1), "Reason");
+    }
+});

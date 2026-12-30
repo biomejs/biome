@@ -70,4 +70,45 @@ test("unconditional expect.soft with .not", async ({ page }) => {
     await expect.soft(element).not.toBeHidden();
 });
 
+// A function nested in a test, without a condition
+test("callback with expect", () => {
+    [1, 2].forEach((n) => {
+        expect(load(n)).toBe(n);
+    });
+});
+
+// A condition around the test doesn't make its expect conditional
+if (someCondition) {
+    test("test inside if", () => {
+        expect(1).toBe(1);
+    });
+
+    describe("suite inside if", () => {
+        beforeEach(() => {
+            expect(setUp()).toBe(true);
+        });
+
+        it("callback with expect", () => {
+            [1, 2].forEach((n) => {
+                expect(load(n)).toBe(n);
+            });
+        });
+    });
+
+    it.each([1, 2])("table test inside if", (n) => {
+        [1, 2].forEach((m) => {
+            expect(m).toBe(n);
+        });
+    });
+}
+
+someCondition && test("test inside logical and", () => {
+    expect(1).toBe(1);
+});
+
+// A condition around a function that isn't in a test
+const check = someCondition
+    ? (value) => expect(value).toBe(1)
+    : (value) => expect(value).toBe(2);
+
 ```

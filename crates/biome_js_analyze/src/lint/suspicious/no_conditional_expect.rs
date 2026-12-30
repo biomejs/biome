@@ -7,7 +7,8 @@ use biome_js_syntax::{AnyJsFunctionBoundary, JsCallExpression, JsSyntaxKind};
 use biome_rowan::AstNode;
 use biome_rule_options::no_conditional_expect::NoConditionalExpectOptions;
 
-use crate::frameworks::playwright::is_expect_call;
+use crate::frameworks::playwright::{find_member_in_chain, is_expect_call};
+use crate::frameworks::unit_tests::TestBlockKind;
 
 declare_lint_rule! {
     /// Disallow conditional `expect()` calls inside tests.
@@ -146,34 +147,59 @@ fn is_top_level_expect_call(call: &JsCallExpression) -> bool {
     true
 }
 
-/// Checks if the expect call is inside a conditional context.
-/// Returns Some(reason) if conditional, None otherwise.
+/// Returns the kind of conditional code that makes `call` run only sometimes,
+/// or `None` if `call` isn't inside conditional code.
+///
+/// Inside a test, every condition between `call` and the test counts, even
+/// when a function sits between them. Outside a test, only the conditions in
+/// the function that contains `call` count.
 fn is_in_conditional_context(call: &JsCallExpression) -> Option<&'static str> {
+    let mut left_function = false;
+    // The innermost condition around a function that contains `call`.
+    let mut outer_condition = None;
+
     for ancestor in call.syntax().ancestors().skip(1) {
-        match ancestor.kind() {
-            // Direct conditional statements
-            JsSyntaxKind::JS_IF_STATEMENT => return Some("if statement"),
-            JsSyntaxKind::JS_CONDITIONAL_EXPRESSION => return Some("ternary expression"),
-            JsSyntaxKind::JS_CASE_CLAUSE | JsSyntaxKind::JS_DEFAULT_CLAUSE => {
-                return Some("switch case");
+        let condition = match ancestor.kind() {
+            JsSyntaxKind::JS_IF_STATEMENT => "if statement",
+            JsSyntaxKind::JS_CONDITIONAL_EXPRESSION => "ternary expression",
+            JsSyntaxKind::JS_CASE_CLAUSE | JsSyntaxKind::JS_DEFAULT_CLAUSE => "switch case",
+            JsSyntaxKind::JS_LOGICAL_EXPRESSION => "logical expression",
+            // `call` doesn't run unless the `try` block throws.
+            JsSyntaxKind::JS_CATCH_CLAUSE => "catch clause",
+            JsSyntaxKind::JS_CALL_EXPRESSION if left_function => {
+                // A condition around a test decides whether the test is
+                // declared, not whether its assertions run.
+                if JsCallExpression::cast(ancestor).is_some_and(|test| is_test_declaration(&test))
+                {
+                    return outer_condition;
+                }
+                continue;
             }
-
-            // Logical expressions that short-circuit
-            JsSyntaxKind::JS_LOGICAL_EXPRESSION => return Some("logical expression"),
-
-            // Catch clauses — expect() won't run if the error isn't thrown
-            JsSyntaxKind::JS_CATCH_CLAUSE => return Some("catch clause"),
-
-            // Stop at function boundaries (the test callback)
-            _ if AnyJsFunctionBoundary::can_cast(ancestor.kind()) => {
-                break;
+            kind if AnyJsFunctionBoundary::can_cast(kind) => {
+                left_function = true;
+                continue;
             }
+            _ => continue,
+        };
 
-            _ => {}
+        if !left_function {
+            return Some(condition);
         }
+        outer_condition.get_or_insert(condition);
     }
 
     None
+}
+
+/// Returns `true` if `call` declares a test, such as `it()`, `test.only()`,
+/// or `test.each(table)()`.
+fn is_test_declaration(call: &JsCallExpression) -> bool {
+    TestBlockKind::from_call_expression(call) == Some(TestBlockKind::Test)
+        // Playwright's `test.step()` runs inside a test, so a condition around
+        // it applies to the assertions in the step.
+        && !call
+            .callee()
+            .is_ok_and(|callee| find_member_in_chain(&callee, |name| name == "step"))
 }
 
 #[cfg(test)]
