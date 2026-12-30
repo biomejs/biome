@@ -63,6 +63,20 @@ let baz = 4;
 <Foo>{"Invalid single quote ' "}</Foo>
 
 <Foo>{"Invalid double quotes \" "}</Foo>
+
+<Foo foo={"Hello\nworld"}>{"Hello\nworld"}</Foo>
+
+<Foo foo={'\u00a0'}>{'Hello \u00b7 world'}</Foo>
+
+<Foo foo={"C:\\Users"}>{"C:\\Users"}</Foo>
+
+<Foo foo={"Hello \"world\""} />
+
+<Foo foo={'It\'s'} />
+
+<Foo foo={"Hello \
+world"}>{"Hello \
+world"}</Foo>
 </>
 
 ```
