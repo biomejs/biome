@@ -64,6 +64,17 @@ function destructuredRestPropertyAssignment(...[a]) {
 	a.key = "value"; // Should trigger a diagnostic
 }
 
+// Test case: Each assignment is reported once, even when its statement reads the parameter again
+function propertyAssignmentReadingParam(param, { a }) {
+	param.key = param.key + 1; // Should trigger one diagnostic
+	param.key = param.key + param.other; // Should trigger one diagnostic
+	param.nested.key = param; // Should trigger one diagnostic
+	param[param.index] = param.key; // Should trigger one diagnostic
+	param.key += param.other; // Should trigger one diagnostic
+	param.key = ((param) => param.other)(1); // Should trigger one diagnostic
+	a.key = a.key + 1; // Should trigger one diagnostic
+}
+
 ```
 
 # Diagnostics
@@ -231,6 +242,125 @@ parameterMutationDenyInvalid.js:58:2 lint/style/noParameterAssign ━━━━�
        │ 	^
     59 │ }
     60 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:63:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    61 │ // Test case: Each assignment is reported once, even when its statement reads the parameter again
+    62 │ function propertyAssignmentReadingParam(param, { a }) {
+  > 63 │ 	param.key = param.key + 1; // Should trigger one diagnostic
+       │ 	^^^^^
+    64 │ 	param.key = param.key + param.other; // Should trigger one diagnostic
+    65 │ 	param.nested.key = param; // Should trigger one diagnostic
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:64:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    62 │ function propertyAssignmentReadingParam(param, { a }) {
+    63 │ 	param.key = param.key + 1; // Should trigger one diagnostic
+  > 64 │ 	param.key = param.key + param.other; // Should trigger one diagnostic
+       │ 	^^^^^
+    65 │ 	param.nested.key = param; // Should trigger one diagnostic
+    66 │ 	param[param.index] = param.key; // Should trigger one diagnostic
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:65:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    63 │ 	param.key = param.key + 1; // Should trigger one diagnostic
+    64 │ 	param.key = param.key + param.other; // Should trigger one diagnostic
+  > 65 │ 	param.nested.key = param; // Should trigger one diagnostic
+       │ 	^^^^^^^^^^^^
+    66 │ 	param[param.index] = param.key; // Should trigger one diagnostic
+    67 │ 	param.key += param.other; // Should trigger one diagnostic
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:66:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    64 │ 	param.key = param.key + param.other; // Should trigger one diagnostic
+    65 │ 	param.nested.key = param; // Should trigger one diagnostic
+  > 66 │ 	param[param.index] = param.key; // Should trigger one diagnostic
+       │ 	^^^^^
+    67 │ 	param.key += param.other; // Should trigger one diagnostic
+    68 │ 	param.key = ((param) => param.other)(1); // Should trigger one diagnostic
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:67:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    65 │ 	param.nested.key = param; // Should trigger one diagnostic
+    66 │ 	param[param.index] = param.key; // Should trigger one diagnostic
+  > 67 │ 	param.key += param.other; // Should trigger one diagnostic
+       │ 	^^^^^
+    68 │ 	param.key = ((param) => param.other)(1); // Should trigger one diagnostic
+    69 │ 	a.key = a.key + 1; // Should trigger one diagnostic
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:68:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    66 │ 	param[param.index] = param.key; // Should trigger one diagnostic
+    67 │ 	param.key += param.other; // Should trigger one diagnostic
+  > 68 │ 	param.key = ((param) => param.other)(1); // Should trigger one diagnostic
+       │ 	^^^^^
+    69 │ 	a.key = a.key + 1; // Should trigger one diagnostic
+    70 │ }
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:69:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    67 │ 	param.key += param.other; // Should trigger one diagnostic
+    68 │ 	param.key = ((param) => param.other)(1); // Should trigger one diagnostic
+  > 69 │ 	a.key = a.key + 1; // Should trigger one diagnostic
+       │ 	^
+    70 │ }
+    71 │ 
   
   i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
   

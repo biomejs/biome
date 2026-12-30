@@ -57,3 +57,14 @@ function destructuredPropertyAssignment({ a, b: [c], ...rest }) {
 function destructuredRestPropertyAssignment(...[a]) {
 	a.key = "value"; // Should trigger a diagnostic
 }
+
+// Test case: Each assignment is reported once, even when its statement reads the parameter again
+function propertyAssignmentReadingParam(param, { a }) {
+	param.key = param.key + 1; // Should trigger one diagnostic
+	param.key = param.key + param.other; // Should trigger one diagnostic
+	param.nested.key = param; // Should trigger one diagnostic
+	param[param.index] = param.key; // Should trigger one diagnostic
+	param.key += param.other; // Should trigger one diagnostic
+	param.key = ((param) => param.other)(1); // Should trigger one diagnostic
+	a.key = a.key + 1; // Should trigger one diagnostic
+}

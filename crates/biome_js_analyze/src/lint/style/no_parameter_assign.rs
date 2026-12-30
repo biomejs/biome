@@ -149,47 +149,30 @@ impl Rule for NoParameterAssign {
             {
                 let expressions: Vec<_> = binding
                     .all_reads(model)
-                    .filter_map(|reference| extract_statement_from_reference(&reference))
-                    .filter_map(|statement| {
-                        let left = statement
+                    .filter_map(|reference| {
+                        let left = extract_statement_from_reference(&reference)?
                             .expression()
                             .ok()?
                             .as_js_assignment_expression()?
                             .left()
                             .ok()?;
 
-                        match left.as_any_js_assignment()? {
+                        let object = match left.as_any_js_assignment()? {
                             AnyJsAssignment::JsComputedMemberAssignment(assignment) => {
-                                if assignment
-                                    .object()
-                                    .ok()?
-                                    .get_callee_object_name()?
-                                    .token_text_trimmed()
-                                    == binding.name_token().ok()?.token_text_trimmed()
-                                {
-                                    return assignment.object().ok();
-                                }
-
-                                None
+                                assignment.object().ok()?
                             }
                             AnyJsAssignment::JsStaticMemberAssignment(assignment) => {
-                                if assignment
-                                    .object()
-                                    .ok()?
-                                    .get_callee_object_name()?
-                                    .token_text_trimmed()
-                                    == binding.name_token().ok()?.token_text_trimmed()
-                                {
-                                    return assignment.object().ok();
-                                }
-
-                                None
+                                assignment.object().ok()?
                             }
-                            _ => None,
-                        }
-                    })
-                    .map(|expression| {
-                        ProblemType::PropertyAssignment(expression.syntax().text_trimmed_range())
+                            _ => return None,
+                        };
+
+                        // The statement can read the parameter in other places,
+                        // as in `param.a = param.b`. Only the assigned object counts.
+                        let identifier = object.get_callee_object_identifier()?;
+                        (identifier.syntax() == &reference.syntax()).then(|| {
+                            ProblemType::PropertyAssignment(object.syntax().text_trimmed_range())
+                        })
                     })
                     .collect();
 
