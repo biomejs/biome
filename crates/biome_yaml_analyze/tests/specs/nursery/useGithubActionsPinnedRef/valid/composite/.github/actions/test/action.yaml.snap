@@ -1,0 +1,15 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: action.yaml
+---
+# Input
+```yaml
+# should not generate diagnostics
+name: Test
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@e83c5163316f89bfbde7d9ab23ca2e25604af290
+    - uses: ./.github/actions/local-action
+
+```
