@@ -1,0 +1,444 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidStatementStart.js
+---
+# Input
+```js
+/* should generate diagnostics */
+// The base would start a block or a declaration
+const area = (name) => Math.pow({ small: 2, large: 3 }[name], 2);
+const sum = (name) => Math.pow({ small: 2, large: 3 }[name], 2) + 1;
+const comments = (name) => /* a */ Math.pow(/* b */ { small: 2 }[name], 2) /* c */;
+
+Math.pow({ a: 1 }.a, 2);
+Math.pow(function () {}.length, 2);
+Math.pow(async function () {}.length, 2);
+Math.pow(class {}.length, 2);
+Math.pow({ a: 1 }.a, 2), foo;
+
+foo
+Math.pow({ a: 1 }.a, 2)
+
+export default Math.pow(class {}.length, 2);
+
+// The base is already in a position where an expression is expected
+const value = Math.pow({ a: 1 }.a, 2);
+const list = () => [Math.pow({ a: 1 }.a, 2)];
+const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+const block = () => { return Math.pow({ a: 1 }.a, 2); };
+foo(Math.pow(function () {}.length, 2));
+
+```
+
+# Diagnostics
+```
+invalidStatementStart.js:3:24 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    1 │ /* should generate diagnostics */
+    2 │ // The base would start a block or a declaration
+  > 3 │ const area = (name) => Math.pow({ small: 2, large: 3 }[name], 2);
+      │                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ const sum = (name) => Math.pow({ small: 2, large: 3 }[name], 2) + 1;
+    5 │ const comments = (name) => /* a */ Math.pow(/* b */ { small: 2 }[name], 2) /* c */;
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   // The base would start a block or a declaration
+     3    │ - const·area·=·(name)·=>·Math.pow({·small:·2,·large:·3·}[name],·2);
+        3 │ + const·area·=·(name)·=>·({·small:·2,·large:·3·}[name]·**·2);
+     4  4 │   const sum = (name) => Math.pow({ small: 2, large: 3 }[name], 2) + 1;
+     5  5 │   const comments = (name) => /* a */ Math.pow(/* b */ { small: 2 }[name], 2) /* c */;
+  
+
+```
+
+```
+invalidStatementStart.js:4:23 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    2 │ // The base would start a block or a declaration
+    3 │ const area = (name) => Math.pow({ small: 2, large: 3 }[name], 2);
+  > 4 │ const sum = (name) => Math.pow({ small: 2, large: 3 }[name], 2) + 1;
+      │                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ const comments = (name) => /* a */ Math.pow(/* b */ { small: 2 }[name], 2) /* c */;
+    6 │ 
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     2  2 │   // The base would start a block or a declaration
+     3  3 │   const area = (name) => Math.pow({ small: 2, large: 3 }[name], 2);
+     4    │ - const·sum·=·(name)·=>·Math.pow({·small:·2,·large:·3·}[name],·2)·+·1;
+        4 │ + const·sum·=·(name)·=>·({·small:·2,·large:·3·}[name]·**·2)·+·1;
+     5  5 │   const comments = (name) => /* a */ Math.pow(/* b */ { small: 2 }[name], 2) /* c */;
+     6  6 │   
+  
+
+```
+
+```
+invalidStatementStart.js:5:36 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    3 │ const area = (name) => Math.pow({ small: 2, large: 3 }[name], 2);
+    4 │ const sum = (name) => Math.pow({ small: 2, large: 3 }[name], 2) + 1;
+  > 5 │ const comments = (name) => /* a */ Math.pow(/* b */ { small: 2 }[name], 2) /* c */;
+      │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ 
+    7 │ Math.pow({ a: 1 }.a, 2);
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     3  3 │   const area = (name) => Math.pow({ small: 2, large: 3 }[name], 2);
+     4  4 │   const sum = (name) => Math.pow({ small: 2, large: 3 }[name], 2) + 1;
+     5    │ - const·comments·=·(name)·=>·/*·a·*/·Math.pow(/*·b·*/·{·small:·2·}[name],·2)·/*·c·*/;
+        5 │ + const·comments·=·(name)·=>·/*·a·*/·(/*·b·*/·{·small:·2·}[name]·**·2)·/*·c·*/;
+     6  6 │   
+     7  7 │   Math.pow({ a: 1 }.a, 2);
+  
+
+```
+
+```
+invalidStatementStart.js:7:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    5 │ const comments = (name) => /* a */ Math.pow(/* b */ { small: 2 }[name], 2) /* c */;
+    6 │ 
+  > 7 │ Math.pow({ a: 1 }.a, 2);
+      │ ^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ Math.pow(function () {}.length, 2);
+    9 │ Math.pow(async function () {}.length, 2);
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     5  5 │   const comments = (name) => /* a */ Math.pow(/* b */ { small: 2 }[name], 2) /* c */;
+     6  6 │   
+     7    │ - Math.pow({·a:·1·}.a,·2);
+        7 │ + ({·a:·1·}.a·**·2);
+     8  8 │   Math.pow(function () {}.length, 2);
+     9  9 │   Math.pow(async function () {}.length, 2);
+  
+
+```
+
+```
+invalidStatementStart.js:8:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+     7 │ Math.pow({ a: 1 }.a, 2);
+   > 8 │ Math.pow(function () {}.length, 2);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     9 │ Math.pow(async function () {}.length, 2);
+    10 │ Math.pow(class {}.length, 2);
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     6  6 │   
+     7  7 │   Math.pow({ a: 1 }.a, 2);
+     8    │ - Math.pow(function·()·{}.length,·2);
+        8 │ + (function·()·{}.length·**·2);
+     9  9 │   Math.pow(async function () {}.length, 2);
+    10 10 │   Math.pow(class {}.length, 2);
+  
+
+```
+
+```
+invalidStatementStart.js:9:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+     7 │ Math.pow({ a: 1 }.a, 2);
+     8 │ Math.pow(function () {}.length, 2);
+   > 9 │ Math.pow(async function () {}.length, 2);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ Math.pow(class {}.length, 2);
+    11 │ Math.pow({ a: 1 }.a, 2), foo;
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     7  7 │   Math.pow({ a: 1 }.a, 2);
+     8  8 │   Math.pow(function () {}.length, 2);
+     9    │ - Math.pow(async·function·()·{}.length,·2);
+        9 │ + (async·function·()·{}.length·**·2);
+    10 10 │   Math.pow(class {}.length, 2);
+    11 11 │   Math.pow({ a: 1 }.a, 2), foo;
+  
+
+```
+
+```
+invalidStatementStart.js:10:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+     8 │ Math.pow(function () {}.length, 2);
+     9 │ Math.pow(async function () {}.length, 2);
+  > 10 │ Math.pow(class {}.length, 2);
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ Math.pow({ a: 1 }.a, 2), foo;
+    12 │ 
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     8  8 │   Math.pow(function () {}.length, 2);
+     9  9 │   Math.pow(async function () {}.length, 2);
+    10    │ - Math.pow(class·{}.length,·2);
+       10 │ + (class·{}.length·**·2);
+    11 11 │   Math.pow({ a: 1 }.a, 2), foo;
+    12 12 │   
+  
+
+```
+
+```
+invalidStatementStart.js:11:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+     9 │ Math.pow(async function () {}.length, 2);
+    10 │ Math.pow(class {}.length, 2);
+  > 11 │ Math.pow({ a: 1 }.a, 2), foo;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^
+    12 │ 
+    13 │ foo
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+     9  9 │   Math.pow(async function () {}.length, 2);
+    10 10 │   Math.pow(class {}.length, 2);
+    11    │ - Math.pow({·a:·1·}.a,·2),·foo;
+       11 │ + ({·a:·1·}.a·**·2),·foo;
+    12 12 │   
+    13 13 │   foo
+  
+
+```
+
+```
+invalidStatementStart.js:14:1 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    13 │ foo
+  > 14 │ Math.pow({ a: 1 }.a, 2)
+       │ ^^^^^^^^^^^^^^^^^^^^^^^
+    15 │ 
+    16 │ export default Math.pow(class {}.length, 2);
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    12 12 │   
+    13 13 │   foo
+    14    │ - Math.pow({·a:·1·}.a,·2)
+       14 │ + ;({·a:·1·}.a·**·2)
+    15 15 │   
+    16 16 │   export default Math.pow(class {}.length, 2);
+  
+
+```
+
+```
+invalidStatementStart.js:16:16 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    14 │ Math.pow({ a: 1 }.a, 2)
+    15 │ 
+  > 16 │ export default Math.pow(class {}.length, 2);
+       │                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    17 │ 
+    18 │ // The base is already in a position where an expression is expected
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    14 14 │   Math.pow({ a: 1 }.a, 2)
+    15 15 │   
+    16    │ - export·default·Math.pow(class·{}.length,·2);
+       16 │ + export·default·(class·{}.length·**·2);
+    17 17 │   
+    18 18 │   // The base is already in a position where an expression is expected
+  
+
+```
+
+```
+invalidStatementStart.js:19:15 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    18 │ // The base is already in a position where an expression is expected
+  > 19 │ const value = Math.pow({ a: 1 }.a, 2);
+       │               ^^^^^^^^^^^^^^^^^^^^^^^
+    20 │ const list = () => [Math.pow({ a: 1 }.a, 2)];
+    21 │ const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    17 17 │   
+    18 18 │   // The base is already in a position where an expression is expected
+    19    │ - const·value·=·Math.pow({·a:·1·}.a,·2);
+       19 │ + const·value·=·{·a:·1·}.a·**·2;
+    20 20 │   const list = () => [Math.pow({ a: 1 }.a, 2)];
+    21 21 │   const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+  
+
+```
+
+```
+invalidStatementStart.js:20:21 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    18 │ // The base is already in a position where an expression is expected
+    19 │ const value = Math.pow({ a: 1 }.a, 2);
+  > 20 │ const list = () => [Math.pow({ a: 1 }.a, 2)];
+       │                     ^^^^^^^^^^^^^^^^^^^^^^^
+    21 │ const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+    22 │ const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    18 18 │   // The base is already in a position where an expression is expected
+    19 19 │   const value = Math.pow({ a: 1 }.a, 2);
+    20    │ - const·list·=·()·=>·[Math.pow({·a:·1·}.a,·2)];
+       20 │ + const·list·=·()·=>·[{·a:·1·}.a·**·2];
+    21 21 │   const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+    22 22 │   const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+  
+
+```
+
+```
+invalidStatementStart.js:21:25 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    19 │ const value = Math.pow({ a: 1 }.a, 2);
+    20 │ const list = () => [Math.pow({ a: 1 }.a, 2)];
+  > 21 │ const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+       │                         ^^^^^^^^^^^^^^^^^^^^^^^
+    22 │ const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+    23 │ const block = () => { return Math.pow({ a: 1 }.a, 2); };
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    19 19 │   const value = Math.pow({ a: 1 }.a, 2);
+    20 20 │   const list = () => [Math.pow({ a: 1 }.a, 2)];
+    21    │ - const·right·=·()·=>·1·+·Math.pow({·a:·1·}.a,·2);
+       21 │ + const·right·=·()·=>·1·+·{·a:·1·}.a·**·2;
+    22 22 │   const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+    23 23 │   const block = () => { return Math.pow({ a: 1 }.a, 2); };
+  
+
+```
+
+```
+invalidStatementStart.js:22:24 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    20 │ const list = () => [Math.pow({ a: 1 }.a, 2)];
+    21 │ const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+  > 22 │ const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+       │                        ^^^^^^^^^^^^^^^^^^^^^^^
+    23 │ const block = () => { return Math.pow({ a: 1 }.a, 2); };
+    24 │ foo(Math.pow(function () {}.length, 2));
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    20 20 │   const list = () => [Math.pow({ a: 1 }.a, 2)];
+    21 21 │   const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+    22    │ - const·wrapped·=·()·=>·(Math.pow({·a:·1·}.a,·2));
+       22 │ + const·wrapped·=·()·=>·({·a:·1·}.a·**·2);
+    23 23 │   const block = () => { return Math.pow({ a: 1 }.a, 2); };
+    24 24 │   foo(Math.pow(function () {}.length, 2));
+  
+
+```
+
+```
+invalidStatementStart.js:23:30 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    21 │ const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+    22 │ const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+  > 23 │ const block = () => { return Math.pow({ a: 1 }.a, 2); };
+       │                              ^^^^^^^^^^^^^^^^^^^^^^^
+    24 │ foo(Math.pow(function () {}.length, 2));
+    25 │ 
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    21 21 │   const right = () => 1 + Math.pow({ a: 1 }.a, 2);
+    22 22 │   const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+    23    │ - const·block·=·()·=>·{·return·Math.pow({·a:·1·}.a,·2);·};
+       23 │ + const·block·=·()·=>·{·return·{·a:·1·}.a·**·2;·};
+    24 24 │   foo(Math.pow(function () {}.length, 2));
+    25 25 │   
+  
+
+```
+
+```
+invalidStatementStart.js:24:5 lint/style/useExponentiationOperator  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use the '**' operator instead of 'Math.pow'.
+  
+    22 │ const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+    23 │ const block = () => { return Math.pow({ a: 1 }.a, 2); };
+  > 24 │ foo(Math.pow(function () {}.length, 2));
+       │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    25 │ 
+  
+  i The exponentiation operator is shorter, and it does not need a function call.
+  
+  i Safe fix: Use the '**' operator instead of 'Math.pow'.
+  
+    22 22 │   const wrapped = () => (Math.pow({ a: 1 }.a, 2));
+    23 23 │   const block = () => { return Math.pow({ a: 1 }.a, 2); };
+    24    │ - foo(Math.pow(function·()·{}.length,·2));
+       24 │ + foo(function·()·{}.length·**·2);
+    25 25 │   
+  
+
+```

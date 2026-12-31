@@ -179,6 +179,42 @@ pub(crate) const ASI_HAZARD_KINDS: TokenSet<JsSyntaxKind> = token_set![
     JsSyntaxKind::JS_REGEX_LITERAL
 ];
 
+/// Returns `true` if `expression` is at the start of an expression statement, an arrow
+/// function body, or an `export default` declaration.
+///
+/// A replacement that starts with one of the [`STATEMENT_START_HAZARD_KINDS`] needs
+/// parentheses there. For example, replacing the call below with `{ a: 1 }[key] ** 2` would
+/// turn the `{` into the start of the function body:
+///
+/// ```js
+/// (key) => Math.pow({ a: 1 }[key], 2)
+/// ```
+pub(crate) fn starts_statement_like_position(expression: &AnyJsExpression) -> bool {
+    let first_token = expression.syntax().first_token();
+    let mut child = expression.syntax().clone();
+    for ancestor in expression.syntax().ancestors().skip(1) {
+        if let Some(arrow) = JsArrowFunctionExpression::cast_ref(&ancestor) {
+            return arrow.body().is_ok_and(|body| body.syntax() == &child);
+        }
+        // The only expression in `export default` is the exported one.
+        if JsExportDefaultExpressionClause::can_cast(ancestor.kind()) {
+            return true;
+        }
+        if ancestor.first_token() != first_token {
+            return false;
+        }
+        if JsExpressionStatement::can_cast(ancestor.kind()) {
+            return true;
+        }
+        child = ancestor;
+    }
+    false
+}
+
+/// The first tokens that change meaning at the start of a statement.
+pub(crate) const STATEMENT_START_HAZARD_KINDS: TokenSet<JsSyntaxKind> =
+    token_set![T!['{'], T![function], T![class], T![async], T![let]];
+
 const STATEMENT_TERMINATORS: TokenSet<JsSyntaxKind> =
     token_set![T![;], T!['{'], T![:], T![else], T![do]];
 
