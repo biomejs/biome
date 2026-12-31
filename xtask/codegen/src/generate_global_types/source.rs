@@ -80,6 +80,7 @@ pub const PROFILE_ROOTS: &[&str] = &[
     "lib.es2025.promise.d.ts",
     "lib.es2015.symbol.wellknown.d.ts",
     "lib.es2015.reflect.d.ts",
+    "lib.es2017.object.d.ts",
     "lib.esnext.disposable.d.ts",
 ];
 

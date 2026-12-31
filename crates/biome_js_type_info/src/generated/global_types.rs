@@ -2351,7 +2351,7 @@ fn global_object() -> crate::TypeData {
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static("create")),
-                ty: crate::RawTypeId::Local(crate::TypeId::new(63)).into(),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(78)).into(),
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static(
@@ -2371,7 +2371,7 @@ fn global_object() -> crate::TypeData {
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static("freeze")),
-                ty: crate::RawTypeId::Local(crate::TypeId::new(64)).into(),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(79)).into(),
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static(
@@ -2395,11 +2395,11 @@ fn global_object() -> crate::TypeData {
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static("keys")),
-                ty: crate::RawTypeId::Local(crate::TypeId::new(65)).into(),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(80)).into(),
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static("assign")),
-                ty: crate::RawTypeId::Local(crate::TypeId::new(66)).into(),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(81)).into(),
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static(
@@ -2416,6 +2416,20 @@ fn global_object() -> crate::TypeData {
                     "setPrototypeOf",
                 )),
                 ty: crate::RawTypeId::Local(crate::TypeId::new(62)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static("values")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(82)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static("entries")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(83)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::NamedStatic(biome_rowan::Text::new_static(
+                    "getOwnPropertyDescriptors",
+                )),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(77)).into(),
             },
         ]),
     }))
@@ -2460,7 +2474,7 @@ fn global_object_constructor() -> crate::TypeData {
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("create")),
-                ty: crate::RawTypeId::Local(crate::TypeId::new(57)).into(),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(72)).into(),
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("defineProperty")),
@@ -2478,7 +2492,7 @@ fn global_object_constructor() -> crate::TypeData {
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("freeze")),
-                ty: crate::RawTypeId::Local(crate::TypeId::new(58)).into(),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(73)).into(),
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static(
@@ -2500,11 +2514,11 @@ fn global_object_constructor() -> crate::TypeData {
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("keys")),
-                ty: crate::RawTypeId::Local(crate::TypeId::new(59)).into(),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(74)).into(),
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("assign")),
-                ty: crate::RawTypeId::Local(crate::TypeId::new(60)).into(),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(75)).into(),
             },
             crate::TypeMember {
                 kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static(
@@ -2519,6 +2533,20 @@ fn global_object_constructor() -> crate::TypeData {
             crate::TypeMember {
                 kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("setPrototypeOf")),
                 ty: crate::RawTypeId::Local(crate::TypeId::new(56)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("values")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(76)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static("entries")),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(77)).into(),
+            },
+            crate::TypeMember {
+                kind: crate::TypeMemberKind::Named(biome_rowan::Text::new_static(
+                    "getOwnPropertyDescriptors",
+                )),
+                ty: crate::RawTypeId::Local(crate::TypeId::new(71)).into(),
             },
         ]),
     }))
@@ -10214,7 +10242,7 @@ static PROPERTY_DESCRIPTOR_MAP_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData
             }),
         ]
     });
-static OBJECT_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 67]> =
+static OBJECT_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 84]> =
     std::sync::LazyLock::new(|| {
         [
             crate::TypeData::instance_of(crate::TypeInstance {
@@ -10954,6 +10982,166 @@ static OBJECT_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 67]> =
             })),
             crate::TypeData::from(crate::Object {
                 prototype: None,
+                members: Box::new([crate::TypeMember {
+                    kind: crate::TypeMemberKind::IndexSignature(
+                        crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                    ),
+                    ty: crate::RawTypeId::Local(crate::TypeId::new(24)).into(),
+                }]),
+                has_unknown_members: false,
+                kind: crate::ObjectKind::Shape,
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_LIKE_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(24)).into()]),
+            }),
+            crate::TypeData::Union(Box::new(crate::Union(Box::new([
+                crate::RawTypeId::Local(crate::TypeId::new(63)).into(),
+                crate::RawTypeId::Local(crate::TypeId::new(64)).into(),
+            ])))),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(24)).into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(24)).into()]),
+                name: Some(biome_rowan::Text::new_static("values")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(65)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(66)).into(),
+                ),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("values")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(45)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(56)).into(),
+                ),
+            })),
+            crate::TypeData::from(crate::Tuple {
+                elements: Box::new([
+                    crate::TupleElementType {
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                    crate::TupleElementType {
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(24)).into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                ]),
+                is_inferred_array: false,
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(69)).into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(24)).into()]),
+                name: Some(biome_rowan::Text::new_static("entries")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(65)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(70)).into(),
+                ),
+            })),
+            crate::TypeData::from(crate::Tuple {
+                elements: Box::new([
+                    crate::TupleElementType {
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                    crate::TupleElementType {
+                        ty: crate::globals::GLOBAL_ANY_KEYWORD_ID.into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                ]),
+                is_inferred_array: false,
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(72)).into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("entries")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(45)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(73)).into(),
+                ),
+            })),
+            crate::TypeData::from(crate::Object {
+                prototype: None,
+                members: Box::new([crate::TypeMember {
+                    kind: crate::TypeMemberKind::IndexSignature(
+                        crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                    ),
+                    ty: crate::RawTypeId::Local(crate::TypeId::new(13)).into(),
+                }]),
+                has_unknown_members: false,
+                kind: crate::ObjectKind::Shape,
+            }),
+            crate::TypeData::Intersection(Box::new(crate::Intersection(Box::new([
+                crate::globals::GLOBAL_UNKNOWN_ID.into(),
+                crate::RawTypeId::Local(crate::TypeId::new(75)).into(),
+            ])))),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(24)).into()]),
+                name: Some(biome_rowan::Text::new_static("getOwnPropertyDescriptors")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(24)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(76)).into(),
+                ),
+            })),
+            crate::TypeData::from(crate::Object {
+                prototype: None,
                 members: Box::new([
                     crate::TypeMember {
                         kind: crate::TypeMemberKind::CallSignature,
@@ -11024,9 +11212,39 @@ static OBJECT_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 67]> =
                 has_unknown_members: false,
                 kind: crate::ObjectKind::Shape,
             }),
+            crate::TypeData::from(crate::Object {
+                prototype: None,
+                members: Box::new([
+                    crate::TypeMember {
+                        kind: crate::TypeMemberKind::CallSignature,
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(67)).into(),
+                    },
+                    crate::TypeMember {
+                        kind: crate::TypeMemberKind::CallSignature,
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(68)).into(),
+                    },
+                ]),
+                has_unknown_members: false,
+                kind: crate::ObjectKind::Shape,
+            }),
+            crate::TypeData::from(crate::Object {
+                prototype: None,
+                members: Box::new([
+                    crate::TypeMember {
+                        kind: crate::TypeMemberKind::CallSignature,
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(71)).into(),
+                    },
+                    crate::TypeMember {
+                        kind: crate::TypeMemberKind::CallSignature,
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(74)).into(),
+                    },
+                ]),
+                has_unknown_members: false,
+                kind: crate::ObjectKind::Shape,
+            }),
         ]
     });
-static OBJECT_CONSTRUCTOR_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 61]> =
+static OBJECT_CONSTRUCTOR_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 78]> =
     std::sync::LazyLock::new(|| {
         [
             crate::TypeData::instance_of(crate::TypeInstance {
@@ -11691,6 +11909,166 @@ static OBJECT_CONSTRUCTOR_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 61]
             })),
             crate::TypeData::from(crate::Object {
                 prototype: None,
+                members: Box::new([crate::TypeMember {
+                    kind: crate::TypeMemberKind::IndexSignature(
+                        crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                    ),
+                    ty: crate::RawTypeId::Local(crate::TypeId::new(17)).into(),
+                }]),
+                has_unknown_members: false,
+                kind: crate::ObjectKind::Shape,
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_LIKE_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(17)).into()]),
+            }),
+            crate::TypeData::Union(Box::new(crate::Union(Box::new([
+                crate::RawTypeId::Local(crate::TypeId::new(57)).into(),
+                crate::RawTypeId::Local(crate::TypeId::new(58)).into(),
+            ])))),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(17)).into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(17)).into()]),
+                name: Some(biome_rowan::Text::new_static("values")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(59)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(60)).into(),
+                ),
+            })),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("values")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(39)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(50)).into(),
+                ),
+            })),
+            crate::TypeData::from(crate::Tuple {
+                elements: Box::new([
+                    crate::TupleElementType {
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                    crate::TupleElementType {
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(17)).into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                ]),
+                is_inferred_array: false,
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(63)).into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(17)).into()]),
+                name: Some(biome_rowan::Text::new_static("entries")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(59)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(64)).into(),
+                ),
+            })),
+            crate::TypeData::from(crate::Tuple {
+                elements: Box::new([
+                    crate::TupleElementType {
+                        ty: crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                    crate::TupleElementType {
+                        ty: crate::globals::GLOBAL_ANY_KEYWORD_ID.into(),
+                        name: None,
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                ]),
+                is_inferred_array: false,
+            }),
+            crate::TypeData::instance_of(crate::TypeInstance {
+                ty: crate::globals::GLOBAL_ARRAY_ID.into(),
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(66)).into()]),
+            }),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::default(),
+                name: Some(biome_rowan::Text::new_static("entries")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(39)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(67)).into(),
+                ),
+            })),
+            crate::TypeData::from(crate::Object {
+                prototype: None,
+                members: Box::new([crate::TypeMember {
+                    kind: crate::TypeMemberKind::IndexSignature(
+                        crate::globals::GLOBAL_STRING_KEYWORD_ID.into(),
+                    ),
+                    ty: crate::RawTypeId::Local(crate::TypeId::new(6)).into(),
+                }]),
+                has_unknown_members: false,
+                kind: crate::ObjectKind::Shape,
+            }),
+            crate::TypeData::Intersection(Box::new(crate::Intersection(Box::new([
+                crate::globals::GLOBAL_UNKNOWN_ID.into(),
+                crate::RawTypeId::Local(crate::TypeId::new(69)).into(),
+            ])))),
+            crate::TypeData::Function(Box::new(crate::Function {
+                is_async: false,
+                type_parameters: Box::new([crate::RawTypeId::Local(crate::TypeId::new(17)).into()]),
+                name: Some(biome_rowan::Text::new_static("getOwnPropertyDescriptors")),
+                parameters: Box::new([crate::FunctionParameter::Named(
+                    crate::NamedFunctionParameter {
+                        name: biome_rowan::Text::new_static("o"),
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(17)).into(),
+                        is_optional: false,
+                        is_rest: false,
+                    },
+                )]),
+                return_type: crate::ReturnType::Type(
+                    crate::RawTypeId::Local(crate::TypeId::new(70)).into(),
+                ),
+            })),
+            crate::TypeData::from(crate::Object {
+                prototype: None,
                 members: Box::new([
                     crate::TypeMember {
                         kind: crate::TypeMemberKind::CallSignature,
@@ -11756,6 +12134,36 @@ static OBJECT_CONSTRUCTOR_LOCAL_TYPES: std::sync::LazyLock<[crate::TypeData; 61]
                     crate::TypeMember {
                         kind: crate::TypeMemberKind::CallSignature,
                         ty: crate::RawTypeId::Local(crate::TypeId::new(51)).into(),
+                    },
+                ]),
+                has_unknown_members: false,
+                kind: crate::ObjectKind::Shape,
+            }),
+            crate::TypeData::from(crate::Object {
+                prototype: None,
+                members: Box::new([
+                    crate::TypeMember {
+                        kind: crate::TypeMemberKind::CallSignature,
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(61)).into(),
+                    },
+                    crate::TypeMember {
+                        kind: crate::TypeMemberKind::CallSignature,
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(62)).into(),
+                    },
+                ]),
+                has_unknown_members: false,
+                kind: crate::ObjectKind::Shape,
+            }),
+            crate::TypeData::from(crate::Object {
+                prototype: None,
+                members: Box::new([
+                    crate::TypeMember {
+                        kind: crate::TypeMemberKind::CallSignature,
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(65)).into(),
+                    },
+                    crate::TypeMember {
+                        kind: crate::TypeMemberKind::CallSignature,
+                        ty: crate::RawTypeId::Local(crate::TypeId::new(68)).into(),
                     },
                 ]),
                 has_unknown_members: false,
