@@ -18,5 +18,18 @@
 	"function foo(a) { a &&= b; }",
 	"function foo(a) { a ||= b; }",
 	"function foo(a) { a ??= b; }",
-	"const doSomething = req => { req = {}; };"
+	"const doSomething = req => { req = {}; };",
+	"function foo({ bar }) { bar = 13; }",
+	"function foo({ baz: bar }) { bar = 13; }",
+	"function foo({ bar = 1 }) { bar++; }",
+	"function foo({ bar } = {}) { bar = 13; }",
+	"function foo([bar]) { bar = 13; }",
+	"function foo([, { bar }]) { bar = 13; }",
+	"function foo({ baz, ...bar }) { bar = {}; }",
+	"function foo([baz, ...bar]) { bar = []; }",
+	"function foo([...[bar]]) { bar = 13; }",
+	"function foo(...[bar]) { bar = 13; }",
+	"const foo = ({ bar }) => { bar = 13; };",
+	"class Foo { constructor({ bar }) { bar = 13; } }",
+	"class Foo { set baz({ bar }) { bar = 13; } }"
 ]

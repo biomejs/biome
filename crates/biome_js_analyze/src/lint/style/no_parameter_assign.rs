@@ -127,10 +127,25 @@ impl Rule for NoParameterAssign {
         let mut signals = Vec::new();
         let model = ctx.model();
 
-        if let Some(declaration) = binding.declaration() {
+        // A single step up can stop at a rest element, as in `function f([...[a]]) {}`,
+        // so climb until the declaration that contains the outermost pattern.
+        let declaration = std::iter::successors(binding.declaration(), |declaration| {
+            declaration.parent_binding_pattern_declaration()
+        })
+        .last();
+
+        if let Some(declaration) = declaration {
             let options = ctx.options();
             if options.property_assignment == Some(PropertyAssignmentMode::Deny)
-                && matches!(declaration, AnyJsBindingDeclaration::JsFormalParameter(_))
+                && match declaration {
+                    AnyJsBindingDeclaration::JsFormalParameter(_) => true,
+                    // A plain rest parameter is a new array, but the values
+                    // destructured from it still belong to the caller.
+                    AnyJsBindingDeclaration::JsRestParameter(_) => {
+                        binding.is_under_pattern_binding() == Some(true)
+                    }
+                    _ => false,
+                }
             {
                 let expressions: Vec<_> = binding
                     .all_reads(model)

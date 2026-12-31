@@ -4,3 +4,13 @@ function copyParamValueToLocalProperty(input) {
 	local.a = input;
 	local["b"] = input;
 }
+
+function readDestructuredParam({ input }) {
+	const local = {};
+	local.a = input;
+}
+
+function assignLocalDestructuredProperty(input) {
+	const { local } = input;
+	local.a = 0;
+}

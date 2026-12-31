@@ -58,5 +58,15 @@
 	"function foo(a) { a.b &&= c; }",
 	"function foo(a) { a.b.c ||= d; }",
 	"function foo(a) { a[b] ??= c; }",
-	"function foo(arguments) { }"
+	"function foo(arguments) { }",
+	"function foo({ a }) { let b = a; }",
+	"function foo({ a = 1, b: [c = 2] = [] } = {}) { return a + c; }",
+	"function foo({ a }) { a.b = 0; }",
+	"function foo({ a }) { { let a = 1; a = 2; } }",
+	"function foo({ a: b }) { a = 1; }",
+	"function foo(obj) { let { a, ...b } = obj; a = 1; b = {}; }",
+	"function foo(arr) { let [a, ...[b]] = arr; a = 1; b = 2; }",
+	"function foo(arr) { for (let { a } of arr) { a = 1; } }",
+	"function foo() { try {} catch ({ a }) { a = 1; } }",
+	"function foo({ a = () => { let { b } = c; b = 1; } }) {}"
 ]

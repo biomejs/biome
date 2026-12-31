@@ -481,3 +481,315 @@ invalid.jsonc:1:30 lint/style/noParameterAssign ━━━━━━━━━━�
   
 
 ```
+
+# Input
+```cjs
+function foo({ bar }) { bar = 13; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:25 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo({ bar }) { bar = 13; }
+      │                         ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo({ bar }) { bar = 13; }
+      │                ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo({ baz: bar }) { bar = 13; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:30 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo({ baz: bar }) { bar = 13; }
+      │                              ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo({ baz: bar }) { bar = 13; }
+      │                     ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo({ bar = 1 }) { bar++; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:29 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo({ bar = 1 }) { bar++; }
+      │                             ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo({ bar = 1 }) { bar++; }
+      │                ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo({ bar } = {}) { bar = 13; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:30 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo({ bar } = {}) { bar = 13; }
+      │                              ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo({ bar } = {}) { bar = 13; }
+      │                ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo([bar]) { bar = 13; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:23 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo([bar]) { bar = 13; }
+      │                       ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo([bar]) { bar = 13; }
+      │               ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo([, { bar }]) { bar = 13; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:29 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo([, { bar }]) { bar = 13; }
+      │                             ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo([, { bar }]) { bar = 13; }
+      │                   ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo({ baz, ...bar }) { bar = {}; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:33 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo({ baz, ...bar }) { bar = {}; }
+      │                                 ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo({ baz, ...bar }) { bar = {}; }
+      │                        ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo([baz, ...bar]) { bar = []; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:31 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo([baz, ...bar]) { bar = []; }
+      │                               ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo([baz, ...bar]) { bar = []; }
+      │                       ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo([...[bar]]) { bar = 13; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:28 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo([...[bar]]) { bar = 13; }
+      │                            ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo([...[bar]]) { bar = 13; }
+      │                   ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+function foo(...[bar]) { bar = 13; }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:26 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ function foo(...[bar]) { bar = 13; }
+      │                          ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ function foo(...[bar]) { bar = 13; }
+      │                  ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+const foo = ({ bar }) => { bar = 13; };
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:28 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ const foo = ({ bar }) => { bar = 13; };
+      │                            ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ const foo = ({ bar }) => { bar = 13; };
+      │                ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+class Foo { constructor({ bar }) { bar = 13; } }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:36 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ class Foo { constructor({ bar }) { bar = 13; } }
+      │                                    ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ class Foo { constructor({ bar }) { bar = 13; } }
+      │                           ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```
+
+# Input
+```cjs
+class Foo { set baz({ bar }) { bar = 13; } }
+```
+
+# Diagnostics
+```
+invalid.jsonc:1:32 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning a function parameter is confusing.
+  
+  > 1 │ class Foo { set baz({ bar }) { bar = 13; } }
+      │                                ^^^
+  
+  i The parameter is declared here:
+  
+  > 1 │ class Foo { set baz({ bar }) { bar = 13; } }
+      │                       ^^^
+  
+  i Developers usually expect function parameters to be readonly. To align with this expectation, use a local variable instead.
+  
+
+```

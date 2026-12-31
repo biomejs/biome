@@ -301,3 +301,53 @@ function foo(a) { a[b] ??= c; }
 ```cjs
 function foo(arguments) { }
 ```
+
+# Input
+```cjs
+function foo({ a }) { let b = a; }
+```
+
+# Input
+```cjs
+function foo({ a = 1, b: [c = 2] = [] } = {}) { return a + c; }
+```
+
+# Input
+```cjs
+function foo({ a }) { a.b = 0; }
+```
+
+# Input
+```cjs
+function foo({ a }) { { let a = 1; a = 2; } }
+```
+
+# Input
+```cjs
+function foo({ a: b }) { a = 1; }
+```
+
+# Input
+```cjs
+function foo(obj) { let { a, ...b } = obj; a = 1; b = {}; }
+```
+
+# Input
+```cjs
+function foo(arr) { let [a, ...[b]] = arr; a = 1; b = 2; }
+```
+
+# Input
+```cjs
+function foo(arr) { for (let { a } of arr) { a = 1; } }
+```
+
+# Input
+```cjs
+function foo() { try {} catch ({ a }) { a = 1; } }
+```
+
+# Input
+```cjs
+function foo({ a = () => { let { b } = c; b = 1; } }) {}
+```
