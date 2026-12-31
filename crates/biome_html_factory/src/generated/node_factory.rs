@@ -1222,23 +1222,48 @@ pub fn svelte_each_index(comma_token: SyntaxToken, value: SvelteName) -> SvelteE
         ],
     ))
 }
+pub fn svelte_each_key(
+    l_paren_token: SyntaxToken,
+    expression: HtmlTextExpression,
+    r_paren_token: SyntaxToken,
+) -> SvelteEachKey {
+    SvelteEachKey::unwrap_cast(SyntaxNode::new_detached(
+        HtmlSyntaxKind::SVELTE_EACH_KEY,
+        [
+            Some(SyntaxElement::Token(l_paren_token)),
+            Some(SyntaxElement::Node(expression.into_syntax())),
+            Some(SyntaxElement::Token(r_paren_token)),
+        ],
+    ))
+}
 pub fn svelte_each_keyed_item() -> SvelteEachKeyedItemBuilder {
-    SvelteEachKeyedItemBuilder { index: None }
+    SvelteEachKeyedItemBuilder {
+        index: None,
+        key: None,
+    }
 }
 pub struct SvelteEachKeyedItemBuilder {
     index: Option<SvelteEachIndex>,
+    key: Option<SvelteEachKey>,
 }
 impl SvelteEachKeyedItemBuilder {
     pub fn with_index(mut self, index: SvelteEachIndex) -> Self {
         self.index = Some(index);
         self
     }
+    pub fn with_key(mut self, key: SvelteEachKey) -> Self {
+        self.key = Some(key);
+        self
+    }
     pub fn build(self) -> SvelteEachKeyedItem {
         SvelteEachKeyedItem::unwrap_cast(SyntaxNode::new_detached(
             HtmlSyntaxKind::SVELTE_EACH_KEYED_ITEM,
-            [self
-                .index
-                .map(|token| SyntaxElement::Node(token.into_syntax()))],
+            [
+                self.index
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+                self.key
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+            ],
         ))
     }
 }

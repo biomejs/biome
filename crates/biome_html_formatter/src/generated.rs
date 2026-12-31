@@ -2272,6 +2272,44 @@ impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachIndex {
         )
     }
 }
+impl FormatRule<biome_html_syntax::SvelteEachKey>
+    for crate::svelte::auxiliary::each_key::FormatSvelteEachKey
+{
+    type Context = HtmlFormatContext;
+    #[inline(always)]
+    fn fmt(
+        &self,
+        node: &biome_html_syntax::SvelteEachKey,
+        f: &mut HtmlFormatter,
+    ) -> FormatResult<()> {
+        FormatNodeRule::<biome_html_syntax::SvelteEachKey>::fmt(self, node, f)
+    }
+}
+impl AsFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachKey {
+    type Format<'a> = FormatRefWithRule<
+        'a,
+        biome_html_syntax::SvelteEachKey,
+        crate::svelte::auxiliary::each_key::FormatSvelteEachKey,
+    >;
+    fn format(&self) -> Self::Format<'_> {
+        FormatRefWithRule::new(
+            self,
+            crate::svelte::auxiliary::each_key::FormatSvelteEachKey::default(),
+        )
+    }
+}
+impl IntoFormat<HtmlFormatContext> for biome_html_syntax::SvelteEachKey {
+    type Format = FormatOwnedWithRule<
+        biome_html_syntax::SvelteEachKey,
+        crate::svelte::auxiliary::each_key::FormatSvelteEachKey,
+    >;
+    fn into_format(self) -> Self::Format {
+        FormatOwnedWithRule::new(
+            self,
+            crate::svelte::auxiliary::each_key::FormatSvelteEachKey::default(),
+        )
+    }
+}
 impl FormatRule<biome_html_syntax::SvelteEachKeyedItem>
     for crate::svelte::auxiliary::each_keyed_item::FormatSvelteEachKeyedItem
 {

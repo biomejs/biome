@@ -349,6 +349,12 @@ fn each_key_resolves_against_the_context() {
 }
 
 #[test]
+fn each_index_key_resolves_to_the_index() {
+    let model = model("<script>let items = [];</script>{#each items, i (i)}{/each}");
+    assert_eq!(resolved_kind(&model, "i", 0), Some(SymbolKind::EachIndex));
+}
+
+#[test]
 fn nested_snippet_is_not_visible_outside_its_element() {
     let model = model("<div>{#snippet inner()}{/snippet}</div>{@render inner()}");
     assert_eq!(resolution_of(&model, "inner", 0), Resolution::Unresolved);

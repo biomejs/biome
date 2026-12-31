@@ -1,0 +1,246 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```svelte
+{#each items, i (i)}
+	<p>{i}</p>
+{/each}
+
+{#each { length: 3 }, i (i)}
+	<p>{i}</p>
+{/each}
+
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@0..2 "{#" [] [],
+                each_token: EACH_KW@2..6 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@6..12 " items" [] [],
+                },
+                item: SvelteEachKeyedItem {
+                    index: SvelteEachIndex {
+                        comma_token: COMMA@12..14 "," [] [Whitespace(" ")],
+                        value: SvelteName {
+                            ident_token: IDENT@14..16 "i" [] [Whitespace(" ")],
+                        },
+                    },
+                    key: SvelteEachKey {
+                        l_paren_token: L_PAREN@16..17 "(" [] [],
+                        expression: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@17..18 "i" [] [],
+                        },
+                        r_paren_token: R_PAREN@18..19 ")" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@19..20 "}" [] [],
+            },
+            children: HtmlElementList [
+                HtmlElement {
+                    opening_element: HtmlOpeningElement {
+                        l_angle_token: L_ANGLE@20..23 "<" [Newline("\n"), Whitespace("\t")] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@23..24 "p" [] [],
+                        },
+                        attributes: HtmlAttributeList [],
+                        r_angle_token: R_ANGLE@24..25 ">" [] [],
+                    },
+                    children: HtmlElementList [
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@25..26 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@26..27 "i" [] [],
+                            },
+                            r_curly_token: R_CURLY@27..28 "}" [] [],
+                        },
+                    ],
+                    closing_element: HtmlClosingElement {
+                        l_angle_token: L_ANGLE@28..29 "<" [] [],
+                        slash_token: SLASH@29..30 "/" [] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@30..31 "p" [] [],
+                        },
+                        r_angle_token: R_ANGLE@31..32 ">" [] [],
+                    },
+                },
+            ],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@32..35 "{/" [Newline("\n")] [],
+                each_token: EACH_KW@35..39 "each" [] [],
+                r_curly_token: R_CURLY@39..40 "}" [] [],
+            },
+        },
+        SvelteEachBlock {
+            opening_block: SvelteEachOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@40..44 "{#" [Newline("\n"), Newline("\n")] [],
+                each_token: EACH_KW@44..48 "each" [] [],
+                list: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@48..62 " { length: 3 }" [] [],
+                },
+                item: SvelteEachKeyedItem {
+                    index: SvelteEachIndex {
+                        comma_token: COMMA@62..64 "," [] [Whitespace(" ")],
+                        value: SvelteName {
+                            ident_token: IDENT@64..66 "i" [] [Whitespace(" ")],
+                        },
+                    },
+                    key: SvelteEachKey {
+                        l_paren_token: L_PAREN@66..67 "(" [] [],
+                        expression: HtmlTextExpression {
+                            html_literal_token: HTML_LITERAL@67..68 "i" [] [],
+                        },
+                        r_paren_token: R_PAREN@68..69 ")" [] [],
+                    },
+                },
+                r_curly_token: R_CURLY@69..70 "}" [] [],
+            },
+            children: HtmlElementList [
+                HtmlElement {
+                    opening_element: HtmlOpeningElement {
+                        l_angle_token: L_ANGLE@70..73 "<" [Newline("\n"), Whitespace("\t")] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@73..74 "p" [] [],
+                        },
+                        attributes: HtmlAttributeList [],
+                        r_angle_token: R_ANGLE@74..75 ">" [] [],
+                    },
+                    children: HtmlElementList [
+                        HtmlSingleTextExpression {
+                            l_curly_token: L_CURLY@75..76 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@76..77 "i" [] [],
+                            },
+                            r_curly_token: R_CURLY@77..78 "}" [] [],
+                        },
+                    ],
+                    closing_element: HtmlClosingElement {
+                        l_angle_token: L_ANGLE@78..79 "<" [] [],
+                        slash_token: SLASH@79..80 "/" [] [],
+                        name: HtmlTagName {
+                            value_token: P_KW@80..81 "p" [] [],
+                        },
+                        r_angle_token: R_ANGLE@81..82 ">" [] [],
+                    },
+                },
+            ],
+            else_clause: missing (optional),
+            closing_block: SvelteEachClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@82..85 "{/" [Newline("\n")] [],
+                each_token: EACH_KW@85..89 "each" [] [],
+                r_curly_token: R_CURLY@89..90 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@90..92 "" [Newline("\n"), Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..92
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..90
+    0: SVELTE_EACH_BLOCK@0..40
+      0: SVELTE_EACH_OPENING_BLOCK@0..20
+        0: SV_CURLY_HASH@0..2 "{#" [] []
+        1: EACH_KW@2..6 "each" [] []
+        2: HTML_TEXT_EXPRESSION@6..12
+          0: HTML_LITERAL@6..12 " items" [] []
+        3: SVELTE_EACH_KEYED_ITEM@12..19
+          0: SVELTE_EACH_INDEX@12..16
+            0: COMMA@12..14 "," [] [Whitespace(" ")]
+            1: SVELTE_NAME@14..16
+              0: IDENT@14..16 "i" [] [Whitespace(" ")]
+          1: SVELTE_EACH_KEY@16..19
+            0: L_PAREN@16..17 "(" [] []
+            1: HTML_TEXT_EXPRESSION@17..18
+              0: HTML_LITERAL@17..18 "i" [] []
+            2: R_PAREN@18..19 ")" [] []
+        4: R_CURLY@19..20 "}" [] []
+      1: HTML_ELEMENT_LIST@20..32
+        0: HTML_ELEMENT@20..32
+          0: HTML_OPENING_ELEMENT@20..25
+            0: L_ANGLE@20..23 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TAG_NAME@23..24
+              0: P_KW@23..24 "p" [] []
+            2: HTML_ATTRIBUTE_LIST@24..24
+            3: R_ANGLE@24..25 ">" [] []
+          1: HTML_ELEMENT_LIST@25..28
+            0: HTML_SINGLE_TEXT_EXPRESSION@25..28
+              0: L_CURLY@25..26 "{" [] []
+              1: HTML_TEXT_EXPRESSION@26..27
+                0: HTML_LITERAL@26..27 "i" [] []
+              2: R_CURLY@27..28 "}" [] []
+          2: HTML_CLOSING_ELEMENT@28..32
+            0: L_ANGLE@28..29 "<" [] []
+            1: SLASH@29..30 "/" [] []
+            2: HTML_TAG_NAME@30..31
+              0: P_KW@30..31 "p" [] []
+            3: R_ANGLE@31..32 ">" [] []
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@32..40
+        0: SV_CURLY_SLASH@32..35 "{/" [Newline("\n")] []
+        1: EACH_KW@35..39 "each" [] []
+        2: R_CURLY@39..40 "}" [] []
+    1: SVELTE_EACH_BLOCK@40..90
+      0: SVELTE_EACH_OPENING_BLOCK@40..70
+        0: SV_CURLY_HASH@40..44 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@44..48 "each" [] []
+        2: HTML_TEXT_EXPRESSION@48..62
+          0: HTML_LITERAL@48..62 " { length: 3 }" [] []
+        3: SVELTE_EACH_KEYED_ITEM@62..69
+          0: SVELTE_EACH_INDEX@62..66
+            0: COMMA@62..64 "," [] [Whitespace(" ")]
+            1: SVELTE_NAME@64..66
+              0: IDENT@64..66 "i" [] [Whitespace(" ")]
+          1: SVELTE_EACH_KEY@66..69
+            0: L_PAREN@66..67 "(" [] []
+            1: HTML_TEXT_EXPRESSION@67..68
+              0: HTML_LITERAL@67..68 "i" [] []
+            2: R_PAREN@68..69 ")" [] []
+        4: R_CURLY@69..70 "}" [] []
+      1: HTML_ELEMENT_LIST@70..82
+        0: HTML_ELEMENT@70..82
+          0: HTML_OPENING_ELEMENT@70..75
+            0: L_ANGLE@70..73 "<" [Newline("\n"), Whitespace("\t")] []
+            1: HTML_TAG_NAME@73..74
+              0: P_KW@73..74 "p" [] []
+            2: HTML_ATTRIBUTE_LIST@74..74
+            3: R_ANGLE@74..75 ">" [] []
+          1: HTML_ELEMENT_LIST@75..78
+            0: HTML_SINGLE_TEXT_EXPRESSION@75..78
+              0: L_CURLY@75..76 "{" [] []
+              1: HTML_TEXT_EXPRESSION@76..77
+                0: HTML_LITERAL@76..77 "i" [] []
+              2: R_CURLY@77..78 "}" [] []
+          2: HTML_CLOSING_ELEMENT@78..82
+            0: L_ANGLE@78..79 "<" [] []
+            1: SLASH@79..80 "/" [] []
+            2: HTML_TAG_NAME@80..81
+              0: P_KW@80..81 "p" [] []
+            3: R_ANGLE@81..82 ">" [] []
+      2: (empty)
+      3: SVELTE_EACH_CLOSING_BLOCK@82..90
+        0: SV_CURLY_SLASH@82..85 "{/" [Newline("\n")] []
+        1: EACH_KW@85..89 "each" [] []
+        2: R_CURLY@89..90 "}" [] []
+  3: EOF@90..92 "" [Newline("\n"), Newline("\n")] []
+
+```

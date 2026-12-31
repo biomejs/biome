@@ -154,6 +154,8 @@ pub(crate) enum RestrictedExpressionStopAt {
     Comma,
     /// Stops at `then` or `catch` keywords
     ThenOrCatch,
+    /// Stops at ')' for the key of Svelte {#each} block
+    ClosingParen,
 }
 
 impl RestrictedExpressionStopAt {
@@ -161,13 +163,14 @@ impl RestrictedExpressionStopAt {
         match self {
             Self::AsOrComma | Self::Comma => byte == b',',
             Self::ThenOrCatch => false,
+            Self::ClosingParen => byte == b')',
         }
     }
 
     pub(crate) fn matches_keyword(&self, keyword: &[u8]) -> bool {
         match self {
             Self::AsOrComma => keyword == b"as",
-            Self::Comma => false,
+            Self::Comma | Self::ClosingParen => false,
             Self::ThenOrCatch => matches!(keyword, b"then" | b"catch"),
         }
     }

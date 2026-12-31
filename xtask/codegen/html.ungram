@@ -442,10 +442,18 @@ SvelteEachBindingClause =
 	'as'
 	clause: HtmlTextExpression
 
-// {#each items, index} ... {/each}
-//             ^^^^^^^^
+// {#each items, index (key)} ... {/each}
+//             ^^^^^^^^^^^^^
 SvelteEachKeyedItem =
-		index: SvelteEachIndex?
+	index: SvelteEachIndex?
+	key: SvelteEachKey?
+
+// {#each items, index (key)} ... {/each}
+//                     ^^^^^
+SvelteEachKey =
+	'('
+	expression: HtmlTextExpression
+	')'
 
 // {#each items as item, index} ... {/each}
 //                     ^^^^^^^

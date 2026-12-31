@@ -2829,6 +2829,51 @@ pub struct SvelteEachIndexFields {
     pub value: SyntaxResult<SvelteName>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
+pub struct SvelteEachKey {
+    pub(crate) syntax: SyntaxNode,
+}
+impl SvelteEachKey {
+    #[doc = r" Create an AstNode from a SyntaxNode without checking its kind"]
+    #[doc = r""]
+    #[doc = r" # Safety"]
+    #[doc = r" This function must be guarded with a call to [AstNode::can_cast]"]
+    #[doc = r" or a match on [SyntaxNode::kind]"]
+    #[inline]
+    pub const unsafe fn new_unchecked(syntax: SyntaxNode) -> Self {
+        Self { syntax }
+    }
+    pub fn as_fields(&self) -> SvelteEachKeyFields {
+        SvelteEachKeyFields {
+            l_paren_token: self.l_paren_token(),
+            expression: self.expression(),
+            r_paren_token: self.r_paren_token(),
+        }
+    }
+    pub fn l_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 0usize)
+    }
+    pub fn expression(&self) -> SyntaxResult<HtmlTextExpression> {
+        support::required_node(&self.syntax, 1usize)
+    }
+    pub fn r_paren_token(&self) -> SyntaxResult<SyntaxToken> {
+        support::required_token(&self.syntax, 2usize)
+    }
+}
+impl Serialize for SvelteEachKey {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.as_fields().serialize(serializer)
+    }
+}
+#[derive(Serialize)]
+pub struct SvelteEachKeyFields {
+    pub l_paren_token: SyntaxResult<SyntaxToken>,
+    pub expression: SyntaxResult<HtmlTextExpression>,
+    pub r_paren_token: SyntaxResult<SyntaxToken>,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteEachKeyedItem {
     pub(crate) syntax: SyntaxNode,
 }
@@ -2845,10 +2890,14 @@ impl SvelteEachKeyedItem {
     pub fn as_fields(&self) -> SvelteEachKeyedItemFields {
         SvelteEachKeyedItemFields {
             index: self.index(),
+            key: self.key(),
         }
     }
     pub fn index(&self) -> Option<SvelteEachIndex> {
         support::node(&self.syntax, 0usize)
+    }
+    pub fn key(&self) -> Option<SvelteEachKey> {
+        support::node(&self.syntax, 1usize)
     }
 }
 impl Serialize for SvelteEachKeyedItem {
@@ -2862,6 +2911,7 @@ impl Serialize for SvelteEachKeyedItem {
 #[derive(Serialize)]
 pub struct SvelteEachKeyedItemFields {
     pub index: Option<SvelteEachIndex>,
+    pub key: Option<SvelteEachKey>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SvelteEachOpeningBlock {
@@ -7909,6 +7959,42 @@ impl From<SvelteEachIndex> for SyntaxElement {
         n.syntax.into()
     }
 }
+impl AstNode for SvelteEachKey {
+    type Language = Language;
+    const KIND_SET: SyntaxKindSet<Language> =
+        SyntaxKindSet::from_raw(RawSyntaxKind(SVELTE_EACH_KEY as u16));
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SVELTE_EACH_KEY
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        if Self::can_cast(syntax.kind()) {
+            Some(Self { syntax })
+        } else {
+            None
+        }
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+    fn into_syntax(self) -> SyntaxNode {
+        self.syntax
+    }
+}
+impl std::fmt::Debug for SvelteEachKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        debug_syntax_node(&self.syntax, f)
+    }
+}
+impl From<SvelteEachKey> for SyntaxNode {
+    fn from(n: SvelteEachKey) -> Self {
+        n.syntax
+    }
+}
+impl From<SvelteEachKey> for SyntaxElement {
+    fn from(n: SvelteEachKey) -> Self {
+        n.syntax.into()
+    }
+}
 impl AstNode for SvelteEachKeyedItem {
     type Language = Language;
     const KIND_SET: SyntaxKindSet<Language> =
@@ -12078,6 +12164,11 @@ impl std::fmt::Display for SvelteEachIndex {
         std::fmt::Display::fmt(self.syntax(), f)
     }
 }
+impl std::fmt::Display for SvelteEachKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.syntax(), f)
+    }
+}
 impl std::fmt::Display for SvelteEachKeyedItem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Display::fmt(self.syntax(), f)
@@ -13627,7 +13718,8 @@ impl support::DebugNodeShapes for DebugShapes {
         "nSvelteEachBlock,opening_block,children,?else_clause,closing_block\n",
         "nSvelteEachClosingBlock,sv_curly_slash_token,each_token,r_curly_token\n",
         "nSvelteEachIndex,comma_token,value\n",
-        "nSvelteEachKeyedItem,?index\n",
+        "nSvelteEachKey,l_paren_token,expression,r_paren_token\n",
+        "nSvelteEachKeyedItem,?index,?key\n",
         "nSvelteEachOpeningBlock,sv_curly_hash_token,each_token,list,?item,r_curly_token\n",
         "nSvelteElseClause,sv_curly_colon_token,else_token,r_curly_token,children\n",
         "nSvelteElseIfClause,sv_curly_colon_token,else_token,if_token,expression,r_curly_token,children\n",
@@ -13755,68 +13847,69 @@ impl support::DebugNodeShapes for DebugShapes {
             SVELTE_EACH_BLOCK => 3418u32,
             SVELTE_EACH_CLOSING_BLOCK => 3485u32,
             SVELTE_EACH_INDEX => 3555u32,
-            SVELTE_EACH_KEYED_ITEM => 3590u32,
-            SVELTE_EACH_OPENING_BLOCK => 3618u32,
-            SVELTE_ELSE_CLAUSE => 3698u32,
-            SVELTE_ELSE_IF_CLAUSE => 3771u32,
-            SVELTE_HTML_BLOCK => 3866u32,
-            SVELTE_IF_BLOCK => 3937u32,
-            SVELTE_IF_CLOSING_BLOCK => 4009u32,
-            SVELTE_IF_OPENING_BLOCK => 4075u32,
-            SVELTE_IN_DIRECTIVE => 4160u32,
-            SVELTE_KEY_BLOCK => 4194u32,
-            SVELTE_KEY_CLOSING_BLOCK => 4247u32,
-            SVELTE_KEY_OPENING_BLOCK => 4315u32,
-            SVELTE_LITERAL => 4393u32,
-            SVELTE_MEMBER_PROPERTY => 4420u32,
-            SVELTE_NAME => 4466u32,
-            SVELTE_OUT_DIRECTIVE => 4490u32,
-            SVELTE_RENDER_BLOCK => 4526u32,
-            SVELTE_SNIPPET_BLOCK => 4601u32,
-            SVELTE_SNIPPET_CLOSING_BLOCK => 4649u32,
-            SVELTE_SNIPPET_OPENING_BLOCK => 4725u32,
-            SVELTE_STYLE_DIRECTIVE => 4820u32,
-            SVELTE_TEMPLATE_ATTRIBUTE_VALUE => 4860u32,
-            SVELTE_TEMPLATE_CHUNK_ELEMENT => 4915u32,
-            SVELTE_TRANSITION_DIRECTIVE => 4969u32,
-            SVELTE_USE_DIRECTIVE => 5019u32,
-            VUE_DIRECTIVE => 5055u32,
-            VUE_DIRECTIVE_ARGUMENT => 5108u32,
-            VUE_DYNAMIC_ARGUMENT => 5147u32,
-            VUE_MODIFIER => 5206u32,
-            VUE_STATIC_ARGUMENT => 5244u32,
-            VUE_V_BIND_SHORTHAND_DIRECTIVE => 5274u32,
-            VUE_V_FOR_ARRAY_BINDING => 5329u32,
-            VUE_V_FOR_DEFAULT_BINDING => 5387u32,
-            VUE_V_FOR_IDENTIFIER_BINDING => 5435u32,
-            VUE_V_FOR_IN_OPERATOR => 5472u32,
-            VUE_V_FOR_OBJECT_BINDING => 5500u32,
-            VUE_V_FOR_OBJECT_PROPERTY_BINDING => 5559u32,
-            VUE_V_FOR_OF_OPERATOR => 5618u32,
-            VUE_V_FOR_REST_BINDING => 5646u32,
-            VUE_V_FOR_TUPLE_BINDING => 5690u32,
-            VUE_V_FOR_TUPLE_ELEMENT => 5760u32,
-            VUE_V_FOR_VALUE => 5801u32,
-            VUE_V_ON_SHORTHAND_DIRECTIVE => 5859u32,
-            VUE_V_SLOT_SHORTHAND_DIRECTIVE => 5921u32,
-            ASTRO_BOGUS_FRONTMATTER => 5987u32,
-            HTML_BOGUS => 6010u32,
-            HTML_BOGUS_ATTRIBUTE => 6021u32,
-            HTML_BOGUS_ELEMENT => 6041u32,
-            HTML_BOGUS_TEXT_EXPRESSION => 6059u32,
-            SVELTE_BOGUS_BLOCK => 6084u32,
-            VUE_BOGUS_DIRECTIVE => 6102u32,
-            VUE_BOGUS_DIRECTIVE_ARGUMENT => 6121u32,
-            HTML_ATTRIBUTE_LIST => 6148u32,
-            HTML_ELEMENT_LIST => 6167u32,
-            HTML_ROOT_ITEM_LIST => 6184u32,
-            SVELTE_AWAIT_CLAUSES_LIST => 6202u32,
-            SVELTE_BINDING_LIST => 6226u32,
-            SVELTE_DIRECTIVE_MODIFIER_LIST => 6245u32,
-            SVELTE_ELSE_IF_CLAUSE_LIST => 6274u32,
-            SVELTE_TEMPLATE_ELEMENT_LIST => 6298u32,
-            VUE_MODIFIER_LIST => 6325u32,
-            VUE_V_FOR_BINDING_LIST => 6342u32,
+            SVELTE_EACH_KEY => 3590u32,
+            SVELTE_EACH_KEYED_ITEM => 3644u32,
+            SVELTE_EACH_OPENING_BLOCK => 3677u32,
+            SVELTE_ELSE_CLAUSE => 3757u32,
+            SVELTE_ELSE_IF_CLAUSE => 3830u32,
+            SVELTE_HTML_BLOCK => 3925u32,
+            SVELTE_IF_BLOCK => 3996u32,
+            SVELTE_IF_CLOSING_BLOCK => 4068u32,
+            SVELTE_IF_OPENING_BLOCK => 4134u32,
+            SVELTE_IN_DIRECTIVE => 4219u32,
+            SVELTE_KEY_BLOCK => 4253u32,
+            SVELTE_KEY_CLOSING_BLOCK => 4306u32,
+            SVELTE_KEY_OPENING_BLOCK => 4374u32,
+            SVELTE_LITERAL => 4452u32,
+            SVELTE_MEMBER_PROPERTY => 4479u32,
+            SVELTE_NAME => 4525u32,
+            SVELTE_OUT_DIRECTIVE => 4549u32,
+            SVELTE_RENDER_BLOCK => 4585u32,
+            SVELTE_SNIPPET_BLOCK => 4660u32,
+            SVELTE_SNIPPET_CLOSING_BLOCK => 4708u32,
+            SVELTE_SNIPPET_OPENING_BLOCK => 4784u32,
+            SVELTE_STYLE_DIRECTIVE => 4879u32,
+            SVELTE_TEMPLATE_ATTRIBUTE_VALUE => 4919u32,
+            SVELTE_TEMPLATE_CHUNK_ELEMENT => 4974u32,
+            SVELTE_TRANSITION_DIRECTIVE => 5028u32,
+            SVELTE_USE_DIRECTIVE => 5078u32,
+            VUE_DIRECTIVE => 5114u32,
+            VUE_DIRECTIVE_ARGUMENT => 5167u32,
+            VUE_DYNAMIC_ARGUMENT => 5206u32,
+            VUE_MODIFIER => 5265u32,
+            VUE_STATIC_ARGUMENT => 5303u32,
+            VUE_V_BIND_SHORTHAND_DIRECTIVE => 5333u32,
+            VUE_V_FOR_ARRAY_BINDING => 5388u32,
+            VUE_V_FOR_DEFAULT_BINDING => 5446u32,
+            VUE_V_FOR_IDENTIFIER_BINDING => 5494u32,
+            VUE_V_FOR_IN_OPERATOR => 5531u32,
+            VUE_V_FOR_OBJECT_BINDING => 5559u32,
+            VUE_V_FOR_OBJECT_PROPERTY_BINDING => 5618u32,
+            VUE_V_FOR_OF_OPERATOR => 5677u32,
+            VUE_V_FOR_REST_BINDING => 5705u32,
+            VUE_V_FOR_TUPLE_BINDING => 5749u32,
+            VUE_V_FOR_TUPLE_ELEMENT => 5819u32,
+            VUE_V_FOR_VALUE => 5860u32,
+            VUE_V_ON_SHORTHAND_DIRECTIVE => 5918u32,
+            VUE_V_SLOT_SHORTHAND_DIRECTIVE => 5980u32,
+            ASTRO_BOGUS_FRONTMATTER => 6046u32,
+            HTML_BOGUS => 6069u32,
+            HTML_BOGUS_ATTRIBUTE => 6080u32,
+            HTML_BOGUS_ELEMENT => 6100u32,
+            HTML_BOGUS_TEXT_EXPRESSION => 6118u32,
+            SVELTE_BOGUS_BLOCK => 6143u32,
+            VUE_BOGUS_DIRECTIVE => 6161u32,
+            VUE_BOGUS_DIRECTIVE_ARGUMENT => 6180u32,
+            HTML_ATTRIBUTE_LIST => 6207u32,
+            HTML_ELEMENT_LIST => 6226u32,
+            HTML_ROOT_ITEM_LIST => 6243u32,
+            SVELTE_AWAIT_CLAUSES_LIST => 6261u32,
+            SVELTE_BINDING_LIST => 6285u32,
+            SVELTE_DIRECTIVE_MODIFIER_LIST => 6304u32,
+            SVELTE_ELSE_IF_CLAUSE_LIST => 6333u32,
+            SVELTE_TEMPLATE_ELEMENT_LIST => 6357u32,
+            VUE_MODIFIER_LIST => 6384u32,
+            VUE_V_FOR_BINDING_LIST => 6401u32,
             _ => u32::MAX,
         }
     }

@@ -618,18 +618,39 @@ fn parse_svelte_blocks(
                         );
                     }
 
-                    if let Some(AnySvelteBlockItem::SvelteEachBindingClause(binding)) =
-                        opening_block.item()
-                        && let Ok(clause) = binding.clause()
-                        && let Some(candidate) =
-                            build_svelte_binding_candidate(&clause, SvelteBlockKind::EachBinding)
-                    {
-                        ctx.parse_and_push(
-                            &candidate,
-                            &doc_file_source,
-                            Some(embedded_file_source),
-                            nodes,
-                        );
+                    match opening_block.item() {
+                        Some(AnySvelteBlockItem::SvelteEachBindingClause(binding)) => {
+                            if let Ok(clause) = binding.clause()
+                                && let Some(candidate) = build_svelte_binding_candidate(
+                                    &clause,
+                                    SvelteBlockKind::EachBinding,
+                                )
+                            {
+                                ctx.parse_and_push(
+                                    &candidate,
+                                    &doc_file_source,
+                                    Some(embedded_file_source),
+                                    nodes,
+                                );
+                            }
+                        }
+                        Some(AnySvelteBlockItem::SvelteEachKeyedItem(item)) => {
+                            if let Some(key) = item.key()
+                                && let Ok(expression) = key.expression()
+                                && let Some(candidate) = build_svelte_text_expression_candidate(
+                                    &expression,
+                                    &svelte_block,
+                                )
+                            {
+                                ctx.parse_and_push(
+                                    &candidate,
+                                    &doc_file_source,
+                                    Some(embedded_file_source),
+                                    nodes,
+                                );
+                            }
+                        }
+                        None => {}
                     }
                 }
             }
