@@ -3,7 +3,7 @@ use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
-use biome_js_syntax::JsCallExpression;
+use biome_js_syntax::{AnyJsExpression, JsCallExpression};
 use biome_rowan::AstNode;
 use biome_rule_options::use_expect::UseExpectOptions;
 
@@ -94,7 +94,7 @@ impl Rule for UseExpect {
         let callee = call_expr.callee().ok()?;
 
         // Check if this is a test() or it() call
-        if !is_test_call(&callee) {
+        if !is_test_call(&callee) && !is_test_table(&callee) {
             return None;
         }
 
@@ -130,3 +130,22 @@ impl Rule for UseExpect {
     }
 }
 
+/// Returns `true` if `callee` is a table of cases that is called with the name
+/// and the callback of a test, as in `test.each(table)("name", () => {})`.
+fn is_test_table(callee: &AnyJsExpression) -> bool {
+    let table_callee = match callee {
+        // test.each(table)("name", () => {})
+        AnyJsExpression::JsCallExpression(table_call) => table_call.callee().ok(),
+        // test.each`table`("name", () => {})
+        AnyJsExpression::JsTemplateExpression(template) => template.tag(),
+        _ => None,
+    };
+    table_callee.is_some_and(|table_callee| {
+        // fast-check's `test.prop` is left out. Its callback can return whether
+        // the property holds instead of making an assertion.
+        table_callee
+            .get_callee_member_name()
+            .is_some_and(|name| matches!(name.text_trimmed(), "each" | "for"))
+            && is_test_call(&table_callee)
+    })
+}
