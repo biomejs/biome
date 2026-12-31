@@ -3,7 +3,11 @@ use biome_analyze::{Rule, RuleDiagnostic, RuleSource, context::RuleContext, decl
 use biome_console::markup;
 use biome_deserialize::TextRange;
 use biome_diagnostics::Severity;
-use biome_js_syntax::{AnyJsExpression, JsCallExpression, JsIdentifierBinding, JsImport};
+use biome_js_semantic::SemanticModel;
+use biome_js_syntax::{
+    AnyJsExpression, JsCallExpression, JsIdentifierBinding, JsImport, JsNamedImportSpecifier,
+    JsReferenceIdentifier, JsVariableDeclarator,
+};
 use biome_rowan::AstNode;
 use biome_rule_options::no_misplaced_assertion::NoMisplacedAssertionOptions;
 
@@ -160,7 +164,12 @@ impl Rule for NoMisplacedAssertion {
                         .callee()
                         .ok()
                         .and_then(may_extract_nested_expr)
-                        .is_some_and(|callee| callee.contains_it_call())
+                        .is_some_and(|callee| {
+                            callee.contains_it_call()
+                                || callee
+                                    .to_it_call_alias()
+                                    .is_some_and(|alias| is_extended_test(model, alias))
+                        })
                 })
             {
                 return None;
@@ -220,6 +229,78 @@ fn may_extract_nested_expr(callee: AnyJsExpression) -> Option<AnyJsExpression> {
         AnyJsExpression::JsTemplateExpression(template_expr) => template_expr.tag(),
         _ => Some(callee),
     }
+}
+
+/// How many `extend()` declarations [`is_extended_test`] follows. The limit
+/// ends the search when declarations refer to each other.
+const MAX_EXTENDED_TEST_DEPTH: usize = 8;
+
+/// Returns `true` if `reference` refers to a variable that holds a test
+/// function created with `extend()`, as in
+/// `const withTotal = test.extend({ total: 3 })`.
+///
+/// Resolves variables declared in the same file only.
+fn is_extended_test(model: &SemanticModel, mut reference: JsReferenceIdentifier) -> bool {
+    for _ in 0..MAX_EXTENDED_TEST_DEPTH {
+        let Some(base) = model
+            .binding(&reference)
+            .and_then(|binding| binding.tree().parent::<JsVariableDeclarator>())
+            .and_then(|declarator| declarator.initializer()?.expression().ok())
+            .and_then(|initializer| extended_function(&initializer))
+        else {
+            return false;
+        };
+        if is_test_function(model, &base) {
+            return true;
+        }
+        // The base can be another extended test.
+        reference = base;
+    }
+
+    false
+}
+
+/// Returns the identifier that `expression` calls `extend()` on, such as
+/// `test` in `test.extend(a).extend(b)`.
+fn extended_function(expression: &AnyJsExpression) -> Option<JsReferenceIdentifier> {
+    let mut expression = expression.inner_expression()?;
+    let mut is_extended = false;
+    loop {
+        expression = match expression {
+            AnyJsExpression::JsCallExpression(call) => {
+                let callee = call.callee().ok()?.omit_parentheses();
+                let member = callee.as_js_static_member_expression()?;
+                let name = member.member().ok()?.as_js_name()?.value_token().ok()?;
+                if name.text_trimmed() != "extend" {
+                    return None;
+                }
+                is_extended = true;
+                member.object().ok()?.omit_parentheses()
+            }
+            AnyJsExpression::JsIdentifierExpression(identifier) if is_extended => {
+                return identifier.name().ok();
+            }
+            _ => return None,
+        };
+    }
+}
+
+/// Returns `true` if `reference` is named `test` or `it`, or refers to an
+/// import of one of them under another name, as in
+/// `import { test as base } from "vitest"`.
+fn is_test_function(model: &SemanticModel, reference: &JsReferenceIdentifier) -> bool {
+    if reference
+        .value_token()
+        .is_ok_and(|name| matches!(name.text_trimmed(), "test" | "it"))
+    {
+        return true;
+    }
+
+    model
+        .binding(reference)
+        .and_then(|binding| binding.tree().parent::<JsNamedImportSpecifier>())
+        .and_then(|specifier| specifier.name().ok()?.value().ok())
+        .is_some_and(|name| matches!(name.text_trimmed(), "test" | "it"))
 }
 
 /// Returns whether the assertion call is an exception for the `expect` assertion function.
