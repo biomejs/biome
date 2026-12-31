@@ -1,0 +1,113 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: promise-catch.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+test("rejects an unknown id", async () => {
+    await load(1).catch((error) => {
+        expect(error).toBeInstanceOf(Error);
+    });
+});
+
+test("returned catch", async () => {
+    return load(1).catch(function (error) {
+        expect(error).toBeInstanceOf(Error);
+    });
+});
+
+test("then rejection handler", async () => {
+    await load(1).then(
+        () => {},
+        (error) => {
+            expect(error).toBeInstanceOf(Error);
+        }
+    );
+});
+
+test("chained after then", async () => {
+    await load(1).then((value) => value).catch((error) => {
+        expect(error).toBeInstanceOf(Error);
+    });
+});
+
+```
+
+# Diagnostics
+```
+promise-catch.js:5:9 lint/suspicious/noConditionalExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unexpected conditional expect() call.
+  
+    3 │ test("rejects an unknown id", async () => {
+    4 │     await load(1).catch((error) => {
+  > 5 │         expect(error).toBeInstanceOf(Error);
+      │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │     });
+    7 │ });
+  
+  i This expect() is inside a catch callback, which means it may not always run.
+  
+  i Consider using test.skip() to conditionally skip the test, or restructure to avoid conditional expectations.
+  
+
+```
+
+```
+promise-catch.js:11:9 lint/suspicious/noConditionalExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unexpected conditional expect() call.
+  
+     9 │ test("returned catch", async () => {
+    10 │     return load(1).catch(function (error) {
+  > 11 │         expect(error).toBeInstanceOf(Error);
+       │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    12 │     });
+    13 │ });
+  
+  i This expect() is inside a catch callback, which means it may not always run.
+  
+  i Consider using test.skip() to conditionally skip the test, or restructure to avoid conditional expectations.
+  
+
+```
+
+```
+promise-catch.js:19:13 lint/suspicious/noConditionalExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unexpected conditional expect() call.
+  
+    17 │         () => {},
+    18 │         (error) => {
+  > 19 │             expect(error).toBeInstanceOf(Error);
+       │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    20 │         }
+    21 │     );
+  
+  i This expect() is inside a catch callback, which means it may not always run.
+  
+  i Consider using test.skip() to conditionally skip the test, or restructure to avoid conditional expectations.
+  
+
+```
+
+```
+promise-catch.js:26:9 lint/suspicious/noConditionalExpect ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Unexpected conditional expect() call.
+  
+    24 │ test("chained after then", async () => {
+    25 │     await load(1).then((value) => value).catch((error) => {
+  > 26 │         expect(error).toBeInstanceOf(Error);
+       │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    27 │     });
+    28 │ });
+  
+  i This expect() is inside a catch callback, which means it may not always run.
+  
+  i Consider using test.skip() to conditionally skip the test, or restructure to avoid conditional expectations.
+  
+
+```

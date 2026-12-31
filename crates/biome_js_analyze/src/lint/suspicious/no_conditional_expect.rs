@@ -4,7 +4,7 @@ use biome_analyze::{
 };
 use biome_console::markup;
 use biome_js_syntax::{AnyJsFunctionBoundary, JsCallExpression, JsSyntaxKind};
-use biome_rowan::AstNode;
+use biome_rowan::{AstNode, AstSeparatedList};
 use biome_rule_options::no_conditional_expect::NoConditionalExpectOptions;
 
 use crate::frameworks::playwright::is_expect_call;
@@ -166,6 +166,9 @@ fn is_in_conditional_context(call: &JsCallExpression) -> Option<&'static str> {
 
             // Stop at function boundaries (the test callback)
             _ if AnyJsFunctionBoundary::can_cast(ancestor.kind()) => {
+                if let Some(reason) = rejection_handler_reason(&ancestor) {
+                    return Some(reason);
+                }
                 break;
             }
 
@@ -174,6 +177,40 @@ fn is_in_conditional_context(call: &JsCallExpression) -> Option<&'static str> {
     }
 
     None
+}
+
+/// Checks if `function` is passed as the rejection handler of a promise, i.e.
+/// the callback of `.catch()` or the second argument of `.then()`. An
+/// `expect()` inside such a callback does not run when the promise resolves.
+fn rejection_handler_reason(function: &biome_js_syntax::JsSyntaxNode) -> Option<&'static str> {
+    let mut node = function.clone();
+    while let Some(parent) = node.parent()
+        && biome_js_syntax::JsParenthesizedExpression::can_cast(parent.kind())
+    {
+        node = parent;
+    }
+
+    let argument_list = node.parent().and_then(biome_js_syntax::JsCallArgumentList::cast)?;
+    let arguments = argument_list
+        .syntax()
+        .parent()
+        .and_then(biome_js_syntax::JsCallArguments::cast)?;
+    let call = arguments.syntax().parent().and_then(JsCallExpression::cast)?;
+
+    let callee = call.callee().ok()?.omit_parentheses();
+    let member = callee.as_js_static_member_expression()?;
+    let name = member.member().ok()?.as_js_name()?.value_token().ok()?;
+    match name.text_trimmed() {
+        "catch" => Some("catch callback"),
+        "then" => arguments
+            .args()
+            .iter()
+            .filter_map(Result::ok)
+            .position(|argument| argument.syntax() == &node)
+            .is_some_and(|index| index == 1)
+            .then_some("catch callback"),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

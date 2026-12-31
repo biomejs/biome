@@ -63,3 +63,9 @@ test("unconditional .rejects.not", async ({ page }) => {
 test("unconditional expect.soft with .not", async ({ page }) => {
     await expect.soft(element).not.toBeHidden();
 });
+
+test("then fulfillment handler", async () => {
+    await load(1).then((value) => {
+        expect(value).toBeTruthy();
+    });
+});
