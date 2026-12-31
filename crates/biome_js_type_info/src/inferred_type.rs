@@ -16,6 +16,7 @@ use crate::return_type_relation::{
 use crate::stringification::{
     StringificationAnalyzer, StringificationMode, StringificationUsefulness,
 };
+use crate::type_operations::member_value_type;
 use crate::type_traversal::{DepthFirstVisitor, TraversalOutcome, VisitContext};
 use biome_js_syntax::numbers::{
     canonicalize_js_bigint_literal, parse_js_number_with_single_rounding,
@@ -476,20 +477,25 @@ impl<'db> InferredType<'db> {
         self,
         mut resolve: impl FnMut(TypeData<'db>) -> TypeData<'db>,
     ) -> Option<bool> {
+        #[derive(Clone, Copy, Eq, Hash, PartialEq)]
+        enum Target {
+            Value,
+            Instance,
+            ClassBase,
+        }
+
         let mut completed = FxHashSet::default();
-        let mut pending = VecDeque::from([(self.data, Vec::new(), false, false)]);
+        let mut pending = VecDeque::from([(self.data, Vec::new(), Target::Value, false)]);
         let mut processed = 0;
         let mut indeterminate = false;
 
-        while let Some((data, path, is_instance_target, is_promise_like_target)) =
-            pending.pop_front()
-        {
+        while let Some((data, path, target, is_promise_like_target)) = pending.pop_front() {
             let data = resolve(data).expand_global_local(self.db);
             if path.contains(&data) {
                 indeterminate = true;
                 continue;
             }
-            if !completed.insert((data, is_instance_target, is_promise_like_target)) {
+            if !completed.insert((data, target, is_promise_like_target)) {
                 continue;
             }
             if processed == MAX_PROMISE_TYPE_STEPS {
@@ -498,6 +504,7 @@ impl<'db> InferredType<'db> {
             }
             processed += 1;
 
+            let is_instance_target = target != Target::Value;
             if is_instance_target
                 && (data.is_promise_class(self.db) || data.is_promise_like_interface())
             {
@@ -527,7 +534,7 @@ impl<'db> InferredType<'db> {
                         .iter()
                         .filter(|member| !member.kind.is_static() && member.kind.has_name("then"))
                     {
-                        let member_ty = resolve(member.ty);
+                        let member_ty = resolve(member_value_type(self.db, member));
                         match InferredType::new(self.db, member_ty).is_callable() {
                             Some(true) => return Some(true),
                             Some(false) => {}
@@ -547,14 +554,15 @@ impl<'db> InferredType<'db> {
             let available_frontier = remaining_steps.saturating_sub(pending.len());
             match data {
                 TypeData::Class(class) => {
-                    if let Some(base) = class.extends(self.db) {
+                    // A subclass constructor does not inherit its instances' promise behavior.
+                    if is_instance_target && let Some(base) = class.extends(self.db) {
                         if available_frontier == 0 {
                             return None;
                         }
                         pending.push_back((
                             base,
                             child_path,
-                            is_instance_target,
+                            Target::ClassBase,
                             is_promise_like_target,
                         ));
                     }
@@ -564,12 +572,7 @@ impl<'db> InferredType<'db> {
                         if available_frontier == 0 {
                             return None;
                         }
-                        pending.push_back((
-                            constraint,
-                            child_path,
-                            is_instance_target,
-                            is_promise_like_target,
-                        ));
+                        pending.push_back((constraint, child_path, target, is_promise_like_target));
                     } else {
                         indeterminate = true;
                     }
@@ -578,10 +581,14 @@ impl<'db> InferredType<'db> {
                     if available_frontier == 0 {
                         return None;
                     }
+                    let target = match target {
+                        Target::ClassBase => Target::ClassBase,
+                        _ => Target::Instance,
+                    };
                     pending.push_back((
                         instance.ty(self.db),
                         child_path,
-                        true,
+                        target,
                         is_promise_like_target,
                     ));
                 }
@@ -589,40 +596,31 @@ impl<'db> InferredType<'db> {
                     if interface.extends(self.db).len() > available_frontier {
                         return None;
                     }
-                    pending.extend(interface.extends(self.db).iter().copied().map(|child| {
-                        (
-                            child,
-                            child_path.clone(),
-                            is_instance_target,
-                            is_promise_like_target,
-                        )
-                    }));
+                    pending.extend(
+                        interface.extends(self.db).iter().copied().map(|child| {
+                            (child, child_path.clone(), target, is_promise_like_target)
+                        }),
+                    );
                 }
                 TypeData::Intersection(intersection) => {
                     if intersection.types(self.db).len() > available_frontier {
                         return None;
                     }
-                    pending.extend(intersection.types(self.db).iter().copied().map(|child| {
-                        (
-                            child,
-                            child_path.clone(),
-                            is_instance_target,
-                            is_promise_like_target,
-                        )
-                    }));
+                    pending.extend(
+                        intersection.types(self.db).iter().copied().map(|child| {
+                            (child, child_path.clone(), target, is_promise_like_target)
+                        }),
+                    );
                 }
                 TypeData::MergedReference(reference) => {
                     if reference.targets(self.db).count() > available_frontier {
                         return None;
                     }
-                    pending.extend(reference.targets(self.db).map(|child| {
-                        (
-                            child,
-                            child_path.clone(),
-                            is_instance_target,
-                            is_promise_like_target,
-                        )
-                    }));
+                    pending.extend(
+                        reference.targets(self.db).map(|child| {
+                            (child, child_path.clone(), target, is_promise_like_target)
+                        }),
+                    );
                 }
                 TypeData::TypeOperator(operator) => {
                     if available_frontier == 0 {
@@ -631,7 +629,7 @@ impl<'db> InferredType<'db> {
                     pending.push_back((
                         operator.ty(self.db),
                         child_path,
-                        is_instance_target,
+                        target,
                         is_promise_like_target,
                     ));
                 }
@@ -639,10 +637,16 @@ impl<'db> InferredType<'db> {
                     if available_frontier == 0 {
                         return None;
                     }
+                    // `typeof Job` is a constructor value. In an extends clause we
+                    // still need the instance type of that constructor.
+                    let target = match target {
+                        Target::ClassBase => Target::ClassBase,
+                        _ => Target::Value,
+                    };
                     pending.push_back((
                         typeof_type.ty(self.db),
                         child_path,
-                        is_instance_target,
+                        target,
                         is_promise_like_target,
                     ));
                 }
@@ -653,7 +657,7 @@ impl<'db> InferredType<'db> {
                     pending.push_back((
                         typeof_value.ty(self.db),
                         child_path,
-                        is_instance_target,
+                        target,
                         is_promise_like_target,
                     ));
                 }
@@ -661,14 +665,11 @@ impl<'db> InferredType<'db> {
                     if union.types(self.db).len() > available_frontier {
                         return None;
                     }
-                    pending.extend(union.types(self.db).iter().copied().map(|child| {
-                        (
-                            child,
-                            child_path.clone(),
-                            is_instance_target,
-                            is_promise_like_target,
-                        )
-                    }));
+                    pending.extend(
+                        union.types(self.db).iter().copied().map(|child| {
+                            (child, child_path.clone(), target, is_promise_like_target)
+                        }),
+                    );
                 }
                 TypeData::Global
                 | TypeData::GlobalType(_)

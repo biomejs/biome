@@ -640,6 +640,69 @@ fn classification_and_return_type_requests_stay_selective() {
 }
 
 #[test]
+fn promise_classification_skips_unrelated_getter_result_members() {
+    use TypeInferenceClassification::{Indeterminate, Match, NoMatch};
+
+    let source = r#"
+        import type { Details } from "./details.ts";
+        interface Task extends Promise<void> { log(data: Details): void }
+        interface Ready extends Task {}
+        declare class Result extends Promise<Details> {}
+        type ResultConstructor = typeof Result;
+        declare const Base: typeof Result;
+        declare class Derived extends Base {}
+        interface Marker { id: number }
+        interface Batch extends Promise<void>, Marker { log(data: Details): void }
+        interface PromiseLike { then: string }
+        declare class Queue {
+            static get ready(): Ready;
+            static get result(): Derived;
+            static get ctor(): ResultConstructor;
+            static get batch(): Batch;
+            static get status(): PromiseLike;
+        }
+        Queue.ready;
+        Queue.result;
+        Queue.ctor;
+        Queue.batch;
+        Queue.status;
+    "#;
+    let fs = MemoryFileSystem::default();
+    fs.insert("/src/index.ts".into(), source);
+    fs.insert(
+        "/src/details.ts".into(),
+        "export interface Details { code: number }",
+    );
+    let db = build_js_test_module_db(&fs, &["/src/index.ts", "/src/details.ts"], true);
+    let module = db.module_for_path(Utf8Path::new("/src/index.ts")).unwrap();
+    let caller = TypeInferenceCaller::new("test", "getterResults");
+
+    for (name, expected) in [
+        ("Queue.ready", Match),
+        ("Queue.result", Match),
+        ("Queue.ctor", NoMatch),
+        ("Queue.batch", Indeterminate),
+        ("Queue.status", NoMatch),
+    ] {
+        let expression = expression_range_by_source(&db, module, source, name);
+        db.clear_salsa_events();
+        let classification = execute_type_inference_request(
+            &db,
+            caller,
+            PromiseClassificationRequest::new(module, expression),
+        );
+        let events = db.take_salsa_events();
+        assert_eq!(
+            function_query_will_execute_count_by_name(&db, "resolved_export_origin", &events),
+            0,
+            "{name}"
+        );
+        assert_function_query_was_not_run(&db, infer_module_types, module, &events);
+        assert_eq!(classification, expected, "{name}");
+    }
+}
+
+#[test]
 fn thenable_request_checks_callback_signatures_without_whole_module_inference() {
     let source = r#"
         declare const parameterless: { then(): void };

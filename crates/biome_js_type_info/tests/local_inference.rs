@@ -686,6 +686,20 @@ fn infer_type_of_function_with_mapped_types() {
 }
 
 #[test]
+fn infer_type_of_getter_signatures() {
+    const CODE: &str = r#"interface Queue {
+    get size(): number;
+    get first(): string | undefined;
+}"#;
+    let root = parse_ts(CODE);
+    let decl = get_interface_declaration(&root);
+    let mut collector = TestTypeCollector::default();
+    let ty =
+        TypeData::from_ts_interface_declaration(&mut collector, ScopeId::GLOBAL, &decl).unwrap();
+    assert_type_data_snapshot(CODE, &ty, &collector, "infer_type_of_getter_signatures");
+}
+
+#[test]
 fn infer_type_of_interface_with_mapped_member() {
     const CODE: &str = r#"interface Config {
     flags: { [K in "A" | "B"]: boolean };

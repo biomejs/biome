@@ -14,8 +14,10 @@
 //! created by `new` without inspecting its constructor arguments.
 //! Function-return classification has one narrower inheritance case: an
 //! interface with no call signature may follow its single base interface.
+//! Promise instance checks follow a single base without inspecting its type
+//! arguments or unrelated members.
 //! Traversal visits at most 1024 distinct classification states. Unsupported
-//! expression forms, accessors, ambiguous exports, cycles, and an exhausted
+//! expression forms, ambiguous exports, cycles, and an exhausted
 //! work limit are indeterminate.
 
 use super::{
@@ -138,6 +140,38 @@ struct ClassificationState {
     mode: MemberLookupMode,
     members: Box<[Text]>,
     projection: Projection,
+}
+
+impl ClassificationState {
+    fn select_member(
+        &self,
+        js_info: &JsModuleInfo,
+        member: &TypeMember,
+        remaining: &[Text],
+    ) -> Option<Self> {
+        let ty = if member.is_getter() {
+            // Check the declared return type before normalization erases `typeof` aliases.
+            if !remaining.is_empty() || !matches!(self.projection, Projection::Promise) {
+                return None;
+            }
+            let TypeReference::Resolved(RawTypeId::Local(id)) = &member.ty else {
+                return None;
+            };
+            let RawTypeData::Function(getter) = js_info.raw_types.get(id.index())? else {
+                return None;
+            };
+            getter.return_type.as_type()?
+        } else {
+            &member.ty
+        };
+        Some(Self {
+            module: self.module,
+            target: ClassificationTarget::Reference(ty.clone()),
+            mode: self.mode.after_member(),
+            members: remaining.into(),
+            projection: self.projection,
+        })
+    }
 }
 
 /// Classifies a raw expression's Promise shape without inferring all module tables.
@@ -376,6 +410,14 @@ fn classify_expression(
                         if matches!(mode, MemberLookupMode::Constructed { .. }) {
                             return Indeterminate;
                         }
+                        if matches!(state.projection, Projection::PromiseTarget) {
+                            // Check local bindings first so a shadowed Promise stays local.
+                            return if members.is_empty() && qualifier.is_promise() {
+                                ReturnsPromise
+                            } else {
+                                Indeterminate
+                            };
+                        }
                         let mut ctx = ResolutionCtx::new(
                             db,
                             state.module,
@@ -456,7 +498,7 @@ fn classify_expression(
                                     }
                                 },
                             ),
-                            Projection::PromiseTarget => Indeterminate,
+                            Projection::PromiseTarget => unreachable!(),
                         };
                     }
                 }
@@ -605,6 +647,18 @@ fn classify_expression(
                         target: ClassificationTarget::Reference(reference.clone()),
                         ..state
                     },
+                    RawTypeData::TypeofType(reference)
+                        if matches!(state.projection, Projection::PromiseTarget)
+                            && state.mode == MemberLookupMode::Instance =>
+                    {
+                        // A type alias for `typeof Task` refers to the constructor value.
+                        ClassificationState {
+                            target: ClassificationTarget::Reference((**reference).clone()),
+                            mode: MemberLookupMode::Value,
+                            projection: Projection::Promise,
+                            ..state
+                        }
+                    }
                     RawTypeData::TypeofType(reference) => ClassificationState {
                         target: ClassificationTarget::Reference((**reference).clone()),
                         ..state
@@ -777,8 +831,14 @@ fn classify_expression(
                             members: state.members,
                             projection: Projection::Promise,
                         },
-                        // An instance target is the declaration of a generic
-                        // alias, and only its normalized body can be classified.
+                        // Non-generic aliases can refer to another alias for a constructor.
+                        Projection::PromiseTarget if instance.type_parameters.is_empty() => {
+                            ClassificationState {
+                                target: ClassificationTarget::Reference(instance.ty.clone()),
+                                ..state
+                            }
+                        }
+                        // A generic alias requires its normalized body.
                         Projection::PromiseTarget => return Indeterminate,
                         Projection::ArrayPromise if state.members.is_empty() => {
                             let mut ctx = ResolutionCtx::new(
@@ -828,10 +888,23 @@ fn classify_expression(
                             projection: state.projection,
                         },
                     },
-                    RawTypeData::Class(class) => {
-                        if matches!(state.projection, Projection::PromiseTarget) {
-                            return DoesNotReturnPromise;
+                    RawTypeData::Class(class)
+                        if matches!(state.projection, Projection::PromiseTarget) =>
+                    {
+                        if class.name.as_deref() == Some("PromiseLike") {
+                            return Indeterminate;
                         }
+                        let Some(base) = &class.extends else {
+                            return DoesNotReturnPromise;
+                        };
+                        ClassificationState {
+                            target: promise_base_target(js_info, base),
+                            // A class extends a constructor value, even when it has a `typeof` annotation.
+                            mode: MemberLookupMode::Value,
+                            ..state
+                        }
+                    }
+                    RawTypeData::Class(class) => {
                         if matches!(state.mode, MemberLookupMode::Constructed { remaining: 0 })
                             && !class.type_parameters.is_empty()
                         {
@@ -844,16 +917,10 @@ fn classify_expression(
                         else {
                             return Indeterminate;
                         };
-                        if member.is_getter() {
+                        let Some(next) = state.select_member(js_info, member, remaining) else {
                             return Indeterminate;
-                        }
-                        ClassificationState {
-                            module: state.module,
-                            target: ClassificationTarget::Reference(member.ty.clone()),
-                            mode: state.mode.after_member(),
-                            members: remaining.into(),
-                            projection: state.projection,
-                        }
+                        };
+                        next
                     }
                     RawTypeData::Object(object) => {
                         if matches!(state.projection, Projection::PromiseTarget) {
@@ -887,16 +954,10 @@ fn classify_expression(
                             let Some(member) = find_own_member(&object.members, name, None) else {
                                 return Indeterminate;
                             };
-                            if member.is_getter() {
+                            let Some(next) = state.select_member(js_info, member, remaining) else {
                                 return Indeterminate;
-                            }
-                            ClassificationState {
-                                module: state.module,
-                                target: ClassificationTarget::Reference(member.ty.clone()),
-                                mode: state.mode.after_member(),
-                                members: remaining.into(),
-                                projection: state.projection,
-                            }
+                            };
+                            next
                         }
                     }
                     RawTypeData::Literal(literal) => match literal.as_ref() {
@@ -907,16 +968,10 @@ fn classify_expression(
                             let Some(member) = find_own_member(object.members(), name, None) else {
                                 return Indeterminate;
                             };
-                            if member.is_getter() {
+                            let Some(next) = state.select_member(js_info, member, remaining) else {
                                 return Indeterminate;
-                            }
-                            ClassificationState {
-                                module: state.module,
-                                target: ClassificationTarget::Reference(member.ty.clone()),
-                                mode: state.mode.after_member(),
-                                members: remaining.into(),
-                                projection: state.projection,
-                            }
+                            };
+                            next
                         }
                         Literal::BigInt(_)
                         | Literal::Boolean(_)
@@ -967,11 +1022,21 @@ fn classify_expression(
                     | RawTypeData::AnyKeyword
                     | RawTypeData::UnknownKeyword => return Indeterminate,
                     RawTypeData::Interface(interface)
+                        if matches!(state.projection, Projection::PromiseTarget)
+                            && interface.name.text() != "PromiseLike" =>
+                    {
+                        match interface.extends.as_ref() {
+                            [] => return DoesNotReturnPromise,
+                            [base] => ClassificationState {
+                                target: promise_base_target(js_info, base),
+                                ..state
+                            },
+                            _ => return Indeterminate,
+                        }
+                    }
+                    RawTypeData::Interface(_)
                         if matches!(state.projection, Projection::PromiseTarget) =>
                     {
-                        if interface.name.text() != "PromiseLike" {
-                            return DoesNotReturnPromise;
-                        }
                         let mut ctx = ResolutionCtx::new(
                             db,
                             state.module,
@@ -1026,16 +1091,10 @@ fn classify_expression(
                             else {
                                 return Indeterminate;
                             };
-                            if member.is_getter() {
+                            let Some(next) = state.select_member(js_info, member, remaining) else {
                                 return Indeterminate;
-                            }
-                            ClassificationState {
-                                module: state.module,
-                                target: ClassificationTarget::Reference(member.ty.clone()),
-                                mode: state.mode.after_member(),
-                                members: remaining.into(),
-                                projection: state.projection,
-                            }
+                            };
+                            next
                         }
                     }
                 }
@@ -1134,6 +1193,16 @@ fn classify_expression(
     }
 
     Indeterminate
+}
+
+/// An extends clause can store either the base itself or an instantiation of it.
+fn promise_base_target(js_info: &JsModuleInfo, base: &TypeReference) -> ClassificationTarget {
+    if let TypeReference::Resolved(RawTypeId::Local(id)) = base
+        && let Some(RawTypeData::InstanceOf(instance)) = js_info.raw_types.get(id.index())
+    {
+        return ClassificationTarget::Reference(instance.ty.clone());
+    }
+    ClassificationTarget::Reference(base.clone())
 }
 
 /// Classifies what a call to `callee` returns.

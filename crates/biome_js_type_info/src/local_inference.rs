@@ -2442,6 +2442,22 @@ impl TypeMember {
                     }
                 })
             }
+            AnyJsClassMember::TsGetterSignatureClassMember(member) => {
+                let name = text_from_class_member_name(member.name().ok()?.name()?);
+                let ty = getter_return_type(collector, scope_id, member.return_type(), None);
+                if member
+                    .modifiers()
+                    .into_iter()
+                    .any(|modifier| modifier.as_js_static_modifier().is_some())
+                {
+                    // Getter members are instance-only. Store the value on the class itself.
+                    return Some(Self {
+                        kind: TypeMemberKind::NamedStatic(name),
+                        ty,
+                    });
+                }
+                Some(Self::from_getter_signature(collector, name, ty))
+            }
             AnyJsClassMember::TsInitializedPropertySignatureClassMember(member) => {
                 member.name().ok().and_then(|name| {
                     let ty = collector.reference_to_resolved_expression(
@@ -2692,24 +2708,9 @@ impl TypeMember {
                 })
             }
             AnyTsTypeMember::TsGetterSignatureTypeMember(member) => {
-                let name = member.name().ok().and_then(|name| name.name())?;
-                let function = Function {
-                    is_async: false,
-                    type_parameters: [].into(),
-                    name: Some(name.clone().into()),
-                    parameters: [].into(),
-                    return_type: ReturnType::Type(getter_return_type(
-                        collector,
-                        scope_id,
-                        member.type_annotation(),
-                        None,
-                    )),
-                };
-                let ty = collector.register_and_resolve(function.into()).into();
-                Some(Self {
-                    kind: TypeMemberKind::Getter(name.into()),
-                    ty: RawTypeId::Local(collector.optional(ty)).into(),
-                })
+                let name = member.name().ok()?.name()?;
+                let ty = getter_return_type(collector, scope_id, member.type_annotation(), None);
+                Some(Self::from_getter_signature(collector, name.into(), ty))
             }
             AnyTsTypeMember::TsIndexSignatureTypeMember(member) => {
                 let key_ty = member
@@ -2746,6 +2747,24 @@ impl TypeMember {
                 // TODO: Handle setters
                 None
             }
+        }
+    }
+
+    fn from_getter_signature(
+        collector: &mut dyn RawTypeCollector,
+        name: Text,
+        return_type: TypeReference,
+    ) -> Self {
+        let function = Function {
+            is_async: false,
+            type_parameters: [].into(),
+            name: Some(name.clone()),
+            parameters: [].into(),
+            return_type: ReturnType::Type(return_type),
+        };
+        Self {
+            kind: TypeMemberKind::Getter(name),
+            ty: collector.register_and_resolve(function.into()).into(),
         }
     }
 
