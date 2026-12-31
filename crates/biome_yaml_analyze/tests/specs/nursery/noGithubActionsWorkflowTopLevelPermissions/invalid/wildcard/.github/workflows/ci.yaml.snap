@@ -1,0 +1,42 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: ci.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+name: CI
+on: push
+permissions: read-all
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: echo "Hello"
+
+```
+
+# Diagnostics
+```
+ci.yaml:4:14 lint/nursery/noGithubActionsWorkflowTopLevelPermissions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These top-level permissions are granted to every job in the workflow.
+  
+    2 │ name: CI
+    3 │ on: push
+  > 4 │ permissions: read-all
+      │              ^^^^^^^^
+    5 │ jobs:
+    6 │   build:
+  
+  i Every job inherits these permissions, including jobs added later that don't need them, so a compromised step in any job gets the same access.
+  
+  i Replace the top-level permissions with permissions: {} to explicitly disable all permissions, then set permissions per job.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

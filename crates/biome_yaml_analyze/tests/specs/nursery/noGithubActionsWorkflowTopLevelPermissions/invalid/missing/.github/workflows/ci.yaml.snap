@@ -1,0 +1,46 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: ci.yaml
+---
+# Input
+```yaml
+# should generate diagnostics
+name: CI
+on: push
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: echo "Hello"
+
+```
+
+# Diagnostics
+```
+ci.yaml:2:1 lint/nursery/noGithubActionsWorkflowTopLevelPermissions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This workflow doesn't explicitly disable the top-level permissions.
+  
+     1 │ # should generate diagnostics
+   > 2 │ name: CI
+       │ ^^^^^^^^
+   > 3 │ on: push
+   > 4 │ jobs:
+        ...
+   > 9 │       contents: read
+  > 10 │     steps:
+  > 11 │       - run: echo "Hello"
+       │       ^^^^^^^^^^^^^^^^^^^
+    12 │ 
+  
+  i Jobs that don't set their own permissions inherit the default permissions from the repository or organization settings, which are often broader than the job needs.
+  
+  i Add permissions: {} at the top of the workflow to explicitly disable all permissions, then set permissions per job.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
