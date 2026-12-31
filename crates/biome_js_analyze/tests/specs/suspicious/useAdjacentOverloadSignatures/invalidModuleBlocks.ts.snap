@@ -1,0 +1,137 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidModuleBlocks.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+export declare namespace ExportedNamespace {
+  export function greet(name: string): void;
+  export function leave(name: string): void;
+  export function greet(id: number): void;
+}
+
+declare module "messages" {
+  export function greet(name: string): void;
+  export function leave(name: string): void;
+  export function greet(id: number): void;
+}
+
+declare global {
+  function greet(name: string): void;
+  function leave(name: string): void;
+  function greet(id: number): void;
+}
+
+namespace WithImplementations {
+  export function greet(name: string): void;
+  export function leave(name: string): void {}
+  export function greet(id: number): void;
+  export function greet(nameOrId: string | number): void {}
+}
+
+declare namespace Outer {
+  namespace Inner {
+    function greet(name: string): void;
+    function leave(name: string): void;
+    function greet(id: number): void;
+  }
+}
+
+```
+
+# Diagnostics
+```
+invalidModuleBlocks.ts:5:19 lint/suspicious/useAdjacentOverloadSignatures ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! All greet signatures must be adjacent.
+  
+    3 │   export function greet(name: string): void;
+    4 │   export function leave(name: string): void;
+  > 5 │   export function greet(id: number): void;
+      │                   ^^^^^
+    6 │ }
+    7 │ 
+  
+  i Overload signatures that are not next to each other are easy to miss. They can be mistaken for unrelated declarations.
+  
+  i Move the signatures so that they are directly next to each other.
+  
+
+```
+
+```
+invalidModuleBlocks.ts:11:19 lint/suspicious/useAdjacentOverloadSignatures ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! All greet signatures must be adjacent.
+  
+     9 │   export function greet(name: string): void;
+    10 │   export function leave(name: string): void;
+  > 11 │   export function greet(id: number): void;
+       │                   ^^^^^
+    12 │ }
+    13 │ 
+  
+  i Overload signatures that are not next to each other are easy to miss. They can be mistaken for unrelated declarations.
+  
+  i Move the signatures so that they are directly next to each other.
+  
+
+```
+
+```
+invalidModuleBlocks.ts:17:12 lint/suspicious/useAdjacentOverloadSignatures ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! All greet signatures must be adjacent.
+  
+    15 │   function greet(name: string): void;
+    16 │   function leave(name: string): void;
+  > 17 │   function greet(id: number): void;
+       │            ^^^^^
+    18 │ }
+    19 │ 
+  
+  i Overload signatures that are not next to each other are easy to miss. They can be mistaken for unrelated declarations.
+  
+  i Move the signatures so that they are directly next to each other.
+  
+
+```
+
+```
+invalidModuleBlocks.ts:23:19 lint/suspicious/useAdjacentOverloadSignatures ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! All greet signatures must be adjacent.
+  
+    21 │   export function greet(name: string): void;
+    22 │   export function leave(name: string): void {}
+  > 23 │   export function greet(id: number): void;
+       │                   ^^^^^
+    24 │   export function greet(nameOrId: string | number): void {}
+    25 │ }
+  
+  i Overload signatures that are not next to each other are easy to miss. They can be mistaken for unrelated declarations.
+  
+  i Move the signatures so that they are directly next to each other.
+  
+
+```
+
+```
+invalidModuleBlocks.ts:31:14 lint/suspicious/useAdjacentOverloadSignatures ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! All greet signatures must be adjacent.
+  
+    29 │     function greet(name: string): void;
+    30 │     function leave(name: string): void;
+  > 31 │     function greet(id: number): void;
+       │              ^^^^^
+    32 │   }
+    33 │ }
+  
+  i Overload signatures that are not next to each other are easy to miss. They can be mistaken for unrelated declarations.
+  
+  i Move the signatures so that they are directly next to each other.
+  
+
+```

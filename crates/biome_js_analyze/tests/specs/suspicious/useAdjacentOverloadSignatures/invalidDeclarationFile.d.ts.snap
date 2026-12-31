@@ -1,0 +1,31 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidDeclarationFile.d.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+declare function greet(name: string): void;
+export declare function leave(name: string): void;
+declare function greet(id: number): void;
+
+```
+
+# Diagnostics
+```
+invalidDeclarationFile.d.ts:4:18 lint/suspicious/useAdjacentOverloadSignatures ━━━━━━━━━━━━━━━━━━━━━
+
+  ! All greet signatures must be adjacent.
+  
+    2 │ declare function greet(name: string): void;
+    3 │ export declare function leave(name: string): void;
+  > 4 │ declare function greet(id: number): void;
+      │                  ^^^^^
+    5 │ 
+  
+  i Overload signatures that are not next to each other are easy to miss. They can be mistaken for unrelated declarations.
+  
+  i Move the signatures so that they are directly next to each other.
+  
+
+```

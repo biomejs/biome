@@ -4,9 +4,10 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{
-    AnyJsModuleItem, ClassMemberName, JsClassDeclaration, JsFunctionDeclaration, JsModule,
-    JsModuleItemList, TsDeclarationModule, TsDeclareStatement, TsInterfaceDeclaration,
-    TsTypeAliasDeclaration, TsTypeMemberList, modifier_ext::Modifier,
+    AnyJsExportClause, AnyJsModuleItem, AnyJsStatement, ClassMemberName, JsClassDeclaration,
+    JsFunctionDeclaration, JsModule, JsModuleItemList, JsSyntaxToken, TsDeclarationModule,
+    TsDeclareFunctionDeclaration, TsInterfaceDeclaration, TsModuleBlock, TsTypeAliasDeclaration,
+    TsTypeMemberList, modifier_ext::Modifier,
 };
 use biome_rowan::{AstNode, TextRange, TokenText, declare_node_union};
 use biome_rule_options::use_adjacent_overload_signatures::UseAdjacentOverloadSignaturesOptions;
@@ -111,12 +112,8 @@ impl Rule for UseAdjacentOverloadSignatures {
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let methods = match ctx.query() {
-            // Handle export function foo() {} in declare namespace Foo {}
-            DeclarationOrModuleNode::TsDeclareStatement(node) => {
-                let declaration = node.declaration().ok()?;
-                let items = declaration.as_ts_module_declaration()?.body().ok()?.items();
-                collect_exports(&items)
-            }
+            // Handle function foo() {} in namespace Foo {}, module "foo" {} and global {}
+            DeclarationOrModuleNode::TsModuleBlock(node) => collect_functions(node.items()),
             // Handle interface Foo {}
             DeclarationOrModuleNode::TsInterfaceDeclaration(node) => {
                 collect_type_member_list(&node.members())
@@ -132,11 +129,11 @@ impl Rule for UseAdjacentOverloadSignatures {
             }
             // Handle class Foo {}
             DeclarationOrModuleNode::JsClassDeclaration(node) => collect_class(node),
-            // Handle export function foo() {}
+            // Handle the return type of function foo(): {} {}
             DeclarationOrModuleNode::JsFunctionDeclaration(node) => collect_function(node),
-            // Handle export function foo() {}
-            DeclarationOrModuleNode::JsModule(node) => collect_exports(&node.items()),
-            DeclarationOrModuleNode::TsDeclarationModule(node) => collect_exports(&node.items()),
+            // Handle function foo() {}
+            DeclarationOrModuleNode::JsModule(node) => collect_functions(node.items()),
+            DeclarationOrModuleNode::TsDeclarationModule(node) => collect_functions(node.items()),
         };
 
         if !methods.is_empty() {
@@ -294,25 +291,15 @@ fn collect_function(node: &JsFunctionDeclaration) -> Vec<(TokenText, TextRange)>
     methods
 }
 
-fn collect_exports(items: &JsModuleItemList) -> Vec<(TokenText, TextRange)> {
-    let mut methods: Vec<(TokenText, TextRange)> = Vec::new();
+fn collect_functions(items: JsModuleItemList) -> Vec<(TokenText, TextRange)> {
+    let mut methods = Vec::new();
     let mut seen_methods = FxHashSet::default();
     let mut last_method = None;
     for item in items {
-        if let AnyJsModuleItem::JsExport(node) = item
-            && let Ok(export) = node.export_clause()
-            && let Some(declaration_clause) = export.as_any_js_declaration_clause()
-            && let Some(ts_declare) = declaration_clause.as_ts_declare_function_declaration()
-            && let Some(name_token) = ts_declare.id().ok().and_then(|id| {
-                id.as_js_identifier_binding()
-                    .and_then(|id| id.name_token().ok())
-            })
-        {
-            let text = name_token.token_text_trimmed();
-            let range = name_token.text_range();
+        if let Some(name_token) = function_name_token(item) {
             check_method(
-                text,
-                range,
+                name_token.token_text_trimmed(),
+                name_token.text_trimmed_range(),
                 &mut methods,
                 &mut seen_methods,
                 &mut last_method,
@@ -320,6 +307,30 @@ fn collect_exports(items: &JsModuleItemList) -> Vec<(TokenText, TextRange)> {
         }
     }
     methods
+}
+
+/// Returns the name of the function declaration in `item`, or `None` when `item` holds
+/// anything else, including a default export.
+fn function_name_token(item: AnyJsModuleItem) -> Option<JsSyntaxToken> {
+    // `export` and `declare` wrap the declaration, and they can be combined.
+    let declaration = match item {
+        AnyJsModuleItem::AnyJsStatement(AnyJsStatement::TsDeclareStatement(statement)) => {
+            statement.declaration().ok()?.into_syntax()
+        }
+        AnyJsModuleItem::AnyJsStatement(statement) => statement.into_syntax(),
+        AnyJsModuleItem::JsExport(export) => match export.export_clause().ok()? {
+            AnyJsExportClause::TsExportDeclareClause(clause) => {
+                clause.declaration().ok()?.into_syntax()
+            }
+            clause => clause.into_syntax(),
+        },
+        AnyJsModuleItem::JsImport(_) => return None,
+    };
+    let id = match AnyFunctionDeclaration::cast(declaration)? {
+        AnyFunctionDeclaration::JsFunctionDeclaration(function) => function.id(),
+        AnyFunctionDeclaration::TsDeclareFunctionDeclaration(function) => function.id(),
+    };
+    id.ok()?.as_js_identifier_binding()?.name_token().ok()
 }
 
 // Check if the method is already seen and add it to the list of methods
@@ -347,8 +358,13 @@ declare_node_union! {
         JsClassDeclaration
         | JsFunctionDeclaration
         | TsInterfaceDeclaration
-        | TsDeclareStatement
+        | TsModuleBlock
         | TsTypeAliasDeclaration
         | JsModule
         | TsDeclarationModule
+}
+
+declare_node_union! {
+    /// A function declaration, with or without a body.
+    AnyFunctionDeclaration = JsFunctionDeclaration | TsDeclareFunctionDeclaration
 }
