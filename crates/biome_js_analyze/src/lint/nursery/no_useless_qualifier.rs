@@ -7,11 +7,17 @@ use biome_console::markup;
 use biome_js_factory::make;
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsAssignment, AnyJsExpression, AnyTsName, JsExport, JsStaticMemberAssignment,
-    JsStaticMemberExpression, JsSyntaxKind, JsSyntaxToken, JsUnaryExpression, JsUnaryOperator, T,
-    TsEnumDeclaration, TsModuleBlock, TsModuleDeclaration, TsQualifiedName,
+    AnyJsAssignment, AnyJsExpression, AnyTsName, JsExport, JsExportDefaultExpressionClause,
+    JsExportFromClause, JsExportNamedClause, JsExportNamedFromClause, JsLanguage,
+    JsStaticMemberAssignment, JsStaticMemberExpression, JsSyntaxKind, JsSyntaxToken,
+    JsUnaryExpression, JsUnaryOperator, T, TsEnumDeclaration, TsExportAssignmentClause,
+    TsModuleBlock, TsModuleDeclaration, TsQualifiedName, declaration_ext::is_in_ambient_context,
 };
-use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, Direction, declare_node_union};
+use biome_languages::JsFileSource;
+use biome_rowan::{
+    AstNode, AstNodeList, AstSeparatedList, BatchMutationExt, Direction, SyntaxKindSet,
+    declare_node_union,
+};
 use biome_rule_options::no_useless_qualifier::NoUselessQualifierOptions;
 
 use crate::{JsRuleAction, services::semantic::Semantic};
@@ -109,6 +115,10 @@ impl Rule for NoUselessQualifier {
             return None;
         }
         let model = ctx.model();
+        let is_declaration_file = ctx
+            .source_type::<JsFileSource>()
+            .language()
+            .is_definition_file();
 
         // The accesses of the chain, from the innermost (`A.B`) to the outermost (`A.B.c`).
         let mut accesses: Vec<_> = iter::successors(Some(node.clone()), |access| {
@@ -131,7 +141,7 @@ impl Rule for NoUselessQualifier {
             .find(|ancestor| ancestor.kind() != JsSyntaxKind::TS_QUALIFIED_MODULE_NAME)
             .and_then(AnyTsQualifierTarget::cast)?;
 
-        let names = enclosing_names(node, &declaration)?;
+        let names = enclosing_names(node, &declaration, is_declaration_file)?;
 
         // The number of names of the chain that match the enclosing declarations.
         let matched = iter::once(true)
@@ -161,7 +171,13 @@ impl Rule for NoUselessQualifier {
                     return false;
                 }
                 access.member_token().is_some_and(|member| {
-                    refers_to_member(model, access, target, member.text_trimmed())
+                    refers_to_member(
+                        model,
+                        access,
+                        target,
+                        member.text_trimmed(),
+                        is_declaration_file,
+                    )
                 })
             })
             .map(|(access, _)| access.clone())
@@ -267,6 +283,7 @@ impl AnyJsQualifiedName {
 fn enclosing_names(
     node: &AnyJsQualifiedName,
     declaration: &AnyTsQualifierTarget,
+    is_declaration_file: bool,
 ) -> Option<Vec<EnclosingName>> {
     let mut declarations: Vec<_> = node
         .syntax()
@@ -282,7 +299,9 @@ fn enclosing_names(
 
     let mut names = Vec::new();
     for (index, declaration) in declarations.iter().enumerate() {
-        if index > 0 && !is_exported_member(&declarations[index - 1], declaration) {
+        if index > 0
+            && !is_exported_member(&declarations[index - 1], declaration, is_declaration_file)
+        {
             break;
         }
         let tokens: Vec<_> = match declaration {
@@ -318,15 +337,58 @@ fn enclosing_names(
     Some(names)
 }
 
-/// Returns whether `member` is declared with `export` directly in the body of `parent`.
-fn is_exported_member(parent: &AnyTsQualifierTarget, member: &AnyTsQualifierTarget) -> bool {
-    member
-        .parent::<JsExport>()
-        .and_then(|export| export.syntax().grand_parent())
+/// Returns whether `member` is declared directly in the body of `parent` and
+/// can be accessed through the name of `parent`.
+fn is_exported_member(
+    parent: &AnyTsQualifierTarget,
+    member: &AnyTsQualifierTarget,
+    is_declaration_file: bool,
+) -> bool {
+    // `export declare namespace A {}` has a clause between `export` and the namespace.
+    let export = member
+        .syntax()
+        .ancestors()
+        .skip(1)
+        .find(|ancestor| ancestor.kind() != JsSyntaxKind::TS_EXPORT_DECLARE_CLAUSE)
+        .and_then(JsExport::cast);
+    let statement = export.as_ref().map_or(member.syntax(), JsExport::syntax);
+    let is_in_body = statement
+        .grand_parent()
         .and_then(TsModuleBlock::cast)
         .and_then(|block| block.syntax().parent())
-        .is_some_and(|block_parent| &block_parent == parent.syntax())
+        .is_some_and(|block_parent| &block_parent == parent.syntax());
+    is_in_body && (export.is_some() || exports_every_declaration(parent, is_declaration_file))
 }
+
+/// Returns whether the declarations in the body of `target` can be accessed
+/// through the name of `target` without `export`.
+///
+/// TypeScript exports them when `target` is an ambient namespace: a namespace
+/// under `declare` or in a declaration file.
+fn exports_every_declaration(target: &AnyTsQualifierTarget, is_declaration_file: bool) -> bool {
+    let AnyTsQualifierTarget::TsModuleDeclaration(module) = target else {
+        return false;
+    };
+    if !is_declaration_file && !is_in_ambient_context(module.syntax()) {
+        return false;
+    }
+    // An export list such as `export { a }` limits the exports to the declarations
+    // that have `export` or that are in the list.
+    module.body().is_ok_and(|body| {
+        !body.items().iter().any(|item| {
+            item.as_js_export()
+                .and_then(|export| export.export_clause().ok())
+                .is_some_and(|clause| EXPORT_LIST_KINDS.matches(clause.syntax().kind()))
+        })
+    })
+}
+
+/// The `export` clauses that don't declare anything, such as `export { a }` and `export = a`.
+const EXPORT_LIST_KINDS: SyntaxKindSet<JsLanguage> = JsExportNamedClause::KIND_SET
+    .union(JsExportNamedFromClause::KIND_SET)
+    .union(JsExportFromClause::KIND_SET)
+    .union(JsExportDefaultExpressionClause::KIND_SET)
+    .union(TsExportAssignmentClause::KIND_SET);
 
 /// Returns whether `name`, written without a qualifier at the position of
 /// `access`, refers to a member of `target`.
@@ -335,6 +397,7 @@ fn refers_to_member(
     access: &AnyJsQualifiedName,
     target: &AnyTsQualifierTarget,
     name: &str,
+    is_declaration_file: bool,
 ) -> bool {
     // Keywords such as `class` can be enum member names, but not variable names.
     // `await` is only a contextual keyword, but it's reserved in modules.
@@ -367,7 +430,13 @@ fn refers_to_member(
         {
             // Every enum member can be accessed through the enum name.
             Some(enumeration) => declares_enum_member(&enumeration, name).then_some(true),
-            None => scope.get_binding(name).map(|binding| binding.is_exported()),
+            None => scope.get_binding(name).map(|binding| {
+                binding.is_exported()
+                    // An import alias such as `import A = B.C` is only exported with `export`.
+                    || (is_target
+                        && !binding.is_imported()
+                        && exports_every_declaration(target, is_declaration_file))
+            }),
         };
         if let Some(is_accessible_through_qualifier) = declaration {
             return is_target && is_accessible_through_qualifier;
