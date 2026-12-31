@@ -33,3 +33,8 @@
 
 <button type="button" id="burger">Menu</button>
 <label for="burger">Menu</label>
+
+<!-- A slot renders the content that the parent passes -->
+<label for="js_id"><slot /></label>
+<label for="js_id"><span><slot /></span></label>
+<label><slot /><input /></label>

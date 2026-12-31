@@ -37,4 +37,9 @@
 
 	<label :for="inputId">Name</label>
 	<input :id="inputId">
+
+	<!-- A slot renders the content that the parent passes -->
+	<label for="js_id"><slot /></label>
+	<label for="js_id"><span><slot /></span></label>
+	<label><slot /><input /></label>
 </template>

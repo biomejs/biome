@@ -39,4 +39,7 @@ expression: valid.svelte
 <a href="/docs"><slot /></a>
 <a href="/docs"><slot name="label"></slot></a>
 
+<!-- A slot nested in an element still renders the parent's content -->
+<a href="/docs"><span><slot /></span></a>
+
 ```

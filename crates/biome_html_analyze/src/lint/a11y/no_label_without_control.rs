@@ -10,6 +10,8 @@ use biome_languages::HtmlFileSource;
 use biome_rowan::{AstNode, WalkEvent};
 use biome_rule_options::no_label_without_control::NoLabelWithoutControlOptions;
 
+use crate::a11y::is_visible_slot;
+
 declare_lint_rule! {
     /// Enforce that a label element or component has a text label and an associated input.
     ///
@@ -171,6 +173,8 @@ fn has_label_attribute(options: &NoLabelWithoutControlOptions, attribute: &HtmlA
 /// - Has a label attribute that corresponds to the `label_attributes` parameter
 /// - Has a label among `DEFAULT_LABEL_ATTRIBUTES`
 /// - Has a child that acts as a label
+/// - Has a descendant `<slot>` without a truthy `aria-hidden`, because the slot
+///   renders text that the parent passes
 fn has_accessible_label(
     options: &NoLabelWithoutControlOptions,
     html_element: &AnyHtmlElement,
@@ -185,10 +189,13 @@ fn has_accessible_label(
                 | HtmlSyntaxKind::HTML_CONTENT => {
                     return true;
                 }
-                HtmlSyntaxKind::HTML_ELEMENT
-                | HtmlSyntaxKind::HTML_OPENING_ELEMENT
+                HtmlSyntaxKind::HTML_ELEMENT | HtmlSyntaxKind::HTML_SELF_CLOSING_ELEMENT => {
+                    if AnyHtmlElement::cast(child).is_some_and(|child| is_visible_slot(&child)) {
+                        return true;
+                    }
+                }
+                HtmlSyntaxKind::HTML_OPENING_ELEMENT
                 | HtmlSyntaxKind::HTML_ELEMENT_LIST
-                | HtmlSyntaxKind::HTML_SELF_CLOSING_ELEMENT
                 | HtmlSyntaxKind::HTML_ATTRIBUTE_LIST => {}
                 HtmlSyntaxKind::HTML_ATTRIBUTE => {
                     let attribute = HtmlAttribute::unwrap_cast(child);

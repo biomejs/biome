@@ -48,6 +48,11 @@ expression: invalid.astro
 <!-- Image does not render its children -->
 <a><Image>Home</Image></a>
 
+<!-- A hidden slot cannot provide accessible content -->
+<a href="/docs"><slot aria-hidden="true" /></a>
+<a href="/docs"><span><slot aria-hidden="true" /></span></a>
+<a href="/docs"><span aria-hidden="true"><slot /></span></a>
+
 ```
 
 # Diagnostics
@@ -493,6 +498,74 @@ invalid.astro:43:1 lint/a11y/useAnchorContent ━━━━━━━━━━━�
   > 43 │ <a><Image>Home</Image></a>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
     44 │ 
+    45 │ <!-- A hidden slot cannot provide accessible content -->
+  
+  i All links on a page should have content that is accessible to screen readers.
+  
+  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
+  
+  i Follow these links for more information,
+     WCAG 2.4.4
+     WCAG 4.1.2
+  
+
+```
+
+```
+invalid.astro:46:1 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide screen reader accessible content when using a elements.
+  
+    45 │ <!-- A hidden slot cannot provide accessible content -->
+  > 46 │ <a href="/docs"><slot aria-hidden="true" /></a>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    47 │ <a href="/docs"><span><slot aria-hidden="true" /></span></a>
+    48 │ <a href="/docs"><span aria-hidden="true"><slot /></span></a>
+  
+  i All links on a page should have content that is accessible to screen readers.
+  
+  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
+  
+  i Follow these links for more information,
+     WCAG 2.4.4
+     WCAG 4.1.2
+  
+
+```
+
+```
+invalid.astro:47:1 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide screen reader accessible content when using a elements.
+  
+    45 │ <!-- A hidden slot cannot provide accessible content -->
+    46 │ <a href="/docs"><slot aria-hidden="true" /></a>
+  > 47 │ <a href="/docs"><span><slot aria-hidden="true" /></span></a>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    48 │ <a href="/docs"><span aria-hidden="true"><slot /></span></a>
+    49 │ 
+  
+  i All links on a page should have content that is accessible to screen readers.
+  
+  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
+  
+  i Follow these links for more information,
+     WCAG 2.4.4
+     WCAG 4.1.2
+  
+
+```
+
+```
+invalid.astro:48:1 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide screen reader accessible content when using a elements.
+  
+    46 │ <a href="/docs"><slot aria-hidden="true" /></a>
+    47 │ <a href="/docs"><span><slot aria-hidden="true" /></span></a>
+  > 48 │ <a href="/docs"><span aria-hidden="true"><slot /></span></a>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    49 │ 
   
   i All links on a page should have content that is accessible to screen readers.
   

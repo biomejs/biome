@@ -12,6 +12,8 @@ expression: invalid.astro
 <label>A label</label>
 <div><label></label><input /></div>
 <div><label>A label</label><input /></div>
+<!-- A hidden slot gives the label no text -->
+<label for="js_id"><slot aria-hidden="true" /></label>
 
 ```
 
@@ -122,7 +124,7 @@ invalid.astro:7:6 lint/a11y/noLabelWithoutControl ━━━━━━━━━━
   > 7 │ <div><label></label><input /></div>
       │      ^^^^^^^^^^^^^^^
     8 │ <div><label>A label</label><input /></div>
-    9 │ 
+    9 │ <!-- A hidden slot gives the label no text -->
   
   i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
   
@@ -138,15 +140,34 @@ invalid.astro:8:6 lint/a11y/noLabelWithoutControl ━━━━━━━━━━
 
   × A form label must be associated with an input.
   
-    6 │ <label>A label</label>
-    7 │ <div><label></label><input /></div>
-  > 8 │ <div><label>A label</label><input /></div>
-      │      ^^^^^^^^^^^^^^^^^^^^^^
-    9 │ 
+     6 │ <label>A label</label>
+     7 │ <div><label></label><input /></div>
+   > 8 │ <div><label>A label</label><input /></div>
+       │      ^^^^^^^^^^^^^^^^^^^^^^
+     9 │ <!-- A hidden slot gives the label no text -->
+    10 │ <label for="js_id"><slot aria-hidden="true" /></label>
   
   i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
   
   i Consider adding a "for" attribute to the label element or moving the input element to inside the label element.
+  
+
+```
+
+```
+invalid.astro:10:1 lint/a11y/noLabelWithoutControl ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A form label must be associated with an input.
+  
+     8 │ <div><label>A label</label><input /></div>
+     9 │ <!-- A hidden slot gives the label no text -->
+  > 10 │ <label for="js_id"><slot aria-hidden="true" /></label>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ 
+  
+  i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
+  
+  i Consider adding an accessible text content to the label element.
   
 
 ```

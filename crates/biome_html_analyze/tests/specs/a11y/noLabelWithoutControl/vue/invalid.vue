@@ -7,4 +7,6 @@
 	<label>A label</label>
 	<div><label></label><input /></div>
 	<div><label>A label</label><input /></div>
+	<!-- A hidden slot gives the label no text -->
+	<label for="js_id"><slot aria-hidden="true" /></label>
 </template>
