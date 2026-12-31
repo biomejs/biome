@@ -189,14 +189,9 @@ pub(super) fn convert_assignment_pattern(
     pattern: AnyJsAssignmentPattern,
 ) -> Result<PatternLike> {
     match pattern {
-        AnyJsAssignmentPattern::AnyJsAssignment(assignment) => convert_assignment(ctx, assignment)
-            .and_then(|expression| match expression {
-                Expression::Identifier(identifier) => Ok(PatternLike::Identifier(identifier)),
-                Expression::MemberExpression(member) => Ok(PatternLike::MemberExpression(member)),
-                _ => Err(ReactCompilerError::CompilerOutput(
-                    "unsupported assignment target".to_string(),
-                )),
-            }),
+        AnyJsAssignmentPattern::AnyJsAssignment(assignment) => {
+            convert_assignment_target(ctx, assignment)
+        }
         AnyJsAssignmentPattern::JsArrayAssignmentPattern(pattern) => {
             Ok(PatternLike::ArrayPattern(ArrayPattern {
                 base: ctx.base(pattern.syntax().text_trimmed_range()),
@@ -304,12 +299,7 @@ fn convert_object_assignment_pattern_member(
             }))
         }
         biome_js_syntax::AnyJsObjectAssignmentPatternMember::JsObjectAssignmentPatternRest(rest) => {
-            let target = convert_assignment(ctx, rest.target().map_err(|_| missing("JsObjectAssignmentPatternRest", "target"))?)?;
-            let argument = match target {
-                Expression::Identifier(identifier) => PatternLike::Identifier(identifier),
-                Expression::MemberExpression(member) => PatternLike::MemberExpression(member),
-                _ => return Err(unsupported(rest.syntax())),
-            };
+            let argument = convert_assignment_target(ctx, rest.target().map_err(|_| missing("JsObjectAssignmentPatternRest", "target"))?)?;
             Ok(ObjectPatternProperty::RestElement(RestElement {
                 base: ctx.base(rest.syntax().text_trimmed_range()),
                 argument: Box::new(argument),
@@ -318,6 +308,29 @@ fn convert_object_assignment_pattern_member(
             }))
         }
         property => Err(unsupported(property.syntax())),
+    }
+}
+
+/// Converts the target of an assignment into the pattern that an assignment
+/// or a destructuring holds.
+fn convert_assignment_target(
+    ctx: &ConvertCtx<'_>,
+    assignment: AnyJsAssignment,
+) -> Result<PatternLike> {
+    match convert_assignment(ctx, assignment)? {
+        Expression::Identifier(identifier) => Ok(PatternLike::Identifier(identifier)),
+        Expression::MemberExpression(member) => Ok(PatternLike::MemberExpression(member)),
+        Expression::TSAsExpression(expression) => Ok(PatternLike::TSAsExpression(expression)),
+        Expression::TSSatisfiesExpression(expression) => {
+            Ok(PatternLike::TSSatisfiesExpression(expression))
+        }
+        Expression::TSNonNullExpression(expression) => {
+            Ok(PatternLike::TSNonNullExpression(expression))
+        }
+        Expression::TSTypeAssertion(expression) => Ok(PatternLike::TSTypeAssertion(expression)),
+        _ => Err(ReactCompilerError::CompilerOutput(
+            "unsupported assignment target".to_string(),
+        )),
     }
 }
 
@@ -380,7 +393,54 @@ pub(super) fn convert_assignment(
                 .assignment()
                 .map_err(|_| missing("JsParenthesizedAssignment", "assignment"))?,
         ),
-        assignment => Err(unsupported(assignment.syntax())),
+        AnyJsAssignment::TsAsAssignment(assignment) => {
+            Ok(Expression::TSAsExpression(TSAsExpression {
+                base: ctx.base(assignment.syntax().text_trimmed_range()),
+                expression: Box::new(convert_assignment(
+                    ctx,
+                    assignment
+                        .assignment()
+                        .map_err(|_| missing("TsAsAssignment", "assignment"))?,
+                )?),
+                type_annotation: react_compiler_ast::common::RawNode::null(),
+            }))
+        }
+        AnyJsAssignment::TsSatisfiesAssignment(assignment) => {
+            Ok(Expression::TSSatisfiesExpression(TSSatisfiesExpression {
+                base: ctx.base(assignment.syntax().text_trimmed_range()),
+                expression: Box::new(convert_assignment(
+                    ctx,
+                    assignment
+                        .assignment()
+                        .map_err(|_| missing("TsSatisfiesAssignment", "assignment"))?,
+                )?),
+                type_annotation: react_compiler_ast::common::RawNode::null(),
+            }))
+        }
+        AnyJsAssignment::TsNonNullAssertionAssignment(assignment) => {
+            Ok(Expression::TSNonNullExpression(TSNonNullExpression {
+                base: ctx.base(assignment.syntax().text_trimmed_range()),
+                expression: Box::new(convert_assignment(
+                    ctx,
+                    assignment
+                        .assignment()
+                        .map_err(|_| missing("TsNonNullAssertionAssignment", "assignment"))?,
+                )?),
+            }))
+        }
+        AnyJsAssignment::TsTypeAssertionAssignment(assignment) => {
+            Ok(Expression::TSTypeAssertion(TSTypeAssertion {
+                base: ctx.base(assignment.syntax().text_trimmed_range()),
+                expression: Box::new(convert_assignment(
+                    ctx,
+                    assignment
+                        .assignment()
+                        .map_err(|_| missing("TsTypeAssertionAssignment", "assignment"))?,
+                )?),
+                type_annotation: react_compiler_ast::common::RawNode::null(),
+            }))
+        }
+        AnyJsAssignment::JsBogusAssignment(assignment) => Err(unsupported(assignment.syntax())),
     }
 }
 

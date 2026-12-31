@@ -307,7 +307,129 @@ pub(super) fn convert_statement(
         AnyJsStatement::TsEnumDeclaration(declaration) => Ok(Statement::TSEnumDeclaration(
             convert_ts_enum_declaration(ctx, &declaration)?,
         )),
+        AnyJsStatement::TsDeclareFunctionDeclaration(declaration) => Ok(
+            Statement::TSDeclareFunction(convert_ts_declare_function(ctx, &declaration)?),
+        ),
+        AnyJsStatement::TsModuleDeclaration(declaration) => Ok(Statement::TSModuleDeclaration(
+            opaque_ts_module_declaration(ctx, declaration.syntax().text_trimmed_range(), false),
+        )),
+        AnyJsStatement::TsExternalModuleDeclaration(declaration) => {
+            Ok(Statement::TSModuleDeclaration(
+                opaque_ts_module_declaration(ctx, declaration.syntax().text_trimmed_range(), false),
+            ))
+        }
+        AnyJsStatement::TsGlobalDeclaration(declaration) => Ok(Statement::TSModuleDeclaration(
+            opaque_ts_module_declaration(ctx, declaration.syntax().text_trimmed_range(), true),
+        )),
+        AnyJsStatement::TsDeclareStatement(statement) => {
+            let mut declaration = convert_declaration_clause(
+                ctx,
+                statement
+                    .declaration()
+                    .map_err(|_| missing("TsDeclareStatement", "declaration"))?,
+            )?;
+            mark_ambient(&mut declaration);
+            Ok(declaration_into_statement(declaration))
+        }
         _ => Err(unsupported(statement.syntax())),
+    }
+}
+
+/// Converts the declaration that follows `export` or `declare`.
+pub(super) fn convert_declaration_clause(
+    ctx: &ConvertCtx<'_>,
+    declaration: AnyJsDeclarationClause,
+) -> Result<Declaration> {
+    match declaration {
+        AnyJsDeclarationClause::JsFunctionDeclaration(function) => Ok(
+            Declaration::FunctionDeclaration(convert_function_declaration(ctx, &function)?),
+        ),
+        AnyJsDeclarationClause::JsClassDeclaration(class) => Ok(Declaration::ClassDeclaration(
+            convert_class_declaration(ctx, &class)?,
+        )),
+        AnyJsDeclarationClause::JsVariableDeclarationClause(clause) => {
+            let declaration = clause
+                .declaration()
+                .map_err(|_| missing("JsVariableDeclarationClause", "declaration"))?;
+            let kind = convert_variable_declaration_kind(&declaration)?;
+            Ok(Declaration::VariableDeclaration(
+                convert_variable_declaration(ctx, &declaration, kind)?,
+            ))
+        }
+        AnyJsDeclarationClause::TsTypeAliasDeclaration(declaration) => {
+            Ok(Declaration::TSTypeAliasDeclaration(
+                convert_ts_type_alias_declaration(ctx, &declaration)?,
+            ))
+        }
+        AnyJsDeclarationClause::TsInterfaceDeclaration(declaration) => {
+            Ok(Declaration::TSInterfaceDeclaration(
+                convert_ts_interface_declaration(ctx, &declaration)?,
+            ))
+        }
+        AnyJsDeclarationClause::TsEnumDeclaration(declaration) => Ok(
+            Declaration::TSEnumDeclaration(convert_ts_enum_declaration(ctx, &declaration)?),
+        ),
+        AnyJsDeclarationClause::TsDeclareFunctionDeclaration(declaration) => Ok(
+            Declaration::TSDeclareFunction(convert_ts_declare_function(ctx, &declaration)?),
+        ),
+        AnyJsDeclarationClause::TsModuleDeclaration(declaration) => {
+            Ok(Declaration::TSModuleDeclaration(
+                opaque_ts_module_declaration(ctx, declaration.syntax().text_trimmed_range(), false),
+            ))
+        }
+        AnyJsDeclarationClause::TsExternalModuleDeclaration(declaration) => {
+            Ok(Declaration::TSModuleDeclaration(
+                opaque_ts_module_declaration(ctx, declaration.syntax().text_trimmed_range(), false),
+            ))
+        }
+        AnyJsDeclarationClause::TsGlobalDeclaration(declaration) => {
+            Ok(Declaration::TSModuleDeclaration(
+                opaque_ts_module_declaration(ctx, declaration.syntax().text_trimmed_range(), true),
+            ))
+        }
+        // `Declaration` has no variant for `import a = b`.
+        AnyJsDeclarationClause::TsImportEqualsDeclaration(declaration) => {
+            Err(unsupported(declaration.syntax()))
+        }
+    }
+}
+
+/// Records that `declaration` follows the `declare` modifier. The declaration
+/// keeps its own location, because scopes are looked up by the start of the
+/// node that owns them.
+pub(super) fn mark_ambient(declaration: &mut Declaration) {
+    let declare = match declaration {
+        Declaration::FunctionDeclaration(node) => &mut node.declare,
+        Declaration::ClassDeclaration(node) => &mut node.declare,
+        Declaration::VariableDeclaration(node) => &mut node.declare,
+        Declaration::TSTypeAliasDeclaration(node) => &mut node.declare,
+        Declaration::TSInterfaceDeclaration(node) => &mut node.declare,
+        Declaration::TSEnumDeclaration(node) => &mut node.declare,
+        Declaration::TSModuleDeclaration(node) => &mut node.declare,
+        Declaration::TSDeclareFunction(node) => &mut node.declare,
+        // Flow declarations, which `convert_declaration_clause` never returns.
+        Declaration::TypeAlias(_)
+        | Declaration::OpaqueType(_)
+        | Declaration::InterfaceDeclaration(_)
+        | Declaration::EnumDeclaration(_) => return,
+    };
+    *declare = Some(true);
+}
+
+fn declaration_into_statement(declaration: Declaration) -> Statement {
+    match declaration {
+        Declaration::FunctionDeclaration(node) => Statement::FunctionDeclaration(node),
+        Declaration::ClassDeclaration(node) => Statement::ClassDeclaration(node),
+        Declaration::VariableDeclaration(node) => Statement::VariableDeclaration(node),
+        Declaration::TSTypeAliasDeclaration(node) => Statement::TSTypeAliasDeclaration(node),
+        Declaration::TSInterfaceDeclaration(node) => Statement::TSInterfaceDeclaration(node),
+        Declaration::TSEnumDeclaration(node) => Statement::TSEnumDeclaration(node),
+        Declaration::TSModuleDeclaration(node) => Statement::TSModuleDeclaration(node),
+        Declaration::TSDeclareFunction(node) => Statement::TSDeclareFunction(node),
+        Declaration::TypeAlias(node) => Statement::TypeAlias(node),
+        Declaration::OpaqueType(node) => Statement::OpaqueType(node),
+        Declaration::InterfaceDeclaration(node) => Statement::InterfaceDeclaration(node),
+        Declaration::EnumDeclaration(node) => Statement::EnumDeclaration(node),
     }
 }
 
@@ -490,6 +612,55 @@ pub(super) fn convert_ts_enum_declaration(
         declare: None,
         is_const: declaration.const_token().map(|_| true),
     })
+}
+
+/// Converts a function signature without a body: an overload signature, or a
+/// function declared with `declare`. Its parameters and types stay empty raw
+/// nodes, like the bodies of the other type-only declarations.
+fn convert_ts_declare_function(
+    ctx: &ConvertCtx<'_>,
+    declaration: &biome_js_syntax::TsDeclareFunctionDeclaration,
+) -> Result<react_compiler_ast::declarations::TSDeclareFunction> {
+    let id = declaration
+        .id()
+        .map_err(|_| missing("TsDeclareFunctionDeclaration", "id"))?;
+    Ok(react_compiler_ast::declarations::TSDeclareFunction {
+        base: ctx.base(declaration.syntax().text_trimmed_range()),
+        id: Some(convert_any_binding_identifier(ctx, &id)?),
+        params: declaration
+            .parameters()
+            .map_err(|_| missing("TsDeclareFunctionDeclaration", "parameters"))?
+            .items()
+            .into_iter()
+            .map(|_| react_compiler_ast::common::RawNode::null())
+            .collect(),
+        is_async: Some(declaration.async_token().is_some()),
+        declare: None,
+        generator: Some(false),
+        return_type: declaration
+            .return_type_annotation()
+            .map(|_| react_compiler_ast::common::RawNode::null()),
+        type_parameters: declaration
+            .type_parameters()
+            .map(|_| react_compiler_ast::common::RawNode::null()),
+    })
+}
+
+/// Builds the node for a `namespace`, `module`, or `global` declaration that
+/// spans `range`. The compiler does not analyze the contents of these
+/// declarations, so the name and body stay empty raw nodes.
+fn opaque_ts_module_declaration(
+    ctx: &ConvertCtx<'_>,
+    range: TextRange,
+    global: bool,
+) -> react_compiler_ast::declarations::TSModuleDeclaration {
+    react_compiler_ast::declarations::TSModuleDeclaration {
+        base: ctx.base(range),
+        id: react_compiler_ast::common::RawNode::null(),
+        body: react_compiler_ast::common::RawNode::null(),
+        declare: None,
+        global: global.then_some(true),
+    }
 }
 
 pub(super) fn convert_function_body(

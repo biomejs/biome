@@ -128,100 +128,37 @@ pub(super) fn convert_export(ctx: &ConvertCtx<'_>, export: &JsExport) -> Result<
         .export_clause()
         .map_err(|_| missing("JsExport", "export_clause"))?
     {
-        AnyJsExportClause::AnyJsDeclarationClause(declaration) => match declaration {
-            AnyJsDeclarationClause::JsFunctionDeclaration(function) => {
-                Ok(Statement::ExportNamedDeclaration(ExportNamedDeclaration {
-                    base: ctx.base(export.syntax().text_trimmed_range()),
-                    declaration: Some(Box::new(Declaration::FunctionDeclaration(
-                        convert_function_declaration(ctx, &function)?,
-                    ))),
-                    specifiers: Vec::new(),
-                    source: None,
-                    export_kind: Some(ExportKind::Value),
-                    assertions: None,
-                    attributes: None,
-                }))
-            }
-            AnyJsDeclarationClause::JsClassDeclaration(class) => {
-                Ok(Statement::ExportNamedDeclaration(ExportNamedDeclaration {
-                    base: ctx.base(export.syntax().text_trimmed_range()),
-                    declaration: Some(Box::new(Declaration::ClassDeclaration(
-                        convert_class_declaration(ctx, &class)?,
-                    ))),
-                    specifiers: Vec::new(),
-                    source: None,
-                    export_kind: Some(ExportKind::Value),
-                    assertions: None,
-                    attributes: None,
-                }))
-            }
-            AnyJsDeclarationClause::JsVariableDeclarationClause(clause) => {
-                let declaration = clause
+        AnyJsExportClause::AnyJsDeclarationClause(declaration) => {
+            let declaration = convert_declaration_clause(ctx, declaration)?;
+            let export_kind = match declaration {
+                Declaration::TSTypeAliasDeclaration(_) | Declaration::TSInterfaceDeclaration(_) => {
+                    ExportKind::Type
+                }
+                _ => ExportKind::Value,
+            };
+            Ok(export_named_declaration(
+                ctx,
+                export,
+                declaration,
+                export_kind,
+            ))
+        }
+        AnyJsExportClause::TsExportDeclareClause(clause) => {
+            let mut declaration = convert_declaration_clause(
+                ctx,
+                clause
                     .declaration()
-                    .map_err(|_| missing("JsVariableDeclarationClause", "declaration"))?;
-                let kind = match declaration
-                    .kind()
-                    .map_err(|_| missing("JsVariableDeclaration", "kind"))?
-                    .text_trimmed()
-                {
-                    "const" => VariableDeclarationKind::Const,
-                    "let" => VariableDeclarationKind::Let,
-                    "var" => VariableDeclarationKind::Var,
-                    _ => return Err(unsupported(declaration.syntax())),
-                };
-                Ok(Statement::ExportNamedDeclaration(ExportNamedDeclaration {
-                    base: ctx.base(export.syntax().text_trimmed_range()),
-                    declaration: Some(Box::new(Declaration::VariableDeclaration(
-                        convert_variable_declaration(ctx, &declaration, kind)?,
-                    ))),
-                    specifiers: Vec::new(),
-                    source: None,
-                    export_kind: Some(ExportKind::Value),
-                    assertions: None,
-                    attributes: None,
-                }))
-            }
-            AnyJsDeclarationClause::TsTypeAliasDeclaration(declaration) => {
-                Ok(Statement::ExportNamedDeclaration(ExportNamedDeclaration {
-                    base: ctx.base(export.syntax().text_trimmed_range()),
-                    declaration: Some(Box::new(Declaration::TSTypeAliasDeclaration(
-                        convert_ts_type_alias_declaration(ctx, &declaration)?,
-                    ))),
-                    specifiers: Vec::new(),
-                    source: None,
-                    export_kind: Some(ExportKind::Type),
-                    assertions: None,
-                    attributes: None,
-                }))
-            }
-            AnyJsDeclarationClause::TsInterfaceDeclaration(declaration) => {
-                Ok(Statement::ExportNamedDeclaration(ExportNamedDeclaration {
-                    base: ctx.base(export.syntax().text_trimmed_range()),
-                    declaration: Some(Box::new(Declaration::TSInterfaceDeclaration(
-                        convert_ts_interface_declaration(ctx, &declaration)?,
-                    ))),
-                    specifiers: Vec::new(),
-                    source: None,
-                    export_kind: Some(ExportKind::Type),
-                    assertions: None,
-                    attributes: None,
-                }))
-            }
-            AnyJsDeclarationClause::TsEnumDeclaration(declaration) => {
-                Ok(Statement::ExportNamedDeclaration(ExportNamedDeclaration {
-                    base: ctx.base(export.syntax().text_trimmed_range()),
-                    declaration: Some(Box::new(Declaration::TSEnumDeclaration(
-                        convert_ts_enum_declaration(ctx, &declaration)?,
-                    ))),
-                    specifiers: Vec::new(),
-                    source: None,
-                    export_kind: Some(ExportKind::Value),
-                    assertions: None,
-                    attributes: None,
-                }))
-            }
-            declaration => Err(unsupported(declaration.syntax())),
-        },
+                    .map_err(|_| missing("TsExportDeclareClause", "declaration"))?,
+            )?;
+            mark_ambient(&mut declaration);
+            // `export declare` exports no runtime value, whatever it declares.
+            Ok(export_named_declaration(
+                ctx,
+                export,
+                declaration,
+                ExportKind::Type,
+            ))
+        }
         AnyJsExportClause::JsExportDefaultExpressionClause(clause) => Ok(
             Statement::ExportDefaultDeclaration(ExportDefaultDeclaration {
                 base: ctx.base(export.syntax().text_trimmed_range()),
@@ -257,7 +194,19 @@ pub(super) fn convert_export(ctx: &ConvertCtx<'_>, export: &JsExport) -> Result<
                         export_kind: Some(ExportKind::Value),
                     }),
                 ),
-                declaration => Err(unsupported(declaration.syntax())),
+                // The compiler's `export default` node holds a function, a class,
+                // or an expression. An overload signature or an interface has no
+                // runtime value to export, so it becomes a plain statement.
+                AnyJsExportDefaultDeclaration::TsDeclareFunctionExportDefaultDeclaration(
+                    declaration,
+                ) => Ok(Statement::TSDeclareFunction(
+                    convert_default_ts_declare_function(ctx, &declaration)?,
+                )),
+                AnyJsExportDefaultDeclaration::TsInterfaceDeclaration(declaration) => {
+                    Ok(Statement::TSInterfaceDeclaration(
+                        convert_ts_interface_declaration(ctx, &declaration)?,
+                    ))
+                }
             }
         }
         AnyJsExportClause::JsExportNamedClause(clause) => {
@@ -374,6 +323,23 @@ pub(super) fn convert_export(ctx: &ConvertCtx<'_>, export: &JsExport) -> Result<
         }
         clause => Err(unsupported(clause.syntax())),
     }
+}
+
+fn export_named_declaration(
+    ctx: &ConvertCtx<'_>,
+    export: &JsExport,
+    declaration: Declaration,
+    export_kind: ExportKind,
+) -> Statement {
+    Statement::ExportNamedDeclaration(ExportNamedDeclaration {
+        base: ctx.base(export.syntax().text_trimmed_range()),
+        declaration: Some(Box::new(declaration)),
+        specifiers: Vec::new(),
+        source: None,
+        export_kind: Some(export_kind),
+        assertions: None,
+        attributes: None,
+    })
 }
 
 pub(super) fn convert_default_class_declaration(
@@ -498,6 +464,35 @@ pub(super) fn convert_default_function_declaration(
         predicate: None,
         component_declaration: false,
         hook_declaration: false,
+    })
+}
+
+fn convert_default_ts_declare_function(
+    ctx: &ConvertCtx<'_>,
+    declaration: &biome_js_syntax::TsDeclareFunctionExportDefaultDeclaration,
+) -> Result<react_compiler_ast::declarations::TSDeclareFunction> {
+    Ok(react_compiler_ast::declarations::TSDeclareFunction {
+        base: ctx.base(declaration.syntax().text_trimmed_range()),
+        id: declaration
+            .id()
+            .map(|id| convert_any_binding_identifier(ctx, &id))
+            .transpose()?,
+        params: declaration
+            .parameters()
+            .map_err(|_| missing("TsDeclareFunctionExportDefaultDeclaration", "parameters"))?
+            .items()
+            .into_iter()
+            .map(|_| react_compiler_ast::common::RawNode::null())
+            .collect(),
+        is_async: Some(declaration.async_token().is_some()),
+        declare: None,
+        generator: Some(false),
+        return_type: declaration
+            .return_type_annotation()
+            .map(|_| react_compiler_ast::common::RawNode::null()),
+        type_parameters: declaration
+            .type_parameters()
+            .map(|_| react_compiler_ast::common::RawNode::null()),
     })
 }
 

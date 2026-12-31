@@ -1,0 +1,47 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidTypeAssertionAssignmentTarget.ts
+---
+# Input
+```ts
+// should generate diagnostics
+
+import { useState } from "react";
+
+export function useAssign(values: unknown[]) {
+    let value: unknown;
+    (<number>value) = values.length;
+    return value;
+}
+
+export function useCounter(enabled: boolean) {
+    if (enabled) {
+        useState(0);
+    }
+}
+
+```
+
+# Diagnostics
+```
+invalidTypeAssertionAssignmentTarget.ts:13:9 lint/nursery/useReactCompiler ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This hook usage does not follow React's rules.
+  
+    11 │ export function useCounter(enabled: boolean) {
+    12 │     if (enabled) {
+  > 13 │         useState(0);
+       │         ^^^^^^^^
+    14 │     }
+    15 │ }
+  
+  i Hooks must be called directly at the top level of a component or custom hook, and in the same order on every render.
+  
+  i Move the hook call to the top level, and call a statically known hook directly instead of passing, storing, or selecting it dynamically.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/10974 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

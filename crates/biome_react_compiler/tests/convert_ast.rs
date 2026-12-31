@@ -1,10 +1,11 @@
 use biome_js_parser::{JsParserOptions, parse};
 use biome_languages::JsFileSource;
 use biome_react_compiler::{ConvertInput, convert_file};
+use react_compiler_ast::declarations::{Declaration, ExportKind};
 use react_compiler_ast::expressions::Expression;
 use react_compiler_ast::jsx::JSXAttributeValue;
 use react_compiler_ast::patterns::{ObjectPatternProperty, PatternLike};
-use react_compiler_ast::statements::Statement;
+use react_compiler_ast::statements::{ForInOfLeft, Statement};
 
 #[test]
 fn converts_directive_and_function() {
@@ -280,6 +281,237 @@ export default class DefaultView extends Base {}
         file.program.body[1],
         Statement::ExportDefaultDeclaration(_)
     ));
+}
+
+#[test]
+fn converts_declare_statements_and_bodiless_declarations() {
+    let source = r#"declare const version: string;
+declare function format(value: number): string;
+declare class Store {}
+declare enum Direction { Up }
+declare type Id = string;
+declare interface Shape {}
+declare namespace Config {}
+declare module "virtual:config" {}
+declare global {}
+export declare const exported: string;
+function label(value: number): string;
+namespace Runtime {}
+"#;
+    let source_type = JsFileSource::tsx();
+    let parsed = parse(source, source_type, JsParserOptions::default());
+
+    let file = convert_file(ConvertInput {
+        root: &parsed.tree(),
+        source,
+        source_type,
+    })
+    .expect("expected conversion to succeed");
+    let body = &file.program.body;
+
+    let Statement::VariableDeclaration(variable) = &body[0] else {
+        panic!("expected variable declaration");
+    };
+    assert_eq!(variable.declare, Some(true));
+    assert!(variable.declarations[0].init.is_none());
+
+    let Statement::TSDeclareFunction(function) = &body[1] else {
+        panic!("expected function signature");
+    };
+    assert_eq!(function.declare, Some(true));
+    assert_eq!(function.id.as_ref().unwrap().name, "format");
+    assert_eq!(function.params.len(), 1);
+
+    let Statement::ClassDeclaration(class) = &body[2] else {
+        panic!("expected class declaration");
+    };
+    assert_eq!(class.declare, Some(true));
+
+    let Statement::TSEnumDeclaration(enumeration) = &body[3] else {
+        panic!("expected enum declaration");
+    };
+    assert_eq!(enumeration.declare, Some(true));
+
+    let Statement::TSTypeAliasDeclaration(alias) = &body[4] else {
+        panic!("expected type alias declaration");
+    };
+    assert_eq!(alias.declare, Some(true));
+
+    let Statement::TSInterfaceDeclaration(interface) = &body[5] else {
+        panic!("expected interface declaration");
+    };
+    assert_eq!(interface.declare, Some(true));
+
+    for (statement, global) in [(&body[6], None), (&body[7], None), (&body[8], Some(true))] {
+        let Statement::TSModuleDeclaration(module) = statement else {
+            panic!("expected module declaration");
+        };
+        assert_eq!(module.declare, Some(true));
+        assert_eq!(module.global, global);
+    }
+
+    let Statement::ExportNamedDeclaration(export) = &body[9] else {
+        panic!("expected named export");
+    };
+    assert!(matches!(export.export_kind, Some(ExportKind::Type)));
+    let Some(Declaration::VariableDeclaration(exported)) = export.declaration.as_deref() else {
+        panic!("expected exported variable declaration");
+    };
+    assert_eq!(exported.declare, Some(true));
+
+    let Statement::TSDeclareFunction(overload) = &body[10] else {
+        panic!("expected function signature");
+    };
+    assert_eq!(overload.declare, None);
+
+    let Statement::TSModuleDeclaration(namespace) = &body[11] else {
+        panic!("expected module declaration");
+    };
+    assert_eq!(namespace.declare, None);
+}
+
+#[test]
+fn converts_default_exported_overload_signatures() {
+    let source = r#"export default function label(value: number): string;
+export default function (value: string): string;
+"#;
+    let source_type = JsFileSource::tsx();
+    let parsed = parse(source, source_type, JsParserOptions::default());
+
+    let file = convert_file(ConvertInput {
+        root: &parsed.tree(),
+        source,
+        source_type,
+    })
+    .expect("expected conversion to succeed");
+
+    let Statement::TSDeclareFunction(named) = &file.program.body[0] else {
+        panic!("expected function signature");
+    };
+    assert_eq!(named.id.as_ref().unwrap().name, "label");
+    assert_eq!(named.params.len(), 1);
+
+    let Statement::TSDeclareFunction(anonymous) = &file.program.body[1] else {
+        panic!("expected function signature");
+    };
+    assert!(anonymous.id.is_none());
+}
+
+#[test]
+fn converts_default_exported_interface() {
+    let source = "export default interface Shape {}\n";
+    let source_type = JsFileSource::tsx();
+    let parsed = parse(source, source_type, JsParserOptions::default());
+
+    let file = convert_file(ConvertInput {
+        root: &parsed.tree(),
+        source,
+        source_type,
+    })
+    .expect("expected conversion to succeed");
+
+    let Statement::TSInterfaceDeclaration(interface) = &file.program.body[0] else {
+        panic!("expected interface declaration");
+    };
+    assert_eq!(interface.id.name, "Shape");
+}
+
+#[test]
+fn converts_type_wrapped_assignment_targets() {
+    let source = r#"function assign(values) {
+    let value;
+    value! = 1;
+    (value as number) = 2;
+    (value satisfies number) = 3;
+    (<number>value) = 4;
+    value!++;
+    [value!] = values;
+    ({ ...(value as object) } = values);
+    for (value! of values) {}
+}
+"#;
+    let source_type = JsFileSource::ts();
+    let parsed = parse(source, source_type, JsParserOptions::default());
+
+    let file = convert_file(ConvertInput {
+        root: &parsed.tree(),
+        source,
+        source_type,
+    })
+    .expect("expected conversion to succeed");
+
+    let Statement::FunctionDeclaration(function) = &file.program.body[0] else {
+        panic!("expected function declaration");
+    };
+    let statements = &function.body.body;
+    fn assignment_target(statement: &Statement) -> &PatternLike {
+        let Statement::ExpressionStatement(statement) = statement else {
+            panic!("expected expression statement");
+        };
+        let expression = match statement.expression.as_ref() {
+            Expression::ParenthesizedExpression(parenthesized) => parenthesized.expression.as_ref(),
+            expression => expression,
+        };
+        let Expression::AssignmentExpression(assignment) = expression else {
+            panic!("expected assignment expression");
+        };
+        assignment.left.as_ref()
+    }
+
+    assert!(matches!(
+        assignment_target(&statements[1]),
+        PatternLike::TSNonNullExpression(_)
+    ));
+    assert!(matches!(
+        assignment_target(&statements[2]),
+        PatternLike::TSAsExpression(_)
+    ));
+    assert!(matches!(
+        assignment_target(&statements[3]),
+        PatternLike::TSSatisfiesExpression(_)
+    ));
+    assert!(matches!(
+        assignment_target(&statements[4]),
+        PatternLike::TSTypeAssertion(_)
+    ));
+
+    let Statement::ExpressionStatement(update) = &statements[5] else {
+        panic!("expected expression statement");
+    };
+    let Expression::UpdateExpression(update) = update.expression.as_ref() else {
+        panic!("expected update expression");
+    };
+    assert!(matches!(
+        update.argument.as_ref(),
+        Expression::TSNonNullExpression(_)
+    ));
+
+    let PatternLike::ArrayPattern(array) = assignment_target(&statements[6]) else {
+        panic!("expected array pattern");
+    };
+    assert!(matches!(
+        array.elements[0],
+        Some(PatternLike::TSNonNullExpression(_))
+    ));
+
+    let PatternLike::ObjectPattern(object) = assignment_target(&statements[7]) else {
+        panic!("expected object pattern");
+    };
+    let ObjectPatternProperty::RestElement(rest) = &object.properties[0] else {
+        panic!("expected rest element");
+    };
+    assert!(matches!(
+        rest.argument.as_ref(),
+        PatternLike::TSAsExpression(_)
+    ));
+
+    let Statement::ForOfStatement(for_of) = &statements[8] else {
+        panic!("expected for-of statement");
+    };
+    let ForInOfLeft::Pattern(left) = for_of.left.as_ref() else {
+        panic!("expected pattern");
+    };
+    assert!(matches!(left.as_ref(), PatternLike::TSNonNullExpression(_)));
 }
 
 #[test]

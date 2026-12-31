@@ -1,0 +1,57 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidOverloadAndNamespace.tsx
+---
+# Input
+```tsx
+// should generate diagnostics
+
+function label(value: number): string;
+function label(value: string): string;
+function label(value: number | string): string {
+    return String(value);
+}
+
+export function exportedLabel(value: number): string;
+export function exportedLabel(value: string): string;
+export function exportedLabel(value: number | string): string {
+    return String(value);
+}
+
+namespace Runtime {
+    export const value = 1;
+}
+
+export namespace ExportedRuntime {
+    export const value = 1;
+}
+
+export function Counter(props: { count: number }) {
+    props.count = 1;
+    return <b title={label(Runtime.value)}>{props.count}</b>;
+}
+
+```
+
+# Diagnostics
+```
+invalidOverloadAndNamespace.tsx:24:5 lint/nursery/useReactCompiler ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This component mutates a value that React treats as immutable.
+  
+    23 │ export function Counter(props: { count: number }) {
+  > 24 │     props.count = 1;
+       │     ^^^^^
+    25 │     return <b title={label(Runtime.value)}>{props.count}</b>;
+    26 │ }
+  
+  i Props, state, and values derived from hooks should be treated as immutable during render. Mutating them can make renders inconsistent.
+  
+  i Create a new value instead of mutating this one, or move the update into state with the appropriate setter.
+  
+  i This rule is still being actively worked on, so it may be missing features or have rough edges. Visit https://github.com/biomejs/biome/issues/10974 for more information or to report possible bugs.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
