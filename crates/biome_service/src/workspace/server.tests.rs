@@ -3454,7 +3454,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_configuration: None,
+            configuration_without_inline: None,
         })
         .unwrap();
     assert!(update.diagnostics.is_empty());
@@ -3500,7 +3500,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
                             configuration: Configuration::default(),
                             extended_configurations: vec![],
                             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                            inline_configuration: None,
+                            configuration_without_inline: None,
                         })
                 })
             });
@@ -9950,7 +9950,7 @@ mod inline_configuration {
     }
 
     /// The language server passes the same inline configuration when it loads
-    /// the settings and with every request.
+    /// the settings and with its requests.
     #[test]
     fn applies_the_inline_configuration_of_the_settings_once() {
         const PATH: &str = "/project/package.json";
@@ -9976,14 +9976,21 @@ mod inline_configuration {
         load_configuration(&workspace, project_key, Some(INLINE), ScanKind::NoScanner);
         open_file(&workspace, project_key, PATH, "{}\n");
 
-        let messages = lint_messages(&workspace, project_key, PATH, INLINE);
-
+        let expected = vec![
+            "lint/suspicious/useRequiredScripts: The required script build is missing from package.json."
+                .to_string(),
+        ];
         assert_eq!(
-            messages,
-            vec![
-                "lint/suspicious/useRequiredScripts: The required script build is missing from package.json."
-                    .to_string()
-            ]
+            lint_messages(&workspace, project_key, PATH, INLINE),
+            expected
+        );
+
+        // A request that changes other options doesn't apply the options of
+        // the loaded inline configuration again either.
+        let other_inline = INLINE.replacen('{', r#"{ "formatter": { "indentWidth": 4 },"#, 1);
+        assert_eq!(
+            lint_messages(&workspace, project_key, PATH, &other_inline),
+            expected
         );
     }
 
@@ -9999,23 +10006,24 @@ mod inline_configuration {
         );
         fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
         let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
-        load_configuration(&workspace, project_key, None, ScanKind::KnownFiles);
+        const INLINE: &str = r#"{ "formatter": { "indentWidth": 4 } }"#;
+        load_configuration(&workspace, project_key, Some(INLINE), ScanKind::KnownFiles);
         open_file(&workspace, project_key, PATH, OBJECT);
 
-        let code = format(
-            &workspace,
-            project_key,
-            PATH,
-            Some(r#"{ "formatter": { "indentWidth": 4 } }"#),
-        );
+        let code = format(&workspace, project_key, PATH, Some(INLINE));
 
         assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
     }
 
+    /// When the settings are loaded, a nested configuration that extends the
+    /// root one takes precedence over the inline configuration of the root.
+    /// The inline configuration of a request takes precedence over both.
     #[test]
-    fn inline_configuration_takes_precedence_over_nested_settings_that_extend_the_root() {
+    fn inline_configuration_of_a_request_takes_precedence_over_nested_settings_that_extend_the_root()
+     {
         const PATH: &str = "/project/packages/a/file.js";
         const INLINE: &str = r#"{ "formatter": { "indentWidth": 4 } }"#;
+        const OBJECT_WIDTH_20_INDENT_2: &str = "const value = {\n  aaaa: 1,\n  bbbbbbbb: 2,\n};\n";
         let fs = MemoryFileSystem::default();
         fs.insert(
             Utf8PathBuf::from("/project/biome.json"),
@@ -10030,24 +10038,36 @@ mod inline_configuration {
         load_configuration(&workspace, project_key, Some(INLINE), ScanKind::KnownFiles);
         open_file(&workspace, project_key, PATH, OBJECT);
 
-        // The inline configuration takes precedence over the nested one, with
-        // and without the request passing it again.
         assert_eq!(
             format(&workspace, project_key, PATH, None),
-            OBJECT_WIDTH_20_INDENT_4
+            OBJECT_WIDTH_20_INDENT_2
         );
         assert_eq!(
             format(&workspace, project_key, PATH, Some(INLINE)),
             OBJECT_WIDTH_20_INDENT_4
         );
+        assert_eq!(
+            format(
+                &workspace,
+                project_key,
+                PATH,
+                Some(r#"{ "formatter": { "indentWidth": 4 }, "linter": { "enabled": true } }"#),
+            ),
+            OBJECT_WIDTH_20_INDENT_4
+        );
     }
 
+    /// Requests apply their inline configuration on top of the paths that
+    /// the nested settings inherit from the root configuration.
     #[test]
-    fn nested_settings_resolve_the_inline_stylesheet_from_the_root() {
+    fn nested_settings_keep_the_stylesheet_of_the_root_configuration() {
         const PATH: &str = "/project/packages/a/file.js";
-        const INLINE: &str = r#"{ "tailwind": { "stylesheet": "theme.css" } }"#;
+        const INLINE: &str = r#"{ "tailwind": { "attributes": ["className"] } }"#;
         let fs = MemoryFileSystem::default();
-        fs.insert(Utf8PathBuf::from("/project/biome.json"), "{}".as_bytes());
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "tailwind": { "stylesheet": "theme.css" } }"#.as_bytes(),
+        );
         fs.insert(
             Utf8PathBuf::from("/project/packages/a/biome.json"),
             r#"{ "root": false, "extends": "//" }"#.as_bytes(),
@@ -10069,5 +10089,35 @@ mod inline_configuration {
                 Some(Utf8Path::new("/project/theme.css"))
             );
         }
+    }
+
+    #[test]
+    fn inline_configuration_of_a_request_replaces_the_loaded_overrides() {
+        const PATH: &str = "/project/file.js";
+        const OBJECT_WIDTH_20_INDENT_2: &str = "const value = {\n  aaaa: 1,\n  bbbbbbbb: 2,\n};\n";
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#.as_bytes(),
+        );
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(
+            &workspace,
+            project_key,
+            Some(
+                r#"{ "overrides": [{ "includes": ["**/*.js"], "formatter": { "indentWidth": 4 } }] }"#,
+            ),
+            ScanKind::NoScanner,
+        );
+        open_file(&workspace, project_key, PATH, OBJECT);
+
+        let code = format(
+            &workspace,
+            project_key,
+            PATH,
+            Some(r#"{ "formatter": { "indentWidth": 2 } }"#),
+        );
+
+        assert_eq!(code, OBJECT_WIDTH_20_INDENT_2);
     }
 }

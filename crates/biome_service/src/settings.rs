@@ -49,7 +49,7 @@ use biome_formatter::{
     AttributePosition, BracketSameLine, BracketSpacing, DelimiterSpacing, Expand, IndentStyle,
     IndentWidth, LineEnding, LineWidth, TrailingNewline,
 };
-use biome_fs::{BiomePath, PathRelation, normalize_path};
+use biome_fs::{BiomePath, PathRelation};
 #[cfg(feature = "lang_graphql")]
 use biome_graphql_syntax::GraphqlLanguage;
 #[cfg(feature = "lang_grit")]
@@ -102,10 +102,9 @@ pub struct Settings {
 
     configuration_provider: Option<Arc<dyn ExtendedConfigurationProvider>>,
 
-    /// The inline configuration applied on top of [Self::source] when the
-    /// settings were loaded. It isn't part of the source, so a request that
-    /// passes the same inline configuration doesn't apply it twice.
-    inline_configuration: Option<Arc<Configuration>>,
+    /// [Self::source] without the inline configuration that the settings
+    /// were loaded with. `None` when the source doesn't include one.
+    configuration_without_inline: Option<Arc<Configuration>>,
 
     pub(crate) module_graph_resolution_kind: ModuleGraphResolutionKind,
 
@@ -231,67 +230,57 @@ impl Settings {
         )
     }
 
-    /// Returns a copy of these settings with `configuration` applied on top,
-    /// like [Self::apply_inline_configuration].
+    /// Returns a copy of these settings with `configuration` applied on top.
     ///
-    /// A relative Tailwind stylesheet path of `configuration` resolves from
-    /// `inline_directory`, the directory of the root settings. The settings
-    /// loaded with an inline configuration resolve it from there too, so
-    /// nested settings get the same stylesheet with and without the request
-    /// passing the inline configuration again.
-    pub(crate) fn with_inline_configuration(
-        &self,
-        mut configuration: Configuration,
-        inline_directory: Option<&Utf8Path>,
-    ) -> Self {
-        if let Some(inline_directory) = inline_directory
-            && let Some(stylesheet) = configuration
-                .tailwind
-                .as_mut()
-                .and_then(|tailwind| tailwind.stylesheet.as_mut())
-        {
-            *stylesheet = normalize_path(&inline_directory.join(stylesheet.as_str())).into_string();
-        }
+    /// The options that `configuration` sets take precedence, and the other
+    /// options keep their values. In the sections that `configuration` sets,
+    /// and in the overrides, it takes the place of the inline configuration
+    /// that the settings were loaded with, so passing the same one doesn't
+    /// apply its options twice.
+    pub(crate) fn with_inline_configuration(&self, configuration: Configuration) -> Self {
         let mut settings = self.clone();
         // TODO handle error
-        let _ = settings.apply_inline_configuration(&configuration);
+        let _ = settings.apply_inline_configuration(configuration);
         settings
     }
 
     /// Applies `inline_configuration` on top of the configuration that these
-    /// settings were created from.
+    /// settings were created from, without the inline configuration that they
+    /// were loaded with.
     ///
-    /// The sections that `inline_configuration` sets are computed again from
-    /// the source configuration, with the options of `inline_configuration`
-    /// taking precedence. The overrides are computed again too. The other
-    /// sections keep their current values, which include the inline
-    /// configuration that the settings were loaded with. Settings without a
-    /// source configuration apply it on top of the defaults.
+    /// The sections that `inline_configuration` sets, and the overrides, are
+    /// computed again. The other sections keep their current values. Settings
+    /// without a source configuration apply it on top of the defaults.
     fn apply_inline_configuration(
-        &mut self,
-        inline_configuration: &Configuration,
-    ) -> Result<(), WorkspaceError> {
-        let mut configuration = self.source().unwrap_or_default();
-        configuration.merge_with(inline_configuration.clone());
-        let configuration = retain_inline_sections(configuration, inline_configuration);
-        self.apply_configuration(configuration, self.source_path())
-    }
-
-    /// Applies `inline_configuration` like [Self::with_inline_configuration],
-    /// and keeps it so that nested settings that extend these settings can
-    /// inherit it.
-    pub(crate) fn merge_with_inline_configuration(
         &mut self,
         inline_configuration: Configuration,
     ) -> Result<(), WorkspaceError> {
-        self.apply_inline_configuration(&inline_configuration)?;
-        self.inline_configuration = Some(Arc::new(inline_configuration));
-        Ok(())
+        let mut configuration = self
+            .configuration_without_inline()
+            .or_else(|| self.source())
+            .unwrap_or_default();
+        configuration.merge_with(inline_configuration.clone());
+        let mut configuration = retain_inline_sections(configuration, &inline_configuration);
+        // The overrides of the loaded inline configuration don't apply when
+        // the configuration doesn't declare any.
+        configuration.overrides.get_or_insert_with(Default::default);
+        self.apply_configuration(configuration, self.source_path())
     }
 
-    /// Returns the inline configuration applied when the settings were loaded.
-    pub(crate) fn inline_configuration(&self) -> Option<Configuration> {
-        self.inline_configuration.as_deref().cloned()
+    /// Sets the configuration that requests apply their inline configuration
+    /// on top of, when the source includes an inline configuration.
+    pub(crate) fn set_configuration_without_inline(
+        &mut self,
+        configuration: Option<Configuration>,
+    ) {
+        self.configuration_without_inline = configuration.map(Arc::new);
+    }
+
+    /// Returns [Self::source] without the inline configuration that the
+    /// settings were loaded with, or `None` when the source doesn't include
+    /// one.
+    pub(crate) fn configuration_without_inline(&self) -> Option<Configuration> {
+        self.configuration_without_inline.as_deref().cloned()
     }
 
     pub fn experimental_full_html_support_enabled(&self) -> bool {
@@ -344,7 +333,7 @@ impl Settings {
     ) -> Result<(), WorkspaceError> {
         let extended_configurations = ExtendedConfigurations::from(extended_configurations);
         self.configuration_provider = Some(Arc::new(extended_configurations));
-        self.inline_configuration = None;
+        self.configuration_without_inline = None;
         self.source = Some(Arc::new(ConfigurationSource {
             directory_path: working_directory.clone(),
             root: Some(ConfigurationSourceEntry {
@@ -367,7 +356,7 @@ impl Settings {
         let configuration = source.resolve();
         let working_directory = source.directory_path.clone();
         self.configuration_provider = Some(source.clone());
-        self.inline_configuration = None;
+        self.configuration_without_inline = None;
         self.source = Some(source);
         self.apply_configuration(configuration, working_directory)
     }
