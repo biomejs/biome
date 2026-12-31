@@ -31,8 +31,9 @@ use biome_js_type_info::{
     GlobalTypeId, ImportSymbol, Literal, RawTypeData, RawTypeId, ScopeId, TypeId, TypeMember,
     TypeReference, TypeReferenceQualifier, TypeResolverLevel, TypeofExpression, global_types,
     interned_types::{
-        InternedFunction as InferredFunction, ReturnType, TypeData as InferredTypeData,
-        TypeMember as InferredTypeMember, TypeSubstitution, TypeTransformResult,
+        ClassParents, InternedFunction as InferredFunction, ReturnType,
+        TypeData as InferredTypeData, TypeMember as InferredTypeMember, TypeSubstitution,
+        TypeTransformResult,
     },
 };
 use biome_rowan::Text;
@@ -1163,12 +1164,18 @@ fn classify_callee_return<'db>(
             InferredTypeData::Object(object) => {
                 classify_call_signatures(db, object.members(db), false, &mut classify)
             }
-            InferredTypeData::Class(class) => classify_call_signatures(
-                db,
-                class.members(db),
-                class.extends(db).is_some(),
-                &mut classify,
-            ),
+            InferredTypeData::Class(class) => {
+                let ClassParents {
+                    extends,
+                    interface_bases,
+                } = class.parents(db);
+                classify_call_signatures(
+                    db,
+                    class.members(db),
+                    extends.is_some() || !interface_bases.is_empty(),
+                    &mut classify,
+                )
+            }
             InferredTypeData::Interface(interface) => classify_call_signatures(
                 db,
                 interface.members(db),
@@ -1301,7 +1308,8 @@ fn depends_on_type_parameters<'db>(
 }
 
 /// Returns whether `ty` is an instance of a class that is not `Array` and
-/// extends no class, so no instance of it is an array.
+/// inherits from nothing, neither a class nor the bases of interfaces merged
+/// into it, so no instance of it is an array.
 fn is_non_array_class_instance<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> bool {
     let InferredTypeData::InstanceOf(instance) =
         resolve_local_type_on_demand(db, ty).expand_structural_global(db)
@@ -1312,7 +1320,13 @@ fn is_non_array_class_instance<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<
     !target.is_array_class(db)
         && matches!(
             target.expand_canonical_global(db),
-            InferredTypeData::Class(class) if class.extends(db).is_none()
+            InferredTypeData::Class(class) if {
+                let ClassParents {
+                    extends,
+                    interface_bases,
+                } = class.parents(db);
+                extends.is_none() && interface_bases.is_empty()
+            }
         )
 }
 
