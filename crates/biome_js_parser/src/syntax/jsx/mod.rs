@@ -63,9 +63,10 @@ pub(crate) fn parse_jsx_single_tag(p: &mut JsParser) -> ParsedSyntax {
         return Absent;
     }
 
-    if p.nth_at(1, T![/]) {
+    if p.is_next_slash() {
         let m = p.start();
         p.bump(T![<]);
+        p.re_lex_regex_as_slash();
         p.bump(T![/]);
         let name = parse_jsx_any_element_name(p);
         p.expect(T![>]);
@@ -424,7 +425,7 @@ impl ParseNodeList for JsxChildrenList {
 
     fn is_at_list_end(&self, p: &mut JsParser) -> bool {
         let at_l_angle0 = p.at(T![<]);
-        let at_slash1 = p.nth_at(1, T![/]);
+        let at_slash1 = p.is_next_slash();
         at_l_angle0 && at_slash1
     }
 
@@ -587,7 +588,8 @@ impl ParseNodeList for JsxAttributeList {
     }
 
     fn is_at_list_end(&self, p: &mut JsParser) -> bool {
-        matches!(p.cur(), T![>] | T![/] | T![<])
+        // No attribute starts with a regex: it's the `/` that ends the tag.
+        matches!(p.re_lex_regex_as_slash(), T![>] | T![/] | T![<])
     }
 
     fn recover(&mut self, p: &mut JsParser, parsed_element: ParsedSyntax) -> RecoveryResult {

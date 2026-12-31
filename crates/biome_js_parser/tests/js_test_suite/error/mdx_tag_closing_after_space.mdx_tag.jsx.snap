@@ -1,0 +1,66 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```jsx
+< /a/>
+
+```
+
+
+## AST
+
+```
+JsxSingleTagRoot {
+    tag: JsBogus {
+        items: [
+            JsxClosingElement {
+                l_angle_token: L_ANGLE@0..2 "<" [] [Whitespace(" ")],
+                slash_token: SLASH@2..3 "/" [] [],
+                name: JsxName {
+                    value_token: JSX_IDENT@3..4 "a" [] [],
+                },
+                r_angle_token: missing (required),
+            },
+            SLASH@4..5 "/" [] [],
+            R_ANGLE@5..6 ">" [] [],
+        ],
+    },
+    eof_token: EOF@6..7 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JSX_SINGLE_TAG_ROOT@0..7
+  0: JS_BOGUS@0..6
+    0: JSX_CLOSING_ELEMENT@0..4
+      0: L_ANGLE@0..2 "<" [] [Whitespace(" ")]
+      1: SLASH@2..3 "/" [] []
+      2: JSX_NAME@3..4
+        0: JSX_IDENT@3..4 "a" [] []
+      3: (empty)
+    1: SLASH@4..5 "/" [] []
+    2: R_ANGLE@5..6 ">" [] []
+  1: EOF@6..7 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+mdx_tag_closing_after_space.mdx_tag.jsx:1:5 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `>` but instead found `/`
+  
+  > 1 │ < /a/>
+      │     ^
+    2 │ 
+  
+  i Remove /
+  
+```

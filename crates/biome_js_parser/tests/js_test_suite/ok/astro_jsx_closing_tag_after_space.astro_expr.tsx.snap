@@ -1,0 +1,94 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```tsx
+<><b>text< /b></>
+
+```
+
+
+## AST
+
+```
+JsExpressionTemplateRoot {
+    expression: JsxTagExpression {
+        tag: JsxFragment {
+            opening_fragment: JsxOpeningFragment {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                r_angle_token: R_ANGLE@1..2 ">" [] [],
+            },
+            elements: JsxChildList [
+                JsxElement {
+                    opening_element: JsxOpeningElement {
+                        l_angle_token: L_ANGLE@2..3 "<" [] [],
+                        name: JsxName {
+                            value_token: JSX_IDENT@3..4 "b" [] [],
+                        },
+                        type_arguments: missing (optional),
+                        attributes: JsxAttributeList [],
+                        r_angle_token: R_ANGLE@4..5 ">" [] [],
+                    },
+                    elements: JsxChildList [
+                        JsxText {
+                            value_token: JSX_TEXT_LITERAL@5..9 "text" [] [],
+                        },
+                    ],
+                    closing_element: JsxClosingElement {
+                        l_angle_token: L_ANGLE@9..11 "<" [] [Whitespace(" ")],
+                        slash_token: SLASH@11..12 "/" [] [],
+                        name: JsxName {
+                            value_token: JSX_IDENT@12..13 "b" [] [],
+                        },
+                        r_angle_token: R_ANGLE@13..14 ">" [] [],
+                    },
+                },
+            ],
+            closing_fragment: JsxClosingFragment {
+                l_angle_token: L_ANGLE@14..15 "<" [] [],
+                slash_token: SLASH@15..16 "/" [] [],
+                r_angle_token: R_ANGLE@16..17 ">" [] [],
+            },
+        },
+    },
+    eof_token: EOF@17..18 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_EXPRESSION_TEMPLATE_ROOT@0..18
+  0: JSX_TAG_EXPRESSION@0..17
+    0: JSX_FRAGMENT@0..17
+      0: JSX_OPENING_FRAGMENT@0..2
+        0: L_ANGLE@0..1 "<" [] []
+        1: R_ANGLE@1..2 ">" [] []
+      1: JSX_CHILD_LIST@2..14
+        0: JSX_ELEMENT@2..14
+          0: JSX_OPENING_ELEMENT@2..5
+            0: L_ANGLE@2..3 "<" [] []
+            1: JSX_NAME@3..4
+              0: JSX_IDENT@3..4 "b" [] []
+            2: (empty)
+            3: JSX_ATTRIBUTE_LIST@4..4
+            4: R_ANGLE@4..5 ">" [] []
+          1: JSX_CHILD_LIST@5..9
+            0: JSX_TEXT@5..9
+              0: JSX_TEXT_LITERAL@5..9 "text" [] []
+          2: JSX_CLOSING_ELEMENT@9..14
+            0: L_ANGLE@9..11 "<" [] [Whitespace(" ")]
+            1: SLASH@11..12 "/" [] []
+            2: JSX_NAME@12..13
+              0: JSX_IDENT@12..13 "b" [] []
+            3: R_ANGLE@13..14 ">" [] []
+      2: JSX_CLOSING_FRAGMENT@14..17
+        0: L_ANGLE@14..15 "<" [] []
+        1: SLASH@15..16 "/" [] []
+        2: R_ANGLE@16..17 ">" [] []
+  1: EOF@17..18 "" [Newline("\n")] []
+
+```
