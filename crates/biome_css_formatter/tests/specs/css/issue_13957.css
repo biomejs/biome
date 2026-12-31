@@ -1,0 +1,4 @@
+a { background: url("a.png", red; }
+a { font-family: if(style(--x: 1) Arial), serif; }
+a { color: --value(--color-*), red; }
+a { background: /* boundary */ url("a.png", red; }

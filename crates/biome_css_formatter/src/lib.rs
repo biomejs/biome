@@ -876,4 +876,32 @@ mod tests {
 
         assert_eq!(formatted.print().unwrap().as_code(), "fmt_node");
     }
+
+    #[test]
+    fn invalid_comma_separated_values_do_not_hang() {
+        let cases = [
+            (
+                "a { background: url(\"a.png\", red; }\n",
+                "a {\n\tbackground: url(\"a.png\", red;\n}\n",
+            ),
+            (
+                "a { font-family: if(style(--x: 1) Arial), serif; }\n",
+                "a {\n\tfont-family: if(style(--x: 1) Arial), serif;\n}\n",
+            ),
+            (
+                "a { color: --value(--color-*), red; }\n",
+                "a {\n\tcolor: --value(--color-*), red;\n}\n",
+            ),
+            (
+                "a { background: /* boundary */ url(\"a.png\", red; }\n",
+                "a {\n\tbackground: /* boundary */ url(\"a.png\", red;\n}\n",
+            ),
+        ];
+
+        for (src, expected) in cases {
+            let parse = parse_css(src, CssFileSource::css(), CssParserOptions::default());
+            let formatted = format_node(CssFormatOptions::default(), &parse.syntax()).unwrap();
+            assert_eq!(formatted.print().unwrap().as_code(), expected);
+        }
+    }
 }

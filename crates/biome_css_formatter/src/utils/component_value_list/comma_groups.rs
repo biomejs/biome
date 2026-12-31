@@ -41,6 +41,7 @@ pub(super) fn format_if_applicable<'a>(
         CommaGroupsWriter {
             cursor: CommaGroupCursor::new(node, comments),
             layout,
+            has_error: false,
         }
         .write(f)
     }))
@@ -125,6 +126,7 @@ struct CommaGroupPreview {
 struct CommaGroupsWriter<'a> {
     cursor: CommaGroupCursor<'a>,
     layout: ValueListLayout,
+    has_error: bool,
 }
 
 impl CommaGroupsWriter<'_> {
@@ -135,7 +137,15 @@ impl CommaGroupsWriter<'_> {
             let layout = self.layout;
             let group_separator =
                 format_once(move |f| layout.fmt_group_separator(info.starts_on_new_line, f));
-            let formatted_group = format_once(|f| self.write_next_group(f));
+            let mut group_formatted = false;
+            let formatted_group = format_once(|f| {
+                group_formatted = true;
+                let result = self.write_next_group(f);
+                if result.is_err() {
+                    self.has_error = true;
+                }
+                result
+            });
 
             if info.has_value_boundary_comment {
                 let formatted_group = formatted_group.memoized();
@@ -153,6 +163,12 @@ impl CommaGroupsWriter<'_> {
                 );
             } else {
                 groups.entry(&group_separator, &group(&formatted_group));
+            }
+
+            // Stop if `FillBuilder` entered an error state and skipped formatting the group,
+            // otherwise `self.cursor` would never advance and `preview_group()` would loop forever.
+            if self.has_error || !group_formatted {
+                break;
             }
         }
 

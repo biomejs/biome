@@ -1,0 +1,33 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: css/issue_13957.css
+---
+
+# Input
+
+```css
+a { background: url("a.png", red; }
+a { font-family: if(style(--x: 1) Arial), serif; }
+a { color: --value(--color-*), red; }
+a { background: /* boundary */ url("a.png", red; }
+
+```
+
+
+# Formatted
+
+```css
+a {
+	background: url("a.png", red;
+}
+a {
+	font-family: if(style(--x: 1) Arial), serif;
+}
+a {
+	color: --value(--color-*), red;
+}
+a {
+	background: /* boundary */ url("a.png", red;
+}
+
+```
