@@ -45,3 +45,31 @@ function propertyPostfixIncrement(param) {
 function propertyPrefixDecrement(param) {
 	--param.count; // Should trigger a diagnostic
 }
+
+function updateDestructured({ item }) {
+	item.key = 1;
+}
+
+function updateNested([{ item: value }]) {
+	value["key"] = 1;
+}
+
+function updateRestArgument(...[first]) {
+	first.key = 1;
+}
+
+function copyProperty({ item }) {
+	item.x = item.y;
+}
+
+function updateRestValues({ ...properties }, [...items]) {
+	properties.item.key = 1;
+	return items[0].key = 1;
+}
+
+const updateItem = ({ item }) => item.key = 1;
+
+function wrappedTargets({ item }) {
+	(item.x) = 1;
+	[item.y] = [2];
+}

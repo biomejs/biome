@@ -4,14 +4,11 @@ use biome_console::markup;
 use biome_deserialize::TextRange;
 use biome_diagnostics::Severity;
 use biome_js_semantic::{Reference, ReferencesExtensions};
-use biome_js_syntax::AnyJsAssignment;
 use biome_js_syntax::{
-    AnyJsStatement, JsExpressionStatement, JsIdentifierBinding,
-    binding_ext::AnyJsBindingDeclaration,
+    AnyJsExpression, AnyJsMemberExpression, JsIdentifierBinding,
+    assign_ext::AnyJsMemberAssignment, binding_ext::AnyJsBindingDeclaration,
 };
-use biome_js_syntax::{JsAssignmentExpression, JsPostUpdateExpression, JsPreUpdateExpression};
 use biome_rowan::AstNode;
-use biome_rowan::declare_node_union;
 use biome_rule_options::no_parameter_assign::{NoParameterAssignOptions, PropertyAssignmentMode};
 
 declare_lint_rule! {
@@ -128,61 +125,30 @@ impl Rule for NoParameterAssign {
         let model = ctx.model();
 
         if let Some(mut declaration) = binding.declaration() {
-            let options = ctx.options();
-            if options.property_assignment == Some(PropertyAssignmentMode::Deny)
-                && matches!(declaration, AnyJsBindingDeclaration::JsFormalParameter(_))
-            {
-                let expressions: Vec<_> = binding
-                    .all_reads(model)
-                    .filter_map(|reference| extract_statement_from_reference(&reference))
-                    .filter_map(|statement| {
-                        let left = statement
-                            .expression()
-                            .ok()?
-                            .as_js_assignment_expression()?
-                            .left()
-                            .ok()?;
-
-                        match left.as_any_js_assignment()? {
-                            AnyJsAssignment::JsComputedMemberAssignment(assignment) => {
-                                if assignment
-                                    .object()
-                                    .ok()?
-                                    .get_callee_object_name()?
-                                    .token_text_trimmed()
-                                    == binding.name_token().ok()?.token_text_trimmed()
-                                {
-                                    return assignment.object().ok();
-                                }
-
-                                None
-                            }
-                            AnyJsAssignment::JsStaticMemberAssignment(assignment) => {
-                                if assignment
-                                    .object()
-                                    .ok()?
-                                    .get_callee_object_name()?
-                                    .token_text_trimmed()
-                                    == binding.name_token().ok()?.token_text_trimmed()
-                                {
-                                    return assignment.object().ok();
-                                }
-
-                                None
-                            }
-                            _ => None,
-                        }
-                    })
-                    .map(|expression| {
-                        ProblemType::PropertyAssignment(expression.syntax().text_trimmed_range())
-                    })
-                    .collect();
-
-                signals.extend(expressions);
-            }
-
+            // Rest bindings collect a fresh array or object, but values destructured
+            // from it can still refer to objects passed by the caller.
+            let is_rest_copy = matches!(
+                declaration,
+                AnyJsBindingDeclaration::JsRestParameter(_)
+                    | AnyJsBindingDeclaration::JsArrayBindingPatternRestElement(_)
+                    | AnyJsBindingDeclaration::JsObjectBindingPatternRest(_)
+            );
             while let Some(parent) = declaration.parent_binding_pattern_declaration() {
                 declaration = parent;
+            }
+
+            let options = ctx.options();
+            if options.property_assignment == Some(PropertyAssignmentMode::Deny)
+                && matches!(
+                    declaration,
+                    AnyJsBindingDeclaration::JsFormalParameter(_)
+                        | AnyJsBindingDeclaration::JsRestParameter(_)
+                )
+            {
+                signals.extend(binding.all_reads(model).filter_map(|reference| {
+                    property_assignment_range(&reference, is_rest_copy)
+                        .map(ProblemType::PropertyAssignment)
+                }));
             }
 
             if matches!(
@@ -242,24 +208,21 @@ impl Rule for NoParameterAssign {
     }
 }
 
-fn extract_statement_from_reference(reference: &Reference) -> Option<JsExpressionStatement> {
-    reference
-        .syntax()
-        .ancestors()
-        .skip(2) // skip the reference identifier and its expression
-        .skip_while(|node| AnyJsAssignmentLike::can_cast(node.kind()))
-        .find_map(AnyJsStatement::cast)
-        .and_then(|stmt| match stmt {
-            AnyJsStatement::JsExpressionStatement(statement) => Some(statement),
-            _ => None,
-        })
-}
+fn property_assignment_range(reference: &Reference, mut is_rest_copy: bool) -> Option<TextRange> {
+    let mut object = AnyJsExpression::cast(reference.syntax().parent()?)?.outer_expression()?;
+    while let Some(member) = object.parent::<AnyJsMemberExpression>() {
+        if member.object().ok()? != object {
+            return None;
+        }
+        object = AnyJsExpression::from(member).outer_expression()?;
+        is_rest_copy = false;
+    }
 
-declare_node_union! {
-    pub AnyJsAssignmentLike =
-        JsPostUpdateExpression
-        | JsPreUpdateExpression
-        | JsAssignmentExpression
+    let assignment = object.parent::<AnyJsMemberAssignment>()?;
+    if is_rest_copy || assignment.object().ok()? != object {
+        return None;
+    }
+    Some(object.syntax().text_trimmed_range())
 }
 
 #[derive(Debug)]

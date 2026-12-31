@@ -52,6 +52,34 @@ function propertyPrefixDecrement(param) {
 	--param.count; // Should trigger a diagnostic
 }
 
+function updateDestructured({ item }) {
+	item.key = 1;
+}
+
+function updateNested([{ item: value }]) {
+	value["key"] = 1;
+}
+
+function updateRestArgument(...[first]) {
+	first.key = 1;
+}
+
+function copyProperty({ item }) {
+	item.x = item.y;
+}
+
+function updateRestValues({ ...properties }, [...items]) {
+	properties.item.key = 1;
+	return items[0].key = 1;
+}
+
+const updateItem = ({ item }) => item.key = 1;
+
+function wrappedTargets({ item }) {
+	(item.x) = 1;
+	[item.y] = [2];
+}
+
 ```
 
 # Diagnostics
@@ -151,6 +179,187 @@ parameterMutationDenyInvalid.js:32:2 lint/style/noParameterAssign ━━━━�
        │ 	^^^^^
     33 │ }
     34 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:41:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    39 │ // Test case: Property assignment with a postfix increment
+    40 │ function propertyPostfixIncrement(param) {
+  > 41 │ 	param.count++; // Should trigger a diagnostic
+       │ 	^^^^^
+    42 │ }
+    43 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:46:4 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    44 │ // Test case: Property assignment with a prefix decrement
+    45 │ function propertyPrefixDecrement(param) {
+  > 46 │ 	--param.count; // Should trigger a diagnostic
+       │ 	  ^^^^^
+    47 │ }
+    48 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:50:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    49 │ function updateDestructured({ item }) {
+  > 50 │ 	item.key = 1;
+       │ 	^^^^
+    51 │ }
+    52 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:54:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    53 │ function updateNested([{ item: value }]) {
+  > 54 │ 	value["key"] = 1;
+       │ 	^^^^^
+    55 │ }
+    56 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:58:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    57 │ function updateRestArgument(...[first]) {
+  > 58 │ 	first.key = 1;
+       │ 	^^^^^
+    59 │ }
+    60 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:62:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    61 │ function copyProperty({ item }) {
+  > 62 │ 	item.x = item.y;
+       │ 	^^^^
+    63 │ }
+    64 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:66:2 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    65 │ function updateRestValues({ ...properties }, [...items]) {
+  > 66 │ 	properties.item.key = 1;
+       │ 	^^^^^^^^^^^^^^^
+    67 │ 	return items[0].key = 1;
+    68 │ }
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:67:9 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    65 │ function updateRestValues({ ...properties }, [...items]) {
+    66 │ 	properties.item.key = 1;
+  > 67 │ 	return items[0].key = 1;
+       │ 	       ^^^^^^^^
+    68 │ }
+    69 │ 
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:70:34 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    68 │ }
+    69 │ 
+  > 70 │ const updateItem = ({ item }) => item.key = 1;
+       │                                  ^^^^
+    71 │ 
+    72 │ function wrappedTargets({ item }) {
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:73:3 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    72 │ function wrappedTargets({ item }) {
+  > 73 │ 	(item.x) = 1;
+       │ 	 ^^^^
+    74 │ 	[item.y] = [2];
+    75 │ }
+  
+  i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
+  
+
+```
+
+```
+parameterMutationDenyInvalid.js:74:3 lint/style/noParameterAssign ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Assigning to a property of a function parameter is confusing.
+  
+    72 │ function wrappedTargets({ item }) {
+    73 │ 	(item.x) = 1;
+  > 74 │ 	[item.y] = [2];
+       │ 	 ^^^^
+    75 │ }
+    76 │ 
   
   i Function callers usually don't expect the parameters they pass in to be modified. To avoid mutation, create a new instance and return it to the caller.
   
