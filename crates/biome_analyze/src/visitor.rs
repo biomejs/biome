@@ -117,11 +117,17 @@ pub trait Visitor {
         ctx: VisitorContext<Self::Language>,
     );
 
+    /// Whether the runner can replace calls to `visit` with a syntax query
+    /// on every enter event and no operation on leave.
+    fn is_syntax_visitor(&self) -> bool {
+        false
+    }
+
     /// Returns the kinds of the nodes whose [WalkEvent]s this visitor reads, or
     /// `None` if it reads every event.
     ///
     /// When every visitor of a phase returns a set, the phase walks only the
-    /// nodes whose kind is in the union of these sets. A visitor still receives
+    /// nodes whose kind is in the union of these sets. A visitor may receive
     /// the events of the other kinds in that union, so returning a set promises
     /// that events for nodes outside it leave the visitor and its output
     /// unchanged. The tree root is reached only if its kind is in the union.

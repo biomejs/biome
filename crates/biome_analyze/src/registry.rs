@@ -4,7 +4,7 @@ use crate::{
     Visitor,
     context::RuleContext,
     diagnostics::AnalyzerPanicDiagnostic,
-    matcher::{GroupKey, MatchQueryParams},
+    matcher::{GroupKey, MatchQueryParams, Query},
     query::{QueryKey, Queryable},
     signals::{DiagnosticSignal, RuleSignal},
 };
@@ -130,20 +130,19 @@ impl<L: Language + Default> RuleRegistry<L> {
     }
 }
 
-/// Holds a collection of rules for each phase.
+/// Rules for one phase, indexed by the queries they accept. Both indexes
+/// store positions in `rules` in registration order.
 #[derive(Default)]
 struct PhaseRules<L: Language> {
-    /// Maps the [TypeId] of known query matches types to the corresponding list of rules
-    type_rules: FxHashMap<TypeId, TypeRules<L>>,
+    /// Rules that match the concrete [TypeId] of the visitor's output.
+    type_rules: FxHashMap<TypeId, Vec<usize>>,
+    /// Each raw syntax kind indexes the rules that match nodes of that kind.
+    /// Kinds with no rules have an empty list or lie beyond the end of the vector.
+    syntax_rules: Vec<Vec<usize>>,
     /// Union of the kinds of all the [QueryKey::Syntax] rules in this phase
     syntax_kinds: SyntaxKindSet<L>,
-    /// Holds a list of states for all the rules in this phase
-    rule_states: Vec<RuleState<L>>,
-}
-
-enum TypeRules<L: Language> {
-    SyntaxRules { rules: Vec<SyntaxKindRules<L>> },
-    TypeRules { rules: Vec<RegistryRule<L>> },
+    /// Each rule owns a single executor, even when it matches several kinds.
+    rules: Vec<RegistryRule<L>>,
 }
 
 pub struct RuleRegistryBuilder<'a, L: Language> {
@@ -187,65 +186,42 @@ impl<L: Language + Default + 'static> RegistryVisitor<L> for RuleRegistryBuilder
         let phase = R::phase() as usize;
         let phase = &mut self.registry.phase_rules[phase];
 
-        phase.insert_rule(
-            <R::Query as Queryable>::key(),
-            RegistryRule::new::<R>(phase.rule_states.len()),
-        );
+        phase.insert_rule(<R::Query as Queryable>::key(), RegistryRule::new::<R>());
 
         <R::Query as Queryable>::build_visitor(&mut self.visitors, self.root);
     }
 }
 
 impl<L: Language + Default + 'static> PhaseRules<L> {
+    /// Registers a rule under every syntax kind it matches or under its input type.
+    ///
+    /// A phase must use the same indexing scheme for all `SyntaxNode<L>`
+    /// queries because [RuleRegistry::match_query] consults only one index
+    /// per match.
     fn insert_rule(&mut self, key: QueryKey<L>, rule: RegistryRule<L>) {
+        let rule_index = self.rules.len();
         match key {
             QueryKey::Syntax(key) => {
-                let TypeRules::SyntaxRules { rules } = self
-                    .type_rules
-                    .entry(TypeId::of::<SyntaxNode<L>>())
-                    .or_insert_with(|| TypeRules::SyntaxRules { rules: Vec::new() })
-                else {
-                    unreachable!(
-                        "the SyntaxNode type has already been registered as a TypeRules instead of a SyntaxRules, this is generally caused by an implementation of `Queryable::key` returning a `QueryKey::TypeId` with the type ID of `SyntaxNode`"
-                    )
-                };
+                assert!(!self.type_rules.contains_key(&TypeId::of::<SyntaxNode<L>>()));
+                let rules = &mut self.syntax_rules;
                 self.syntax_kinds = self.syntax_kinds.union(key);
 
-                // Iterate on all the SyntaxKind variants this node can match
                 for kind in key.iter() {
-                    // Convert the numerical value of `kind` to an index in the
-                    // `nodes` vector
                     let RawSyntaxKind(index) = kind.to_raw();
                     let index = usize::from(index);
-
-                    // Ensure the vector has enough capacity by inserting empty
-                    // `SyntaxKindRules` as required
                     if rules.len() <= index {
-                        rules.resize_with(index + 1, SyntaxKindRules::new);
+                        rules.resize_with(index + 1, Vec::new);
                     }
-
-                    // Insert a handle to the rule into the `SyntaxKindRules` entry
-                    // corresponding to the SyntaxKind index
-                    let node = &mut rules[index];
-                    node.rules.push(rule);
+                    rules[index].push(rule_index);
                 }
             }
             QueryKey::TypeId(key) => {
-                let TypeRules::TypeRules { rules } = self
-                    .type_rules
-                    .entry(key)
-                    .or_insert_with(|| TypeRules::TypeRules { rules: Vec::new() })
-                else {
-                    unreachable!(
-                        "the query type has already been registered as a SyntaxRules instead of a TypeRules, this is generally caused by an implementation of `Queryable::key` returning a `QueryKey::TypeId` with the type ID of `SyntaxNode`"
-                    )
-                };
-
-                rules.push(rule);
+                assert!(self.syntax_rules.is_empty() || key != TypeId::of::<SyntaxNode<L>>());
+                self.type_rules.entry(key).or_default().push(rule_index);
             }
         }
 
-        self.rule_states.push(RuleState::default());
+        self.rules.push(rule);
     }
 }
 
@@ -291,47 +267,54 @@ impl<L: Language + 'static> QueryMatcher<L> for RuleRegistry<L> {
 
         let phase = &mut self.phase_rules[params.phase as usize];
 
-        let query_type = params.query.type_id();
-        let Some(rules) = phase.type_rules.get(&query_type) else {
-            return;
+        // A visitor can emit an owned syntax node through Query::new. Both
+        // owned and borrowed nodes must reach the same rules for their kind.
+        let rules = if !phase.syntax_rules.is_empty()
+            && let Some(node) = params.query.downcast_ref::<SyntaxNode<L>>()
+        {
+            let kind = usize::from(node.kind().to_raw().0);
+            let Some(entry) = phase.syntax_rules.get(kind) else {
+                return;
+            };
+            entry
+        } else {
+            let key = match &params.query {
+                Query::Syntax(_) => TypeId::of::<SyntaxNode<L>>(),
+                Query::Other { data, .. } => data.as_ref().type_id(),
+            };
+            let Some(rules) = phase.type_rules.get(&key) else {
+                return;
+            };
+            rules
         };
 
-        let rules = match rules {
-            TypeRules::SyntaxRules { rules } => {
-                let node = params.query.downcast_ref::<SyntaxNode<L>>().unwrap();
-
-                // Convert the numerical value of the SyntaxKind to an index in the
-                // `syntax` vector
-                let RawSyntaxKind(kind) = node.kind().to_raw();
-                let kind = usize::from(kind);
-
-                // Lookup the syntax entry corresponding to the SyntaxKind index
-                match rules.get(kind) {
-                    Some(entry) => &entry.rules,
-                    None => return,
-                }
-            }
-            TypeRules::TypeRules { rules } => rules,
+        // Custom queries can compute their range from mutable state. Syntax
+        // nodes are immutable, so their panic location can wait until unwind.
+        let query_range = match params.query {
+            Query::Syntax(_) => None,
+            Query::Other { .. } => Some(params.query.text_range()),
         };
-
-        let query_range = params.query.text_range();
         let mut panicked = false;
 
         // Run all the rules registered to this QueryMatch
-        for rule in rules {
-            let state = &mut phase.rule_states[rule.state_index];
-            if let Some(node) = params.query.downcast_ref::<SyntaxNode<L>>()
-                && state.suppressions.inner.contains(node)
+        for &index in rules {
+            let rule = &mut phase.rules[index];
+            if !rule.state.suppressions.inner.is_empty()
+                && let Some(node) = params.query.downcast_ref::<SyntaxNode<L>>()
+                && rule.state.suppressions.inner.contains(node)
             {
                 continue;
             }
 
-            match catch_unwind(AssertUnwindSafe(|| (rule.run)(&mut params, state))) {
+            match catch_unwind(AssertUnwindSafe(|| {
+                (rule.run)(&mut params, &mut rule.state)
+            })) {
                 Ok(result) => {
                     // TODO: #3394 track error in the signal queue
                     let _ = result;
                 }
                 Err(panic) => {
+                    let query_range = query_range.unwrap_or_else(|| params.query.text_range());
                     let thread_name = std::thread::current().name().map(str::to_owned);
                     let diagnostic = AnalyzerPanicDiagnostic::new(
                         rule.key,
@@ -364,17 +347,6 @@ impl<L: Language + 'static> QueryMatcher<L> for RuleRegistry<L> {
 
     fn has_panicked(&self) -> bool {
         self.panicked
-    }
-}
-
-/// [SyntaxKindRules] holds a collection of [Rule]s that match a specific [SyntaxKind] value
-struct SyntaxKindRules<L: Language> {
-    rules: Vec<RegistryRule<L>>,
-}
-
-impl<L: Language> SyntaxKindRules<L> {
-    fn new() -> Self {
-        Self { rules: Vec::new() }
     }
 }
 
@@ -427,11 +399,10 @@ impl RegistryRuleMetadata {
     }
 }
 
-/// Internal representation of a single rule in the registry
-#[derive(Copy, Clone)]
-pub struct RegistryRule<L: Language> {
+/// All kinds matched by one rule share an executor and its suppression set.
+struct RegistryRule<L: Language> {
     run: RuleExecutor<L>,
-    state_index: usize,
+    state: RuleState<L>,
     key: RuleKey,
     category: RuleCategory,
 }
@@ -459,7 +430,7 @@ impl<L: Language> RuleSuppressions<L> {
 type RuleExecutor<L> = fn(&mut MatchQueryParams<L>, &mut RuleState<L>) -> Result<(), Error>;
 
 impl<L: Language + Default> RegistryRule<L> {
-    fn new<R>(state_index: usize) -> Self
+    fn new<R>() -> Self
     where
         R: Rule<Options: Default, Query: Queryable<Language = L, Output: Clone>> + 'static,
     {
@@ -514,7 +485,7 @@ impl<L: Language + Default> RegistryRule<L> {
 
         Self {
             run: run::<R>,
-            state_index,
+            state: RuleState::default(),
             key: RuleKey::rule::<R>(),
             category: <R::Group as RuleGroup>::Category::CATEGORY,
         }
@@ -761,9 +732,7 @@ mod tests {
             builder.record_rule::<SnippetRule>();
             let (registry, _, diagnostics, _) = builder.build();
             assert!(diagnostics.is_empty());
-            registry.phase_rules[Phases::Syntax as usize]
-                .rule_states
-                .len()
+            registry.phase_rules[Phases::Syntax as usize].rules.len()
         }
 
         assert_eq!(registered_rule_count(RuleExecutionContext::new()), 2);
@@ -787,6 +756,11 @@ mod tests {
 
     #[test]
     fn reports_rule_panics_as_diagnostics() {
+        check_panic(false);
+        check_panic(true);
+    }
+
+    fn check_panic(borrowed: bool) {
         let root = RawLanguageRoot::unwrap_cast(RawSyntaxTreeBuilder::wrap_with_node(
             RawLanguageKind::ROOT,
             |builder| {
@@ -805,7 +779,11 @@ mod tests {
         registry.match_query(MatchQueryParams {
             phase: Phases::Syntax,
             root: &root,
-            query: Query::new(root.syntax().clone()),
+            query: if borrowed {
+                Query::Syntax(root.syntax())
+            } else {
+                Query::new(root.syntax().clone())
+            },
             services: &services,
             signal_queue: &mut signal_queue,
             suppression_action: &suppression_action,
@@ -835,7 +813,11 @@ mod tests {
         registry.match_query(MatchQueryParams {
             phase: Phases::Syntax,
             root: &root,
-            query: Query::new(root.syntax().clone()),
+            query: if borrowed {
+                Query::Syntax(root.syntax())
+            } else {
+                Query::new(root.syntax().clone())
+            },
             services: &services,
             signal_queue: &mut signal_queue,
             suppression_action: &suppression_action,
