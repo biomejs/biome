@@ -38,3 +38,25 @@ function stringCases(text: string, needle: string, pattern: RegExp) {
   text.startsWith(needle);
   text.endsWith(needle);
 }
+
+function changingPositions(text: string) {
+  for (let index = 0; index < text.length; index++) {
+    text[index] === "a";
+    text.charAt(index) === "a";
+  }
+
+  let position = 0;
+  position++;
+  text.indexOf("a") === position;
+  text.slice(position, 3) === "bar";
+  text.substring(position, 3) === "bar";
+
+  let length = 3;
+  length++;
+  text.slice(0, length) === "bar";
+  text.slice(-length) === "bar";
+  text.slice(text.length - length) === "bar";
+  text.substring(0, length) === "bar";
+  text.substring(text.length - length, text.length) === "bar";
+  text.lastIndexOf("bar") === text.length - length;
+}
