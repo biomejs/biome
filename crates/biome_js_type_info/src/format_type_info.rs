@@ -648,6 +648,9 @@ impl Format<FormatTypeContext> for TypeofExpression {
             Self::New(expr) => {
                 write!(f, [&format_args![token("new"), space(), &expr.callee]])
             }
+            Self::ContextualNew(expr) => {
+                write!(f, [&format_args![token("new"), space(), &expr.callee]])
+            }
             Self::Parameter(parameter) => {
                 write!(
                     f,

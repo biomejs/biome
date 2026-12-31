@@ -1390,6 +1390,7 @@ pub enum TypeofExpression {
     LogicalAnd(TypeofLogicalAndExpression),
     LogicalOr(TypeofLogicalOrExpression),
     New(TypeofNewExpression),
+    ContextualNew(TypeofContextualNewExpression),
     NullishCoalescing(TypeofNullishCoalescingExpression),
     Parameter(TypeofParameterExpression),
     StaticMember(TypeofStaticMemberExpression),
@@ -1507,6 +1508,12 @@ pub struct TypeofLogicalOrExpression {
 pub struct TypeofNewExpression {
     pub callee: TypeReference,
     pub arguments: Box<[CallArgumentType]>,
+}
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct TypeofContextualNewExpression {
+    pub callee: TypeReference,
+    pub contextual_type: TypeReference,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
