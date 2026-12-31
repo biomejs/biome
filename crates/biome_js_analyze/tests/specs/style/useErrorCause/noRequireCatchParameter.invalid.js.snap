@@ -40,7 +40,7 @@ try {
 
 # Diagnostics
 ```
-noRequireCatchParameter.invalid.js:6:3 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+noRequireCatchParameter.invalid.js:6:3 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is not passed to the new `Error` object.
   
@@ -55,11 +55,15 @@ noRequireCatchParameter.invalid.js:6:3 lint/style/useErrorCause ━━━━━�
   
   i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
   
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    6 │ ··throw·new·Error("Wrapper·error",·{·cause:·err·});
+      │                                  ++++++++++++++++  
 
 ```
 
 ```
-noRequireCatchParameter.invalid.js:13:3 lint/style/useErrorCause ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+noRequireCatchParameter.invalid.js:13:3 lint/style/useErrorCause  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i The original error is not passed to the new `Error` object.
   
@@ -74,6 +78,10 @@ noRequireCatchParameter.invalid.js:13:3 lint/style/useErrorCause ━━━━━
   
   i Pass the original error in the `cause` option, for example `new Error("message", { cause: error })`.
   
+  i Unsafe fix: Pass the caught error as the cause.
+  
+    13 │ ··throw·new·Error(`Failed:·${err.message}`,·{·cause:·err·});
+       │                                           ++++++++++++++++  
 
 ```
 
