@@ -5,6 +5,7 @@ use biome_js_syntax::parentheses::NeedsParentheses;
 use biome_js_syntax::{
     AnyJsComputedMember, AnyJsExpression, AnyJsLiteralExpression, JsComputedMemberExpression,
 };
+use biome_rowan::AstNode;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FormatJsComputedMemberExpression;
@@ -25,9 +26,24 @@ impl FormatNodeRule<JsComputedMemberExpression> for FormatJsComputedMemberExpres
 
 impl Format<JsFormatContext> for AnyJsComputedMember {
     fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
-        write!(f, [self.object().format()])?;
+        let object = self.object()?;
+        write!(f, [object.format(), FormatObjectCommentBoundary(&object)])?;
 
         FormatComputedMemberLookup(self).fmt(f)
+    }
+}
+
+/// Prints a trailing line comment of a member's object before the `.` or `[`
+/// that follows the object, instead of at the end of the line.
+pub(crate) struct FormatObjectCommentBoundary<'a>(pub(crate) &'a AnyJsExpression);
+
+impl Format<JsFormatContext> for FormatObjectCommentBoundary<'_> {
+    fn fmt(&self, f: &mut Formatter<JsFormatContext>) -> FormatResult<()> {
+        if f.comments().has_trailing_comments(self.0.syntax()) {
+            write!(f, [line_suffix_boundary()])
+        } else {
+            Ok(())
+        }
     }
 }
 
