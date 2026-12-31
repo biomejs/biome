@@ -3454,6 +3454,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+            configuration_without_inline: None,
         })
         .unwrap();
     assert!(update.diagnostics.is_empty());
@@ -3499,6 +3500,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
                             configuration: Configuration::default(),
                             extended_configurations: vec![],
                             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
+                            configuration_without_inline: None,
                         })
                 })
             });
@@ -9796,4 +9798,326 @@ fn fixing_a_broken_editorconfig_above_the_project_reloads_the_project() {
         settings.formatter.indent_width,
         Some(IndentWidth::try_from(8).unwrap())
     );
+}
+
+mod inline_configuration {
+    use super::*;
+    use biome_diagnostics::PrintDescription;
+
+    fn configuration(source: &str) -> Configuration {
+        biome_deserialize::json::deserialize_from_json_str::<Configuration>(
+            source,
+            biome_json_parser::JsonParserOptions::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap()
+    }
+
+    /// Loads the configuration files of `/project` with `inline_configuration`
+    /// on top, like the language server does.
+    fn load_configuration(
+        workspace: &LocalWorkspace,
+        project_key: ProjectKey,
+        inline_configuration: Option<&str>,
+        scan_kind: ScanKind,
+    ) {
+        let result = workspace
+            .scan_project(ScanProjectParams {
+                project_key,
+                watch: false,
+                force: false,
+                scan_kind,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::FileSystem(
+                    ConfigurationPathHint::FromWorkspace("/project".into()),
+                )),
+                inline_configuration: inline_configuration.map(configuration),
+            })
+            .unwrap();
+        assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    }
+
+    fn open_file(workspace: &LocalWorkspace, project_key: ProjectKey, path: &str, source: &str) {
+        workspace
+            .open_file(OpenFileParams {
+                project_key,
+                path: BiomePath::new(path),
+                content: FileContent::from_client(source),
+                document_file_source: None,
+                persist_node_cache: false,
+                inline_config: None,
+                editor_features: None,
+            })
+            .unwrap();
+    }
+
+    fn lint_messages(
+        workspace: &LocalWorkspace,
+        project_key: ProjectKey,
+        path: &str,
+        inline_config: &str,
+    ) -> Vec<String> {
+        workspace
+            .pull_diagnostics(PullDiagnosticsParams {
+                project_key,
+                path: BiomePath::new(path),
+                categories: RuleCategoriesBuilder::default().with_lint().build(),
+                only: Vec::new(),
+                skip: Vec::new(),
+                enabled_rules: Vec::new(),
+                include_code_fix: false,
+                inline_config: Some(Box::new(configuration(inline_config))),
+                max_diagnostics: None,
+                diagnostic_level: Severity::Hint,
+                enforce_assist: false,
+            })
+            .unwrap()
+            .diagnostics
+            .iter()
+            .map(|diagnostic| {
+                format!(
+                    "{}: {}",
+                    diagnostic.category().map_or("", |category| category.name()),
+                    PrintDescription(diagnostic)
+                )
+            })
+            .collect()
+    }
+
+    fn format(
+        workspace: &LocalWorkspace,
+        project_key: ProjectKey,
+        path: &str,
+        inline_config: Option<&str>,
+    ) -> String {
+        workspace
+            .format_file(FormatFileParams {
+                project_key,
+                path: BiomePath::new(path),
+                inline_config: inline_config.map(|source| Box::new(configuration(source))),
+            })
+            .unwrap()
+            .into_code()
+    }
+
+    const OBJECT: &str = "const value = { aaaa: 1, bbbbbbbb: 2 };\n";
+    const OBJECT_WIDTH_20_INDENT_4: &str = "const value = {\n    aaaa: 1,\n    bbbbbbbb: 2,\n};\n";
+
+    #[test]
+    fn keeps_the_linter_options_of_the_project() {
+        const PATH: &str = "/project/file.js";
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "linter": { "rules": { "suspicious": { "noDebugger": "off" } } } }"#.as_bytes(),
+        );
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, None, ScanKind::NoScanner);
+        open_file(&workspace, project_key, PATH, "debugger;\n");
+
+        let messages = lint_messages(
+            &workspace,
+            project_key,
+            PATH,
+            r#"{ "linter": { "rules": { "suspicious": { "noConsole": "off" } } } }"#,
+        );
+
+        assert_eq!(messages, Vec::<String>::new());
+    }
+
+    #[test]
+    fn keeps_the_formatter_options_of_the_project() {
+        const PATH: &str = "/project/file.js";
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#.as_bytes(),
+        );
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, None, ScanKind::NoScanner);
+        open_file(&workspace, project_key, PATH, OBJECT);
+
+        let code = format(
+            &workspace,
+            project_key,
+            PATH,
+            Some(r#"{ "formatter": { "indentWidth": 4 } }"#),
+        );
+
+        assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
+    }
+
+    /// The language server passes the same inline configuration when it loads
+    /// the settings and with its requests.
+    #[test]
+    fn applies_the_inline_configuration_of_the_settings_once() {
+        const PATH: &str = "/project/package.json";
+        const INLINE: &str = r#"{
+            "linter": {
+                "rules": {
+                    "suspicious": {
+                        "useRequiredScripts": {
+                            "level": "error",
+                            "options": { "requiredScripts": ["build"] }
+                        }
+                    }
+                }
+            },
+            "overrides": [{
+                "includes": ["**/package.json"],
+                "linter": { "rules": { "suspicious": { "noDuplicateObjectKeys": "off" } } }
+            }]
+        }"#;
+        let fs = MemoryFileSystem::default();
+        fs.insert(Utf8PathBuf::from("/project/biome.json"), "{}".as_bytes());
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, Some(INLINE), ScanKind::NoScanner);
+        open_file(&workspace, project_key, PATH, "{}\n");
+
+        let expected = vec![
+            "lint/suspicious/useRequiredScripts: The required script build is missing from package.json."
+                .to_string(),
+        ];
+        assert_eq!(
+            lint_messages(&workspace, project_key, PATH, INLINE),
+            expected
+        );
+
+        // A request that changes other options doesn't apply the options of
+        // the loaded inline configuration again either.
+        let other_inline = INLINE.replacen('{', r#"{ "formatter": { "indentWidth": 4 },"#, 1);
+        assert_eq!(
+            lint_messages(&workspace, project_key, PATH, &other_inline),
+            expected
+        );
+    }
+
+    #[test]
+    fn keeps_the_formatter_options_of_nested_settings() {
+        const PATH: &str = "/project/packages/a/file.js";
+        let fs = MemoryFileSystem::default();
+        fs.insert(Utf8PathBuf::from("/project/biome.json"), "{}".as_bytes());
+        fs.insert(
+            Utf8PathBuf::from("/project/packages/a/biome.json"),
+            r#"{ "root": false, "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#
+                .as_bytes(),
+        );
+        fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        const INLINE: &str = r#"{ "formatter": { "indentWidth": 4 } }"#;
+        load_configuration(&workspace, project_key, Some(INLINE), ScanKind::KnownFiles);
+        open_file(&workspace, project_key, PATH, OBJECT);
+
+        let code = format(&workspace, project_key, PATH, Some(INLINE));
+
+        assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
+    }
+
+    /// When the settings are loaded, a nested configuration that extends the
+    /// root one takes precedence over the inline configuration of the root.
+    /// The inline configuration of a request takes precedence over both.
+    #[test]
+    fn inline_configuration_of_a_request_takes_precedence_over_nested_settings_that_extend_the_root()
+     {
+        const PATH: &str = "/project/packages/a/file.js";
+        const INLINE: &str = r#"{ "formatter": { "indentWidth": 4 } }"#;
+        const OBJECT_WIDTH_20_INDENT_2: &str = "const value = {\n  aaaa: 1,\n  bbbbbbbb: 2,\n};\n";
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#.as_bytes(),
+        );
+        fs.insert(
+            Utf8PathBuf::from("/project/packages/a/biome.json"),
+            r#"{ "root": false, "extends": "//", "formatter": { "indentWidth": 2 } }"#.as_bytes(),
+        );
+        fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, Some(INLINE), ScanKind::KnownFiles);
+        open_file(&workspace, project_key, PATH, OBJECT);
+
+        assert_eq!(
+            format(&workspace, project_key, PATH, None),
+            OBJECT_WIDTH_20_INDENT_2
+        );
+        assert_eq!(
+            format(&workspace, project_key, PATH, Some(INLINE)),
+            OBJECT_WIDTH_20_INDENT_4
+        );
+        assert_eq!(
+            format(
+                &workspace,
+                project_key,
+                PATH,
+                Some(r#"{ "formatter": { "indentWidth": 4 }, "linter": { "enabled": true } }"#),
+            ),
+            OBJECT_WIDTH_20_INDENT_4
+        );
+    }
+
+    /// Requests apply their inline configuration on top of the paths that
+    /// the nested settings inherit from the root configuration.
+    #[test]
+    fn nested_settings_keep_the_stylesheet_of_the_root_configuration() {
+        const PATH: &str = "/project/packages/a/file.js";
+        const INLINE: &str = r#"{ "tailwind": { "attributes": ["className"] } }"#;
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "tailwind": { "stylesheet": "theme.css" } }"#.as_bytes(),
+        );
+        fs.insert(
+            Utf8PathBuf::from("/project/packages/a/biome.json"),
+            r#"{ "root": false, "extends": "//" }"#.as_bytes(),
+        );
+        fs.insert(Utf8PathBuf::from("/project/theme.css"), "".as_bytes());
+        fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, Some(INLINE), ScanKind::KnownFiles);
+
+        let server = workspace.server.with_db_state(&workspace.db_state);
+        let db = server.get_db();
+        let path = BiomePath::new(PATH);
+        for inline_config in [None, Some(Box::new(configuration(INLINE)))] {
+            let (_, settings, query) = server
+                .project_get_settings_query(&db, project_key, &path, inline_config)
+                .unwrap();
+            assert_eq!(
+                query.effective_settings(&settings).tailwind.stylesheet(),
+                Some(Utf8Path::new("/project/theme.css"))
+            );
+        }
+    }
+
+    #[test]
+    fn inline_configuration_of_a_request_replaces_the_loaded_overrides() {
+        const PATH: &str = "/project/file.js";
+        const OBJECT_WIDTH_20_INDENT_2: &str = "const value = {\n  aaaa: 1,\n  bbbbbbbb: 2,\n};\n";
+        let fs = MemoryFileSystem::default();
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#.as_bytes(),
+        );
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(
+            &workspace,
+            project_key,
+            Some(
+                r#"{ "overrides": [{ "includes": ["**/*.js"], "formatter": { "indentWidth": 4 } }] }"#,
+            ),
+            ScanKind::NoScanner,
+        );
+        open_file(&workspace, project_key, PATH, OBJECT);
+
+        let code = format(
+            &workspace,
+            project_key,
+            PATH,
+            Some(r#"{ "formatter": { "indentWidth": 2 } }"#),
+        );
+
+        assert_eq!(code, OBJECT_WIDTH_20_INDENT_2);
+    }
 }

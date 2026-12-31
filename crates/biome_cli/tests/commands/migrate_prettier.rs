@@ -1,8 +1,8 @@
 use crate::TestArgs as Args;
-use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot, assert_file_contents};
+use crate::{run_cli, run_cli_with_server_workspace};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{FileSystemExt, MemoryFileSystem};
 use camino::Utf8Path;
 
 #[test]
@@ -679,6 +679,205 @@ fn prettier_migrate_bracket_spacing() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "prettier_migrate_bracket_spacing",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn prettier_migrate_write_formats_with_migrated_options() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let configuration = r#"{ "formatter": { "indentStyle": "tab" } }"#;
+    let prettier = r#"{}"#;
+
+    let configuration_path = Utf8Path::new("biome.json");
+    fs.insert(configuration_path.into(), configuration.as_bytes());
+
+    let prettier_path = Utf8Path::new(".prettierrc");
+    fs.insert(prettier_path.into(), prettier.as_bytes());
+
+    let (fs, migrate_result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["migrate", "prettier", "--write"].as_slice()),
+    );
+
+    assert!(
+        migrate_result.is_ok(),
+        "run_cli returned {migrate_result:?}"
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["format", configuration_path.as_str()].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli rerun returned {result:?}");
+    let result = migrate_result.followed_by(result);
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "prettier_migrate_write_formats_with_migrated_options",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn prettier_migrate_write_keeps_extended_formatter_options() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    let base = r#"{ "formatter": { "indentStyle": "tab", "trailingNewline": false } }"#;
+    let configuration = r#"{ "extends": ["./base.json"] }"#;
+    let prettier = r#"{}"#;
+
+    fs.insert(Utf8Path::new("base.json").into(), base.as_bytes());
+
+    let configuration_path = Utf8Path::new("biome.json");
+    fs.insert(configuration_path.into(), configuration.as_bytes());
+
+    let prettier_path = Utf8Path::new(".prettierrc");
+    fs.insert(prettier_path.into(), prettier.as_bytes());
+
+    let (fs, migrate_result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["migrate", "prettier", "--write"].as_slice()),
+    );
+
+    assert!(
+        migrate_result.is_ok(),
+        "run_cli returned {migrate_result:?}"
+    );
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(["format", configuration_path.as_str()].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli rerun returned {result:?}");
+    let result = migrate_result.followed_by(result);
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "prettier_migrate_write_keeps_extended_formatter_options",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn prettier_migrate_write_keeps_nested_inherited_formatter_options() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    fs.insert(
+        "biome.json".into(),
+        r#"{ "formatter": { "trailingNewline": false } }"#,
+    );
+    fs.insert("packages/a/biome.json".into(), r#"{ "extends": "//" }"#);
+    fs.insert(
+        "packages/b/base.json".into(),
+        r#"{ "formatter": { "trailingNewline": true } }"#,
+    );
+    fs.insert(
+        "packages/b/biome.json".into(),
+        r#"{ "root": false, "extends": ["./base.json"] }"#,
+    );
+    fs.insert(".prettierrc".into(), r#"{}"#);
+
+    let (fs, migrate_result) = run_cli_with_server_workspace(
+        fs,
+        &mut console,
+        Args::from(["migrate", "prettier", "--write"].as_slice()),
+    );
+
+    assert!(
+        migrate_result.is_ok(),
+        "run_cli returned {migrate_result:?}"
+    );
+
+    let (fs, result) = run_cli_with_server_workspace(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "format",
+                "biome.json",
+                "packages/a/biome.json",
+                "packages/b/biome.json",
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert!(result.is_ok(), "run_cli rerun returned {result:?}");
+    let result = migrate_result.followed_by(result);
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "prettier_migrate_write_keeps_nested_inherited_formatter_options",
+        fs,
+        console,
+        result,
+    ));
+}
+
+#[test]
+fn prettier_migrate_write_with_unresolved_nested_extends() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    fs.insert(
+        "biome.json".into(),
+        r#"{ "formatter": { "trailingNewline": false } }"#,
+    );
+    fs.insert(
+        "packages/a/biome.json".into(),
+        r#"{ "root": false, "extends": ["./missing.json"], "formatter": { "trailingNewline": true } }"#,
+    );
+    fs.insert(".prettierrc".into(), r#"{ "tabWidth": 4 }"#);
+
+    let (fs, result) = run_cli_with_server_workspace(
+        fs,
+        &mut console,
+        Args::from(["migrate", "prettier", "--write"].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    // The workspace skips the configuration that it can't resolve, so the file
+    // is formatted with the root settings and the migrated options.
+    let mut content = String::new();
+    fs.open(Utf8Path::new("packages/a/biome.json"))
+        .expect("the nested configuration should exist")
+        .read_to_string(&mut content)
+        .expect("the nested configuration should be readable");
+    assert!(
+        !content.ends_with('\n'),
+        "the file should use the trailing newline option of the root:\n{content}"
+    );
+    assert!(
+        content.contains(r#""extends": ["./missing.json"]"#),
+        "{content}"
+    );
+    assert!(content.contains(r#""trailingNewline": true"#), "{content}");
+    assert!(
+        content.contains("\n    \"formatter\""),
+        "the file should use the migrated indent width:\n{content}"
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "prettier_migrate_write_with_unresolved_nested_extends",
         fs,
         console,
         result,

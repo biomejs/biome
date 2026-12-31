@@ -808,6 +808,12 @@ pub(crate) struct UpdateSettingsParams {
     pub(crate) workspace_directory: Option<BiomePath>,
     pub(crate) extended_configurations: Vec<(BiomePath, Configuration)>,
     pub(crate) module_graph_resolution_kind: ModuleGraphResolutionKind,
+    /// `configuration` without the inline configuration that it includes,
+    /// such as the options of a CLI command or an editor. Requests apply
+    /// their inline configuration on top of it, so that they don't apply the
+    /// same options twice. `None` when `configuration` doesn't include an
+    /// inline configuration.
+    pub(crate) configuration_without_inline: Option<Configuration>,
 }
 
 /// Where the workspace loads the configuration of a project from: either the

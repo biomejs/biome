@@ -9039,3 +9039,79 @@ async fn connections_keep_their_own_content() -> Result<()> {
 
     Ok(())
 }
+
+#[tokio::test]
+async fn inline_configuration_keeps_the_options_of_the_project() -> Result<()> {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        to_utf8_file_path_buf(uri!("biome.json")),
+        r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#,
+    );
+
+    let factory = ServerFactory::new_with_fs(Arc::new(fs));
+    let (service, client) = factory.create().into_inner();
+    let (stream, sink) = client.split();
+    let mut server = Server::new(service);
+    let (sender, _) = channel(CHANNEL_BUFFER_SIZE);
+    let reader = tokio::spawn(client_handler(stream, sink, sender));
+
+    server.initialize().await?;
+    server.initialized().await?;
+    server
+        .load_configuration_with_settings(WorkspaceSettings {
+            inline_config: Some(Configuration {
+                formatter: Some(FormatterConfiguration {
+                    indent_width: Some(4.try_into().unwrap()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .await?;
+
+    let document_uri = uri!("data.json");
+    server
+        .open_named_document(
+            r#"{"aaaa": 1, "bbbbbbbb": 2, "cccccccc": 3}"#,
+            document_uri.clone(),
+            "json",
+        )
+        .await?;
+
+    let edits: Option<Vec<TextEdit>> = server
+        .request(
+            "textDocument/formatting",
+            "formatting",
+            DocumentFormattingParams {
+                text_document: TextDocumentIdentifier { uri: document_uri },
+                options: FormattingOptions {
+                    tab_size: 2,
+                    insert_spaces: true,
+                    properties: HashMap::default(),
+                    trim_trailing_whitespace: None,
+                    insert_final_newline: None,
+                    trim_final_newlines: None,
+                },
+                work_done_progress_params: WorkDoneProgressParams {
+                    work_done_token: None,
+                },
+            },
+        )
+        .await?
+        .context("formatting returned None")?;
+    let new_texts: Vec<String> = edits
+        .unwrap_or_default()
+        .into_iter()
+        .map(|edit| edit.new_text)
+        .collect();
+
+    // The object breaks because of the line width of the project, and its
+    // members are indented with the indent width of the inline configuration.
+    assert_eq!(new_texts, ["\n    ", "\n    ", "\n    ", "\n", "\n"]);
+
+    server.shutdown().await?;
+    reader.abort();
+
+    Ok(())
+}

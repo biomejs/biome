@@ -231,11 +231,13 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                 return Ok(MigrationFileResult::HasErrors);
             };
             let old_biome_config = biome_config.clone();
-            let prettier_biome_config = prettier_config.try_into().map_err(|err| {
-                CliDiagnostic::MigrateError(MigrationDiagnostic {
-                    reason: format!("{err:#}",),
-                })
-            })?;
+            let prettier_biome_config: Configuration =
+                prettier_config.try_into().map_err(|err| {
+                    CliDiagnostic::MigrateError(MigrationDiagnostic {
+                        reason: format!("{err:#}",),
+                    })
+                })?;
+            let format_configuration = prettier_biome_config.clone();
             biome_config.merge_with(prettier_biome_config);
             if let Ok(ignore_patterns) = ignorefile::read_ignore_file(fs, prettier::IGNORE_FILE) {
                 if !ignore_patterns.patterns.is_empty() {
@@ -271,10 +273,12 @@ fn migrate_file(payload: MigrateFile) -> Result<MigrationFileResult, CliDiagnost
                     inline_config: None,
                     editor_features: None,
                 })?;
+                // The project settings predate the migration, so the migrated
+                // options are passed as an inline configuration.
                 let printed = workspace.format_file(FormatFileParams {
                     project_key,
                     path: biome_path,
-                    inline_config: None,
+                    inline_config: Some(Box::new(format_configuration)),
                 })?;
                 if write {
                     biome_config_file.set_content(printed.as_code().as_bytes())?;

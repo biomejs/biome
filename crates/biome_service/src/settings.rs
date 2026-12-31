@@ -102,6 +102,10 @@ pub struct Settings {
 
     configuration_provider: Option<Arc<dyn ExtendedConfigurationProvider>>,
 
+    /// [Self::source] without the inline configuration that the settings
+    /// were loaded with. `None` when the source doesn't include one.
+    configuration_without_inline: Option<Arc<Configuration>>,
+
     pub(crate) module_graph_resolution_kind: ModuleGraphResolutionKind,
 
     /// Formatter settings applied to all files in the project.
@@ -226,13 +230,57 @@ impl Settings {
         )
     }
 
+    /// Returns a copy of these settings with `configuration` applied on top.
+    ///
+    /// The options that `configuration` sets take precedence, and the other
+    /// options keep their values. In the sections that `configuration` sets,
+    /// and in the overrides, it takes the place of the inline configuration
+    /// that the settings were loaded with, so passing the same one doesn't
+    /// apply its options twice.
     pub(crate) fn with_inline_configuration(&self, configuration: Configuration) -> Self {
         let mut settings = self.clone();
-        let workspace_directory = self.source_path();
-
         // TODO handle error
-        let _ = settings.merge_with_configuration(configuration, workspace_directory, vec![]);
+        let _ = settings.apply_inline_configuration(configuration);
         settings
+    }
+
+    /// Applies `inline_configuration` on top of the configuration that these
+    /// settings were created from, without the inline configuration that they
+    /// were loaded with.
+    ///
+    /// The sections that `inline_configuration` sets, and the overrides, are
+    /// computed again. The other sections keep their current values. Settings
+    /// without a source configuration apply it on top of the defaults.
+    fn apply_inline_configuration(
+        &mut self,
+        inline_configuration: Configuration,
+    ) -> Result<(), WorkspaceError> {
+        let mut configuration = self
+            .configuration_without_inline()
+            .or_else(|| self.source())
+            .unwrap_or_default();
+        configuration.merge_with(inline_configuration.clone());
+        let mut configuration = retain_inline_sections(configuration, &inline_configuration);
+        // The overrides of the loaded inline configuration don't apply when
+        // the configuration doesn't declare any.
+        configuration.overrides.get_or_insert_with(Default::default);
+        self.apply_configuration(configuration, self.source_path())
+    }
+
+    /// Sets the configuration that requests apply their inline configuration
+    /// on top of, when the source includes an inline configuration.
+    pub(crate) fn set_configuration_without_inline(
+        &mut self,
+        configuration: Option<Configuration>,
+    ) {
+        self.configuration_without_inline = configuration.map(Arc::new);
+    }
+
+    /// Returns [Self::source] without the inline configuration that the
+    /// settings were loaded with, or `None` when the source doesn't include
+    /// one.
+    pub(crate) fn configuration_without_inline(&self) -> Option<Configuration> {
+        self.configuration_without_inline.as_deref().cloned()
     }
 
     pub fn experimental_full_html_support_enabled(&self) -> bool {
@@ -285,6 +333,7 @@ impl Settings {
     ) -> Result<(), WorkspaceError> {
         let extended_configurations = ExtendedConfigurations::from(extended_configurations);
         self.configuration_provider = Some(Arc::new(extended_configurations));
+        self.configuration_without_inline = None;
         self.source = Some(Arc::new(ConfigurationSource {
             directory_path: working_directory.clone(),
             root: Some(ConfigurationSourceEntry {
@@ -307,6 +356,7 @@ impl Settings {
         let configuration = source.resolve();
         let working_directory = source.directory_path.clone();
         self.configuration_provider = Some(source.clone());
+        self.configuration_without_inline = None;
         self.source = Some(source);
         self.apply_configuration(configuration, working_directory)
     }
@@ -3079,6 +3129,44 @@ pub(crate) fn check_override_feature_activity<const LANG: bool, const TOP: bool>
     language_specific_feature_activity
         // Then check the top level feature
         .or(top_level_feature_activity.map(|v| v.value().into()))
+}
+
+/// Removes from `configuration` the sections that `inline_configuration`
+/// doesn't set, so that applying the result only computes those sections again.
+///
+/// The overrides are always kept, because they copy values from the other
+/// sections when they are computed.
+fn retain_inline_sections(
+    mut configuration: Configuration,
+    inline_configuration: &Configuration,
+) -> Configuration {
+    macro_rules! retain {
+        ($($field:ident),+) => {
+            $(
+                if inline_configuration.$field.is_none() {
+                    configuration.$field = None;
+                }
+            )+
+        };
+    }
+
+    retain!(vcs, files, formatter, linter, tailwind, grit, assist, json);
+    #[cfg(feature = "lang_js")]
+    retain!(javascript);
+    #[cfg(feature = "lang_css")]
+    retain!(css);
+    #[cfg(feature = "lang_md")]
+    retain!(markdown);
+    #[cfg(feature = "lang_yaml")]
+    retain!(yaml);
+    #[cfg(feature = "lang_graphql")]
+    retain!(graphql);
+    #[cfg(feature = "lang_html")]
+    retain!(html);
+    #[cfg(feature = "plugins")]
+    retain!(plugins);
+
+    configuration
 }
 
 #[cfg(test)]
