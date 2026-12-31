@@ -401,6 +401,7 @@ define_categories! {
     "lint/nursery/noUnknownMediaFeatureValue": "https://biomejs.dev/linter/rules/no-unknown-media-feature-value",
     "lint/nursery/noUnmodifiedLoopCondition": "https://biomejs.dev/linter/rules/no-unmodified-loop-condition",
     "lint/nursery/noUnnecessaryStringTrim": "https://biomejs.dev/linter/rules/no-unnecessary-string-trim",
+    "lint/nursery/noUnnecessaryTypeParameters": "https://biomejs.dev/linter/rules/no-unnecessary-type-parameters",
     "lint/nursery/noUnreadableForOfExpression": "https://biomejs.dev/linter/rules/no-unreadable-for-of-expression",
     "lint/nursery/noUnreadableIife": "https://biomejs.dev/linter/rules/no-unreadable-iife",
     "lint/nursery/noUnresolvedDefaultImport": "https://biomejs.dev/linter/rules/no-unresolved-default-import",
