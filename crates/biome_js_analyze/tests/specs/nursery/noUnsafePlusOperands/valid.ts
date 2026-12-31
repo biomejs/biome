@@ -36,4 +36,16 @@ function numberGeneric<T extends number>(a: T) {
 	const regexpAndString = regexp + text;
 }
 
+{
+	declare const regexp: RegExp;
+	let text = "";
+	text += regexp;
+}
+
+{
+	let text = /a/ + "!";
+	text += /a/;
+	text += new RegExp("a");
+}
+
 const nested = "hello" + (true ? "a" : "b") + (() => (true ? "c" : "d"))() + "e";

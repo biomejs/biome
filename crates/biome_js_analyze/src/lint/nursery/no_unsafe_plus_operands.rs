@@ -159,10 +159,7 @@ fn run_binary(
         return None;
     }
 
-    let left = binary.left().ok()?;
-    let right = binary.right().ok()?;
-
-    Some(analyze_binary_operands(ctx, binary.range(), left, right))
+    Some(analyze_binary_operands(ctx, binary))
 }
 
 fn run_assignment(
@@ -245,80 +242,53 @@ fn has_parent_plus_expression(node: &JsBinaryExpression) -> bool {
         .is_some_and(|parent| parent.operator() == Ok(JsBinaryOperator::Plus))
 }
 
+/// Returns the first unsafe operand in a chain of `+` operations, such as
+/// `a + b + c`. When no operand is unsafe, returns the first `number` and
+/// `bigint` operands if the chain has both.
+///
+/// Returns `None` on reaching an operand whose type can't be inferred.
 fn analyze_binary_operands(
     ctx: &RuleContext<NoUnsafePlusOperands>,
-    range: TextRange,
-    left: AnyJsExpression,
-    right: AnyJsExpression,
+    binary: &JsBinaryExpression,
 ) -> Option<NoUnsafePlusOperandsState> {
     let mut first_number_range = None;
     let mut first_bigint_range = None;
+    // The last expression is checked first, so the left operand goes last.
+    let mut pending = vec![binary.right().ok()?, binary.left().ok()?];
 
-    analyze_expression(ctx, left, &mut first_number_range, &mut first_bigint_range)?;
-    analyze_expression(ctx, right, &mut first_number_range, &mut first_bigint_range)?;
+    while let Some(expression) = pending.pop() {
+        let expression = expression.omit_parentheses();
 
-    if let (Some(left_range), Some(right_range)) = (first_number_range, first_bigint_range) {
-        return Some(NoUnsafePlusOperandsState::MixedBigIntAndNumber {
-            range,
-            left_range,
-            right_range,
-        });
-    }
-
-    None
-}
-
-fn analyze_expression(
-    ctx: &RuleContext<NoUnsafePlusOperands>,
-    expression: AnyJsExpression,
-    first_number_range: &mut Option<TextRange>,
-    first_bigint_range: &mut Option<TextRange>,
-) -> Option<Option<NoUnsafePlusOperandsState>> {
-    let expression = expression.omit_parentheses();
-
-    if let AnyJsExpression::JsBinaryExpression(binary) = &expression
-        && binary.operator().ok()? == JsBinaryOperator::Plus
-    {
-        if let Some(state) = analyze_expression(
-            ctx,
-            binary.left().ok()?,
-            first_number_range,
-            first_bigint_range,
-        )? {
-            return Some(Some(state));
+        if let AnyJsExpression::JsBinaryExpression(binary) = &expression
+            && binary.operator().ok()? == JsBinaryOperator::Plus
+        {
+            pending.push(binary.right().ok()?);
+            pending.push(binary.left().ok()?);
+            continue;
         }
 
-        if let Some(state) = analyze_expression(
-            ctx,
-            binary.right().ok()?,
-            first_number_range,
-            first_bigint_range,
-        )? {
-            return Some(Some(state));
+        let range = expression.range();
+        let ty = ctx.type_of_expression(&expression)?;
+
+        if ty.has_invalid_plus_operand_variant() {
+            return Some(NoUnsafePlusOperandsState::InvalidOperand { range });
         }
 
-        return Some(None);
+        if ty.has_number_like_variant() {
+            first_number_range.get_or_insert(range);
+        }
+        if ty.has_bigint_like_variant() {
+            first_bigint_range.get_or_insert(range);
+        }
     }
 
-    let operand = OperandInfo {
-        range: expression.range(),
-        ty: ctx.type_of_expression(&expression)?,
-    };
+    let (left_range, right_range) = first_number_range.zip(first_bigint_range)?;
 
-    if operand.ty.has_invalid_plus_operand_variant() {
-        return Some(Some(NoUnsafePlusOperandsState::InvalidOperand {
-            range: operand.range,
-        }));
-    }
-
-    if operand.ty.has_number_like_variant() {
-        first_number_range.get_or_insert(operand.range);
-    }
-    if operand.ty.has_bigint_like_variant() {
-        first_bigint_range.get_or_insert(operand.range);
-    }
-
-    Some(None)
+    Some(NoUnsafePlusOperandsState::MixedBigIntAndNumber {
+        range: binary.range(),
+        left_range,
+        right_range,
+    })
 }
 
 fn analyze_pair(
