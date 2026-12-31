@@ -190,8 +190,22 @@ impl From<NormalizedGlob> for String {
 impl std::str::FromStr for NormalizedGlob {
     type Err = GlobError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let normalized = s.trim_start_matches("./");
-        Glob::from_str(normalized).map(Self)
+        // Strip any leading `./` sequences, including those after a
+        // negation (`!`) or force-negation (`!!`) prefix, so that
+        // `!./dist/**` is normalized to `!dist/**`.
+        let (prefix, rest) = if let Some(rest) = s.strip_prefix("!!") {
+            ("!!", rest)
+        } else if let Some(rest) = s.strip_prefix('!') {
+            ("!", rest)
+        } else {
+            ("", s)
+        };
+        let normalized = rest.trim_start_matches("./");
+        if prefix.is_empty() {
+            Glob::from_str(normalized).map(Self)
+        } else {
+            Glob::from_str(&format!("{prefix}{normalized}")).map(Self)
+        }
     }
 }
 impl TryFrom<String> for NormalizedGlob {
@@ -834,6 +848,21 @@ mod tests {
                 .parse::<NormalizedGlob>()
                 .unwrap()
                 .is_match("lib.rs")
+        );
+        // The leading `./` is also stripped after a negation prefix.
+        assert!(
+            !"!./*.rs"
+                .parse::<NormalizedGlob>()
+                .unwrap()
+                .is_match("lib.rs")
+        );
+        assert_eq!(
+            "!././*.rs".parse::<NormalizedGlob>().unwrap().to_string(),
+            "!*.rs"
+        );
+        assert_eq!(
+            "!!./dist/**".parse::<NormalizedGlob>().unwrap().to_string(),
+            "!!dist/**"
         );
     }
 
