@@ -1,14 +1,17 @@
 use biome_analyze::{
-    Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
+    FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
-use biome_js_syntax::{AnyJsTryStatement, JsStatementList, TextRange};
+use biome_js_semantic::SemanticModel;
+use biome_js_syntax::{
+    AnyJsTryStatement, JsBlockStatement, JsCatchClause, JsFunctionBody, JsStatementList, TextRange,
+};
 use biome_rowan::{AstNode, AstNodeList, BatchMutationExt};
 use biome_rule_options::no_useless_catch::NoUselessCatchOptions;
 
-use crate::JsRuleAction;
+use crate::{JsRuleAction, services::semantic::Semantic};
 
 declare_lint_rule! {
     /// Disallow unnecessary `catch` clauses.
@@ -77,7 +80,7 @@ declare_lint_rule! {
 }
 
 impl Rule for NoUselessCatch {
-    type Query = Ast<AnyJsTryStatement>;
+    type Query = Semantic<AnyJsTryStatement>;
     type State = TextRange;
     type Signals = Option<Self::State>;
     type Options = NoUselessCatchOptions;
@@ -140,8 +143,12 @@ impl Rule for NoUselessCatch {
             mutation.remove_node(catch_clause);
             "catch"
         } else {
-            let try_stmts = node.body().ok()?.statements();
+            let try_body = node.body().ok()?;
             let stmts_list = node.parent::<JsStatementList>()?;
+            if has_declaration_conflict(ctx.model(), node, &try_body) {
+                return None;
+            }
+            let try_stmts = try_body.statements();
             let node = node.syntax();
             let try_pos = stmts_list.iter().position(|x| x.syntax() == node)?;
             let prev_stmts = stmts_list.iter().take(try_pos);
@@ -162,4 +169,61 @@ impl Rule for NoUselessCatch {
             mutation,
         ))
     }
+}
+
+/// Returns `true` if moving the statements of `try_body` to the place of `try_statement` would
+/// declare a name twice in the same scope, or change which declaration a name refers to.
+fn has_declaration_conflict(
+    model: &SemanticModel,
+    try_statement: &AnyJsTryStatement,
+    try_body: &JsBlockStatement,
+) -> bool {
+    let body_scope = model.scope(try_body.syntax());
+    let Some(outer_scope) = body_scope.parent() else {
+        return true;
+    };
+    // Declaring a parameter of a function or of a `catch` clause again in its body is a syntax
+    // error, so the scope of the parameters counts as the scope of the body.
+    let has_parameters = JsFunctionBody::can_cast(outer_scope.syntax_kind())
+        || outer_scope
+            .parent()
+            .is_some_and(|scope| JsCatchClause::can_cast(scope.syntax_kind()));
+    let same_scope_depth = if has_parameters { 2 } else { 1 };
+
+    let outer_range = outer_scope.range();
+    let try_range = try_statement.syntax().text_trimmed_range();
+    let is_around_try = |offset| outer_range.contains(offset) && !try_range.contains(offset);
+
+    body_scope.bindings().any(|binding| {
+        let Ok(name) = binding.tree_near(try_body.syntax()).name_token() else {
+            return true;
+        };
+        let name = name.text_trimmed();
+        let outer_binding = outer_scope
+            .ancestors()
+            .enumerate()
+            .find_map(|(depth, scope)| Some((depth, scope.get_binding(name)?)));
+        match outer_binding {
+            Some((depth, _)) if depth < same_scope_depth => true,
+            // The code around the `try` statement would refer to the moved declaration instead. A
+            // `var` that is declared around the `try` statement would also clash with it.
+            Some((_, binding)) => {
+                is_around_try(binding.range().start())
+                    || binding
+                        .all_references()
+                        .any(|reference| is_around_try(reference.range_start()))
+            }
+            None => model
+                .all_unresolved_references()
+                .map(|reference| reference.syntax())
+                .chain(
+                    model
+                        .all_global_references()
+                        .map(|reference| reference.syntax()),
+                )
+                .any(|node| {
+                    is_around_try(node.text_trimmed_range().start()) && node.text_trimmed() == name
+                }),
+        }
+    })
 }

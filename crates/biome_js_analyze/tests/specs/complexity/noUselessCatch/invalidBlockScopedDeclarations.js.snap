@@ -1,0 +1,675 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidBlockScopedDeclarations.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+const outer = "outer";
+
+function letDeclaration(text) {
+	try {
+		let name = text.toUpperCase();
+		console.log(name);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function usingDeclaration() {
+	try {
+		using resource = getResource();
+		console.log(resource);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function classDeclaration() {
+	try {
+		class Name {}
+		console.log(new Name());
+	} catch (error) {
+		throw error;
+	}
+}
+
+function functionDeclaration() {
+	try {
+		function name() {}
+		name();
+	} catch (error) {
+		throw error;
+	}
+}
+
+function destructuring(options) {
+	try {
+		const { name, ...rest } = options;
+		console.log(name, rest);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function comments(text) {
+	// before try
+	try {
+		// before declaration
+		const name = text.toUpperCase(); // after declaration
+		console.log(name);
+	} catch (error) {
+		throw error;
+	} // after catch
+	return text;
+}
+
+switch (value) {
+	case 1:
+		try {
+			const name = value.toString();
+			console.log(name);
+		} catch (error) {
+			throw error;
+		}
+		break;
+}
+
+function varDeclaration(text) {
+	try {
+		var name = text.toUpperCase();
+		console.log(name);
+	} catch (error) {
+		throw error;
+	}
+	return name;
+}
+
+function nestedDeclaration(text) {
+	try {
+		if (text) {
+			const name = text.toUpperCase();
+			console.log(name);
+		}
+	} catch (error) {
+		throw error;
+	}
+}
+
+function sameNameInNestedScopes(text, items) {
+	const names = items.map((name) => name.trim());
+	{
+		const name = "nested";
+		console.log(name);
+	}
+	try {
+		const name = text.toUpperCase();
+		console.log(name, names);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function sameNameAsProperty(user) {
+	console.log(user.name, { name: 1 });
+	try {
+		const name = user.name;
+		console.log(name);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function sameNameAsLoopVariable(names) {
+	for (const name of names) {
+		try {
+			const name = "inner";
+			console.log(name);
+		} catch (error) {
+			throw error;
+		}
+	}
+}
+
+function sameNameAsUnusedOuterVariable() {
+	try {
+		const outer = "inner";
+		console.log(outer);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function sameNameAsFunction(node) {
+	try {
+		const sameNameAsFunction = node.children;
+		console.log(sameNameAsFunction);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function sameNameInDefaultParameter(id, map = (name) => name, fallback = outer) {
+	try {
+		const name = map(id);
+		const outer = fallback;
+		console.log(name, outer);
+	} catch (error) {
+		throw error;
+	}
+}
+
+function finallyClause(text) {
+	const name = text.trim();
+	try {
+		const name = text.toUpperCase();
+		console.log(name);
+	} catch (error) {
+		throw error;
+	} finally {
+		console.log(name);
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalidBlockScopedDeclarations.js:10:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+     8 │ 		console.log(name);
+     9 │ 	} catch (error) {
+  > 10 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    11 │ 	}
+    12 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+      4   4 │   
+      5   5 │   function letDeclaration(text) {
+      6     │ - → try·{
+      7     │ - → → let·name·=·text.toUpperCase();
+          6 │ + → → let·name·=·text.toUpperCase();
+      8   7 │       console.log(name);
+      9     │ - → }·catch·(error)·{
+     10     │ - → → throw·error;
+     11     │ - → }
+     12   8 │   }
+     13   9 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:19:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    17 │ 		console.log(resource);
+    18 │ 	} catch (error) {
+  > 19 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    20 │ 	}
+    21 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     13  13 │   
+     14  14 │   function usingDeclaration() {
+     15     │ - → try·{
+     16     │ - → → using·resource·=·getResource();
+         15 │ + → → using·resource·=·getResource();
+     17  16 │       console.log(resource);
+     18     │ - → }·catch·(error)·{
+     19     │ - → → throw·error;
+     20     │ - → }
+     21  17 │   }
+     22  18 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:28:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    26 │ 		console.log(new Name());
+    27 │ 	} catch (error) {
+  > 28 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    29 │ 	}
+    30 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     22  22 │   
+     23  23 │   function classDeclaration() {
+     24     │ - → try·{
+     25     │ - → → class·Name·{}
+         24 │ + → → class·Name·{}
+     26  25 │       console.log(new Name());
+     27     │ - → }·catch·(error)·{
+     28     │ - → → throw·error;
+     29     │ - → }
+     30  26 │   }
+     31  27 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:37:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    35 │ 		name();
+    36 │ 	} catch (error) {
+  > 37 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    38 │ 	}
+    39 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     31  31 │   
+     32  32 │   function functionDeclaration() {
+     33     │ - → try·{
+     34     │ - → → function·name()·{}
+         33 │ + → → function·name()·{}
+     35  34 │       name();
+     36     │ - → }·catch·(error)·{
+     37     │ - → → throw·error;
+     38     │ - → }
+     39  35 │   }
+     40  36 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:46:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    44 │ 		console.log(name, rest);
+    45 │ 	} catch (error) {
+  > 46 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    47 │ 	}
+    48 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     40  40 │   
+     41  41 │   function destructuring(options) {
+     42     │ - → try·{
+     43     │ - → → const·{·name,·...rest·}·=·options;
+         42 │ + → → const·{·name,·...rest·}·=·options;
+     44  43 │       console.log(name, rest);
+     45     │ - → }·catch·(error)·{
+     46     │ - → → throw·error;
+     47     │ - → }
+     48  44 │   }
+     49  45 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:57:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    55 │ 		console.log(name);
+    56 │ 	} catch (error) {
+  > 57 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    58 │ 	} // after catch
+    59 │ 	return text;
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     49  49 │   
+     50  50 │   function comments(text) {
+     51     │ - → //·before·try
+     52     │ - → try·{
+     53     │ - → → //·before·declaration
+         51 │ + → → //·before·declaration
+     54  52 │       const name = text.toUpperCase(); // after declaration
+     55  53 │       console.log(name);
+     56     │ - → }·catch·(error)·{
+     57     │ - → → throw·error;
+     58     │ - → }·//·after·catch
+     59  54 │     return text;
+     60  55 │   }
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:68:4 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    66 │ 			console.log(name);
+    67 │ 		} catch (error) {
+  > 68 │ 			throw error;
+       │ 			^^^^^^^^^^^^
+    69 │ 		}
+    70 │ 		break;
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     62  62 │   switch (value) {
+     63  63 │     case 1:
+     64     │ - → → try·{
+     65     │ - → → → const·name·=·value.toString();
+         64 │ + → → → const·name·=·value.toString();
+     66  65 │         console.log(name);
+     67     │ - → → }·catch·(error)·{
+     68     │ - → → → throw·error;
+     69     │ - → → }
+     70  66 │       break;
+     71  67 │   }
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:78:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    76 │ 		console.log(name);
+    77 │ 	} catch (error) {
+  > 78 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    79 │ 	}
+    80 │ 	return name;
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     72  72 │   
+     73  73 │   function varDeclaration(text) {
+     74     │ - → try·{
+     75     │ - → → var·name·=·text.toUpperCase();
+         74 │ + → → var·name·=·text.toUpperCase();
+     76  75 │       console.log(name);
+     77     │ - → }·catch·(error)·{
+     78     │ - → → throw·error;
+     79     │ - → }
+     80  76 │     return name;
+     81  77 │   }
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:90:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    88 │ 		}
+    89 │ 	} catch (error) {
+  > 90 │ 		throw error;
+       │ 		^^^^^^^^^^^^
+    91 │ 	}
+    92 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     82  82 │   
+     83  83 │   function nestedDeclaration(text) {
+     84     │ - → try·{
+     85     │ - → → if·(text)·{
+         84 │ + → → if·(text)·{
+     86  85 │         const name = text.toUpperCase();
+     87  86 │         console.log(name);
+     88     │ - → → }
+     89     │ - → }·catch·(error)·{
+     90     │ - → → throw·error;
+     91     │ - → }
+         87 │ + → → }
+     92  88 │   }
+     93  89 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:104:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    102 │ 		console.log(name, names);
+    103 │ 	} catch (error) {
+  > 104 │ 		throw error;
+        │ 		^^^^^^^^^^^^
+    105 │ 	}
+    106 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+     98  98 │       console.log(name);
+     99  99 │     }
+    100     │ - → try·{
+    101     │ - → → const·name·=·text.toUpperCase();
+        100 │ + → → const·name·=·text.toUpperCase();
+    102 101 │       console.log(name, names);
+    103     │ - → }·catch·(error)·{
+    104     │ - → → throw·error;
+    105     │ - → }
+    106 102 │   }
+    107 103 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:114:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    112 │ 		console.log(name);
+    113 │ 	} catch (error) {
+  > 114 │ 		throw error;
+        │ 		^^^^^^^^^^^^
+    115 │ 	}
+    116 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    108 108 │   function sameNameAsProperty(user) {
+    109 109 │     console.log(user.name, { name: 1 });
+    110     │ - → try·{
+    111     │ - → → const·name·=·user.name;
+        110 │ + → → const·name·=·user.name;
+    112 111 │       console.log(name);
+    113     │ - → }·catch·(error)·{
+    114     │ - → → throw·error;
+    115     │ - → }
+    116 112 │   }
+    117 113 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:124:4 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    122 │ 			console.log(name);
+    123 │ 		} catch (error) {
+  > 124 │ 			throw error;
+        │ 			^^^^^^^^^^^^
+    125 │ 		}
+    126 │ 	}
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    118 118 │   function sameNameAsLoopVariable(names) {
+    119 119 │     for (const name of names) {
+    120     │ - → → try·{
+    121     │ - → → → const·name·=·"inner";
+        120 │ + → → → const·name·=·"inner";
+    122 121 │         console.log(name);
+    123     │ - → → }·catch·(error)·{
+    124     │ - → → → throw·error;
+    125     │ - → → }
+    126 122 │     }
+    127 123 │   }
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:134:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    132 │ 		console.log(outer);
+    133 │ 	} catch (error) {
+  > 134 │ 		throw error;
+        │ 		^^^^^^^^^^^^
+    135 │ 	}
+    136 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    128 128 │   
+    129 129 │   function sameNameAsUnusedOuterVariable() {
+    130     │ - → try·{
+    131     │ - → → const·outer·=·"inner";
+        130 │ + → → const·outer·=·"inner";
+    132 131 │       console.log(outer);
+    133     │ - → }·catch·(error)·{
+    134     │ - → → throw·error;
+    135     │ - → }
+    136 132 │   }
+    137 133 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:143:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    141 │ 		console.log(sameNameAsFunction);
+    142 │ 	} catch (error) {
+  > 143 │ 		throw error;
+        │ 		^^^^^^^^^^^^
+    144 │ 	}
+    145 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    137 137 │   
+    138 138 │   function sameNameAsFunction(node) {
+    139     │ - → try·{
+    140     │ - → → const·sameNameAsFunction·=·node.children;
+        139 │ + → → const·sameNameAsFunction·=·node.children;
+    141 140 │       console.log(sameNameAsFunction);
+    142     │ - → }·catch·(error)·{
+    143     │ - → → throw·error;
+    144     │ - → }
+    145 141 │   }
+    146 142 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:153:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    151 │ 		console.log(name, outer);
+    152 │ 	} catch (error) {
+  > 153 │ 		throw error;
+        │ 		^^^^^^^^^^^^
+    154 │ 	}
+    155 │ }
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the try/catch clause.
+  
+    146 146 │   
+    147 147 │   function sameNameInDefaultParameter(id, map = (name) => name, fallback = outer) {
+    148     │ - → try·{
+    149     │ - → → const·name·=·map(id);
+        148 │ + → → const·name·=·map(id);
+    150 149 │       const outer = fallback;
+    151 150 │       console.log(name, outer);
+    152     │ - → }·catch·(error)·{
+    153     │ - → → throw·error;
+    154     │ - → }
+    155 151 │   }
+    156 152 │   
+  
+
+```
+
+```
+invalidBlockScopedDeclarations.js:163:3 lint/complexity/noUselessCatch  FIXABLE  ━━━━━━━━━━━━━━━━━━━
+
+  i The catch clause that only rethrows the original error is useless.
+  
+    161 │ 		console.log(name);
+    162 │ 	} catch (error) {
+  > 163 │ 		throw error;
+        │ 		^^^^^^^^^^^^
+    164 │ 	} finally {
+    165 │ 		console.log(name);
+  
+  i An unnecessary catch clause can be confusing.
+  
+  i Unsafe fix: Remove the catch clause.
+  
+    160 160 │       const name = text.toUpperCase();
+    161 161 │       console.log(name);
+    162     │ - → }·catch·(error)·{
+    163     │ - → → throw·error;
+    164     │ - → }·finally·{
+        162 │ + → }·finally·{
+    165 163 │       console.log(name);
+    166 164 │     }
+  
+
+```
