@@ -399,6 +399,33 @@ fn parse_generic_property_with_value_end_set(
     }
 
     let m = p.start();
+    let head = parse_generic_property_head(p).unwrap_or_else(|| {
+        p.expect(T![:]);
+        GenericPropertyHead::default()
+    });
+    parse_property_value_with_end_set(p, head, value_end_set, recovery_end_set);
+
+    Present(m.complete(p, CSS_GENERIC_PROPERTY))
+}
+
+/// Describes how the value after a property's `name:` must be parsed.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct GenericPropertyHead {
+    pub(crate) is_custom_property: bool,
+    pub(crate) is_legacy_filter: bool,
+}
+
+impl GenericPropertyHead {
+    /// Returns whether the value is kept as raw tokens, where `{` is part of the
+    /// value instead of the start of a block.
+    pub(crate) fn has_raw_value(self) -> bool {
+        self.is_custom_property || self.is_legacy_filter
+    }
+}
+
+/// Parses the `name:` of a property. Returns `None` when no colon follows the name.
+#[inline]
+pub(crate) fn parse_generic_property_head(p: &mut CssParser) -> Option<GenericPropertyHead> {
     let is_legacy_ie_filter_property = is_at_legacy_ie_filter_property(p);
     let is_custom_property = parse_generic_property_name(p).ok().is_some_and(|name| {
         matches!(
@@ -407,39 +434,36 @@ fn parse_generic_property_with_value_end_set(
         )
     });
 
+    if !p.at(T![:]) {
+        return None;
+    }
+
     if CssSyntaxFeatures::Scss.is_supported(p) && is_custom_property {
-        p.expect_with_context(
+        p.bump_with_context(
             T![:],
             CssLexContext::CustomPropertyValue(CssCustomPropertyCommentMode::PreserveDoubleSlash),
         );
     } else {
-        p.expect(T![:]);
+        p.bump(T![:]);
     }
-    let use_raw_value_parser = !CssSyntaxFeatures::Scss.is_supported(p)
-        && is_legacy_ie_filter_property
-        && is_at_legacy_ie_filter_value(p);
-    parse_property_value_with_end_set(
-        p,
-        is_custom_property,
-        use_raw_value_parser,
-        value_end_set,
-        recovery_end_set,
-    );
 
-    Present(m.complete(p, CSS_GENERIC_PROPERTY))
+    Some(GenericPropertyHead {
+        is_custom_property,
+        is_legacy_filter: is_legacy_ie_filter_property && is_at_legacy_ie_filter_value(p),
+    })
 }
 
+/// Parses the value that follows a [`GenericPropertyHead`].
 #[inline]
 pub(crate) fn parse_property_value_with_end_set(
     p: &mut CssParser,
-    is_custom_property: bool,
-    is_legacy_filter_value: bool,
+    head: GenericPropertyHead,
     value_end_set: TokenSet<CssSyntaxKind>,
     recovery_end_set: TokenSet<CssSyntaxKind>,
 ) -> CompletedMarker {
-    if is_legacy_filter_value {
+    if head.is_legacy_filter {
         parse_legacy_filter_value(p, value_end_set, recovery_end_set)
-    } else if CssSyntaxFeatures::Scss.is_supported(p) && is_custom_property {
+    } else if CssSyntaxFeatures::Scss.is_supported(p) && head.is_custom_property {
         parse_custom_property_value(p, value_end_set)
     } else if CssSyntaxFeatures::Scss.is_supported(p) {
         parse_required_scss_value_until(p, value_end_set)
@@ -461,7 +485,8 @@ pub(crate) fn is_at_legacy_ie_filter_value(p: &mut CssParser) -> bool {
     let name = decode_css_identifier(text);
     let is_progid = name.eq_ignore_ascii_case("progid");
     let is_alpha = name.eq_ignore_ascii_case("alpha");
-    (is_progid && p.nth_at(1, T![:])) || (is_alpha && p.nth_at(1, T!['(']))
+    // The `=` separates the IE filter `alpha(opacity=40)` from Sass's `alpha($color)` function.
+    (is_progid && p.nth_at(1, T![:])) || (is_alpha && p.nth_at(1, T!['(']) && p.nth_at(3, T![=]))
 }
 
 pub(crate) const END_OF_PROPERTY_VALUE_TOKEN_SET: TokenSet<CssSyntaxKind> =

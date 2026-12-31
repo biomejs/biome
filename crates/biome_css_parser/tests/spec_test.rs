@@ -20,6 +20,15 @@ use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 
+/// Valid CSS fixtures that Sass itself rejects, because they use syntax that Sass
+/// gives another meaning, such as `@function`, `@for`, `#{`, and `not`.
+const CSS_REJECTED_BY_SASS: &[&str] = &[
+    "at_rule_function.css",
+    "interpolated-at-rule-name-controls.css",
+    "parity-core-list-operands.css",
+    "scss-named-at-rules-unknown.css",
+];
+
 #[derive(Copy, Clone)]
 pub enum ExpectedOutcome {
     Pass,
@@ -124,6 +133,20 @@ pub fn run(test_case: &str, _snapshot_name: &str, test_directory: &str, outcome_
         Vec::new()
     };
     let parsed = parse_css_with_metavariables(&content, source_type, options, &metavariables);
+
+    if matches!(outcome, ExpectedOutcome::Pass)
+        && extension == "css"
+        && !CSS_REJECTED_BY_SASS.contains(&file_name)
+    {
+        let scss_source =
+            CssFileSource::scss().with_embedding_kind(*source_type.as_embedding_kind());
+        let scss = parse_css_with_metavariables(&content, scss_source, options, &metavariables);
+        assert!(
+            !scss.has_errors(),
+            "Valid CSS must also parse as SCSS, but parsing {file_name} as SCSS reported:\n{:#?}",
+            scss.diagnostics()
+        );
+    }
     validate_eof_token(parsed.syntax());
     validate_text_trimmed_ranges(&parsed.syntax());
     validate_borrowed_tokens_with_comments(&parsed.syntax());

@@ -1,18 +1,17 @@
-use crate::lexer::{CssCustomPropertyCommentMode, CssLexContext};
 use crate::parser::CssParser;
 use crate::syntax::block::parse_declaration_or_rule_list_block;
 use crate::syntax::declaration::{
     complete_declaration_with_semicolon, parse_declaration_important,
 };
-use crate::syntax::parse_error::{expected_component_value, scss_only_syntax_error};
+use crate::syntax::parse_error::scss_only_syntax_error;
 use crate::syntax::property::{
-    END_OF_PROPERTY_VALUE_COMPONENT_LIST_TOKEN_SET, parse_custom_property_value,
+    END_OF_PROPERTY_VALUE_COMPONENT_LIST_TOKEN_SET, END_OF_PROPERTY_VALUE_TOKEN_SET,
+    parse_generic_property_head, parse_property_value_with_end_set,
 };
 use crate::syntax::scss::{
     SCSS_NESTING_VALUE_END_SET, complete_empty_scss_expression,
     is_at_scss_interpolated_dashed_identifier, is_at_scss_interpolated_identifier,
-    is_at_scss_interpolated_property_name, parse_scss_interpolated_identifier,
-    parse_scss_interpolated_property_name, parse_scss_optional_value_until,
+    is_at_scss_interpolated_property_name,
 };
 use crate::syntax::{CssSyntaxFeatures, is_at_dashed_identifier, is_at_identifier, try_parse};
 use biome_css_syntax::CssSyntaxKind::{
@@ -21,7 +20,7 @@ use biome_css_syntax::CssSyntaxKind::{
 use biome_css_syntax::{CssSyntaxKind, T};
 use biome_parser::prelude::ParsedSyntax;
 use biome_parser::prelude::ParsedSyntax::{Absent, Present};
-use biome_parser::{Marker, Parser, SyntaxFeature};
+use biome_parser::{Parser, SyntaxFeature};
 
 /// Parses a SCSS nested property declaration block, or falls back to a regular
 /// declaration when no block follows.
@@ -71,12 +70,6 @@ pub(crate) fn is_at_scss_nesting_declaration(p: &mut CssParser) -> bool {
     is_at_scss_interpolated_property_name(p) || (is_at_identifier(p) && p.nth_at(1, T![:]))
 }
 
-struct ScssNestingMarkers {
-    declaration: Marker,
-    property: Marker,
-    is_custom_property: bool,
-}
-
 /// Controls whether a source-tight selector-like candidate may parse its
 /// following block before the caller decides its final classification.
 #[derive(Clone, Copy)]
@@ -89,6 +82,9 @@ enum SelectorLikeBlockPolicy {
 }
 
 /// Parses a SCSS nested-property/declaration candidate.
+///
+/// A nested property may have a value before its block, so the block is only
+/// known after the shared property parser has read `name: value`.
 ///
 /// With [`SelectorLikeBlockPolicy::Reject`], this returns `None` after
 /// abandoning a parsed source-tight selector-like prefix and value immediately
@@ -103,143 +99,52 @@ fn parse_scss_nesting_declaration_candidate(
         return None;
     }
 
-    let (markers, could_be_selector) = parse_scss_nesting_declaration_prefix(p)?;
-    let syntax = parse_scss_nesting_declaration_after_prefix(
-        p,
-        markers,
-        could_be_selector,
-        selector_like_block_policy,
-    )?;
-
-    Some((syntax, could_be_selector))
-}
-
-/// Parses the remainder of a SCSS nesting candidate after its `name:` prefix.
-///
-/// Returns `None` only when [`SelectorLikeBlockPolicy::Reject`] stops a
-/// source-tight selector-like candidate immediately before its block.
-#[inline]
-fn parse_scss_nesting_declaration_after_prefix(
-    p: &mut CssParser,
-    markers: ScssNestingMarkers,
-    could_be_selector: bool,
-    selector_like_block_policy: SelectorLikeBlockPolicy,
-) -> Option<ParsedSyntax> {
-    if markers.is_custom_property {
-        parse_custom_property_value(p, END_OF_PROPERTY_VALUE_COMPONENT_LIST_TOKEN_SET);
-        return Some(complete_scss_nesting_regular_declaration(p, markers, false));
-    }
-
-    let missing_value =
-        // Allow an empty value here because nested-property syntax may continue
-        // directly into `{ ... }`, and the explicit missing-value diagnostic is
-        // handled by the caller via `missing_value`.
-        parse_scss_optional_value_until(p, SCSS_NESTING_VALUE_END_SET).is_absent();
-
-    if could_be_selector
-        && p.at(T!['{'])
-        && matches!(selector_like_block_policy, SelectorLikeBlockPolicy::Reject)
-    {
-        markers.property.abandon(p);
-        markers.declaration.abandon(p);
+    let m = p.start();
+    let Some(head) = parse_generic_property_head(p) else {
+        m.abandon(p);
         return None;
-    }
-
-    if p.at(T!['{']) {
-        // A following `{` turns the parsed prefix into nested-property syntax.
-        if missing_value {
-            complete_empty_scss_expression(p);
-        }
-        Some(complete_scss_nested_property_block(p, markers))
-    } else {
-        Some(complete_scss_nesting_regular_declaration(
-            p,
-            markers,
-            missing_value,
-        ))
-    }
-}
-
-/// Parses the shared `name:` prefix for SCSS nested properties and regular
-/// declarations.
-///
-/// The prefix parser opens the marker wrappers needed to finish the construct
-/// either as `ScssNestingDeclaration` or as `CssGenericProperty ->
-/// CssDeclaration`, and returns `None` only when an interpolation-bearing start
-/// is not actually followed by `:`.
-#[inline]
-fn parse_scss_nesting_declaration_prefix(p: &mut CssParser) -> Option<(ScssNestingMarkers, bool)> {
-    if !is_at_scss_nesting_declaration(p) {
-        return None;
-    }
-
-    let declaration = p.start();
-    let property = p.start();
-    let is_custom_property = is_at_scss_interpolated_dashed_identifier(p);
-
-    if is_at_scss_interpolated_property_name(p) {
-        parse_scss_interpolated_property_name(p).ok();
-    } else if is_at_scss_interpolated_identifier(p) {
-        parse_scss_interpolated_identifier(p).ok();
-    }
-
-    if !p.at(T![:]) {
-        declaration.abandon(p);
-        property.abandon(p);
-        return None;
-    }
-
-    if is_custom_property {
-        p.expect_with_context(
-            T![:],
-            CssLexContext::CustomPropertyValue(CssCustomPropertyCommentMode::PreserveDoubleSlash),
-        );
-    } else {
-        p.expect(T![:]);
-    }
+    };
 
     let could_be_selector = !p.has_preceding_whitespace()
         && (is_at_identifier(p) || is_at_scss_interpolated_identifier(p) || p.at(T![:]));
 
-    Some((
-        ScssNestingMarkers {
-            declaration,
-            property,
-            is_custom_property,
-        },
-        could_be_selector,
-    ))
-}
-
-#[inline]
-fn complete_scss_nested_property_block(
-    p: &mut CssParser,
-    markers: ScssNestingMarkers,
-) -> ParsedSyntax {
-    markers.property.abandon(p);
-    parse_declaration_or_rule_list_block(p);
-    Present(markers.declaration.complete(p, SCSS_NESTING_DECLARATION))
-}
-
-#[inline]
-fn complete_scss_nesting_regular_declaration(
-    p: &mut CssParser,
-    markers: ScssNestingMarkers,
-    missing_value: bool,
-) -> ParsedSyntax {
-    if missing_value {
+    if head.has_raw_value() {
+        parse_property_value_with_end_set(
+            p,
+            head,
+            END_OF_PROPERTY_VALUE_COMPONENT_LIST_TOKEN_SET,
+            END_OF_PROPERTY_VALUE_TOKEN_SET,
+        );
+    } else if p.at(T!['{']) {
         complete_empty_scss_expression(p);
-        p.error(expected_component_value(p, p.cur_range()));
+    } else {
+        parse_property_value_with_end_set(
+            p,
+            head,
+            SCSS_NESTING_VALUE_END_SET,
+            END_OF_PROPERTY_VALUE_TOKEN_SET,
+        );
     }
 
-    // Otherwise, reinterpret the parsed property/value as a regular declaration.
-    let property = markers.property.complete(p, CSS_GENERIC_PROPERTY);
-    let declaration = property.precede(p);
-    parse_declaration_important(p).ok();
-    let declaration = declaration.complete(p, CSS_DECLARATION);
+    if head.has_raw_value() || !p.at(T!['{']) {
+        let property = m.complete(p, CSS_GENERIC_PROPERTY);
+        let declaration = property.precede(p);
+        parse_declaration_important(p).ok();
+        let declaration = declaration.complete(p, CSS_DECLARATION);
+        let declaration = complete_declaration_with_semicolon(p, declaration);
+        return Some((Present(declaration), could_be_selector));
+    }
 
-    markers.declaration.abandon(p);
-    Present(complete_declaration_with_semicolon(p, declaration))
+    if could_be_selector && matches!(selector_like_block_policy, SelectorLikeBlockPolicy::Reject) {
+        m.abandon(p);
+        return None;
+    }
+
+    parse_declaration_or_rule_list_block(p);
+    Some((
+        Present(m.complete(p, SCSS_NESTING_DECLARATION)),
+        could_be_selector,
+    ))
 }
 
 /// Speculatively parses a SCSS nested-property/declaration candidate and keeps

@@ -1,0 +1,465 @@
+---
+source: crates/biome_css_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```css
+.legacy {
+    filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=40);
+    -ms-filter: alpha(opacity=40);
+}
+
+@supports (filter: alpha(opacity=40)) {
+    .legacy {
+        color: blue;
+    }
+}
+
+.sass-function {
+    filter: alpha($color);
+}
+
+```
+
+
+## AST
+
+```
+CssRoot {
+    bom_token: missing (optional),
+    items: CssRootItemList [
+        CssQualifiedRule {
+            prelude: CssSelectorList [
+                CssCompoundSelector {
+                    nesting_selectors: CssNestedSelectorList [],
+                    simple_selector: missing (optional),
+                    sub_selectors: CssSubSelectorList [
+                        CssClassSelector {
+                            dot_token: DOT@0..1 "." [] [],
+                            name: CssCustomIdentifier {
+                                value_token: IDENT@1..8 "legacy" [] [Whitespace(" ")],
+                            },
+                        },
+                    ],
+                },
+            ],
+            block: CssDeclarationOrRuleBlock {
+                l_curly_token: L_CURLY@8..9 "{" [] [],
+                items: CssDeclarationOrRuleList [
+                    CssDeclarationWithSemicolon {
+                        declaration: CssDeclaration {
+                            property: CssGenericProperty {
+                                name: CssIdentifier {
+                                    value_token: IDENT@9..20 "filter" [Newline("\n"), Whitespace("    ")] [],
+                                },
+                                colon_token: COLON@20..22 ":" [] [Whitespace(" ")],
+                                value: CssLegacyFilterValue {
+                                    components: CssCustomPropertyComponentList [
+                                        CssCustomIdentifier {
+                                            value_token: IDENT@22..28 "progid" [] [],
+                                        },
+                                        CssCustomPropertyDelimiter {
+                                            value: COLON@28..29 ":" [] [],
+                                        },
+                                        CssCustomIdentifier {
+                                            value_token: IDENT@29..45 "DXImageTransform" [] [],
+                                        },
+                                        CssCustomPropertyDelimiter {
+                                            value: DOT@45..46 "." [] [],
+                                        },
+                                        CssCustomIdentifier {
+                                            value_token: IDENT@46..55 "Microsoft" [] [],
+                                        },
+                                        CssCustomPropertyDelimiter {
+                                            value: DOT@55..56 "." [] [],
+                                        },
+                                        CssCustomPropertyFunction {
+                                            name: CssCustomIdentifier {
+                                                value_token: IDENT@56..61 "Alpha" [] [],
+                                            },
+                                            l_paren_token: L_PAREN@61..62 "(" [] [],
+                                            components: CssCustomPropertyComponentList [
+                                                CssCustomIdentifier {
+                                                    value_token: IDENT@62..69 "Opacity" [] [],
+                                                },
+                                                CssCustomPropertyDelimiter {
+                                                    value: EQ@69..70 "=" [] [],
+                                                },
+                                                CssNumber {
+                                                    value_token: CSS_NUMBER_LITERAL@70..72 "40" [] [],
+                                                },
+                                            ],
+                                            r_paren_token: R_PAREN@72..73 ")" [] [],
+                                        },
+                                    ],
+                                },
+                            },
+                            important: missing (optional),
+                        },
+                        semicolon_token: SEMICOLON@73..74 ";" [] [],
+                    },
+                    CssDeclarationWithSemicolon {
+                        declaration: CssDeclaration {
+                            property: CssGenericProperty {
+                                name: CssIdentifier {
+                                    value_token: IDENT@74..89 "-ms-filter" [Newline("\n"), Whitespace("    ")] [],
+                                },
+                                colon_token: COLON@89..91 ":" [] [Whitespace(" ")],
+                                value: CssLegacyFilterValue {
+                                    components: CssCustomPropertyComponentList [
+                                        CssCustomPropertyFunction {
+                                            name: CssCustomIdentifier {
+                                                value_token: IDENT@91..96 "alpha" [] [],
+                                            },
+                                            l_paren_token: L_PAREN@96..97 "(" [] [],
+                                            components: CssCustomPropertyComponentList [
+                                                CssCustomIdentifier {
+                                                    value_token: IDENT@97..104 "opacity" [] [],
+                                                },
+                                                CssCustomPropertyDelimiter {
+                                                    value: EQ@104..105 "=" [] [],
+                                                },
+                                                CssNumber {
+                                                    value_token: CSS_NUMBER_LITERAL@105..107 "40" [] [],
+                                                },
+                                            ],
+                                            r_paren_token: R_PAREN@107..108 ")" [] [],
+                                        },
+                                    ],
+                                },
+                            },
+                            important: missing (optional),
+                        },
+                        semicolon_token: SEMICOLON@108..109 ";" [] [],
+                    },
+                ],
+                r_curly_token: R_CURLY@109..111 "}" [Newline("\n")] [],
+            },
+        },
+        CssAtRule {
+            at_token: AT@111..114 "@" [Newline("\n"), Newline("\n")] [],
+            rule: CssSupportsAtRule {
+                declarator: CssSupportsAtRuleDeclarator {
+                    supports_token: SUPPORTS_KW@114..123 "supports" [] [Whitespace(" ")],
+                    condition: CssSupportsFeatureDeclaration {
+                        l_paren_token: L_PAREN@123..124 "(" [] [],
+                        declaration: CssDeclaration {
+                            property: CssGenericProperty {
+                                name: CssIdentifier {
+                                    value_token: IDENT@124..130 "filter" [] [],
+                                },
+                                colon_token: COLON@130..132 ":" [] [Whitespace(" ")],
+                                value: CssLegacyFilterValue {
+                                    components: CssCustomPropertyComponentList [
+                                        CssCustomPropertyFunction {
+                                            name: CssCustomIdentifier {
+                                                value_token: IDENT@132..137 "alpha" [] [],
+                                            },
+                                            l_paren_token: L_PAREN@137..138 "(" [] [],
+                                            components: CssCustomPropertyComponentList [
+                                                CssCustomIdentifier {
+                                                    value_token: IDENT@138..145 "opacity" [] [],
+                                                },
+                                                CssCustomPropertyDelimiter {
+                                                    value: EQ@145..146 "=" [] [],
+                                                },
+                                                CssNumber {
+                                                    value_token: CSS_NUMBER_LITERAL@146..148 "40" [] [],
+                                                },
+                                            ],
+                                            r_paren_token: R_PAREN@148..149 ")" [] [],
+                                        },
+                                    ],
+                                },
+                            },
+                            important: missing (optional),
+                        },
+                        r_paren_token: R_PAREN@149..151 ")" [] [Whitespace(" ")],
+                    },
+                },
+                block: CssRuleBlock {
+                    l_curly_token: L_CURLY@151..152 "{" [] [],
+                    rules: CssRuleList [
+                        CssQualifiedRule {
+                            prelude: CssSelectorList [
+                                CssCompoundSelector {
+                                    nesting_selectors: CssNestedSelectorList [],
+                                    simple_selector: missing (optional),
+                                    sub_selectors: CssSubSelectorList [
+                                        CssClassSelector {
+                                            dot_token: DOT@152..158 "." [Newline("\n"), Whitespace("    ")] [],
+                                            name: CssCustomIdentifier {
+                                                value_token: IDENT@158..165 "legacy" [] [Whitespace(" ")],
+                                            },
+                                        },
+                                    ],
+                                },
+                            ],
+                            block: CssDeclarationOrRuleBlock {
+                                l_curly_token: L_CURLY@165..166 "{" [] [],
+                                items: CssDeclarationOrRuleList [
+                                    CssDeclarationWithSemicolon {
+                                        declaration: CssDeclaration {
+                                            property: CssGenericProperty {
+                                                name: CssIdentifier {
+                                                    value_token: IDENT@166..180 "color" [Newline("\n"), Whitespace("        ")] [],
+                                                },
+                                                colon_token: COLON@180..182 ":" [] [Whitespace(" ")],
+                                                value: ScssExpression {
+                                                    items: ScssExpressionItemList [
+                                                        CssIdentifier {
+                                                            value_token: IDENT@182..186 "blue" [] [],
+                                                        },
+                                                    ],
+                                                },
+                                            },
+                                            important: missing (optional),
+                                        },
+                                        semicolon_token: SEMICOLON@186..187 ";" [] [],
+                                    },
+                                ],
+                                r_curly_token: R_CURLY@187..193 "}" [Newline("\n"), Whitespace("    ")] [],
+                            },
+                        },
+                    ],
+                    r_curly_token: R_CURLY@193..195 "}" [Newline("\n")] [],
+                },
+            },
+        },
+        CssQualifiedRule {
+            prelude: CssSelectorList [
+                CssCompoundSelector {
+                    nesting_selectors: CssNestedSelectorList [],
+                    simple_selector: missing (optional),
+                    sub_selectors: CssSubSelectorList [
+                        CssClassSelector {
+                            dot_token: DOT@195..198 "." [Newline("\n"), Newline("\n")] [],
+                            name: CssCustomIdentifier {
+                                value_token: IDENT@198..212 "sass-function" [] [Whitespace(" ")],
+                            },
+                        },
+                    ],
+                },
+            ],
+            block: CssDeclarationOrRuleBlock {
+                l_curly_token: L_CURLY@212..213 "{" [] [],
+                items: CssDeclarationOrRuleList [
+                    CssDeclarationWithSemicolon {
+                        declaration: CssDeclaration {
+                            property: CssGenericProperty {
+                                name: CssIdentifier {
+                                    value_token: IDENT@213..224 "filter" [Newline("\n"), Whitespace("    ")] [],
+                                },
+                                colon_token: COLON@224..226 ":" [] [Whitespace(" ")],
+                                value: ScssExpression {
+                                    items: ScssExpressionItemList [
+                                        CssFunction {
+                                            name: CssIdentifier {
+                                                value_token: IDENT@226..231 "alpha" [] [],
+                                            },
+                                            l_paren_token: L_PAREN@231..232 "(" [] [],
+                                            items: CssParameterList [
+                                                ScssExpression {
+                                                    items: ScssExpressionItemList [
+                                                        ScssVariable {
+                                                            dollar_token: DOLLAR@232..233 "$" [] [],
+                                                            name: CssIdentifier {
+                                                                value_token: IDENT@233..238 "color" [] [],
+                                                            },
+                                                        },
+                                                    ],
+                                                },
+                                            ],
+                                            r_paren_token: R_PAREN@238..239 ")" [] [],
+                                        },
+                                    ],
+                                },
+                            },
+                            important: missing (optional),
+                        },
+                        semicolon_token: SEMICOLON@239..240 ";" [] [],
+                    },
+                ],
+                r_curly_token: R_CURLY@240..242 "}" [Newline("\n")] [],
+            },
+        },
+    ],
+    eof_token: EOF@242..243 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: CSS_ROOT@0..243
+  0: (empty)
+  1: CSS_ROOT_ITEM_LIST@0..242
+    0: CSS_QUALIFIED_RULE@0..111
+      0: CSS_SELECTOR_LIST@0..8
+        0: CSS_COMPOUND_SELECTOR@0..8
+          0: CSS_NESTED_SELECTOR_LIST@0..0
+          1: (empty)
+          2: CSS_SUB_SELECTOR_LIST@0..8
+            0: CSS_CLASS_SELECTOR@0..8
+              0: DOT@0..1 "." [] []
+              1: CSS_CUSTOM_IDENTIFIER@1..8
+                0: IDENT@1..8 "legacy" [] [Whitespace(" ")]
+      1: CSS_DECLARATION_OR_RULE_BLOCK@8..111
+        0: L_CURLY@8..9 "{" [] []
+        1: CSS_DECLARATION_OR_RULE_LIST@9..109
+          0: CSS_DECLARATION_WITH_SEMICOLON@9..74
+            0: CSS_DECLARATION@9..73
+              0: CSS_GENERIC_PROPERTY@9..73
+                0: CSS_IDENTIFIER@9..20
+                  0: IDENT@9..20 "filter" [Newline("\n"), Whitespace("    ")] []
+                1: COLON@20..22 ":" [] [Whitespace(" ")]
+                2: CSS_LEGACY_FILTER_VALUE@22..73
+                  0: CSS_CUSTOM_PROPERTY_COMPONENT_LIST@22..73
+                    0: CSS_CUSTOM_IDENTIFIER@22..28
+                      0: IDENT@22..28 "progid" [] []
+                    1: CSS_CUSTOM_PROPERTY_DELIMITER@28..29
+                      0: COLON@28..29 ":" [] []
+                    2: CSS_CUSTOM_IDENTIFIER@29..45
+                      0: IDENT@29..45 "DXImageTransform" [] []
+                    3: CSS_CUSTOM_PROPERTY_DELIMITER@45..46
+                      0: DOT@45..46 "." [] []
+                    4: CSS_CUSTOM_IDENTIFIER@46..55
+                      0: IDENT@46..55 "Microsoft" [] []
+                    5: CSS_CUSTOM_PROPERTY_DELIMITER@55..56
+                      0: DOT@55..56 "." [] []
+                    6: CSS_CUSTOM_PROPERTY_FUNCTION@56..73
+                      0: CSS_CUSTOM_IDENTIFIER@56..61
+                        0: IDENT@56..61 "Alpha" [] []
+                      1: L_PAREN@61..62 "(" [] []
+                      2: CSS_CUSTOM_PROPERTY_COMPONENT_LIST@62..72
+                        0: CSS_CUSTOM_IDENTIFIER@62..69
+                          0: IDENT@62..69 "Opacity" [] []
+                        1: CSS_CUSTOM_PROPERTY_DELIMITER@69..70
+                          0: EQ@69..70 "=" [] []
+                        2: CSS_NUMBER@70..72
+                          0: CSS_NUMBER_LITERAL@70..72 "40" [] []
+                      3: R_PAREN@72..73 ")" [] []
+              1: (empty)
+            1: SEMICOLON@73..74 ";" [] []
+          1: CSS_DECLARATION_WITH_SEMICOLON@74..109
+            0: CSS_DECLARATION@74..108
+              0: CSS_GENERIC_PROPERTY@74..108
+                0: CSS_IDENTIFIER@74..89
+                  0: IDENT@74..89 "-ms-filter" [Newline("\n"), Whitespace("    ")] []
+                1: COLON@89..91 ":" [] [Whitespace(" ")]
+                2: CSS_LEGACY_FILTER_VALUE@91..108
+                  0: CSS_CUSTOM_PROPERTY_COMPONENT_LIST@91..108
+                    0: CSS_CUSTOM_PROPERTY_FUNCTION@91..108
+                      0: CSS_CUSTOM_IDENTIFIER@91..96
+                        0: IDENT@91..96 "alpha" [] []
+                      1: L_PAREN@96..97 "(" [] []
+                      2: CSS_CUSTOM_PROPERTY_COMPONENT_LIST@97..107
+                        0: CSS_CUSTOM_IDENTIFIER@97..104
+                          0: IDENT@97..104 "opacity" [] []
+                        1: CSS_CUSTOM_PROPERTY_DELIMITER@104..105
+                          0: EQ@104..105 "=" [] []
+                        2: CSS_NUMBER@105..107
+                          0: CSS_NUMBER_LITERAL@105..107 "40" [] []
+                      3: R_PAREN@107..108 ")" [] []
+              1: (empty)
+            1: SEMICOLON@108..109 ";" [] []
+        2: R_CURLY@109..111 "}" [Newline("\n")] []
+    1: CSS_AT_RULE@111..195
+      0: AT@111..114 "@" [Newline("\n"), Newline("\n")] []
+      1: CSS_SUPPORTS_AT_RULE@114..195
+        0: CSS_SUPPORTS_AT_RULE_DECLARATOR@114..151
+          0: SUPPORTS_KW@114..123 "supports" [] [Whitespace(" ")]
+          1: CSS_SUPPORTS_FEATURE_DECLARATION@123..151
+            0: L_PAREN@123..124 "(" [] []
+            1: CSS_DECLARATION@124..149
+              0: CSS_GENERIC_PROPERTY@124..149
+                0: CSS_IDENTIFIER@124..130
+                  0: IDENT@124..130 "filter" [] []
+                1: COLON@130..132 ":" [] [Whitespace(" ")]
+                2: CSS_LEGACY_FILTER_VALUE@132..149
+                  0: CSS_CUSTOM_PROPERTY_COMPONENT_LIST@132..149
+                    0: CSS_CUSTOM_PROPERTY_FUNCTION@132..149
+                      0: CSS_CUSTOM_IDENTIFIER@132..137
+                        0: IDENT@132..137 "alpha" [] []
+                      1: L_PAREN@137..138 "(" [] []
+                      2: CSS_CUSTOM_PROPERTY_COMPONENT_LIST@138..148
+                        0: CSS_CUSTOM_IDENTIFIER@138..145
+                          0: IDENT@138..145 "opacity" [] []
+                        1: CSS_CUSTOM_PROPERTY_DELIMITER@145..146
+                          0: EQ@145..146 "=" [] []
+                        2: CSS_NUMBER@146..148
+                          0: CSS_NUMBER_LITERAL@146..148 "40" [] []
+                      3: R_PAREN@148..149 ")" [] []
+              1: (empty)
+            2: R_PAREN@149..151 ")" [] [Whitespace(" ")]
+        1: CSS_RULE_BLOCK@151..195
+          0: L_CURLY@151..152 "{" [] []
+          1: CSS_RULE_LIST@152..193
+            0: CSS_QUALIFIED_RULE@152..193
+              0: CSS_SELECTOR_LIST@152..165
+                0: CSS_COMPOUND_SELECTOR@152..165
+                  0: CSS_NESTED_SELECTOR_LIST@152..152
+                  1: (empty)
+                  2: CSS_SUB_SELECTOR_LIST@152..165
+                    0: CSS_CLASS_SELECTOR@152..165
+                      0: DOT@152..158 "." [Newline("\n"), Whitespace("    ")] []
+                      1: CSS_CUSTOM_IDENTIFIER@158..165
+                        0: IDENT@158..165 "legacy" [] [Whitespace(" ")]
+              1: CSS_DECLARATION_OR_RULE_BLOCK@165..193
+                0: L_CURLY@165..166 "{" [] []
+                1: CSS_DECLARATION_OR_RULE_LIST@166..187
+                  0: CSS_DECLARATION_WITH_SEMICOLON@166..187
+                    0: CSS_DECLARATION@166..186
+                      0: CSS_GENERIC_PROPERTY@166..186
+                        0: CSS_IDENTIFIER@166..180
+                          0: IDENT@166..180 "color" [Newline("\n"), Whitespace("        ")] []
+                        1: COLON@180..182 ":" [] [Whitespace(" ")]
+                        2: SCSS_EXPRESSION@182..186
+                          0: SCSS_EXPRESSION_ITEM_LIST@182..186
+                            0: CSS_IDENTIFIER@182..186
+                              0: IDENT@182..186 "blue" [] []
+                      1: (empty)
+                    1: SEMICOLON@186..187 ";" [] []
+                2: R_CURLY@187..193 "}" [Newline("\n"), Whitespace("    ")] []
+          2: R_CURLY@193..195 "}" [Newline("\n")] []
+    2: CSS_QUALIFIED_RULE@195..242
+      0: CSS_SELECTOR_LIST@195..212
+        0: CSS_COMPOUND_SELECTOR@195..212
+          0: CSS_NESTED_SELECTOR_LIST@195..195
+          1: (empty)
+          2: CSS_SUB_SELECTOR_LIST@195..212
+            0: CSS_CLASS_SELECTOR@195..212
+              0: DOT@195..198 "." [Newline("\n"), Newline("\n")] []
+              1: CSS_CUSTOM_IDENTIFIER@198..212
+                0: IDENT@198..212 "sass-function" [] [Whitespace(" ")]
+      1: CSS_DECLARATION_OR_RULE_BLOCK@212..242
+        0: L_CURLY@212..213 "{" [] []
+        1: CSS_DECLARATION_OR_RULE_LIST@213..240
+          0: CSS_DECLARATION_WITH_SEMICOLON@213..240
+            0: CSS_DECLARATION@213..239
+              0: CSS_GENERIC_PROPERTY@213..239
+                0: CSS_IDENTIFIER@213..224
+                  0: IDENT@213..224 "filter" [Newline("\n"), Whitespace("    ")] []
+                1: COLON@224..226 ":" [] [Whitespace(" ")]
+                2: SCSS_EXPRESSION@226..239
+                  0: SCSS_EXPRESSION_ITEM_LIST@226..239
+                    0: CSS_FUNCTION@226..239
+                      0: CSS_IDENTIFIER@226..231
+                        0: IDENT@226..231 "alpha" [] []
+                      1: L_PAREN@231..232 "(" [] []
+                      2: CSS_PARAMETER_LIST@232..238
+                        0: SCSS_EXPRESSION@232..238
+                          0: SCSS_EXPRESSION_ITEM_LIST@232..238
+                            0: SCSS_VARIABLE@232..238
+                              0: DOLLAR@232..233 "$" [] []
+                              1: CSS_IDENTIFIER@233..238
+                                0: IDENT@233..238 "color" [] []
+                      3: R_PAREN@238..239 ")" [] []
+              1: (empty)
+            1: SEMICOLON@239..240 ";" [] []
+        2: R_CURLY@240..242 "}" [Newline("\n")] []
+  2: EOF@242..243 "" [Newline("\n")] []
+
+```
