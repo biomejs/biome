@@ -1,0 +1,45 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: react_18.jsx
+---
+# Input
+```jsx
+/* should generate diagnostics */
+<button popoverTarget="menu" popoverTargetAction="toggle" />;
+
+```
+
+# Diagnostics
+```
+react_18.jsx:2:9 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'popoverTarget' is not a valid React prop name.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ <button popoverTarget="menu" popoverTargetAction="toggle" />;
+      │         ^^^^^^^^^^^^^^^^^^^^
+    3 │ 
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'popovertarget' instead of 'popoverTarget' for React components.
+  
+
+```
+
+```
+react_18.jsx:2:30 lint/suspicious/noUnknownAttribute ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Property 'popoverTargetAction' is not a valid React prop name.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ <button popoverTarget="menu" popoverTargetAction="toggle" />;
+      │                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ 
+  
+  i React uses camelCased props, while HTML uses kebab-cased attributes.
+  
+  i Use 'popovertargetaction' instead of 'popoverTargetAction' for React components.
+  
+
+```

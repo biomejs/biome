@@ -169,6 +169,16 @@ impl Rule for NoUnknownAttribute {
             return None;
         }
 
+        // Without a React dependency, either JSX or HTML casing may be used.
+        if matches!(name, "popoverTarget" | "popoverTargetAction")
+            && !ctx
+                .manifest
+                .as_ref()
+                .is_some_and(|manifest| manifest.contains_dependency("react"))
+        {
+            return None;
+        }
+
         if let Some(standard_name) = get_standard_name(ctx, name) {
             if standard_name != name {
                 return Some(NoUnknownAttributeState::UnknownPropWithStandardName {
