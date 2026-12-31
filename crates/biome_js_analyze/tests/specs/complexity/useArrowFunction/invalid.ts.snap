@@ -81,6 +81,20 @@ for (let has = function (k) { return function () { return k in cache; }; }; ;) {
 
 for (let i = 0; i < 1; i = function (k) { return k in cache; }) {}
 
+// https://github.com/biomejs/biome/issues/13900
+const hoistedFunctionAfterReturn = function () {
+	return { increment: increment };
+
+	function increment() {
+		return 1;
+	}
+}
+
+const hoistedVarAfterReturn = function () {
+	return hoisted;
+	var hoisted;
+}
+
 ```
 
 # Diagnostics
@@ -790,6 +804,7 @@ invalid.ts:76:28 lint/complexity/useArrowFunction  FIXABLE  ━━━━━━�
   > 76 │ for (let i = 0; i < 1; i = function (k) { return k in cache; }) {}
        │                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     77 │ 
+    78 │ // https://github.com/biomejs/biome/issues/13900
   
   i Function expressions that don't use this can be turned into arrow functions.
   
@@ -800,6 +815,66 @@ invalid.ts:76:28 lint/complexity/useArrowFunction  FIXABLE  ━━━━━━�
     76    │ - for·(let·i·=·0;·i·<·1;·i·=·function·(k)·{·return·k·in·cache;·})·{}
        76 │ + for·(let·i·=·0;·i·<·1;·i·=·(k)·=>·k·in·cache)·{}
     77 77 │   
+    78 78 │   // https://github.com/biomejs/biome/issues/13900
+  
+
+```
+
+```
+invalid.ts:79:36 lint/complexity/useArrowFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This function expression can be turned into an arrow function.
+  
+    78 │ // https://github.com/biomejs/biome/issues/13900
+  > 79 │ const hoistedFunctionAfterReturn = function () {
+       │                                    ^^^^^^^^^^^^^
+  > 80 │ 	return { increment: increment };
+        ...
+  > 84 │ 	}
+  > 85 │ }
+       │ ^
+    86 │ 
+    87 │ const hoistedVarAfterReturn = function () {
+  
+  i Function expressions that don't use this can be turned into arrow functions.
+  
+  i Safe fix: Use an arrow function instead.
+  
+    77 77 │   
+    78 78 │   // https://github.com/biomejs/biome/issues/13900
+    79    │ - const·hoistedFunctionAfterReturn·=·function·()·{
+       79 │ + const·hoistedFunctionAfterReturn·=·()·=>·{
+    80 80 │   	return { increment: increment };
+    81 81 │   
+  
+
+```
+
+```
+invalid.ts:87:31 lint/complexity/useArrowFunction  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This function expression can be turned into an arrow function.
+  
+    85 │ }
+    86 │ 
+  > 87 │ const hoistedVarAfterReturn = function () {
+       │                               ^^^^^^^^^^^^^
+  > 88 │ 	return hoisted;
+  > 89 │ 	var hoisted;
+  > 90 │ }
+       │ ^
+    91 │ 
+  
+  i Function expressions that don't use this can be turned into arrow functions.
+  
+  i Safe fix: Use an arrow function instead.
+  
+    85 85 │   }
+    86 86 │   
+    87    │ - const·hoistedVarAfterReturn·=·function·()·{
+       87 │ + const·hoistedVarAfterReturn·=·()·=>·{
+    88 88 │   	return hoisted;
+    89 89 │   	var hoisted;
   
 
 ```

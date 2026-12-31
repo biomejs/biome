@@ -504,10 +504,15 @@ fn to_arrow_body(body: JsFunctionBody, in_for_initializer: bool) -> AnyJsFunctio
         // e.g. `function() { "directive"; return 0; }`
         return early_result;
     }
-    let Some(AnyJsStatement::JsReturnStatement(return_statement)) = body_statements.iter().next()
-    else {
+    let mut statements = body_statements.iter();
+    let Some(AnyJsStatement::JsReturnStatement(return_statement)) = statements.next() else {
         return early_result;
     };
+    if statements.next().is_some() {
+        // Shortening the body to the returned expression would delete
+        // the statements after the `return`.
+        return early_result;
+    }
     let Some(return_arg) = return_statement.argument() else {
         return early_result;
     };

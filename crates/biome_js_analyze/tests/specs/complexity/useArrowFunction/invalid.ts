@@ -74,3 +74,17 @@ for (has = function (k) { return !(k in cache); }; ;) {}
 for (let has = function (k) { return function () { return k in cache; }; }; ;) {}
 
 for (let i = 0; i < 1; i = function (k) { return k in cache; }) {}
+
+// https://github.com/biomejs/biome/issues/13900
+const hoistedFunctionAfterReturn = function () {
+	return { increment: increment };
+
+	function increment() {
+		return 1;
+	}
+}
+
+const hoistedVarAfterReturn = function () {
+	return hoisted;
+	var hoisted;
+}
