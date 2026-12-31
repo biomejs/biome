@@ -1530,11 +1530,10 @@ impl<'db> InferredType<'db> {
             TypeData::Literal(literal) => {
                 matches!(literal.literal(self.db), Literal::Object(_))
             }
-            TypeData::Intersection(intersection) => intersection
-                .types(self.db)
-                .iter()
-                .all(|ty| ty.is_object_like(self.db)),
-            data => data.is_object_like(self.db),
+            // Instances of `RegExp` are valid operands, like regular
+            // expression literals.
+            data if data.is_regexp_class(self.db) => false,
+            data => Self::new(self.db, data).is_object_like(),
         })
         .unwrap_or(false)
     }
@@ -1564,7 +1563,17 @@ impl<'db> InferredType<'db> {
     }
 
     pub fn plus_operand_description(self) -> &'static str {
-        self.data.type_description(self.db)
+        let data = match self.data {
+            TypeData::InstanceOf(instance) => instance.ty(self.db),
+            data => data,
+        };
+        if data.is_array_class(self.db) {
+            return "array";
+        }
+        // Built-in classes such as `Date` are stored as handles, which
+        // `type_description` names "global".
+        data.expand_canonical_global(self.db)
+            .type_description(self.db)
     }
 
     /// Returns a short category name for this type, such as `string`,

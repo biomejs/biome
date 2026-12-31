@@ -68,3 +68,33 @@ let numberAndBigint = 1 + 1n;
 
 function reqBigInt(x: Required<{b?: bigint}>) { return x.b + 1; }
 function roBigInt(x: Readonly<{b: bigint}>) { return x.b + 1; }
+
+{
+	let total = 1;
+	(total) += 1n;
+}
+
+{
+	let total = 1;
+	(total as number) += 1n;
+}
+
+{
+	let total = 1;
+	(total satisfies number) += 1n;
+}
+
+{
+	let total = 1;
+	(<number>total) += 1n;
+}
+
+{
+	let total = 1;
+	total! += 1n;
+}
+
+{
+	declare let pair: { first: number; second: string };
+	pair += "!";
+}

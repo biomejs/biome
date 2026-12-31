@@ -1,0 +1,292 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue13962Invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+interface Order {
+	id: number;
+}
+
+class Customer {
+	name = "";
+}
+
+function describeOrder(order: Order): string {
+	return "Order: " + order;
+}
+
+function describeCustomer(customer: Customer): string {
+	return "Customer: " + customer;
+}
+
+function describeOrders(orders: Order[]): string {
+	return "Orders: " + orders;
+}
+
+function describeCallback(callback: () => void): string {
+	return "Callback: " + callback;
+}
+
+function describeOrderInChain(order: Order): string {
+	return "Order: " + order + "!";
+}
+
+function describeOrderAfterNumber(order: Order, count: number): string {
+	return count + 1 + order + "!";
+}
+
+function describeParenthesizedOrder(order: Order): string {
+	return "Order: " + (order);
+}
+
+function describeNestedOrder(order: Order, prefix: string): string {
+	return prefix + ("Order: " + order);
+}
+
+function appendOrders(orders: Order[]): string {
+	let text = "Orders: ";
+	text += orders;
+	return text;
+}
+
+```
+
+# Diagnostics
+```
+issue13962Invalid.ts:12:21 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: interface.
+  
+    11 │ function describeOrder(order: Order): string {
+  > 12 │ 	return "Order: " + order;
+       │ 	                   ^^^^^
+    13 │ }
+    14 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    11 │ function describeOrder(order: Order): string {
+  > 12 │ 	return "Order: " + order;
+       │ 	       ^^^^^^^^^^^^^^^^^
+    13 │ }
+    14 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13962Invalid.ts:16:24 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: class.
+  
+    15 │ function describeCustomer(customer: Customer): string {
+  > 16 │ 	return "Customer: " + customer;
+       │ 	                      ^^^^^^^^
+    17 │ }
+    18 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    15 │ function describeCustomer(customer: Customer): string {
+  > 16 │ 	return "Customer: " + customer;
+       │ 	       ^^^^^^^^^^^^^^^^^^^^^^^
+    17 │ }
+    18 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13962Invalid.ts:20:22 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: array.
+  
+    19 │ function describeOrders(orders: Order[]): string {
+  > 20 │ 	return "Orders: " + orders;
+       │ 	                    ^^^^^^
+    21 │ }
+    22 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    19 │ function describeOrders(orders: Order[]): string {
+  > 20 │ 	return "Orders: " + orders;
+       │ 	       ^^^^^^^^^^^^^^^^^^^
+    21 │ }
+    22 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13962Invalid.ts:24:24 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: function.
+  
+    23 │ function describeCallback(callback: () => void): string {
+  > 24 │ 	return "Callback: " + callback;
+       │ 	                      ^^^^^^^^
+    25 │ }
+    26 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    23 │ function describeCallback(callback: () => void): string {
+  > 24 │ 	return "Callback: " + callback;
+       │ 	       ^^^^^^^^^^^^^^^^^^^^^^^
+    25 │ }
+    26 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13962Invalid.ts:28:21 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: interface.
+  
+    27 │ function describeOrderInChain(order: Order): string {
+  > 28 │ 	return "Order: " + order + "!";
+       │ 	                   ^^^^^
+    29 │ }
+    30 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    27 │ function describeOrderInChain(order: Order): string {
+  > 28 │ 	return "Order: " + order + "!";
+       │ 	       ^^^^^^^^^^^^^^^^^^^^^^^
+    29 │ }
+    30 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13962Invalid.ts:32:21 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: interface.
+  
+    31 │ function describeOrderAfterNumber(order: Order, count: number): string {
+  > 32 │ 	return count + 1 + order + "!";
+       │ 	                   ^^^^^
+    33 │ }
+    34 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    31 │ function describeOrderAfterNumber(order: Order, count: number): string {
+  > 32 │ 	return count + 1 + order + "!";
+       │ 	       ^^^^^^^^^^^^^^^^^^^^^^^
+    33 │ }
+    34 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13962Invalid.ts:36:22 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: interface.
+  
+    35 │ function describeParenthesizedOrder(order: Order): string {
+  > 36 │ 	return "Order: " + (order);
+       │ 	                    ^^^^^
+    37 │ }
+    38 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    35 │ function describeParenthesizedOrder(order: Order): string {
+  > 36 │ 	return "Order: " + (order);
+       │ 	       ^^^^^^^^^^^^^^^^^^^
+    37 │ }
+    38 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13962Invalid.ts:40:31 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: interface.
+  
+    39 │ function describeNestedOrder(order: Order, prefix: string): string {
+  > 40 │ 	return prefix + ("Order: " + order);
+       │ 	                             ^^^^^
+    41 │ }
+    42 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    39 │ function describeNestedOrder(order: Order, prefix: string): string {
+  > 40 │ 	return prefix + ("Order: " + order);
+       │ 	       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    41 │ }
+    42 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+issue13962Invalid.ts:45:10 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: array.
+  
+    43 │ function appendOrders(orders: Order[]): string {
+    44 │ 	let text = "Orders: ";
+  > 45 │ 	text += orders;
+       │ 	        ^^^^^^
+    46 │ 	return text;
+    47 │ }
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    43 │ function appendOrders(orders: Order[]): string {
+    44 │ 	let text = "Orders: ";
+  > 45 │ 	text += orders;
+       │ 	^^^^^^^^^^^^^^
+    46 │ 	return text;
+    47 │ }
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

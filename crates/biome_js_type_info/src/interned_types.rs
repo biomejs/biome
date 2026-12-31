@@ -725,6 +725,11 @@ impl<'db> TypeData<'db> {
             || self.is_builtin_class_named(db, "Array")
     }
 
+    pub fn is_regexp_class(self, db: &'db dyn TypeDb) -> bool {
+        self == Self::GlobalType(REG_EXP_ID_GLOBAL_TYPE_ID)
+            || self.is_builtin_class_named(db, "RegExp")
+    }
+
     pub fn is_promise_class(self, db: &'db dyn TypeDb) -> bool {
         self == Self::GlobalType(PROMISE_ID_GLOBAL_TYPE_ID)
             || self.is_builtin_class_named(db, "Promise")

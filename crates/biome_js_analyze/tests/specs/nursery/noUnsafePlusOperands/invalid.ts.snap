@@ -75,9 +75,121 @@ let numberAndBigint = 1 + 1n;
 function reqBigInt(x: Required<{b?: bigint}>) { return x.b + 1; }
 function roBigInt(x: Readonly<{b: bigint}>) { return x.b + 1; }
 
+{
+	let total = 1;
+	(total) += 1n;
+}
+
+{
+	let total = 1;
+	(total as number) += 1n;
+}
+
+{
+	let total = 1;
+	(total satisfies number) += 1n;
+}
+
+{
+	let total = 1;
+	(<number>total) += 1n;
+}
+
+{
+	let total = 1;
+	total! += 1n;
+}
+
+{
+	declare let pair: { first: number; second: string };
+	pair += "!";
+}
+
 ```
 
 # Diagnostics
+```
+invalid.ts:3:22 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: array.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ let arrayAndObject = [] + {};
+      │                      ^^
+    4 │ let arrayAndNumber = [] + 5;
+    5 │ let numberAndArray = 5 + [3];
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ let arrayAndObject = [] + {};
+      │                      ^^^^^^^
+    4 │ let arrayAndNumber = [] + 5;
+    5 │ let numberAndArray = 5 + [3];
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:4:22 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: array.
+  
+    3 │ let arrayAndObject = [] + {};
+  > 4 │ let arrayAndNumber = [] + 5;
+      │                      ^^
+    5 │ let numberAndArray = 5 + [3];
+    6 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    3 │ let arrayAndObject = [] + {};
+  > 4 │ let arrayAndNumber = [] + 5;
+      │                      ^^^^^^
+    5 │ let numberAndArray = 5 + [3];
+    6 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:5:26 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: array.
+  
+    3 │ let arrayAndObject = [] + {};
+    4 │ let arrayAndNumber = [] + 5;
+  > 5 │ let numberAndArray = 5 + [3];
+      │                          ^^^
+    6 │ 
+    7 │ let bigintAndNumber = 1n + 1;
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    3 │ let arrayAndObject = [] + {};
+    4 │ let arrayAndNumber = [] + 5;
+  > 5 │ let numberAndArray = 5 + [3];
+      │                      ^^^^^^^
+    6 │ 
+    7 │ let bigintAndNumber = 1n + 1;
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
 ```
 invalid.ts:7:23 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -126,6 +238,146 @@ invalid.ts:8:23 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━
     10 │ {
   
   i Convert one side so both operands use the same numeric type before applying + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:12:26 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: object.
+  
+    10 │ {
+    11 │ 	declare const pair: { first: number; second: string };
+  > 12 │ 	const objectAndString = pair + "!";
+       │ 	                        ^^^^
+    13 │ }
+    14 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    10 │ {
+    11 │ 	declare const pair: { first: number; second: string };
+  > 12 │ 	const objectAndString = pair + "!";
+       │ 	                        ^^^^^^^^^^
+    13 │ }
+    14 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:18:32 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: object.
+  
+    16 │ 	declare const value: { value: number } & { label: string };
+    17 │ 	declare const text: string;
+  > 18 │ 	const intersectionAndString = value + text;
+       │ 	                              ^^^^^
+    19 │ }
+    20 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    16 │ 	declare const value: { value: number } & { label: string };
+    17 │ 	declare const text: string;
+  > 18 │ 	const intersectionAndString = value + text;
+       │ 	                              ^^^^^^^^^^^^
+    19 │ }
+    20 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:28:29 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: interface.
+  
+    26 │ 	declare const value: Value;
+    27 │ 	declare const text: string;
+  > 28 │ 	const interfaceAndString = value + text;
+       │ 	                           ^^^^^
+    29 │ }
+    30 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    26 │ 	declare const value: Value;
+    27 │ 	declare const text: string;
+  > 28 │ 	const interfaceAndString = value + text;
+       │ 	                           ^^^^^^^^^^^^
+    29 │ }
+    30 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:40:25 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: never.
+  
+    38 │ 	declare const value: never;
+    39 │ 	declare const text: string;
+  > 40 │ 	const neverAndString = value + text;
+       │ 	                       ^^^^^
+    41 │ }
+    42 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    38 │ 	declare const value: never;
+    39 │ 	declare const text: string;
+  > 40 │ 	const neverAndString = value + text;
+       │ 	                       ^^^^^^^^^^^^
+    41 │ }
+    42 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:46:26 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: symbol.
+  
+    44 │ 	declare const value: symbol;
+    45 │ 	declare const text: string;
+  > 46 │ 	const symbolAndString = value + text;
+       │ 	                        ^^^^^
+    47 │ }
+    48 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+    44 │ 	declare const value: symbol;
+    45 │ 	declare const text: string;
+  > 46 │ 	const symbolAndString = value + text;
+       │ 	                        ^^^^^^^^^^^^
+    47 │ }
+    48 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
@@ -281,6 +533,7 @@ invalid.ts:70:54 lint/nursery/noUnsafePlusOperands ━━━━━━━━━�
   > 70 │ function roBigInt(x: Readonly<{b: bigint}>) { return x.b + 1; }
        │                                                      ^^^^^^^
     71 │ 
+    72 │ {
   
   i This operation mixes number with bigint.
   
@@ -288,8 +541,177 @@ invalid.ts:70:54 lint/nursery/noUnsafePlusOperands ━━━━━━━━━�
   > 70 │ function roBigInt(x: Readonly<{b: bigint}>) { return x.b + 1; }
        │                                                      ^^^^^^^
     71 │ 
+    72 │ {
   
   i Convert one side so both operands use the same numeric type before applying + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:74:2 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Numeric + operations must use either two bigint values or two number values.
+  
+    72 │ {
+    73 │ 	let total = 1;
+  > 74 │ 	(total) += 1n;
+       │ 	^^^^^^^^^^^^^
+    75 │ }
+    76 │ 
+  
+  i This operation mixes number with bigint.
+  
+    72 │ {
+    73 │ 	let total = 1;
+  > 74 │ 	(total) += 1n;
+       │ 	^^^^^^^^^^^^^
+    75 │ }
+    76 │ 
+  
+  i Convert one side so both operands use the same numeric type before applying + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:79:2 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Numeric + operations must use either two bigint values or two number values.
+  
+    77 │ {
+    78 │ 	let total = 1;
+  > 79 │ 	(total as number) += 1n;
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^
+    80 │ }
+    81 │ 
+  
+  i This operation mixes number with bigint.
+  
+    77 │ {
+    78 │ 	let total = 1;
+  > 79 │ 	(total as number) += 1n;
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^
+    80 │ }
+    81 │ 
+  
+  i Convert one side so both operands use the same numeric type before applying + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:84:2 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Numeric + operations must use either two bigint values or two number values.
+  
+    82 │ {
+    83 │ 	let total = 1;
+  > 84 │ 	(total satisfies number) += 1n;
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    85 │ }
+    86 │ 
+  
+  i This operation mixes number with bigint.
+  
+    82 │ {
+    83 │ 	let total = 1;
+  > 84 │ 	(total satisfies number) += 1n;
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    85 │ }
+    86 │ 
+  
+  i Convert one side so both operands use the same numeric type before applying + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:89:2 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Numeric + operations must use either two bigint values or two number values.
+  
+    87 │ {
+    88 │ 	let total = 1;
+  > 89 │ 	(<number>total) += 1n;
+       │ 	^^^^^^^^^^^^^^^^^^^^^
+    90 │ }
+    91 │ 
+  
+  i This operation mixes number with bigint.
+  
+    87 │ {
+    88 │ 	let total = 1;
+  > 89 │ 	(<number>total) += 1n;
+       │ 	^^^^^^^^^^^^^^^^^^^^^
+    90 │ }
+    91 │ 
+  
+  i Convert one side so both operands use the same numeric type before applying + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:94:2 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Numeric + operations must use either two bigint values or two number values.
+  
+    92 │ {
+    93 │ 	let total = 1;
+  > 94 │ 	total! += 1n;
+       │ 	^^^^^^^^^^^^
+    95 │ }
+    96 │ 
+  
+  i This operation mixes number with bigint.
+  
+    92 │ {
+    93 │ 	let total = 1;
+  > 94 │ 	total! += 1n;
+       │ 	^^^^^^^^^^^^
+    95 │ }
+    96 │ 
+  
+  i Convert one side so both operands use the same numeric type before applying + or +=.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:99:2 lint/nursery/noUnsafePlusOperands ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Invalid operand for a + operation: object.
+  
+     97 │ {
+     98 │ 	declare let pair: { first: number; second: string };
+   > 99 │ 	pair += "!";
+        │ 	^^^^
+    100 │ }
+    101 │ 
+  
+  i This operation uses a value whose type is not safely supported here.
+  
+     97 │ {
+     98 │ 	declare let pair: { first: number; second: string };
+   > 99 │ 	pair += "!";
+        │ 	^^^^^^^^^^^
+    100 │ }
+    101 │ 
+  
+  i Avoid object-like, symbol, unknown, and never operands when using + or +=.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
