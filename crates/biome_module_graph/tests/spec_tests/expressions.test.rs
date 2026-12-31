@@ -752,13 +752,13 @@ fn test_infer_module_types_evaluates_conditional_logical_fast_paths_on_build() {
         "s"
     ));
 
+    // TypeScript 7.0.2 keeps both branches of a conditional expression even
+    // when its test is always truthy, so `conditional` is `"yes" | 1`.
     let conditional_ty = inferred_binding_ty_by_name(&db, index_module, inferred, "conditional")
         .expect("conditional binding type must be inferred");
-    assert!(is_inferred_string_literal(
-        &db,
-        inferred.resolve_type(&db, conditional_ty),
-        "yes"
-    ));
+    let conditional_ty = inferred.resolve_type(&db, conditional_ty);
+    assert!(contains_inferred_string_literal(&db, conditional_ty, "yes"));
+    assert!(contains_inferred_number_literal(&db, conditional_ty, "1"));
 
     assert_inferred_type_snapshot(
         "test_infer_module_types_evaluates_conditional_logical_fast_paths_on_build",
@@ -1318,4 +1318,65 @@ fn test_infer_module_types_resolves_inherited_static_members() {
         &db,
         inferred.resolve_type(&db, result)
     ));
+}
+
+// TypeScript 7.0.2 (`tsc --strict`) gives `bigint` for `bigints`,
+// `number | bigint` for `mixed`, `number` for `numbers`, and
+// `{ a: number } | { b: number }` for `rest`.
+#[test]
+fn test_infer_module_types_distributes_unary_and_rest_expressions_over_unions() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            declare const flag: boolean;
+            export const bigints = -(flag ? 1n : 2n);
+            export const bigintType = typeof -(flag ? 1n : 2n);
+            export const mixed = -(flag ? 1n : 2);
+            export const numbers = -(flag ? 1 : 2);
+            export const { ...rest } = flag ? { a: 1 } : { b: 2 };
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let index_module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, index_module).expect("types must be inferred");
+    let binding = |name| {
+        let ty = inferred_binding_ty_by_name(&db, index_module, inferred, name)
+            .unwrap_or_else(|| panic!("{name} binding type must be inferred"));
+        inferred.resolve_type(&db, ty)
+    };
+
+    assert_eq!(binding("bigints"), InferredTypeData::BigInt);
+    assert!(is_inferred_string_literal(
+        &db,
+        binding("bigintType"),
+        "bigint"
+    ));
+    let InferredTypeData::Union(mixed) = binding("mixed") else {
+        panic!("mixed must be a union");
+    };
+    let mixed = mixed.types(&db);
+    assert_eq!(mixed.len(), 2);
+    assert!(mixed.contains(&InferredTypeData::Number));
+    assert!(mixed.contains(&InferredTypeData::BigInt));
+    assert_eq!(binding("numbers"), InferredTypeData::Number);
+
+    let InferredTypeData::Union(rest) = binding("rest") else {
+        panic!("rest must be a union");
+    };
+    let names: Vec<_> = rest
+        .types(&db)
+        .iter()
+        .map(|member| {
+            let member = inferred.resolve_type(&db, *member);
+            ["a", "b"]
+                .into_iter()
+                .filter(|name| object_member_ty_by_name(&db, member, name).is_some())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert_eq!(names, [["a"], ["b"]]);
 }
