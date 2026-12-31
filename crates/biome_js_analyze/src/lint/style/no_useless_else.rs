@@ -6,7 +6,9 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
-use biome_js_syntax::{AnyJsStatement, JsIfStatement, JsStatementList, JsSyntaxKind};
+use biome_js_syntax::{
+    AnyJsDeclaration, AnyJsStatement, JsIfStatement, JsStatementList, JsSyntaxKind,
+};
 use biome_rowan::{
     AstNode, AstNodeList, BatchMutationExt, SyntaxNodeOptionExt, chain_trivia_pieces,
     trim_leading_trivia_pieces,
@@ -166,18 +168,23 @@ impl Rule for NoUselessElse {
             let prev_stmts = stmts_list.iter().take(if_pos).chain([new_if_stmt]);
             let next_stmts = stmts_list.iter().skip(if_pos + 1);
             // We collect the statements because `chain` is not able to produce an `ExactSizeIterator`.
-            let new_stmts: Vec<_> =
-                if let AnyJsStatement::JsBlockStatement(else_block_stmts) = else_alternative {
-                    prev_stmts
-                        .chain(else_block_stmts.statements().iter())
-                        .chain(next_stmts)
-                        .collect()
-                } else {
-                    prev_stmts
-                        .chain([else_alternative])
-                        .chain(next_stmts)
-                        .collect()
-                };
+            let new_stmts: Vec<_> = if let AnyJsStatement::JsBlockStatement(else_block_stmts) =
+                &else_alternative
+                && !else_block_stmts
+                    .statements()
+                    .iter()
+                    .any(requires_block_scope)
+            {
+                prev_stmts
+                    .chain(else_block_stmts.statements().iter())
+                    .chain(next_stmts)
+                    .collect()
+            } else {
+                prev_stmts
+                    .chain([else_alternative])
+                    .chain(next_stmts)
+                    .collect()
+            };
             let new_stmts_list = make::js_statement_list(new_stmts);
             let mut mutation = ctx.root().begin();
             mutation.replace_node_discard_trivia(stmts_list, new_stmts_list);
@@ -189,5 +196,23 @@ impl Rule for NoUselessElse {
             ));
         }
         None
+    }
+}
+
+// Flattening these declarations can redeclare or shadow bindings outside the block.
+fn requires_block_scope(mut statement: AnyJsStatement) -> bool {
+    // Non-strict scripts allow labels on function declarations.
+    while let AnyJsStatement::JsLabeledStatement(label) = statement {
+        let Ok(body) = label.body() else {
+            return true;
+        };
+        statement = body;
+    }
+    match statement {
+        AnyJsStatement::JsVariableStatement(variable) => {
+            !variable.declaration().is_ok_and(|decl| decl.is_var())
+        }
+        AnyJsStatement::TsDeclareStatement(_) => true,
+        _ => AnyJsDeclaration::can_cast(statement.syntax().kind()),
     }
 }

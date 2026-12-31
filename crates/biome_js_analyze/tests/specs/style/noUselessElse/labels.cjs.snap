@@ -1,0 +1,84 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: labels.cjs
+---
+# Input
+```cjs
+function labeled(flag, fn) {
+    if (flag) {
+        return fn;
+    } else {
+        outer: inner: function fn() {}
+        return fn;
+    }
+}
+
+function ordinary(flag) {
+    if (flag) {
+        return 0;
+    } else {
+        var result = 1;
+        return result;
+    }
+}
+
+```
+
+# Diagnostics
+```
+labels.cjs:4:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    2 │     if (flag) {
+    3 │         return fn;
+  > 4 │     } else {
+      │       ^^^^^^
+  > 5 │         outer: inner: function fn() {}
+  > 6 │         return fn;
+  > 7 │     }
+      │     ^
+    8 │ }
+    9 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    4 │ ····}·else·{
+      │      ------ 
+
+```
+
+```
+labels.cjs:13:7 lint/style/noUselessElse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This else clause is unnecessary.
+  
+    11 │     if (flag) {
+    12 │         return 0;
+  > 13 │     } else {
+       │       ^^^^^^
+  > 14 │         var result = 1;
+  > 15 │         return result;
+  > 16 │     }
+       │     ^
+    17 │ }
+    18 │ 
+  
+  i The previous branches break early, so the code in the else clause only runs when none of them matched. The clause adds a level of nesting without changing behavior.
+  
+  i Safe fix: Omit the else clause.
+  
+    11 11 │       if (flag) {
+    12 12 │           return 0;
+    13    │ - ····}·else·{
+       13 │ + ····}
+    14 14 │           var result = 1;
+    15 15 │           return result;
+    16    │ - ····}
+    17 16 │   }
+    18 17 │   
+  
+
+```
