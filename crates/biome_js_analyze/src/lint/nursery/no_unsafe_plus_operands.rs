@@ -4,10 +4,9 @@ use biome_analyze::{
 };
 use biome_console::markup;
 use biome_js_syntax::{
-    AnyJsAssignment, AnyJsAssignmentPattern, AnyJsExpression, JsAssignmentExpression,
-    JsAssignmentOperator, JsBinaryExpression, JsBinaryOperator, JsParenthesizedExpression,
+    AnyJsExpression, JsAssignmentExpression, JsAssignmentOperator, JsBinaryExpression,
+    JsBinaryOperator, JsParenthesizedExpression,
 };
-use biome_js_type_info::InferredType;
 use biome_rowan::{AstNode, TextRange, declare_node_union};
 use biome_rule_options::no_unsafe_plus_operands::NoUnsafePlusOperandsOptions;
 
@@ -64,38 +63,35 @@ declare_lint_rule! {
 }
 
 declare_node_union! {
-    pub NoUnsafePlusOperandsQuery = JsBinaryExpression | JsAssignmentExpression
+    pub AnyNoUnsafePlusOperandsQuery = JsBinaryExpression | JsAssignmentExpression
 }
 
 pub enum NoUnsafePlusOperandsState {
+    /// An operand that is unsafe whatever the other operands are.
     InvalidOperand {
         range: TextRange,
+        /// The name of the operand's type.
+        description: &'static str,
     },
+    /// A `number` operand and a `bigint` operand in the same operation.
     MixedBigIntAndNumber {
-        range: TextRange,
-        left_range: TextRange,
-        right_range: TextRange,
+        /// The names of the two operand types, in the order that the
+        /// diagnostic lists them.
+        descriptions: (&'static str, &'static str),
     },
-}
-
-struct OperandInfo<'db> {
-    range: TextRange,
-    ty: InferredType<'db>,
 }
 
 impl Rule for NoUnsafePlusOperands {
-    type Query = Typed<NoUnsafePlusOperandsQuery>;
+    type Query = Typed<AnyNoUnsafePlusOperandsQuery>;
     type State = NoUnsafePlusOperandsState;
     type Signals = Option<Self::State>;
     type Options = NoUnsafePlusOperandsOptions;
 
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         match ctx.query() {
-            NoUnsafePlusOperandsQuery::JsBinaryExpression(binary) => {
-                run_binary(ctx, binary).flatten()
-            }
-            NoUnsafePlusOperandsQuery::JsAssignmentExpression(assignment) => {
-                run_assignment(ctx, assignment).flatten()
+            AnyNoUnsafePlusOperandsQuery::JsBinaryExpression(binary) => run_binary(ctx, binary),
+            AnyNoUnsafePlusOperandsQuery::JsAssignmentExpression(assignment) => {
+                run_assignment(ctx, assignment)
             }
         }
     }
@@ -104,15 +100,13 @@ impl Rule for NoUnsafePlusOperands {
         let node = ctx.query();
 
         match state {
-            NoUnsafePlusOperandsState::InvalidOperand { range } => {
-                let ty = type_for_range(ctx, *range)?.plus_operand_description();
-
+            NoUnsafePlusOperandsState::InvalidOperand { range, description } => {
                 Some(
                 RuleDiagnostic::new(
                     rule_category!(),
                     range,
                     markup! {
-                        "Invalid operand for a "<Emphasis>"+"</Emphasis>" operation: "<Emphasis>{ty}</Emphasis>"."
+                        "Invalid operand for a "<Emphasis>"+"</Emphasis>" operation: "<Emphasis>{description}</Emphasis>"."
                     },
                 )
                 .detail(node.range(), markup! {
@@ -124,22 +118,17 @@ impl Rule for NoUnsafePlusOperands {
             )
             }
             NoUnsafePlusOperandsState::MixedBigIntAndNumber {
-                range,
-                left_range,
-                right_range,
+                descriptions: (left, right),
             } => {
-                let left = type_for_range(ctx, *left_range)?.plus_operand_description();
-                let right = type_for_range(ctx, *right_range)?.plus_operand_description();
-
                 Some(
                 RuleDiagnostic::new(
                     rule_category!(),
-                    range,
+                    node.range(),
                     markup! {
                         "Numeric "<Emphasis>"+"</Emphasis>" operations must use either two "<Emphasis>"bigint"</Emphasis>" values or two "<Emphasis>"number"</Emphasis>" values."
                     },
                 )
-                .detail(range, markup! {
+                .detail(node.range(), markup! {
                     "This operation mixes "<Emphasis>{left}</Emphasis>" with "<Emphasis>{right}</Emphasis>"."
                 })
                 .note(markup! {
@@ -151,108 +140,25 @@ impl Rule for NoUnsafePlusOperands {
     }
 }
 
+/// Checks the operands of a chain of `+` operations, such as `a + b + c`.
+///
+/// Returns the first unsafe operand. When no operand is unsafe, returns the
+/// type names of the first `number` and `bigint` operands if the chain has
+/// both.
+///
+/// Returns `None` for an operation that is nested in another `+` operation,
+/// because the outermost one checks the whole chain. Also returns `None` on
+/// reaching an operand whose type can't be inferred.
 fn run_binary(
     ctx: &RuleContext<NoUnsafePlusOperands>,
     binary: &JsBinaryExpression,
-) -> Option<Option<NoUnsafePlusOperandsState>> {
+) -> Option<NoUnsafePlusOperandsState> {
     if binary.operator() != Ok(JsBinaryOperator::Plus) || has_parent_plus_expression(binary) {
         return None;
     }
 
-    Some(analyze_binary_operands(ctx, binary))
-}
-
-fn run_assignment(
-    ctx: &RuleContext<NoUnsafePlusOperands>,
-    assignment: &JsAssignmentExpression,
-) -> Option<Option<NoUnsafePlusOperandsState>> {
-    if assignment.operator() != Ok(JsAssignmentOperator::AddAssign) {
-        return None;
-    }
-
-    let left = assignment.left().ok()?;
-    let right = assignment.right().ok()?;
-    let left_ty = type_of_assignment_target(ctx, assignment, &left)?;
-
-    let right_ty = ctx.type_of_expression(&right)?;
-
-    let left = OperandInfo {
-        range: left.range(),
-        ty: left_ty,
-    };
-    let right = OperandInfo {
-        range: right.range(),
-        ty: right_ty,
-    };
-
-    Some(analyze_pair(assignment.range(), &left, &right))
-}
-
-fn type_of_assignment_target<'a>(
-    ctx: &'a RuleContext<NoUnsafePlusOperands>,
-    assignment: &JsAssignmentExpression,
-    left: &AnyJsAssignmentPattern,
-) -> Option<InferredType<'a>> {
-    match left {
-        AnyJsAssignmentPattern::AnyJsAssignment(assignment_target) => {
-            type_of_assignment(ctx, assignment, assignment_target)
-        }
-        AnyJsAssignmentPattern::JsArrayAssignmentPattern(_)
-        | AnyJsAssignmentPattern::JsObjectAssignmentPattern(_) => None,
-    }
-}
-
-fn type_of_assignment<'a>(
-    ctx: &'a RuleContext<NoUnsafePlusOperands>,
-    assignment: &JsAssignmentExpression,
-    target: &AnyJsAssignment,
-) -> Option<InferredType<'a>> {
-    match target {
-        AnyJsAssignment::JsIdentifierAssignment(identifier) => {
-            let name = identifier.name_token().ok()?;
-            ctx.type_of_named_value(assignment.range(), name.text_trimmed())
-        }
-        AnyJsAssignment::JsParenthesizedAssignment(parenthesized) => {
-            type_of_assignment(ctx, assignment, &parenthesized.assignment().ok()?)
-        }
-        AnyJsAssignment::TsAsAssignment(ts_as) => {
-            type_of_assignment(ctx, assignment, &ts_as.assignment().ok()?)
-        }
-        AnyJsAssignment::TsNonNullAssertionAssignment(non_null) => {
-            type_of_assignment(ctx, assignment, &non_null.assignment().ok()?)
-        }
-        AnyJsAssignment::TsSatisfiesAssignment(satisfies) => {
-            type_of_assignment(ctx, assignment, &satisfies.assignment().ok()?)
-        }
-        AnyJsAssignment::TsTypeAssertionAssignment(assertion) => {
-            type_of_assignment(ctx, assignment, &assertion.assignment().ok()?)
-        }
-        AnyJsAssignment::JsBogusAssignment(_)
-        | AnyJsAssignment::JsComputedMemberAssignment(_)
-        | AnyJsAssignment::JsStaticMemberAssignment(_) => None,
-    }
-}
-
-fn has_parent_plus_expression(node: &JsBinaryExpression) -> bool {
-    node.syntax()
-        .ancestors()
-        .skip(1)
-        .find(|ancestor| !JsParenthesizedExpression::can_cast(ancestor.kind()))
-        .and_then(JsBinaryExpression::cast)
-        .is_some_and(|parent| parent.operator() == Ok(JsBinaryOperator::Plus))
-}
-
-/// Returns the first unsafe operand in a chain of `+` operations, such as
-/// `a + b + c`. When no operand is unsafe, returns the first `number` and
-/// `bigint` operands if the chain has both.
-///
-/// Returns `None` on reaching an operand whose type can't be inferred.
-fn analyze_binary_operands(
-    ctx: &RuleContext<NoUnsafePlusOperands>,
-    binary: &JsBinaryExpression,
-) -> Option<NoUnsafePlusOperandsState> {
-    let mut first_number_range = None;
-    let mut first_bigint_range = None;
+    let mut first_number = None;
+    let mut first_bigint = None;
     // The last expression is checked first, so the left operand goes last.
     let mut pending = vec![binary.right().ok()?, binary.left().ok()?];
 
@@ -267,115 +173,81 @@ fn analyze_binary_operands(
             continue;
         }
 
-        let range = expression.range();
         let ty = ctx.type_of_expression(&expression)?;
 
         if ty.has_invalid_plus_operand_variant() {
-            return Some(NoUnsafePlusOperandsState::InvalidOperand { range });
+            return Some(NoUnsafePlusOperandsState::InvalidOperand {
+                range: expression.range(),
+                description: ty.plus_operand_description(),
+            });
         }
 
-        if ty.has_number_like_variant() {
-            first_number_range.get_or_insert(range);
+        if first_number.is_none() && ty.has_number_like_variant() {
+            first_number = Some(ty);
         }
-        if ty.has_bigint_like_variant() {
-            first_bigint_range.get_or_insert(range);
+        if first_bigint.is_none() && ty.has_bigint_like_variant() {
+            first_bigint = Some(ty);
         }
     }
 
-    let (left_range, right_range) = first_number_range.zip(first_bigint_range)?;
+    let (number, bigint) = first_number.zip(first_bigint)?;
 
     Some(NoUnsafePlusOperandsState::MixedBigIntAndNumber {
-        range: binary.range(),
-        left_range,
-        right_range,
+        descriptions: (
+            number.plus_operand_description(),
+            bigint.plus_operand_description(),
+        ),
     })
 }
 
-fn analyze_pair(
-    range: TextRange,
-    left: &OperandInfo,
-    right: &OperandInfo,
+/// Checks both sides of a `+=` assignment whose target is a variable.
+///
+/// Returns `None` when the type of either side can't be inferred.
+fn run_assignment(
+    ctx: &RuleContext<NoUnsafePlusOperands>,
+    assignment: &JsAssignmentExpression,
 ) -> Option<NoUnsafePlusOperandsState> {
-    if left.ty.has_invalid_plus_operand_variant() {
-        return Some(NoUnsafePlusOperandsState::InvalidOperand { range: left.range });
+    if assignment.operator() != Ok(JsAssignmentOperator::AddAssign) {
+        return None;
     }
 
-    if right.ty.has_invalid_plus_operand_variant() {
-        return Some(NoUnsafePlusOperandsState::InvalidOperand { range: right.range });
-    }
+    let left = assignment.left().ok()?;
+    let right = assignment.right().ok()?;
+    let target = left.as_any_js_assignment()?.clone().omit_type_wrappers()?;
+    let name = target.as_js_identifier_assignment()?.name_token().ok()?;
+    let left_ty = ctx.type_of_named_value(assignment.range(), name.text_trimmed())?;
+    let right_ty = ctx.type_of_expression(&right)?;
 
-    if (left.ty.has_number_like_variant() && right.ty.has_bigint_like_variant())
-        || (left.ty.has_bigint_like_variant() && right.ty.has_number_like_variant())
-    {
-        return Some(NoUnsafePlusOperandsState::MixedBigIntAndNumber {
-            range,
-            left_range: left.range,
-            right_range: right.range,
+    if left_ty.has_invalid_plus_operand_variant() {
+        return Some(NoUnsafePlusOperandsState::InvalidOperand {
+            range: left.range(),
+            description: left_ty.plus_operand_description(),
         });
     }
 
-    None
+    if right_ty.has_invalid_plus_operand_variant() {
+        return Some(NoUnsafePlusOperandsState::InvalidOperand {
+            range: right.range(),
+            description: right_ty.plus_operand_description(),
+        });
+    }
+
+    let is_mixed = (left_ty.has_number_like_variant() && right_ty.has_bigint_like_variant())
+        || (left_ty.has_bigint_like_variant() && right_ty.has_number_like_variant());
+
+    is_mixed.then(|| NoUnsafePlusOperandsState::MixedBigIntAndNumber {
+        descriptions: (
+            left_ty.plus_operand_description(),
+            right_ty.plus_operand_description(),
+        ),
+    })
 }
 
-fn type_for_range<'a>(
-    ctx: &'a RuleContext<NoUnsafePlusOperands>,
-    range: TextRange,
-) -> Option<InferredType<'a>> {
-    match ctx.query() {
-        NoUnsafePlusOperandsQuery::JsBinaryExpression(binary) => {
-            type_for_range_in_binary(ctx, binary, range)
-        }
-        NoUnsafePlusOperandsQuery::JsAssignmentExpression(assignment) => {
-            type_for_range_in_assignment(ctx, assignment, range)
-        }
-    }
-}
-
-fn type_for_range_in_binary<'a>(
-    ctx: &'a RuleContext<NoUnsafePlusOperands>,
-    binary: &JsBinaryExpression,
-    range: TextRange,
-) -> Option<InferredType<'a>> {
-    type_for_range_in_expression(ctx, binary.left().ok()?, range)
-        .or_else(|| type_for_range_in_expression(ctx, binary.right().ok()?, range))
-}
-
-fn type_for_range_in_expression<'a>(
-    ctx: &'a RuleContext<NoUnsafePlusOperands>,
-    expression: AnyJsExpression,
-    range: TextRange,
-) -> Option<InferredType<'a>> {
-    let expression = expression.omit_parentheses();
-
-    if expression.range() == range {
-        return ctx.type_of_expression(&expression);
-    }
-
-    if let AnyJsExpression::JsBinaryExpression(binary) = &expression
-        && binary.operator().ok()? == JsBinaryOperator::Plus
-    {
-        return type_for_range_in_expression(ctx, binary.left().ok()?, range)
-            .or_else(|| type_for_range_in_expression(ctx, binary.right().ok()?, range));
-    }
-
-    None
-}
-
-fn type_for_range_in_assignment<'a>(
-    ctx: &'a RuleContext<NoUnsafePlusOperands>,
-    assignment: &JsAssignmentExpression,
-    range: TextRange,
-) -> Option<InferredType<'a>> {
-    let left = assignment.left().ok()?;
-    let right = assignment.right().ok()?;
-
-    if left.range() == range {
-        return type_of_assignment_target(ctx, assignment, &left);
-    }
-
-    if right.range() == range {
-        return ctx.type_of_expression(&right);
-    }
-
-    None
+fn has_parent_plus_expression(node: &JsBinaryExpression) -> bool {
+    node.syntax()
+        .ancestors()
+        .skip(1)
+        .find(|ancestor| !JsParenthesizedExpression::can_cast(ancestor.kind()))
+        .and_then(JsBinaryExpression::cast)
+        .is_some_and(|parent| parent.operator() == Ok(JsBinaryOperator::Plus))
 }
