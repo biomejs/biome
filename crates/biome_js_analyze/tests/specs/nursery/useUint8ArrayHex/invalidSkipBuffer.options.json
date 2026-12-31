@@ -1,0 +1,14 @@
+{
+	"linter": {
+		"rules": {
+			"nursery": {
+				"useUint8ArrayHex": {
+					"level": "error",
+					"options": {
+						"checkBufferDecoding": false
+					}
+				}
+			}
+		}
+	}
+}

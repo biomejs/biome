@@ -4777,6 +4777,11 @@ export interface Nursery {
 	 */
 	useTopLevelRequire?: UseTopLevelRequireConfiguration;
 	/**
+	 * Prefer toHex() and Uint8Array.fromHex() for converting between bytes and hexadecimal strings.
+	 * See https://biomejs.dev/linter/rules/use-uint8-array-hex
+	 */
+	useUint8ArrayHex?: UseUint8ArrayHexConfiguration;
+	/**
 	 * Enforce the use of the unary minus operator over multiplying or dividing by -1.
 	 * See https://biomejs.dev/linter/rules/use-unary-minus
 	 */
@@ -7715,6 +7720,8 @@ export type UseTopLevelHeadingConfiguration =
 	RulePlainConfiguration | RuleWithUseTopLevelHeadingOptions;
 export type UseTopLevelRequireConfiguration =
 	RulePlainConfiguration | RuleWithUseTopLevelRequireOptions;
+export type UseUint8ArrayHexConfiguration =
+	RulePlainConfiguration | RuleWithUseUint8ArrayHexOptions;
 export type UseUnaryMinusConfiguration =
 	RulePlainConfiguration | RuleWithUseUnaryMinusOptions;
 export type UseValidCharacterComparisonConfiguration =
@@ -11599,6 +11606,14 @@ export interface RuleWithUseTopLevelRequireOptions {
 	level: RulePlainConfiguration;
 	options?: UseTopLevelRequireOptions;
 }
+export interface RuleWithUseUint8ArrayHexOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseUint8ArrayHexOptions;
+}
 export interface RuleWithUseUnaryMinusOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -14888,6 +14903,12 @@ export interface UseTopLevelDescribeOptions {
 }
 export type UseTopLevelHeadingOptions = {};
 export type UseTopLevelRequireOptions = {};
+export interface UseUint8ArrayHexOptions {
+	/**
+	 * Check `Buffer.from(text, "hex")` calls. Defaults to `true`.
+	 */
+	checkBufferDecoding?: boolean;
+}
 export type UseUnaryMinusOptions = {};
 export type UseValidCharacterComparisonOptions = {};
 export type UseValidNamespaceImportsOptions = {};
@@ -16979,6 +17000,7 @@ export type Category =
 	| "lint/nursery/useTopLevelDescribe"
 	| "lint/nursery/useTopLevelHeading"
 	| "lint/nursery/useTopLevelRequire"
+	| "lint/nursery/useUint8ArrayHex"
 	| "lint/nursery/useUnaryMinus"
 	| "lint/nursery/useUniqueArgumentNames"
 	| "lint/nursery/useUniqueFieldDefinitionNames"
