@@ -29,6 +29,10 @@ pub(crate) struct YamlLexer<'src> {
 
     /// Whether the current token boundary may start a document prefix.
     bom_allowed: bool,
+
+    /// Nesting of `consume_flow_collection`. Tabs at column 0 inside flow are
+    /// `s-separate-in-line`, not block indentation.
+    flow_depth: usize,
 }
 
 impl<'src> YamlLexer<'src> {
@@ -40,6 +44,7 @@ impl<'src> YamlLexer<'src> {
             current_coordinate: Default::default(),
             tokens: VecDeque::from([LexToken::default()]),
             bom_allowed: true,
+            flow_depth: 0,
         }
     }
 
@@ -514,6 +519,7 @@ impl<'src> YamlLexer<'src> {
 
     /// A yaml collection is a JSON-like data structure
     fn consume_flow_collection(&mut self) -> VecDeque<LexToken> {
+        self.flow_depth += 1;
         let mut current_depth: usize = 0;
         let mut already_warned_insufficient_indent = false;
         let mut collection_tokens = VecDeque::new();
@@ -625,6 +631,7 @@ impl<'src> YamlLexer<'src> {
                 break;
             }
         }
+        self.flow_depth = self.flow_depth.saturating_sub(1);
         collection_tokens
     }
 
@@ -1055,6 +1062,7 @@ impl<'src> YamlLexer<'src> {
             && self
                 .current_byte()
                 .is_some_and(is_flow_collection_indicator);
+        let tab_separates_in_flow = self.flow_depth > 0;
 
         if start.column == 0
             && self.current_byte().is_some_and(|byte| !is_break(byte))
@@ -1062,7 +1070,7 @@ impl<'src> YamlLexer<'src> {
                 .source
                 .get(start.offset..self.current_coordinate.offset)
                 .and_then(|text| text.bytes().position(|byte| byte == b'\t'))
-            && ((!allow_tab_after_space && !tab_separates_root_flow)
+            && ((!allow_tab_after_space && !tab_separates_root_flow && !tab_separates_in_flow)
                 || required_indent
                     .map_or(!self.scopes.is_empty() && relative_offset == 0, |indent| {
                         relative_offset < indent
