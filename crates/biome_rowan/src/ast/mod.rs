@@ -7,6 +7,7 @@
 use biome_text_size::TextRange;
 #[cfg(feature = "serde")]
 use serde::Serialize;
+use std::any::TypeId;
 use std::error::Error;
 use std::fmt::{self, Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
@@ -82,6 +83,33 @@ where
         )
     }
 
+    /// Returns the kinds contained in both `self` and `other`
+    pub const fn intersection(self, other: Self) -> Self {
+        Self(
+            [
+                self.0[0] & other.0[0],
+                self.0[1] & other.0[1],
+                self.0[2] & other.0[2],
+                self.0[3] & other.0[3],
+                self.0[4] & other.0[4],
+                self.0[5] & other.0[5],
+            ],
+            PhantomData,
+        )
+    }
+
+    /// Returns true if this set contains no kind
+    pub fn is_empty(self) -> bool {
+        self.0 == [0; 6]
+    }
+
+    /// Adds `kind` to this set
+    #[inline]
+    pub fn insert(&mut self, kind: L::Kind) {
+        let RawSyntaxKind(kind) = kind.to_raw();
+        self.0[kind as usize / u128::BITS as usize] |= 1 << (kind % u128::BITS as u16);
+    }
+
     /// Returns true if `kind` is contained in this set
     pub fn matches(self, kind: L::Kind) -> bool {
         self.matches_raw(kind.to_raw())
@@ -110,6 +138,31 @@ where
         SyntaxKindSetRawIter {
             words: self.0,
             word_index: 0,
+        }
+    }
+}
+
+/// A [SyntaxKindSet] that doesn't name its language in its type, like
+/// [SendNode](crate::SendNode) does for nodes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SendSyntaxKindSet {
+    language: TypeId,
+    bits: [u128; 6],
+}
+
+impl SendSyntaxKindSet {
+    /// Returns the typed set, or `None` if it holds kinds of another language
+    /// than `L`.
+    pub fn into_kinds<L: Language>(self) -> Option<SyntaxKindSet<L>> {
+        (self.language == TypeId::of::<L>()).then_some(SyntaxKindSet(self.bits, PhantomData))
+    }
+}
+
+impl<L: Language> From<SyntaxKindSet<L>> for SendSyntaxKindSet {
+    fn from(kinds: SyntaxKindSet<L>) -> Self {
+        Self {
+            language: TypeId::of::<L>(),
+            bits: kinds.0,
         }
     }
 }

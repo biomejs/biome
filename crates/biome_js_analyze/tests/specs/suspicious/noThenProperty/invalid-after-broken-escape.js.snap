@@ -1,0 +1,67 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid-after-broken-escape.js
+---
+# Input
+```js
+class A { \uthen() {} }
+class B { \u1then() {} }
+class C { \u0020then() {} }
+
+```
+
+_Note: The parser emitted 5 diagnostics which are not shown here._
+
+# Diagnostics
+```
+invalid-after-broken-escape.js:1:13 lint/suspicious/noThenProperty ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This class defines a then member.
+  
+  > 1 │ class A { \uthen() {} }
+      │             ^^^^
+    2 │ class B { \u1then() {} }
+    3 │ class C { \u0020then() {} }
+  
+  i Values with a then property can be treated like promises by await and dynamic imports, which can cause unexpected behavior.
+  
+  i Rename this member to something other than then unless you intentionally need a thenable class.
+  
+
+```
+
+```
+invalid-after-broken-escape.js:2:14 lint/suspicious/noThenProperty ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This class defines a then member.
+  
+    1 │ class A { \uthen() {} }
+  > 2 │ class B { \u1then() {} }
+      │              ^^^^
+    3 │ class C { \u0020then() {} }
+    4 │ 
+  
+  i Values with a then property can be treated like promises by await and dynamic imports, which can cause unexpected behavior.
+  
+  i Rename this member to something other than then unless you intentionally need a thenable class.
+  
+
+```
+
+```
+invalid-after-broken-escape.js:3:17 lint/suspicious/noThenProperty ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This class defines a then member.
+  
+    1 │ class A { \uthen() {} }
+    2 │ class B { \u1then() {} }
+  > 3 │ class C { \u0020then() {} }
+      │                 ^^^^
+    4 │ 
+  
+  i Values with a then property can be treated like promises by await and dynamic imports, which can cause unexpected behavior.
+  
+  i Rename this member to something other than then unless you intentionally need a thenable class.
+  
+
+```

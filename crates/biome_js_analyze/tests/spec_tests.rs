@@ -6,7 +6,7 @@ use biome_db::Source;
 use biome_diagnostics::advice::CodeSuggestionAdvice;
 use biome_fs::OsFileSystem;
 use biome_js_analyze::JsAnalyzerServices;
-use biome_js_parser::{JsParserOptions, parse};
+use biome_js_parser::{JsParserOptions, Parse, parse};
 use biome_js_syntax::{AnyJsRoot, JsLanguage};
 use biome_languages::{DocumentFileSource, JsFileSource, LanguageDb, javascript::ModuleKind};
 use biome_package::PackageType;
@@ -73,17 +73,17 @@ impl biome_db::Db for TestDb {
 impl salsa::Database for TestDb {}
 
 fn embedded_db(
-    parsed: &AnyJsRoot,
+    parse: Parse<AnyJsRoot>,
     path: impl Into<Utf8PathBuf>,
     source_type: &JsFileSource,
 ) -> (Rc<dyn LanguageDb>, Source) {
+    let text = parse.syntax().text_with_trivia().to_string();
     let mut db = TestDb {
         parsed: None,
-        parse: AnyParse::from(parsed.syntax().as_send().unwrap()).into(),
+        parse: AnyParse::from(parse).into(),
         source_type: None,
         storage: Storage::default(),
     };
-    let text = parsed.syntax().text_with_trivia().to_string();
     let parsed = Source::new(&db, path.into(), text.into(), 0);
     db.parsed = Some(parsed);
     db.source_type = Some(DocumentFileSource::from(*source_type));
@@ -238,6 +238,7 @@ pub(crate) fn analyze_and_snap(
 
     let parsed = parse(input_code, source_type, parser_options);
     let root = parsed.tree();
+    let parse_diagnostics_count = parsed.diagnostics().len();
 
     // Use the parent directory as working directory for relative paths in diagnostics
     let working_directory = input_file.parent().unwrap_or(Utf8Path::new("."));
@@ -270,7 +271,7 @@ pub(crate) fn analyze_and_snap(
 
     let needs_module_graph = NeedsModuleGraph::new(filter.enabled_rules).compute();
 
-    let (language_db, parsed_source) = embedded_db(&root, input_file, &source_type);
+    let (language_db, parsed_source) = embedded_db(parsed, input_file, &source_type);
     let mut services = JsAnalyzerServices::default()
         .with_source_type(source_type)
         .with_project_layout(project_layout.clone())
@@ -353,7 +354,7 @@ pub(crate) fn analyze_and_snap(
         diagnostics.as_slice(),
         code_fixes.as_slice(),
         source_type.file_extension(),
-        parsed.diagnostics().len(),
+        parse_diagnostics_count,
     );
 
     // FIXME: I wish we could do this more generically, but we cannot do this

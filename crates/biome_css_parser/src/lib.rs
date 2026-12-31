@@ -9,7 +9,7 @@ use biome_css_syntax::{AnyCssRoot, CssLanguage, CssSyntaxNode};
 use biome_languages::CssFileSource;
 pub use biome_parser::prelude::*;
 use biome_parser::{AnyParse, EmbeddedNodeParse, NodeParse};
-use biome_rowan::{AstNode, NodeCache, SyntaxNodeWithOffset, TextRange, TextSize};
+use biome_rowan::{AstNode, NodeCache, SyntaxKindSet, SyntaxNodeWithOffset, TextRange, TextSize};
 pub use parser::{CssModulesKind, CssParserOptions};
 
 mod lexer;
@@ -67,9 +67,14 @@ fn parse_css_with_metavariables_and_cache(
 
     let mut tree_sink = CssLosslessTreeSink::with_cache(source, &trivia, cache);
     biome_parser::event::process(&mut tree_sink, events, diagnostics);
+    let node_kinds = tree_sink.node_kinds();
     let (green, diagnostics) = tree_sink.finish();
 
-    CssParse::new(green, diagnostics)
+    CssParse {
+        root: green,
+        diagnostics,
+        node_kinds: Some(node_kinds),
+    }
 }
 
 /// A utility struct for managing the result of a parser job
@@ -77,11 +82,17 @@ fn parse_css_with_metavariables_and_cache(
 pub struct CssParse {
     root: CssSyntaxNode,
     diagnostics: Vec<ParseDiagnostic>,
+    /// See [NodeParse::node_kinds].
+    node_kinds: Option<SyntaxKindSet<CssLanguage>>,
 }
 
 impl CssParse {
     pub fn new(root: CssSyntaxNode, diagnostics: Vec<ParseDiagnostic>) -> Self {
-        Self { root, diagnostics }
+        Self {
+            root,
+            diagnostics,
+            node_kinds: None,
+        }
     }
 
     /// The syntax node represented by this Parse result
@@ -137,12 +148,14 @@ impl CssParse {
 impl From<CssParse> for AnyParse {
     fn from(parse: CssParse) -> Self {
         let root = parse.syntax();
+        let node_kinds = parse.node_kinds;
         let diagnostics = parse.into_diagnostics();
         NodeParse::new(
             // SAFETY: the parser should always return a root node
             root.as_send().unwrap(),
             diagnostics,
         )
+        .with_node_kinds(node_kinds.map(Into::into))
         .into()
     }
 }

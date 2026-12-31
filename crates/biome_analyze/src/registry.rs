@@ -5,16 +5,21 @@ use crate::{
     context::RuleContext,
     diagnostics::AnalyzerPanicDiagnostic,
     matcher::{GroupKey, MatchQueryParams},
+    prerequisites::SourceFacts,
     query::{QueryKey, Queryable},
     signals::{DiagnosticSignal, RuleSignal},
+    visitor::VisitorContext,
 };
 use biome_diagnostics::{Error, panic::catch_unwind};
-use biome_rowan::{AstNode, Language, RawSyntaxKind, SyntaxKind, SyntaxKindSet, SyntaxNode};
+use biome_rowan::{
+    AstNode, Language, RawSyntaxKind, SyntaxKind, SyntaxKindSet, SyntaxNode, WalkEvent,
+};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
     any::TypeId,
     borrow,
     collections::{BTreeMap, BTreeSet},
+    marker::PhantomData,
     panic::AssertUnwindSafe,
 };
 
@@ -123,6 +128,8 @@ impl<L: Language + Default> RuleRegistry<L> {
                 panicked: false,
             },
             execution_context: RuleExecutionContext::default(),
+            source_facts: None,
+            phases: PhaseSet::default(),
             visitors: BTreeMap::default(),
             services: ServiceBag::default(),
             diagnostics: Vec::new(),
@@ -154,6 +161,12 @@ pub struct RuleRegistryBuilder<'a, L: Language> {
     /// The execution scopes of the rules to register. A rule whose scope is
     /// outside the context is skipped, as if the filter excluded it.
     execution_context: RuleExecutionContext,
+    /// The facts about the analyzed file, used to leave out the rules that
+    /// can't emit a signal for it.
+    source_facts: Option<SourceFacts<'a, L>>,
+    /// The phases that the enabled rules need, including the rules left out
+    /// because of `source_facts`.
+    phases: PhaseSet,
     // Analyzer Visitors
     visitors: BTreeMap<(Phases, TypeId), Box<dyn Visitor<Language = L>>>,
     // Service Bag
@@ -183,6 +196,15 @@ impl<L: Language + Default + 'static> RegistryVisitor<L> for RuleRegistryBuilder
         {
             return;
         }
+        <R::Query as Queryable>::build_visitor(&mut self.phases, self.root);
+
+        let is_left_out = self
+            .source_facts
+            .as_ref()
+            .is_some_and(SourceFacts::rules_out::<R>);
+        if is_left_out {
+            return;
+        }
 
         let phase = R::phase() as usize;
         let phase = &mut self.registry.phase_rules[phase];
@@ -193,6 +215,54 @@ impl<L: Language + Default + 'static> RegistryVisitor<L> for RuleRegistryBuilder
         );
 
         <R::Query as Queryable>::build_visitor(&mut self.visitors, self.root);
+    }
+}
+
+/// A set of [Phases].
+///
+/// Passing it to [Queryable::build_visitor] adds the phases of the visitors,
+/// without creating the visitors.
+#[derive(Clone, Copy, Default)]
+struct PhaseSet(u8);
+
+impl PhaseSet {
+    fn insert(&mut self, phase: Phases) {
+        self.0 |= 1 << phase as u8;
+    }
+
+    fn iter(self) -> impl Iterator<Item = Phases> {
+        [Phases::Syntax, Phases::Semantic]
+            .into_iter()
+            .filter(move |phase| self.0 & (1 << *phase as u8) != 0)
+    }
+}
+
+impl<L: Language> AddVisitor<L> for PhaseSet {
+    fn add_visitor<F, V>(&mut self, phase: Phases, _visitor: F)
+    where
+        F: FnOnce() -> V,
+        V: Visitor<Language = L> + 'static,
+    {
+        self.insert(phase);
+    }
+}
+
+/// Keeps a phase in the analyzer run when it has no other visitor.
+///
+/// The first phase of a run handles the suppression comments, so a phase must
+/// run even if every rule that needs it is left out.
+struct EmptyPhaseVisitor<L>(PhantomData<L>);
+
+impl<L: Language> Visitor for EmptyPhaseVisitor<L> {
+    type Language = L;
+
+    fn visit(&mut self, _event: &WalkEvent<SyntaxNode<L>>, _ctx: VisitorContext<L>) {}
+
+    fn visited_kinds(
+        &self,
+        _syntax_query_kinds: Option<SyntaxKindSet<L>>,
+    ) -> Option<SyntaxKindSet<L>> {
+        Some(SyntaxKindSet::EMPTY)
     }
 }
 
@@ -267,13 +337,27 @@ type BuilderResult<L> = (
     BTreeMap<(Phases, TypeId), Box<dyn Visitor<Language = L>>>,
 );
 
-impl<L: Language> RuleRegistryBuilder<'_, L> {
+impl<'a, L: Language> RuleRegistryBuilder<'a, L> {
     pub fn with_execution_context(mut self, execution_context: RuleExecutionContext) -> Self {
         self.execution_context = execution_context;
         self
     }
 
-    pub fn build(self) -> BuilderResult<L> {
+    /// Leaves out the rules that can't emit a signal for the file described by
+    /// `facts`, which must be the facts of the analyzed tree.
+    pub fn with_source_facts(mut self, facts: Option<SourceFacts<'a, L>>) -> Self {
+        self.source_facts = facts;
+        self
+    }
+
+    pub fn build(mut self) -> BuilderResult<L> {
+        for phase in self.phases.iter() {
+            if !self.visitors.keys().any(|(other, _)| *other == phase) {
+                self.visitors
+                    .add_visitor(phase, || EmptyPhaseVisitor(PhantomData));
+            }
+        }
+
         (
             self.registry,
             self.services,
@@ -526,7 +610,8 @@ mod tests {
     use super::*;
     use crate::{
         ActionFilter, AnalysisFilter, AnalyzerOptions, ApplySuppression, Ast, GroupCategory,
-        RuleExecutionScope, RuleMeta, SuppressionAction, context::RuleContext, matcher::Query,
+        Prerequisite, Prerequisites, RequiredTextIndex, RuleExecutionScope, RuleMeta,
+        SuppressionAction, context::RuleContext, matcher::Query,
     };
     use biome_diagnostics::{
         Diagnostic, DiagnosticExt, Error, category, print_diagnostic_to_string,
@@ -783,6 +868,84 @@ mod tests {
             )),
             2
         );
+    }
+
+    enum WordRule {}
+
+    impl RuleMeta for WordRule {
+        type Group = TestGroup;
+        const METADATA: RuleMetadata = RuleMetadata::new("next", "wordRule", "Test rule.", "raw");
+    }
+
+    impl Rule for WordRule {
+        type Query = Ast<RawLanguageRoot>;
+        type State = ();
+        type Signals = Option<Self::State>;
+        type Options = ();
+
+        const PREREQUISITES: Prerequisites<RawLanguage> = Prerequisites::AnyOf(&[
+            Prerequisite::Node(SyntaxKindSet::from_raw(RawSyntaxKind(
+                RawLanguageKind::CONDITION as u16,
+            ))),
+            Prerequisite::Word("eval"),
+        ]);
+
+        fn run(_: &RuleContext<Self>) -> Self::Signals {
+            None
+        }
+    }
+
+    #[test]
+    fn leaves_out_rules_whose_prerequisites_are_missing() {
+        /// Registers `WordRule` and returns the number of rules left and the
+        /// phases that run.
+        fn register(
+            node_kinds: &[RawLanguageKind],
+            text: &str,
+            filter: AnalysisFilter,
+        ) -> (usize, Vec<Phases>) {
+            let root = RawLanguageRoot::unwrap_cast(RawSyntaxTreeBuilder::wrap_with_node(
+                RawLanguageKind::ROOT,
+                |_| {},
+            ));
+            let mut index = RequiredTextIndex::default();
+            index.record_rule::<WordRule>();
+            let index = index.finish();
+            let mut kinds = SyntaxKindSet::EMPTY;
+            for kind in node_kinds {
+                kinds.insert(*kind);
+            }
+
+            let mut builder = RuleRegistry::builder(&filter, &root)
+                .with_source_facts(Some(SourceFacts::new(kinds, text, &index)));
+            builder.record_rule::<WordRule>();
+            let (registry, _, _, visitors) = builder.build();
+            let rules = registry.phase_rules[Phases::Syntax as usize]
+                .rule_states
+                .len();
+            (rules, visitors.keys().map(|(phase, _)| *phase).collect())
+        }
+
+        const ROOT: RawLanguageKind = RawLanguageKind::ROOT;
+        const CONDITION: RawLanguageKind = RawLanguageKind::CONDITION;
+        let all = AnalysisFilter::default();
+        assert_eq!(register(&[ROOT], "eval", all), (1, vec![Phases::Syntax]));
+        assert_eq!(
+            register(&[ROOT, CONDITION], "", all),
+            (1, vec![Phases::Syntax])
+        );
+        // The phase still runs, because it handles the suppression comments.
+        assert_eq!(register(&[ROOT], "", all), (0, vec![Phases::Syntax]));
+        assert_eq!(
+            register(&[CONDITION], "eval", all),
+            (0, vec![Phases::Syntax])
+        );
+        // No enabled rule needs a phase.
+        let none = AnalysisFilter {
+            enabled_rules: Some(&[]),
+            ..all
+        };
+        assert_eq!(register(&[ROOT], "", none), (0, vec![]));
     }
 
     #[test]
