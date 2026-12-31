@@ -6,19 +6,24 @@ use biome_console::markup;
 use biome_css_syntax::CssFunction;
 use biome_diagnostics::Severity;
 use biome_languages::CssFileSource;
+use biome_module_graph::{ModuleDb, may_load_scss_function};
 use biome_rowan::{AstNode, TextRange};
 use biome_rule_options::no_unknown_function::NoUnknownFunctionOptions;
+use std::rc::Rc;
 
 declare_lint_rule! {
     /// Disallow unrecognized CSS value functions.
     ///
     /// This rule ignores double-dashed custom functions, e.g. `--custom-function()`.
-    /// In SCSS files, it also ignores SCSS built-in functions and functions declared in the same file.
+    /// For SCSS files, it also ignores built-in Sass functions, and functions declared in the same file
+    /// or loaded with `@use "..." as *` or `@import`.
     ///
     /// ## SCSS limitations
     ///
-    /// The rule does not resolve functions made globally available by legacy SCSS `@import`.
-    /// Configure the `ignore` option for imported functions that cannot be resolved locally.
+    /// - If Biome can't read a loaded file, the rule ignores any function that could come from it.
+    ///   Biome only reads loaded files when a [project rule](https://biomejs.dev/linter/domains/#project) is enabled.
+    /// - Functions that a partial gets from the file that imports it may be reported.
+    ///   Use the `ignore` option to allow them.
     ///
     /// Data sources of known CSS value functions are:
     /// - MDN reference on [CSS value functions](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Functions)
@@ -109,6 +114,13 @@ impl Rule for NoUnknownFunction {
         }
 
         if should_ignore(function_name, ctx.options()) {
+            return None;
+        }
+
+        if ctx.source_type::<CssFileSource>().is_scss()
+            && let Some(db) = ctx.get_service::<Rc<dyn ModuleDb>>()
+            && may_load_scss_function(db.as_ref(), ctx.file_path(), ctx.model(), function_name)
+        {
             return None;
         }
 

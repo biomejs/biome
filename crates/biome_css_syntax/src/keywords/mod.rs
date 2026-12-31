@@ -1,6 +1,8 @@
 mod generated;
+mod generated_sass;
 
 pub use self::generated::*;
+pub use self::generated_sass::*;
 
 /// A media feature, such as `width` or `hover`, and the values it accepts.
 #[derive(Debug, Eq, PartialEq)]

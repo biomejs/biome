@@ -88,8 +88,9 @@ pub fn build_css_db(files: &[(&str, &str)]) -> (MemoryFileSystem, WorkspaceDb) {
     let mut db = WorkspaceDb::new(fs.share());
     add_css_modules(&mut db, &fs, &paths);
 
-    let source_index = db.insert_source(DocumentFileSource::Css(CssFileSource::css()));
     for (path, source) in files {
+        let source_index =
+            db.insert_source(DocumentFileSource::from_path(Utf8Path::new(path), false));
         let parsed = Source::new(
             &db,
             Utf8PathBuf::from(*path),

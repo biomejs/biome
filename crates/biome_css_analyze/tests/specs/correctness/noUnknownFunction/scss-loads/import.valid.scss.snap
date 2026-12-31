@@ -1,0 +1,15 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: import.valid.scss
+---
+# Input
+```css
+/* should not generate diagnostics */
+@import "functions";
+
+.a {
+  width: to-px(1);
+  height: -private(1);
+}
+
+```

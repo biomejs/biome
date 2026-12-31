@@ -1,6 +1,7 @@
 pub mod builder;
 pub mod db;
 pub mod model;
+pub mod scss_load;
 pub mod specificity;
 
 use biome_css_syntax::AnyCssRoot;

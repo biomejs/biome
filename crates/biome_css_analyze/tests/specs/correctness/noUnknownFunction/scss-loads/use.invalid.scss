@@ -1,0 +1,7 @@
+/* should generate diagnostics */
+@use "functions" as *;
+
+.a {
+  width: to-pxx(1);
+  height: -private(1);
+}

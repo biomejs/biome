@@ -292,3 +292,12 @@ fn scss_function_name_change_is_not_eq() {
         "different @function names should produce different models"
     );
 }
+
+#[test]
+fn scss_load_change_is_not_eq() {
+    let model = build_scss_model("@forward \"theme\" show a;");
+    assert_ne!(model, build_scss_model("@forward \"theme\" hide a;"));
+    assert_ne!(model, build_scss_model("@forward \"theme\" as x-* show a;"));
+    assert_ne!(model, build_scss_model("@forward \"other\" show a;"));
+    assert_eq!(model, build_scss_model("@forward  \"theme\"  show  a;"));
+}

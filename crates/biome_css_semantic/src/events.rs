@@ -4,8 +4,9 @@ use biome_css_syntax::{
     AnyCssValue, CssDashedIdentifier, CssDeclaration, CssLanguage, CssNestedQualifiedRule,
     CssPropertyAtRule, CssQualifiedRule, CssRelativeSelectorList, CssSelectorList, CssString,
     CssSyntaxKind::*,
-    CssSyntaxToken, ScssAtRootSelector, ScssBinaryExpression, ScssExpression, ScssFunctionAtRule,
-    ScssInterpolation, ScssMixinAtRule, ScssUnaryExpression, ScssVariable, decode_css_identifier,
+    CssSyntaxToken, ScssAtRootSelector, ScssBinaryExpression, ScssExpression, ScssForwardAtRule,
+    ScssFunctionAtRule, ScssImportAtRule, ScssInterpolation, ScssMixinAtRule, ScssUnaryExpression,
+    ScssUseAtRule, ScssVariable, decode_css_identifier,
     property_syntax::{
         PropertySyntaxErrorKind, PropertySyntaxParseDiagnostic, PropertySyntaxResult, encode,
     },
@@ -15,6 +16,7 @@ use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, SyntaxKindSet, TextRan
 use std::collections::VecDeque;
 
 use crate::model::{AnyCssSelectorLike, AnyRuleStart};
+use crate::scss_load::ScssLoad;
 use crate::{
     model::{CssProperty, CssPropertyInitialValueKind},
     semantic_model::model::Specificity,
@@ -70,6 +72,8 @@ pub enum SemanticEvent {
         node: ScssMixinAtRule,
         name: CssSyntaxToken,
     },
+    /// A stylesheet whose members an SCSS rule makes available without a namespace
+    ScssLoad(ScssLoad),
 }
 
 #[derive(Default, Debug)]
@@ -86,7 +90,10 @@ impl SemanticEventExtractor {
         .union(CssDeclaration::KIND_SET)
         .union(CssPropertyAtRule::KIND_SET)
         .union(ScssFunctionAtRule::KIND_SET)
-        .union(ScssMixinAtRule::KIND_SET);
+        .union(ScssMixinAtRule::KIND_SET)
+        .union(ScssUseAtRule::KIND_SET)
+        .union(ScssForwardAtRule::KIND_SET)
+        .union(ScssImportAtRule::KIND_SET);
 
     pub fn enter(&mut self, node: &biome_css_syntax::CssSyntaxNode) {
         // If you read a new node kind, add it to [Self::VISITED_KINDS].
@@ -236,6 +243,27 @@ impl SemanticEventExtractor {
                     self.stash
                         .push_back(SemanticEvent::ScssMixinDeclaration { node: mixin, name });
                 }
+            }
+            SCSS_USE_AT_RULE => {
+                // SAFETY: the match checks for its kind already.
+                let rule = ScssUseAtRule::cast_ref(node).unwrap();
+                self.stash
+                    .extend(ScssLoad::from_use(&rule).map(SemanticEvent::ScssLoad));
+            }
+            SCSS_FORWARD_AT_RULE => {
+                // SAFETY: the match checks for its kind already.
+                let rule = ScssForwardAtRule::cast_ref(node).unwrap();
+                self.stash
+                    .extend(ScssLoad::from_forward(&rule).map(SemanticEvent::ScssLoad));
+            }
+            SCSS_IMPORT_AT_RULE => {
+                // SAFETY: the match checks for its kind already.
+                let rule = ScssImportAtRule::cast_ref(node).unwrap();
+                self.stash.extend(
+                    ScssLoad::from_import(&rule)
+                        .into_iter()
+                        .map(SemanticEvent::ScssLoad),
+                );
             }
             _ => {}
         }
