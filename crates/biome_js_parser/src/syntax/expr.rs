@@ -5,7 +5,7 @@
 
 use std::ops::{BitOr, BitOrAssign, Sub};
 
-use super::metavariable::{is_at_metavariable, parse_metavariable};
+use super::metavariable::{is_at_metavariable, is_nth_at_metavariable, parse_metavariable};
 use super::typescript::*;
 use crate::JsSyntaxFeature::{Jsx, StrictMode, TypeScript};
 use crate::ParsedSyntax::{Absent, Present};
@@ -1675,7 +1675,7 @@ pub(super) fn is_nth_at_name(p: &mut JsParser, offset: usize) -> bool {
 }
 
 pub(super) fn is_nth_at_any_name(p: &mut JsParser, n: usize) -> bool {
-    is_nth_at_name(p, n) || p.nth_at(n, T![#])
+    is_nth_at_name(p, n) || p.nth_at(n, T![#]) || is_nth_at_metavariable(p, n)
 }
 
 /// Parse the arguments for an import call expression (import() or import.defer() or import.source())
