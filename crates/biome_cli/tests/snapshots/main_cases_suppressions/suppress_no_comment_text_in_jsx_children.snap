@@ -1,0 +1,77 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+assertion_line: 716
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome lint --suppress --reason=later main.tsx
+```
+
+## `biome.json`
+
+```json
+{
+  "linter": {
+    "rules": {
+      "preset": "none",
+      "suspicious": {
+        "noCommentText": "on"
+      }
+    }
+  }
+}
+```
+
+## `main.tsx`
+
+```tsx
+export const OwnLine = () => (
+  <div>
+    {/** biome-ignore lint/suspicious/noCommentText: later */}
+    // note
+  </div>
+);
+
+// biome-ignore lint/suspicious/noCommentText: later
+export const SameLine = () => <div>// note</div>;
+
+export const BlockOwnLine = () => (
+  <div>
+    {/** biome-ignore lint/suspicious/noCommentText: later */}
+    /* note */
+  </div>
+);
+
+export const TwoLines = () => (
+  <div>
+    {/** biome-ignore lint/suspicious/noCommentText: later */}
+    // first
+    {/** biome-ignore lint/suspicious/noCommentText: later */}
+    // second
+  </div>
+);
+
+export const TextThenComment = () => (
+  <div>
+    hello
+    {/** biome-ignore lint/suspicious/noCommentText: later */}
+    // note
+  </div>
+);
+
+export const NestedSameLine = () => (
+  <section>
+    {/** biome-ignore lint/suspicious/noCommentText: later */}
+    <div>// note</div>
+  </section>
+);
+
+```
+
+# Emitted Messages
+
+```block
+Checked 1 file in <TIME>. Fixed 1 file.
+```

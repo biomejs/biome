@@ -1064,3 +1064,242 @@ fn project_layout_with_top_level_dependencies(dependencies: Dependencies) -> Arc
 
     Arc::new(project_layout)
 }
+
+#[test]
+fn suppress_no_comment_text_in_jsx_text() {
+    use biome_analyze::ActionFilter;
+
+    let cases = [
+        (
+            "own_line",
+            "export const A = () => (\n  <div>\n    // note\n  </div>\n);\n",
+            "export const A = () => (\n  <div>\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    // note\n  </div>\n);\n",
+        ),
+        (
+            "own_line_crlf",
+            "export const A = () => (\r\n  <div>\r\n    // note\r\n  </div>\r\n);\r\n",
+            "export const A = () => (\r\n  <div>\r\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\r\n    // note\r\n  </div>\r\n);\r\n",
+        ),
+        (
+            "same_line",
+            "export const A = () => <div>// note</div>;\n",
+            "// biome-ignore lint/suspicious/noCommentText: <explanation>\nexport const A = () => <div>// note</div>;\n",
+        ),
+        (
+            "block_own_line",
+            "export const A = () => (\n  <div>\n    /* note */\n  </div>\n);\n",
+            "export const A = () => (\n  <div>\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    /* note */\n  </div>\n);\n",
+        ),
+        (
+            "nested_same_line",
+            "export const A = () => (\n  <section>\n    <div>// note</div>\n  </section>\n);\n",
+            "export const A = () => (\n  <section>\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    <div>// note</div>\n  </section>\n);\n",
+        ),
+        (
+            "two_lines",
+            "export const A = () => (\n  <div>\n    // first\n    // second\n  </div>\n);\n",
+            "export const A = () => (\n  <div>\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    // first\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    // second\n  </div>\n);\n",
+        ),
+        (
+            "text_then_comment",
+            "export const A = () => (\n  <div>\n    hello\n    // note\n  </div>\n);\n",
+            "export const A = () => (\n  <div>\n    hello\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    // note\n  </div>\n);\n",
+        ),
+        (
+            "inline_text_before_comment",
+            "export const A = () => (\n  <div>\n    hello // note\n  </div>\n);\n",
+            "export const A = () => (\n  <div>\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    hello // note\n  </div>\n);\n",
+        ),
+        (
+            "first_line_then_newline",
+            "export const A = () => (\n  <div>// note\n    more\n  </div>\n);\n",
+            "export const A = () => (\n  <div>{/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n// note\n    more\n  </div>\n);\n",
+        ),
+        (
+            "first_line_crlf",
+            "export const A = () => (\r\n  <div>// note\r\n    more\r\n  </div>\r\n);\r\n",
+            "export const A = () => (\r\n  <div>{/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\r\n// note\r\n    more\r\n  </div>\r\n);\r\n",
+        ),
+        (
+            "after_expression_same_line",
+            "export const A = ({ foo }: { foo: string }) => (\n  <div>\n    {foo} // note\n  </div>\n);\n",
+            "export const A = ({ foo }: { foo: string }) => (\n  <div>\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    {foo} // note\n  </div>\n);\n",
+        ),
+        (
+            "hello_expr_before_comment",
+            "export const A = ({ bar }: { bar: string }) => (\n  <div>\n    hello {bar} // note\n  </div>\n);\n",
+            "export const A = ({ bar }: { bar: string }) => (\n  <div>\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    hello {bar} // note\n  </div>\n);\n",
+        ),
+        (
+            "after_expression_same_line_crlf",
+            "export const A = ({ foo }: { foo: string }) => (\r\n  <div>\r\n    {foo} // note\r\n  </div>\r\n);\r\n",
+            "export const A = ({ foo }: { foo: string }) => (\r\n  <div>\r\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\r\n    {foo} // note\r\n  </div>\r\n);\r\n",
+        ),
+        (
+            "after_expression_same_line_tab",
+            "export const A = ({ foo }: { foo: string }) => (\n\t<div>\n\t\t{foo} // note\n\t</div>\n);\n",
+            "export const A = ({ foo }: { foo: string }) => (\n\t<div>\n\t\t{/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n\t\t{foo} // note\n\t</div>\n);\n",
+        ),
+        (
+            "after_comment_expression_same_line",
+            "export const A = ({ foo }: { foo: string }) => (\n  <div>\n    {foo} {/* c */} // note\n  </div>\n);\n",
+            "export const A = ({ foo }: { foo: string }) => (\n  <div>\n    {/** biome-ignore lint/suspicious/noCommentText: <explanation> */}\n    {foo} {/* c */} // note\n  </div>\n);\n",
+        ),
+    ];
+
+    for (name, initial, expected) in cases {
+        let mut source = initial.to_string();
+        let mut converged = false;
+
+        for _ in 0..5 {
+            let parsed = parse(&source, JsFileSource::tsx(), JsParserOptions::default());
+            assert!(
+                parsed.diagnostics().is_empty(),
+                "[{name}] unexpected parse diagnostics in:\n{source}\n{:?}",
+                parsed.diagnostics()
+            );
+            let filter = AnalysisFilter {
+                categories: RuleCategoriesBuilder::default().with_lint().build(),
+                enabled_rules: Some(&[RuleFilter::Rule("suspicious", "noCommentText")]),
+                ..AnalysisFilter::default()
+            };
+            let options = AnalyzerOptions::default();
+            let mut action = None;
+            analyze(
+                &parsed.tree(),
+                filter,
+                &options,
+                &[],
+                JsAnalyzerServices::default().with_source_type(JsFileSource::tsx()),
+                |signal| {
+                    if let Some(a) = signal.actions(ActionFilter::inline_suppression()).next() {
+                        action = Some(a);
+                        return ControlFlow::Break(());
+                    }
+                    ControlFlow::Continue(())
+                },
+            );
+            let Some(action) = action else {
+                converged = true;
+                break;
+            };
+            source = action.mutation.commit().to_string();
+        }
+
+        assert!(
+            converged,
+            "[{name}] suppression loop did not converge:\n{source}"
+        );
+        assert_eq!(source, expected, "[{name}] unexpected output");
+    }
+}
+
+#[test]
+fn suppress_no_comment_text_with_reason_leaves_no_diagnostics() {
+    use biome_analyze::ActionFilter;
+
+    let initial = "export const A = () => (\n  <div>\n    // note\n  </div>\n);\n";
+    let parsed = parse(initial, JsFileSource::tsx(), JsParserOptions::default());
+    let filter = AnalysisFilter {
+        categories: RuleCategoriesBuilder::default().with_lint().build(),
+        enabled_rules: Some(&[RuleFilter::Rule("suspicious", "noCommentText")]),
+        ..AnalysisFilter::default()
+    };
+    let options = AnalyzerOptions::default();
+    let mut action = None;
+    analyze(
+        &parsed.tree(),
+        filter,
+        &options,
+        &[],
+        JsAnalyzerServices::default().with_source_type(JsFileSource::tsx()),
+        |signal| {
+            if let Some(a) = signal.actions(ActionFilter::inline_suppression()).next() {
+                action = Some(a);
+                return ControlFlow::Break(());
+            }
+            ControlFlow::Continue(())
+        },
+    );
+    let result = action
+        .expect("expected inline suppression action")
+        .mutation
+        .commit()
+        .to_string()
+        .replace("<explanation>", "later");
+
+    assert_eq!(
+        result,
+        "export const A = () => (\n  <div>\n    {/** biome-ignore lint/suspicious/noCommentText: later */}\n    // note\n  </div>\n);\n"
+    );
+
+    let reparsed = parse(&result, JsFileSource::tsx(), JsParserOptions::default());
+    assert!(reparsed.diagnostics().is_empty());
+    let mut remaining = Vec::new();
+    analyze(
+        &reparsed.tree(),
+        filter,
+        &options,
+        &[],
+        JsAnalyzerServices::default().with_source_type(JsFileSource::tsx()),
+        |signal| {
+            if let Some(diag) = signal.diagnostic() {
+                remaining.push(diag.category().unwrap());
+            }
+            ControlFlow::<Never>::Continue(())
+        },
+    );
+    assert!(
+        remaining.is_empty(),
+        "expected no remaining diagnostics, found {remaining:?}"
+    );
+}
+
+#[test]
+fn suppress_no_jsx_leaked_dollar_in_jsx_text() {
+    use biome_analyze::ActionFilter;
+
+    let initial = "export const A = ({ price }: { price: number }) => (\n  <div>\n    Total ${price}\n  </div>\n);\n";
+    let expected = "export const A = ({ price }: { price: number }) => (\n  <div>\n    {/** biome-ignore lint/suspicious/noJsxLeakedDollar: <explanation> */}\n    Total ${price}\n  </div>\n);\n";
+
+    let mut source = initial.to_string();
+    let mut converged = false;
+
+    for _ in 0..5 {
+        let parsed = parse(&source, JsFileSource::tsx(), JsParserOptions::default());
+        assert!(
+            parsed.diagnostics().is_empty(),
+            "unexpected parse diagnostics in:\n{source}\n{:?}",
+            parsed.diagnostics()
+        );
+        let filter = AnalysisFilter {
+            categories: RuleCategoriesBuilder::default().with_lint().build(),
+            enabled_rules: Some(&[RuleFilter::Rule("suspicious", "noJsxLeakedDollar")]),
+            ..AnalysisFilter::default()
+        };
+        let options = AnalyzerOptions::default();
+        let mut action = None;
+        analyze(
+            &parsed.tree(),
+            filter,
+            &options,
+            &[],
+            JsAnalyzerServices::default().with_source_type(JsFileSource::tsx()),
+            |signal| {
+                if let Some(a) = signal.actions(ActionFilter::inline_suppression()).next() {
+                    action = Some(a);
+                    return ControlFlow::Break(());
+                }
+                ControlFlow::Continue(())
+            },
+        );
+        let Some(action) = action else {
+            converged = true;
+            break;
+        };
+        source = action.mutation.commit().to_string();
+    }
+
+    assert!(converged, "suppression loop did not converge:\n{source}");
+    assert_eq!(source, expected);
+}

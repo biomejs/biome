@@ -8,6 +8,100 @@ use biome_js_syntax::{
 };
 use biome_rowan::{AstNode, BatchMutation, TextRange, TriviaPieceKind};
 
+/// Inserts `jsx_comment` before the line containing `byte_offset` inside `jsx_text_node`,
+/// preserving existing indentation and line endings. Returns `false` when no newline
+/// precedes `byte_offset` inside the text node.
+fn insert_suppression_before_line_in_jsx_text(
+    mutation: &mut BatchMutation<JsLanguage>,
+    jsx_text_node: &JsxText,
+    byte_offset: usize,
+    jsx_comment: AnyJsxChild,
+) -> bool {
+    let Ok(value_token) = jsx_text_node.value_token() else {
+        return false;
+    };
+    let text = value_token.text();
+    let bytes = text.as_bytes();
+    let end = byte_offset.min(bytes.len());
+    // Search raw bytes so offsets derived from ASCII delimiters stay on UTF-8 boundaries.
+    let Some(nl_idx) = bytes[..end].iter().rposition(|&b| b == b'\n') else {
+        return false;
+    };
+    let line_end_before = if nl_idx > 0 && bytes[nl_idx - 1] == b'\r' {
+        nl_idx - 1
+    } else {
+        nl_idx
+    };
+    let line_start = nl_idx + 1;
+    let indent_len = bytes[line_start..]
+        .iter()
+        .take_while(|b| matches!(b, b' ' | b'\t'))
+        .count();
+    let new_children = [
+        AnyJsxChild::JsxText(jsx_text(JsSyntaxToken::new_detached(
+            JsSyntaxKind::JSX_TEXT_LITERAL,
+            &text[..line_start + indent_len],
+            [],
+            [],
+        ))),
+        jsx_comment,
+        AnyJsxChild::JsxText(jsx_text(JsSyntaxToken::new_detached(
+            JsSyntaxKind::JSX_TEXT_LITERAL,
+            &text[line_end_before..],
+            [],
+            [],
+        ))),
+    ];
+    mutation.add_jsx_elements_replacing_element(
+        &AnyJsxChild::JsxText(jsx_text_node.clone()),
+        new_children,
+    )
+}
+
+/// Walks backwards within the current line to insert `jsx_comment` before the line's
+/// leading indentation in an earlier `JsxText` sibling inside a `JsxChildList`.
+fn insert_suppression_in_preceding_jsx_text_line(
+    mutation: &mut BatchMutation<JsLanguage>,
+    mut token: JsSyntaxToken,
+    jsx_comment: &AnyJsxChild,
+) -> bool {
+    while let Some(prev) = token.prev_token() {
+        if prev
+            .trailing_trivia()
+            .pieces()
+            .any(|piece| piece.is_newline() || piece.text().contains('\n'))
+        {
+            return false;
+        }
+        if let Some(prev_jsx_text) = prev.parent().and_then(JsxText::cast)
+            && prev_jsx_text
+                .syntax()
+                .parent()
+                .is_some_and(|gp| JsxChildList::can_cast(gp.kind()))
+            && insert_suppression_before_line_in_jsx_text(
+                mutation,
+                &prev_jsx_text,
+                prev.text().len(),
+                jsx_comment.clone(),
+            )
+        {
+            return true;
+        }
+        if prev.kind() != JsSyntaxKind::JSX_TEXT_LITERAL && prev.text_trimmed().contains('\n') {
+            return false;
+        }
+        if prev
+            .leading_trivia()
+            .pieces()
+            .any(|piece| piece.is_newline() || piece.text().contains('\n'))
+        {
+            return false;
+        }
+        token = prev;
+    }
+    false
+}
+
 /// Creates a new [JsxText], where its content are the computed spaces from `current_element`.
 ///
 /// This new element will serve as trailing "newline" for the suppression comment.
@@ -212,15 +306,66 @@ impl SuppressionAction for JsSuppressionAction {
                         [AnyJsxChild::JsxExpressionChild(jsx_comment)],
                     );
                 } else if let Some(current_element) = JsxText::cast_ref(&current_jsx_element) {
-                    // We want to add an additional JsxText to keep the indentation
-                    let indentation_text = make_indentation_from_jsx_element(&current_element);
-                    mutation.add_jsx_elements_after_element(
-                        &AnyJsxChild::JsxText(current_element),
-                        [
-                            AnyJsxChild::JsxExpressionChild(jsx_comment),
-                            AnyJsxChild::JsxText(indentation_text),
-                        ],
-                    );
+                    // Diagnostics inside the text node must be suppressed before
+                    // the offending line rather than after the whole node, or
+                    // the inserted comment never covers them.
+                    if let Ok(value_token) = current_element.value_token()
+                        && value_token
+                            .text_range()
+                            .contains(diagnostic_text_range.start())
+                    {
+                        let text = value_token.text();
+                        let rel_start = usize::from(
+                            diagnostic_text_range.start() - value_token.text_range().start(),
+                        );
+                        let jsx_comment = AnyJsxChild::JsxExpressionChild(jsx_comment);
+                        if insert_suppression_before_line_in_jsx_text(
+                            mutation,
+                            &current_element,
+                            rel_start,
+                            jsx_comment.clone(),
+                        ) {
+                            return;
+                        }
+                        // Keep leading horizontal whitespace attached to the previous
+                        // JSX sibling instead of inserting a newline that would trim it.
+                        if text
+                            .as_bytes()
+                            .first()
+                            .is_some_and(|b| matches!(b, b' ' | b'\t'))
+                            && insert_suppression_in_preceding_jsx_text_line(
+                                mutation,
+                                value_token.clone(),
+                                &jsx_comment,
+                            )
+                        {
+                            return;
+                        }
+                        let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+                        let new_children = [
+                            jsx_comment,
+                            AnyJsxChild::JsxText(jsx_text(JsSyntaxToken::new_detached(
+                                JsSyntaxKind::JSX_TEXT_LITERAL,
+                                &format!("{newline}{text}"),
+                                [],
+                                [],
+                            ))),
+                        ];
+                        mutation.add_jsx_elements_replacing_element(
+                            &AnyJsxChild::JsxText(current_element),
+                            new_children,
+                        );
+                    } else {
+                        // We want to add an additional JsxText to keep the indentation
+                        let indentation_text = make_indentation_from_jsx_element(&current_element);
+                        mutation.add_jsx_elements_after_element(
+                            &AnyJsxChild::JsxText(current_element),
+                            [
+                                AnyJsxChild::JsxExpressionChild(jsx_comment),
+                                AnyJsxChild::JsxText(indentation_text),
+                            ],
+                        );
+                    }
                 }
             } else {
                 let mut new_token = token_to_apply_suppression.clone();
