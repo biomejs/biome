@@ -1,0 +1,99 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+(value as /* keep */ unknown) instanceof Function;
+value instanceof Number satisfies boolean;
+value instanceof Function as boolean;
+
+```
+
+# Diagnostics
+```
+invalid.ts:2:31 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ (value as /* keep */ unknown) instanceof Function;
+      │                               ^^^^^^^^^^^^^^^^^^^
+    3 │ value instanceof Number satisfies boolean;
+    4 │ value instanceof Function as boolean;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+    1 1 │   /* should generate diagnostics */
+    2   │ - (value·as·/*·keep·*/·unknown)·instanceof·Function;
+      2 │ + typeof·(value·as·/*·keep·*/·unknown)·===·"function";
+    3 3 │   value instanceof Number satisfies boolean;
+    4 4 │   value instanceof Function as boolean;
+  
+
+```
+
+```
+invalid.ts:3:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Number can give misleading results.
+  
+    1 │ /* should generate diagnostics */
+    2 │ (value as /* keep */ unknown) instanceof Function;
+  > 3 │ value instanceof Number satisfies boolean;
+      │       ^^^^^^^^^^^^^^^^^
+    4 │ value instanceof Function as boolean;
+    5 │ 
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is number.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+    1 1 │   /* should generate diagnostics */
+    2 2 │   (value as /* keep */ unknown) instanceof Function;
+    3   │ - value·instanceof·Number·satisfies·boolean;
+      3 │ + (typeof·value·===·"number")·satisfies·boolean;
+    4 4 │   value instanceof Function as boolean;
+    5 5 │   
+  
+
+```
+
+```
+invalid.ts:4:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+    2 │ (value as /* keep */ unknown) instanceof Function;
+    3 │ value instanceof Number satisfies boolean;
+  > 4 │ value instanceof Function as boolean;
+      │       ^^^^^^^^^^^^^^^^^^^
+    5 │ 
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+    2 2 │   (value as /* keep */ unknown) instanceof Function;
+    3 3 │   value instanceof Number satisfies boolean;
+    4   │ - value·instanceof·Function·as·boolean;
+      4 │ + (typeof·value·===·"function")·as·boolean;
+    5 5 │   
+  
+
+```

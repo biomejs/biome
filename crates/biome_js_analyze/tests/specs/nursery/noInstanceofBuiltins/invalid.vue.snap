@@ -1,0 +1,110 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.vue
+---
+# Input
+```vue
+<!-- should generate diagnostics -->
+<template>
+    <p v-if="callback instanceof Function" />
+    <p v-if='value instanceof String' />
+    <button @click="expected === value instanceof Function" />
+    <button @click="a + b instanceof Function" />
+</template>
+
+```
+
+# Diagnostics
+```
+invalid.vue:3:23 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <template>
+  > 3 │     <p v-if="callback instanceof Function" />
+      │                       ^^^^^^^^^^^^^^^^^^^
+    4 │     <p v-if='value instanceof String' />
+    5 │     <button @click="expected === value instanceof Function" />
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+  - callback·instanceof·Function
+  + typeof·callback·===·`function`
+  
+
+```
+
+```
+invalid.vue:4:20 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against String can give misleading results.
+  
+    2 │ <template>
+    3 │     <p v-if="callback instanceof Function" />
+  > 4 │     <p v-if='value instanceof String' />
+      │                    ^^^^^^^^^^^^^^^^^
+    5 │     <button @click="expected === value instanceof Function" />
+    6 │     <button @click="a + b instanceof Function" />
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is string.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+  - value·instanceof·String
+  + typeof·value·===·`string`
+  
+
+```
+
+```
+invalid.vue:5:40 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+    3 │     <p v-if="callback instanceof Function" />
+    4 │     <p v-if='value instanceof String' />
+  > 5 │     <button @click="expected === value instanceof Function" />
+      │                                        ^^^^^^^^^^^^^^^^^^^
+    6 │     <button @click="a + b instanceof Function" />
+    7 │ </template>
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.vue:6:27 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+    4 │     <p v-if='value instanceof String' />
+    5 │     <button @click="expected === value instanceof Function" />
+  > 6 │     <button @click="a + b instanceof Function" />
+      │                           ^^^^^^^^^^^^^^^^^^^
+    7 │ </template>
+    8 │ 
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

@@ -1,0 +1,214 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidStrict.js
+---
+# Input
+```js
+/* should generate diagnostics */
+value instanceof Error;
+value instanceof globalThis.SuppressedError;
+value instanceof Map;
+value instanceof Uint8ClampedArray;
+value instanceof Float16Array;
+value instanceof RegExp;
+value instanceof Date;
+value instanceof WeakSet;
+value instanceof Function;
+
+```
+
+# Diagnostics
+```
+invalidStrict.js:2:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Error can give misleading results.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ value instanceof Error;
+      │       ^^^^^^^^^^^^^^^^
+    3 │ value instanceof globalThis.SuppressedError;
+    4 │ value instanceof Map;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidStrict.js:3:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against SuppressedError can give misleading results.
+  
+    1 │ /* should generate diagnostics */
+    2 │ value instanceof Error;
+  > 3 │ value instanceof globalThis.SuppressedError;
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ value instanceof Map;
+    5 │ value instanceof Uint8ClampedArray;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidStrict.js:4:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Map can give misleading results.
+  
+    2 │ value instanceof Error;
+    3 │ value instanceof globalThis.SuppressedError;
+  > 4 │ value instanceof Map;
+      │       ^^^^^^^^^^^^^^
+    5 │ value instanceof Uint8ClampedArray;
+    6 │ value instanceof Float16Array;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidStrict.js:5:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Uint8ClampedArray can give misleading results.
+  
+    3 │ value instanceof globalThis.SuppressedError;
+    4 │ value instanceof Map;
+  > 5 │ value instanceof Uint8ClampedArray;
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ value instanceof Float16Array;
+    7 │ value instanceof RegExp;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidStrict.js:6:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Float16Array can give misleading results.
+  
+    4 │ value instanceof Map;
+    5 │ value instanceof Uint8ClampedArray;
+  > 6 │ value instanceof Float16Array;
+      │       ^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ value instanceof RegExp;
+    8 │ value instanceof Date;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidStrict.js:7:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against RegExp can give misleading results.
+  
+    5 │ value instanceof Uint8ClampedArray;
+    6 │ value instanceof Float16Array;
+  > 7 │ value instanceof RegExp;
+      │       ^^^^^^^^^^^^^^^^^
+    8 │ value instanceof Date;
+    9 │ value instanceof WeakSet;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidStrict.js:8:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Date can give misleading results.
+  
+     6 │ value instanceof Float16Array;
+     7 │ value instanceof RegExp;
+   > 8 │ value instanceof Date;
+       │       ^^^^^^^^^^^^^^^
+     9 │ value instanceof WeakSet;
+    10 │ value instanceof Function;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidStrict.js:9:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against WeakSet can give misleading results.
+  
+     7 │ value instanceof RegExp;
+     8 │ value instanceof Date;
+   > 9 │ value instanceof WeakSet;
+       │       ^^^^^^^^^^^^^^^^^^
+    10 │ value instanceof Function;
+    11 │ 
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidStrict.js:10:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+     8 │ value instanceof Date;
+     9 │ value instanceof WeakSet;
+  > 10 │ value instanceof Function;
+       │       ^^^^^^^^^^^^^^^^^^^
+    11 │ 
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     8  8 │   value instanceof Date;
+     9  9 │   value instanceof WeakSet;
+    10    │ - value·instanceof·Function;
+       10 │ + typeof·value·===·"function";
+    11 11 │   
+  
+
+```

@@ -1,0 +1,445 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+value instanceof String;
+value instanceof (globalThis.Number);
+value instanceof window.Boolean;
+value instanceof self.BigInt;
+value instanceof global.Symbol;
+read(/* keep */ value) instanceof Function;
+expected === a + b instanceof Function;
+value instanceof Function instanceof Object;
+function test() { return[]instanceof String }
+value /* keep */ instanceof String;
+value instanceof /* keep */ Number;
+value instanceof globalThis /* keep */ .Function;
+foo()
+value instanceof Function instanceof Object;
+value instanceof Str\u0069ng;
+value instanceof globalTh\u0069s.Funct\u0069on;
+
+```
+
+# Diagnostics
+```
+invalid.js:2:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against String can give misleading results.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ value instanceof String;
+      │       ^^^^^^^^^^^^^^^^^
+    3 │ value instanceof (globalThis.Number);
+    4 │ value instanceof window.Boolean;
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is string.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     1  1 │   /* should generate diagnostics */
+     2    │ - value·instanceof·String;
+        2 │ + typeof·value·===·"string";
+     3  3 │   value instanceof (globalThis.Number);
+     4  4 │   value instanceof window.Boolean;
+  
+
+```
+
+```
+invalid.js:3:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Number can give misleading results.
+  
+    1 │ /* should generate diagnostics */
+    2 │ value instanceof String;
+  > 3 │ value instanceof (globalThis.Number);
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ value instanceof window.Boolean;
+    5 │ value instanceof self.BigInt;
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is number.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   value instanceof String;
+     3    │ - value·instanceof·(globalThis.Number);
+        3 │ + typeof·value·===·"number";
+     4  4 │   value instanceof window.Boolean;
+     5  5 │   value instanceof self.BigInt;
+  
+
+```
+
+```
+invalid.js:4:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Boolean can give misleading results.
+  
+    2 │ value instanceof String;
+    3 │ value instanceof (globalThis.Number);
+  > 4 │ value instanceof window.Boolean;
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ value instanceof self.BigInt;
+    6 │ value instanceof global.Symbol;
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is boolean.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     2  2 │   value instanceof String;
+     3  3 │   value instanceof (globalThis.Number);
+     4    │ - value·instanceof·window.Boolean;
+        4 │ + typeof·value·===·"boolean";
+     5  5 │   value instanceof self.BigInt;
+     6  6 │   value instanceof global.Symbol;
+  
+
+```
+
+```
+invalid.js:5:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against BigInt can give misleading results.
+  
+    3 │ value instanceof (globalThis.Number);
+    4 │ value instanceof window.Boolean;
+  > 5 │ value instanceof self.BigInt;
+      │       ^^^^^^^^^^^^^^^^^^^^^^
+    6 │ value instanceof global.Symbol;
+    7 │ read(/* keep */ value) instanceof Function;
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is bigint.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     3  3 │   value instanceof (globalThis.Number);
+     4  4 │   value instanceof window.Boolean;
+     5    │ - value·instanceof·self.BigInt;
+        5 │ + typeof·value·===·"bigint";
+     6  6 │   value instanceof global.Symbol;
+     7  7 │   read(/* keep */ value) instanceof Function;
+  
+
+```
+
+```
+invalid.js:6:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Symbol can give misleading results.
+  
+    4 │ value instanceof window.Boolean;
+    5 │ value instanceof self.BigInt;
+  > 6 │ value instanceof global.Symbol;
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ read(/* keep */ value) instanceof Function;
+    8 │ expected === a + b instanceof Function;
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is symbol.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     4  4 │   value instanceof window.Boolean;
+     5  5 │   value instanceof self.BigInt;
+     6    │ - value·instanceof·global.Symbol;
+        6 │ + typeof·value·===·"symbol";
+     7  7 │   read(/* keep */ value) instanceof Function;
+     8  8 │   expected === a + b instanceof Function;
+  
+
+```
+
+```
+invalid.js:7:24 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+    5 │ value instanceof self.BigInt;
+    6 │ value instanceof global.Symbol;
+  > 7 │ read(/* keep */ value) instanceof Function;
+      │                        ^^^^^^^^^^^^^^^^^^^
+    8 │ expected === a + b instanceof Function;
+    9 │ value instanceof Function instanceof Object;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     5  5 │   value instanceof self.BigInt;
+     6  6 │   value instanceof global.Symbol;
+     7    │ - read(/*·keep·*/·value)·instanceof·Function;
+        7 │ + typeof·read(/*·keep·*/·value)·===·"function";
+     8  8 │   expected === a + b instanceof Function;
+     9  9 │   value instanceof Function instanceof Object;
+  
+
+```
+
+```
+invalid.js:8:20 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+     6 │ value instanceof global.Symbol;
+     7 │ read(/* keep */ value) instanceof Function;
+   > 8 │ expected === a + b instanceof Function;
+       │                    ^^^^^^^^^^^^^^^^^^^
+     9 │ value instanceof Function instanceof Object;
+    10 │ function test() { return[]instanceof String }
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     6  6 │   value instanceof global.Symbol;
+     7  7 │   read(/* keep */ value) instanceof Function;
+     8    │ - expected·===·a·+·b·instanceof·Function;
+        8 │ + expected·===·(typeof·(a·+·b)·===·"function");
+     9  9 │   value instanceof Function instanceof Object;
+    10 10 │   function test() { return[]instanceof String }
+  
+
+```
+
+```
+invalid.js:9:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+     7 │ read(/* keep */ value) instanceof Function;
+     8 │ expected === a + b instanceof Function;
+   > 9 │ value instanceof Function instanceof Object;
+       │       ^^^^^^^^^^^^^^^^^^^
+    10 │ function test() { return[]instanceof String }
+    11 │ value /* keep */ instanceof String;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     7  7 │   read(/* keep */ value) instanceof Function;
+     8  8 │   expected === a + b instanceof Function;
+     9    │ - value·instanceof·Function·instanceof·Object;
+        9 │ + (typeof·value·===·"function")·instanceof·Object;
+    10 10 │   function test() { return[]instanceof String }
+    11 11 │   value /* keep */ instanceof String;
+  
+
+```
+
+```
+invalid.js:10:27 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against String can give misleading results.
+  
+     8 │ expected === a + b instanceof Function;
+     9 │ value instanceof Function instanceof Object;
+  > 10 │ function test() { return[]instanceof String }
+       │                           ^^^^^^^^^^^^^^^^^
+    11 │ value /* keep */ instanceof String;
+    12 │ value instanceof /* keep */ Number;
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is string.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+     8  8 │   expected === a + b instanceof Function;
+     9  9 │   value instanceof Function instanceof Object;
+    10    │ - function·test()·{·return[]instanceof·String·}
+       10 │ + function·test()·{·return·typeof·[]·===·"string"·}
+    11 11 │   value /* keep */ instanceof String;
+    12 12 │   value instanceof /* keep */ Number;
+  
+
+```
+
+```
+invalid.js:11:18 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against String can give misleading results.
+  
+     9 │ value instanceof Function instanceof Object;
+    10 │ function test() { return[]instanceof String }
+  > 11 │ value /* keep */ instanceof String;
+       │                  ^^^^^^^^^^^^^^^^^
+    12 │ value instanceof /* keep */ Number;
+    13 │ value instanceof globalThis /* keep */ .Function;
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is string.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:12:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Number can give misleading results.
+  
+    10 │ function test() { return[]instanceof String }
+    11 │ value /* keep */ instanceof String;
+  > 12 │ value instanceof /* keep */ Number;
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ value instanceof globalThis /* keep */ .Function;
+    14 │ foo()
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is number.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:13:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+    11 │ value /* keep */ instanceof String;
+    12 │ value instanceof /* keep */ Number;
+  > 13 │ value instanceof globalThis /* keep */ .Function;
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │ foo()
+    15 │ value instanceof Function instanceof Object;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:15:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Function can give misleading results.
+  
+    13 │ value instanceof globalThis /* keep */ .Function;
+    14 │ foo()
+  > 15 │ value instanceof Function instanceof Object;
+       │       ^^^^^^^^^^^^^^^^^^^
+    16 │ value instanceof Str\u0069ng;
+    17 │ value instanceof globalTh\u0069s.Funct\u0069on;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+    13 13 │   value instanceof globalThis /* keep */ .Function;
+    14 14 │   foo()
+    15    │ - value·instanceof·Function·instanceof·Object;
+       15 │ + ;(typeof·value·===·"function")·instanceof·Object;
+    16 16 │   value instanceof Str\u0069ng;
+    17 17 │   value instanceof globalTh\u0069s.Funct\u0069on;
+  
+
+```
+
+```
+invalid.js:16:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Str\u0069ng can give misleading results.
+  
+    14 │ foo()
+    15 │ value instanceof Function instanceof Object;
+  > 16 │ value instanceof Str\u0069ng;
+       │       ^^^^^^^^^^^^^^^^^^^^^^
+    17 │ value instanceof globalTh\u0069s.Funct\u0069on;
+    18 │ 
+  
+  i Primitive values always fail this check.
+  
+  i Use typeof to check whether the type is string.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+    14 14 │   foo()
+    15 15 │   value instanceof Function instanceof Object;
+    16    │ - value·instanceof·Str\u0069ng;
+       16 │ + typeof·value·===·"string";
+    17 17 │   value instanceof globalTh\u0069s.Funct\u0069on;
+    18 18 │   
+  
+
+```
+
+```
+invalid.js:17:7 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Funct\u0069on can give misleading results.
+  
+    15 │ value instanceof Function instanceof Object;
+    16 │ value instanceof Str\u0069ng;
+  > 17 │ value instanceof globalTh\u0069s.Funct\u0069on;
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    18 │ 
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use typeof to check whether the type is function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use typeof instead.
+  
+    15 15 │   value instanceof Function instanceof Object;
+    16 16 │   value instanceof Str\u0069ng;
+    17    │ - value·instanceof·globalTh\u0069s.Funct\u0069on;
+       17 │ + typeof·value·===·"function";
+    18 18 │   
+  
+
+```

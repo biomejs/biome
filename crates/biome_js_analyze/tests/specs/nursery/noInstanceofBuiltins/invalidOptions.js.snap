@@ -1,0 +1,113 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidOptions.js
+---
+# Input
+```js
+/* should generate diagnostics */
+read(/* keep */ value) instanceof (Error) /* keep outside */;
+function check(Error) { return(value) instanceof globalThis.Error; }
+value instanceof HTMLElement;
+value instanceof globalThis.HTMLElement;
+
+```
+
+# Diagnostics
+```
+invalidOptions.js:2:24 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Error can give misleading results.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ read(/* keep */ value) instanceof (Error) /* keep outside */;
+      │                        ^^^^^^^^^^^^^^^^^^
+    3 │ function check(Error) { return(value) instanceof globalThis.Error; }
+    4 │ value instanceof HTMLElement;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use Error.isError() to check for an error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use Error.isError() instead.
+  
+    1 1 │   /* should generate diagnostics */
+    2   │ - read(/*·keep·*/·value)·instanceof·(Error)·/*·keep·outside·*/;
+      2 │ + Error.isError(read(/*·keep·*/·value))·/*·keep·outside·*/;
+    3 3 │   function check(Error) { return(value) instanceof globalThis.Error; }
+    4 4 │   value instanceof HTMLElement;
+  
+
+```
+
+```
+invalidOptions.js:3:39 lint/nursery/noInstanceofBuiltins  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against Error can give misleading results.
+  
+    1 │ /* should generate diagnostics */
+    2 │ read(/* keep */ value) instanceof (Error) /* keep outside */;
+  > 3 │ function check(Error) { return(value) instanceof globalThis.Error; }
+      │                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ value instanceof HTMLElement;
+    5 │ value instanceof globalThis.HTMLElement;
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Use Error.isError() to check for an error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use Error.isError() instead.
+  
+    1 1 │   /* should generate diagnostics */
+    2 2 │   read(/* keep */ value) instanceof (Error) /* keep outside */;
+    3   │ - function·check(Error)·{·return(value)·instanceof·globalThis.Error;·}
+      3 │ + function·check(Error)·{·return·globalThis.Error.isError((value));·}
+    4 4 │   value instanceof HTMLElement;
+    5 5 │   value instanceof globalThis.HTMLElement;
+  
+
+```
+
+```
+invalidOptions.js:4:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against HTMLElement can give misleading results.
+  
+    2 │ read(/* keep */ value) instanceof (Error) /* keep outside */;
+    3 │ function check(Error) { return(value) instanceof globalThis.Error; }
+  > 4 │ value instanceof HTMLElement;
+      │       ^^^^^^^^^^^^^^^^^^^^^^
+    5 │ value instanceof globalThis.HTMLElement;
+    6 │ 
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidOptions.js:5:7 lint/nursery/noInstanceofBuiltins ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This instanceof check against HTMLElement can give misleading results.
+  
+    3 │ function check(Error) { return(value) instanceof globalThis.Error; }
+    4 │ value instanceof HTMLElement;
+  > 5 │ value instanceof globalThis.HTMLElement;
+      │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ 
+  
+  i Each window has its own constructors, so this check can fail for values from another window.
+  
+  i Check for the specific properties or methods you need.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

@@ -1,0 +1,14 @@
+{
+	"linter": {
+		"rules": {
+			"nursery": {
+				"noInstanceofBuiltins": {
+					"level": "error",
+					"options": {
+						"strategy": "strict"
+					}
+				}
+			}
+		}
+	}
+}
