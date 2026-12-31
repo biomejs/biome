@@ -15,15 +15,25 @@ pub(crate) fn jsx_expected_children(p: &JsParser, range: TextRange) -> ParseDiag
     expected_any(&["JSX Expression", "Element", "text"], range, p)
 }
 
+/// Reports a closing tag that doesn't match its opening tag at `reported_range`.
+///
+/// The parser detects the mismatch at the closing tag, so `reported_range` must be
+/// inside it: the diagnostic then comes after any diagnostic of the element's children.
+/// It must also start after the closing tag's `<`, because [`Parser::error`] drops a
+/// diagnostic that starts where the previous one starts, and a child's diagnostic can
+/// be reported at that `<`.
+///
+/// [`Parser::error`]: biome_parser::Parser::error
 pub(crate) fn jsx_expected_closing_tag(
     p: &JsParser,
     opening_name: &str,
     opening_range: TextRange,
     closing_range: TextRange,
+    reported_range: TextRange,
 ) -> ParseDiagnostic {
     p.err_builder(
         format!("Expected corresponding JSX closing tag for '{opening_name}'."),
-        opening_range,
+        reported_range,
     )
     .with_detail(opening_range, "Opening tag")
     .with_detail(closing_range, "closing tag")
