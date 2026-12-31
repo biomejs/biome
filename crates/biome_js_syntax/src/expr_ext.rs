@@ -1477,6 +1477,22 @@ impl AnyJsExpression {
         Some(self)
     }
 
+    /// Removes parentheses and `satisfies` operators.
+    ///
+    /// Keeps the other wrappers that [`Self::omit_type_wrappers`] removes, such as `as` and
+    /// `<T>value`.
+    ///
+    /// Returns `None` if the syntax tree is incomplete.
+    pub fn omit_satisfies(mut self) -> Option<Self> {
+        loop {
+            self = match self {
+                Self::JsParenthesizedExpression(expression) => expression.expression().ok()?,
+                Self::TsSatisfiesExpression(expression) => expression.expression().ok()?,
+                expression => return Some(expression),
+            };
+        }
+    }
+
     /// Returns the expression that produces the value of `self`, looking through everything
     /// that [`Self::omit_type_wrappers`] removes and through sequence expressions.
     ///
@@ -2991,6 +3007,29 @@ mod test {
                 .unwrap();
             assert_eq!(
                 target.syntax().text_trimmed(),
+                *expected,
+                "Unexpected result for: {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn omit_satisfies() {
+        const CASES: &[(&str, &str)] = &[
+            ("a;", "a"),
+            ("((a));", "a"),
+            ("(a satisfies T);", "a"),
+            ("(((a satisfies T)) satisfies U);", "a"),
+            ("(a as T satisfies U);", "a as T"),
+            ("((<T>a) satisfies U);", "<T>a"),
+            ("(a! satisfies T);", "a!"),
+            ("(a satisfies T as U);", "a satisfies T as U"),
+            ("(a satisfies T).b;", "(a satisfies T).b"),
+        ];
+        for (source, expected) in CASES {
+            let expression = extract_ts_expression(source).omit_satisfies().unwrap();
+            assert_eq!(
+                expression.syntax().text_trimmed(),
                 *expected,
                 "Unexpected result for: {source}"
             );
