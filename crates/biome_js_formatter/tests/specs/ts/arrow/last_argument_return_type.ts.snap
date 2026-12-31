@@ -1,0 +1,46 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: ts/arrow/last_argument_return_type.ts
+---
+
+# Input
+
+```ts
+a.map((): A => ({
+  name,
+}));
+points.map((p): LocalPoint => pointFrom(p[0] - newElement.x, p[1] - newElement.y));
+sfcOptions = computed((): SFCOptions => ({ a, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccccccc }));
+
+```
+
+
+# Options
+
+```json
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "javascript": {
+    "formatter": {
+      "arrowParentheses": "asNeeded"
+    }
+  }
+}
+```
+
+# Formatted
+
+```ts
+a.map((): A => ({
+	name,
+}));
+points.map((p): LocalPoint =>
+	pointFrom(p[0] - newElement.x, p[1] - newElement.y),
+);
+sfcOptions = computed((): SFCOptions => ({
+	a,
+	bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,
+	cccccccccccccccccccccccc,
+}));
+
+```

@@ -178,6 +178,7 @@ mod generated;
 pub mod comments;
 pub mod context;
 mod parentheses;
+mod removed_parentheses;
 pub(crate) mod separated;
 mod syntax_rewriter;
 pub(crate) mod trivia;
@@ -582,7 +583,11 @@ impl FormatLanguage for JsFormatLanguage {
         source_map: Option<TransformSourceMap>,
         delegate_fmt_embedded_nodes: bool,
     ) -> Self::Context {
-        let comments = Comments::from_node(root, &JsCommentStyle, source_map.as_ref());
+        let comments = Comments::from_node(
+            root,
+            &JsCommentStyle::default().with_source_map(source_map.as_ref()),
+            source_map.as_ref(),
+        );
         let mut ctx = JsFormatContext::new(self.options, comments).with_source_map(source_map);
         if delegate_fmt_embedded_nodes {
             ctx = ctx.with_embedded_node_ranges(self.embedded_node_ranges);

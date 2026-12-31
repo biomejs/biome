@@ -27,15 +27,13 @@ multilineCase = (someParameter) =>
 --- Prettier
 +++ Biome
 @@ -1,9 +1,9 @@
--fn = () => (a = b /* abc */);
+ fn = () => (a = b /* abc */);
 -fn = () => (a = b); /* abc */
-+fn = () => (a = b) /* abc */;
 +fn = () => (a = b) /* abc */;
  fn = () => (a = b); /* abc */
  
  multilineCase = (someParameter) =>
--  (someVeryLongIdentifierName = someVeryLongValueExpressionName /* abc */);
-+  (someVeryLongIdentifierName = someVeryLongValueExpressionName) /* abc */;
+   (someVeryLongIdentifierName = someVeryLongValueExpressionName /* abc */);
  
  multilineCase = (someParameter) =>
 -  (someVeryLongIdentifierName = someVeryLongValueExpressionName); /* abc */
@@ -45,12 +43,12 @@ multilineCase = (someParameter) =>
 # Output
 
 ```js
-fn = () => (a = b) /* abc */;
+fn = () => (a = b /* abc */);
 fn = () => (a = b) /* abc */;
 fn = () => (a = b); /* abc */
 
 multilineCase = (someParameter) =>
-  (someVeryLongIdentifierName = someVeryLongValueExpressionName) /* abc */;
+  (someVeryLongIdentifierName = someVeryLongValueExpressionName /* abc */);
 
 multilineCase = (someParameter) =>
   (someVeryLongIdentifierName = someVeryLongValueExpressionName) /* abc */;

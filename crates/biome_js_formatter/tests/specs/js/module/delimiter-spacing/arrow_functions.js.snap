@@ -172,23 +172,15 @@ const foo4 = ( a ) => a + b;
 
 // Sequence expression body with leading line comment (No change)
 const foo5 = ( a ) =>
-	(
-		// comment
-		a, b
-	);
+	// comment
+	( a, b );
 
 // Sequence expression body with trailing line comment (No change)
-const foo6 = ( a ) =>
-	(
-		a, b
-		// comment
-	);
+const foo6 = ( a ) => ( a, b );
+// comment
 
 // Sequence expression body with leading block comment (No change)
-const foo7 = ( a ) =>
-	(
-		/* comment */ a, b
-	);
+const foo7 = ( a ) => /* comment */ ( a, b );
 
 // =====================
 // Arrow function signature with bindings
@@ -229,10 +221,7 @@ const foo15 =
 const foo16 = ( a ) => ( b ) => ( a ? b : c );
 
 // Arrow chain with comments (breaks)
-const foo17 = ( a ) => ( b ) =>
-	(
-		/* comment */ a, b
-	);
+const foo17 = ( a ) => ( b ) => /* comment */ ( a, b );
 
 // =====================
 // Async arrow functions
