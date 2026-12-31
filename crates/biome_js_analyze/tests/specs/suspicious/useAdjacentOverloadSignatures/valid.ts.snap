@@ -107,4 +107,41 @@ class G {
   static foo(): void {}
 }
 
+declare function declared(s: string): void;
+declare function declared(n: number): void;
+declare function otherDeclared(): void;
+
+export declare function exportDeclared(s: string): void;
+export declare function exportDeclared(n: number): void;
+export declare function otherExportDeclared(): void;
+
+export function implemented(s: string): void;
+export function implemented(n: number): void;
+export function implemented(sn: string | number): void {}
+
+// Functions with the same name in different blocks are unrelated.
+export declare namespace ExportedNamespace {
+  export function declared(s: string): void;
+  export function declared(n: number): void;
+  export function otherDeclared(): void;
+}
+
+declare module "messages" {
+  export function otherDeclared(): void;
+  export function declared(s: string): void;
+  export function declared(n: number): void;
+}
+
+declare global {
+  function exportDeclared(s: string): void;
+  function exportDeclared(n: number): void;
+  function declared(s: string): void;
+}
+
+namespace WithImplementations {
+  export function implemented(s: string): void;
+  export function implemented(sn: string | number): void {}
+  export function declared(): void {}
+}
+
 ```
