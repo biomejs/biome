@@ -1319,3 +1319,124 @@ fn test_infer_module_types_resolves_inherited_static_members() {
         inferred.resolve_type(&db, result)
     ));
 }
+
+#[test]
+fn test_infer_module_types_spreads_and_destructures_iterables_on_build() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            declare const set: Set<string>;
+            declare const map: Map<string, number>;
+            declare const iterable: Iterable<boolean>;
+            interface Names extends Set<string> {}
+            type Bag<T> = Set<T>;
+            declare const bag: Bag<number>;
+            declare const names: Names;
+
+            export const spreadSet = [...set];
+            export const spreadMap = [...map];
+            export const spreadIterable = [...iterable];
+            export const spreadNames = [...names];
+            export const [firstOfBag] = bag;
+
+            export const [firstOfSet, ...restOfSet] = set;
+            export const [firstOfMap] = map;
+            export const [firstOfIterable] = iterable;
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let index_module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, index_module).expect("types must be inferred");
+
+    for (name, expected) in [
+        ("spreadSet", "instanceof Array<string>"),
+        ("spreadMap", "instanceof Array<[string, number]>"),
+        ("spreadIterable", "instanceof Array<boolean>"),
+        ("spreadNames", "instanceof Array<string>"),
+        ("firstOfBag", "number"),
+        ("firstOfSet", "string"),
+        ("restOfSet", "instanceof Array<string>"),
+        ("firstOfMap", "[string, number]"),
+        ("firstOfIterable", "boolean"),
+    ] {
+        let ty = inferred_binding_ty_by_name(&db, index_module, inferred, name)
+            .expect("binding type must be inferred");
+        // The printer can break a tuple over several lines.
+        let actual = format_inferred_type(&db, inferred.resolve_type(&db, ty))
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert_eq!(actual, expected, "{name}");
+    }
+}
+
+/// A union that mixes other iterables with arrays, tuples, or strings isn't
+/// inferred through the iteration protocol, which would drop or add members,
+/// including when the union is behind a type alias or a type parameter.
+#[test]
+fn test_infer_module_types_keeps_unions_of_iterables_unknown_on_build() {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        "/src/index.ts".into(),
+        r#"
+            declare const stringOrSet: string | Set<number>;
+            declare const tupleOrSet: [string, string] | Set<boolean>;
+            declare const setOfStringsOrNumbers: Set<string> | Set<number>;
+            type StringOrSet = string | Set<number>;
+            type StringOrSetOf<T> = string | Set<T>;
+            declare const aliased: StringOrSet;
+            declare const genericAliased: StringOrSetOf<number>;
+            type AliasOfStringOrSet = StringOrSet;
+            type StringOrSetAndObject = (string | Set<number>) & {};
+            declare const aliasOfAlias: AliasOfStringOrSet;
+            declare const intersection: StringOrSetAndObject;
+
+            export const spreadStringOrSet = [...stringOrSet];
+            export const [, ...restOfTupleOrSet] = tupleOrSet;
+            export const spreadSets = [...setOfStringsOrNumbers];
+            export const spreadAliased = [...aliased];
+            export const [firstOfGenericAliased] = genericAliased;
+            export const spreadAliasOfAlias = [...aliasOfAlias];
+            export const [firstOfIntersection] = intersection;
+            export function spreadTypeParameter<T extends string | Set<number>>(value: T) {
+                return [...value];
+            }
+        "#,
+    );
+
+    let db = build_js_test_module_db(&fs, &["/src/index.ts"], true);
+    let index_module = db
+        .module_for_path(Utf8Path::new("/src/index.ts"))
+        .expect("module must exist");
+    let inferred = infer_module_types(&db, index_module).expect("types must be inferred");
+
+    for (name, expected) in [
+        ("spreadStringOrSet", "instanceof Array<unknown>"),
+        ("restOfTupleOrSet", "unknown"),
+        ("spreadSets", "instanceof Array<unknown>"),
+        ("spreadAliased", "instanceof Array<unknown>"),
+        ("firstOfGenericAliased", "unknown"),
+        ("spreadAliasOfAlias", "instanceof Array<unknown>"),
+        ("firstOfIntersection", "unknown"),
+    ] {
+        let ty = inferred_binding_ty_by_name(&db, index_module, inferred, name)
+            .expect("binding type must be inferred");
+        assert_eq!(
+            format_inferred_type(&db, inferred.resolve_type(&db, ty)),
+            expected,
+            "{name}"
+        );
+    }
+
+    let ty =
+        inferred_function_return_ty_by_name(&db, index_module, inferred, "spreadTypeParameter")
+            .expect("spreadTypeParameter return type must be inferred");
+    assert_eq!(
+        format_inferred_type(&db, inferred.resolve_type(&db, ty)),
+        "instanceof Array<unknown>"
+    );
+}
