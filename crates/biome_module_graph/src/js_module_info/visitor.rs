@@ -48,15 +48,20 @@ impl JsModuleVisitor {
         let mut collector = JsModuleInfoCollector::new(self.semantic_model.clone());
         collector.directives = self.collect_directives();
         let mut flow_roots = FlowRootScanner::default();
+        let collect_types = self.inference_mode != TypeInferenceMode::Disabled;
         // Declaration files contain no code that runs, so no root can need flow.
-        let scan_flow_roots = self.inference_mode != TypeInferenceMode::Disabled
+        let scan_flow_roots = collect_types
             && !JsFileSource::try_from(self.file_path.as_path())
                 .is_ok_and(|source| source.language().is_definition_file());
 
         let kinds = AnyJsImportLike::KIND_SET
             .union(JsExport::KIND_SET)
             .union(JsxAttribute::KIND_SET)
-            .union(JsModuleInfoCollector::LEAVE_NODE_KINDS);
+            .union(if collect_types {
+                JsModuleInfoCollector::LEAVE_NODE_KINDS
+            } else {
+                biome_js_syntax::JsImport::KIND_SET
+            });
         let root = self.root.syntax().clone();
         // The flow root scanner must see every node, not only the kinds that
         // the collector visits.
@@ -83,7 +88,9 @@ impl JsModuleVisitor {
                     if scan_flow_roots {
                         flow_roots.leave(&node);
                     }
-                    collector.leave_node(&node);
+                    if collect_types || biome_js_syntax::JsImport::can_cast(node.kind()) {
+                        collector.leave_node(&node);
+                    }
                 }
             }
         }
