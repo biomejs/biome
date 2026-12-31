@@ -38,3 +38,14 @@ function stringCases(text: string, needle: string, pattern: RegExp) {
   text.startsWith(needle);
   text.endsWith(needle);
 }
+
+// https://github.com/biomejs/biome/issues/13902
+function mutableIndex(text: string, needle: string): number {
+  for (let index = 0; index < text.length; index++) {
+    if (text.charAt(index) === "b") return index;
+    if (text[index] === "b") return index;
+    if (text.indexOf(needle) === index) return index;
+    if (text.slice(index, needle.length) === needle) return index;
+  }
+  return -1;
+}
