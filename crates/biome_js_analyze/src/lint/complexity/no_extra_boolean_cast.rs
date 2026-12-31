@@ -11,7 +11,9 @@ use biome_js_syntax::{
     JsNewExpression, JsParenthesizedExpression, JsSequenceExpression, JsSyntaxNode,
     JsUnaryExpression, JsUnaryOperator, OperatorPrecedence, T, is_in_boolean_context, is_negation,
 };
-use biome_rowan::{AstNode, AstSeparatedList, BatchMutationExt, declare_node_union};
+use biome_rowan::{
+    AstNode, AstSeparatedList, BatchMutationExt, TriviaPieceKind, declare_node_union,
+};
 use biome_rule_options::no_extra_boolean_cast::NoExtraBooleanCastOptions;
 
 use crate::JsRuleAction;
@@ -206,37 +208,14 @@ impl Rule for NoExtraBooleanCast {
             ExtraBooleanCastType::BooleanCall => "Remove redundant `Boolean` call",
         };
 
-        // Check if removing the Boolean call requires preserving its grouping.
         let mut replacement = node_to_replace.clone();
 
-        if matches!(extra_boolean_cast_type, ExtraBooleanCastType::BooleanCall) {
-            let is_negated_boolean_call = node
-                .syntax()
-                .parent()
-                .and_then(JsUnaryExpression::cast)
-                .and_then(|expr| expr.operator().ok())
-                .is_some_and(|op| op == JsUnaryOperator::LogicalNot);
-
-            let is_conditional_test = node
-                .syntax()
-                .parent()
-                .and_then(JsConditionalExpression::cast)
-                .and_then(|expression| expression.test().ok())
-                .is_some_and(|test| test.syntax() == node.syntax());
-
-            if (is_negated_boolean_call && needs_parentheses_when_negated(node_to_replace))
-                || (is_conditional_test
-                    && node_to_replace
-                        .precedence()
-                        .is_ok_and(|precedence| precedence <= OperatorPrecedence::Conditional))
-            {
-                replacement =
-                    AnyJsExpression::JsParenthesizedExpression(make::js_parenthesized_expression(
-                        make::token(T!['(']),
-                        replacement,
-                        make::token(T![')']),
-                    ));
-            }
+        // Check if removing the Boolean call requires preserving its grouping.
+        if matches!(extra_boolean_cast_type, ExtraBooleanCastType::BooleanCall)
+            && min_precedence_without_parentheses(node.syntax())
+                .is_some_and(|min_precedence| needs_parentheses(node_to_replace, min_precedence))
+        {
+            replacement = parenthesize(replacement);
         }
 
         mutation.replace_node(node.as_any_js_expression(), replacement);
@@ -250,25 +229,44 @@ impl Rule for NoExtraBooleanCast {
     }
 }
 
-/// Determines if an expression needs parentheses when it becomes the operand of a unary negation.
-/// This is needed to preserve operator precedence for expressions like binary expressions.
-fn needs_parentheses_when_negated(expr: &AnyJsExpression) -> bool {
-    match expr {
-        // Binary expressions like `a + b` need parentheses in `!(a + b)` to maintain precedence
-        AnyJsExpression::JsBinaryExpression(_) => true,
-        // Logical expressions like `a && b` need parentheses in `!(a && b)` to maintain precedence
-        AnyJsExpression::JsLogicalExpression(_) => true,
-        // Conditional expressions like `a ? b : c` need parentheses
-        AnyJsExpression::JsConditionalExpression(_) => true,
-        // Assignment expressions need parentheses
-        AnyJsExpression::JsAssignmentExpression(_) => true,
-        // Sequence expressions (comma operator) need parentheses
-        AnyJsExpression::JsSequenceExpression(_) => true,
-        // Logical expressions that are already parenthesized don't need additional ones
-        AnyJsExpression::JsParenthesizedExpression(_) => false,
-        // Simple expressions like identifiers, literals, calls don't need parentheses
-        _ => false,
+/// Returns the lowest precedence that an expression replacing `node` can have without parentheses,
+/// or `None` if the parent of `node` accepts any expression.
+fn min_precedence_without_parentheses(node: &JsSyntaxNode) -> Option<OperatorPrecedence> {
+    let parent = node.parent()?;
+    if let Some(unary) = JsUnaryExpression::cast_ref(&parent) {
+        return Some(unary.operator().ok()?.precedence());
     }
+    if let Some(logical) = JsLogicalExpression::cast_ref(&parent) {
+        return Some(logical.operator().ok()?.precedence());
+    }
+    // Only the test is restricted: `a ? b : c ? 1 : 2` is parsed as `a ? b : (c ? 1 : 2)`.
+    let conditional = JsConditionalExpression::cast_ref(&parent)?;
+    (conditional.test().ok()?.syntax() == node).then_some(OperatorPrecedence::Coalesce)
+}
+
+/// Determines if `expr` needs parentheses where only `min_precedence` or higher is accepted.
+fn needs_parentheses(expr: &AnyJsExpression, min_precedence: OperatorPrecedence) -> bool {
+    // An arrow function is ranked as a primary expression, but `!() => 1` is a syntax error.
+    matches!(expr, AnyJsExpression::JsArrowFunctionExpression(_))
+        || expr
+            .precedence()
+            .is_ok_and(|precedence| precedence < min_precedence)
+}
+
+/// Wraps `expr` in parentheses, keeping its comments.
+fn parenthesize(expr: AnyJsExpression) -> AnyJsExpression {
+    let ends_with_line_comment = expr.syntax().last_token().is_some_and(|token| {
+        token
+            .trailing_trivia()
+            .pieces()
+            .any(|piece| piece.is_comments() && piece.text().starts_with("//"))
+    });
+    let mut r_paren = make::token(T![')']);
+    if ends_with_line_comment {
+        // Without a line break, the closing parenthesis would become part of the comment.
+        r_paren = r_paren.with_leading_trivia([(TriviaPieceKind::Newline, "\n")]);
+    }
+    make::js_parenthesized_expression(make::token(T!['(']), expr, r_paren).into()
 }
 
 /// Check if the SyntaxNode is a Double Negation. Including the edge case
