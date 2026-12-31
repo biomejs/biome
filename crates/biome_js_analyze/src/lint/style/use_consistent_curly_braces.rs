@@ -351,7 +351,7 @@ fn handle_attr_init_clause(
     match node {
         AnyJsxAttributeValue::AnyJsxTag(_) => Some(CurlyBraceResolution::AddBraces),
         AnyJsxAttributeValue::JsxExpressionAttributeValue(node) => {
-            if has_curly_braces && contains_string_literal(&node) {
+            if has_curly_braces && contains_string_literal_without_escapes(&node) {
                 Some(CurlyBraceResolution::RemoveBraces)
             } else if !has_curly_braces && contains_jsx_tag(&node) {
                 Some(CurlyBraceResolution::AddBraces)
@@ -370,8 +370,12 @@ fn handle_jsx_child(child: &AnyJsxChild, has_curly_braces: bool) -> Option<Curly
                 AnyJsLiteralExpression::JsStringLiteralExpression(literal),
             )) = child.expression().as_ref()
             {
-                // Don't suggest removing braces for single space or if forbidden chars found
-                if contains_only_spaces(literal) || contains_forbidden_chars(literal) {
+                // Don't suggest removing braces for single space, or if forbidden chars or
+                // escape sequences are found
+                if contains_only_spaces(literal)
+                    || contains_forbidden_chars(literal)
+                    || contains_escape_sequence(literal)
+                {
                     return None;
                 }
 
@@ -400,14 +404,12 @@ fn has_curly_braces(node: &AnyJsxCurlyQuery) -> bool {
     }
 }
 
-fn contains_string_literal(node: &JsxExpressionAttributeValue) -> bool {
-    node.expression().is_ok_and(|expr| {
-        matches!(
-            expr,
-            AnyJsExpression::AnyJsLiteralExpression(
-                AnyJsLiteralExpression::JsStringLiteralExpression(_)
-            )
-        )
+fn contains_string_literal_without_escapes(node: &JsxExpressionAttributeValue) -> bool {
+    node.expression().is_ok_and(|expr| match expr {
+        AnyJsExpression::AnyJsLiteralExpression(
+            AnyJsLiteralExpression::JsStringLiteralExpression(literal),
+        ) => !contains_escape_sequence(&literal),
+        _ => false,
     })
 }
 
@@ -440,4 +442,14 @@ fn contains_forbidden_chars(str_literal: &JsStringLiteralExpression) -> bool {
             .chars()
             .any(|char| FORBIDDEN_CHARS.contains(&char))
     })
+}
+
+/// Returns whether `literal` contains an escape sequence or a line continuation.
+///
+/// JSX attribute strings and JSX text have no escape sequences. Outside of curly braces, the
+/// backslash is a literal character, so `{"a\nb"}` and `a\nb` are different strings.
+fn contains_escape_sequence(literal: &JsStringLiteralExpression) -> bool {
+    literal
+        .inner_string_text()
+        .is_ok_and(|text| text.contains('\\'))
 }
