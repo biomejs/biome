@@ -29,6 +29,9 @@ declare_lint_rule! {
     /// To ensure that Visual Studio Code uses relative imports when it automatically imports a variable,
     /// you may set [`javascript.preferences.importModuleSpecifier` and `typescript.preferences.importModuleSpecifier`](https://code.visualstudio.com/docs/getstarted/settings) to `relative`.
     ///
+    /// VS Code extensions can import `vscode` directly when the nearest `package.json`
+    /// declares `@types/vscode` or a constrained version range in `engines.vscode`. The extension host provides this module.
+    ///
     /// ## Examples
     ///
     /// ### Invalid
@@ -185,6 +188,14 @@ impl Rule for NoUndeclaredDependencies {
 
         let import_text = node.inner_string_text()?;
         let package_name = parse_package_name(import_text.text())?;
+        if import_text.text() == "vscode"
+            && (ctx.is_dependency("@types/vscode")
+                || (is_dev_dependency_available && ctx.is_dev_dependency("@types/vscode"))
+                || ctx.manifest.as_deref().is_some_and(|pkg| pkg.has_vscode_engine))
+        {
+            return None;
+        }
+
         if is_available(package_name)
             // Self package imports
             // TODO: we should also check that an `.` exports exists.
