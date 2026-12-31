@@ -409,11 +409,17 @@ impl ListBullet {
 /// The width of the list marker prefix of a bullet.
 #[derive(Clone, Copy)]
 struct ListPrefixWidth {
-    /// The width of the prefix as it is printed. The bullet's first block
-    /// starts at this column, relative to the start of the bullet.
+    /// The width of the prefix as it is printed.
     printed: usize,
     /// The width that the prefix has with a single space after the marker.
     single_space: usize,
+}
+
+impl ListPrefixWidth {
+    /// A marker on its own line still requires one space of padding on continuation lines.
+    fn content_alignment(self) -> usize {
+        self.printed.max(self.single_space)
+    }
 }
 
 /// Whether `block` can be indented past its bullet's list marker prefix.
@@ -543,7 +549,8 @@ impl Format<MarkdownFormatContext> for ListBullet {
             content: content.clone(),
             block_indent: self.block_indent(prefix_width, f),
         };
-        write!(f, [align(" ".repeat(prefix_width.printed), &content),])
+        let alignment = " ".repeat(prefix_width.content_alignment());
+        write!(f, [align(alignment, &content)])
     }
 }
 
@@ -562,7 +569,7 @@ pub(crate) fn list_marker_alignment(bullet: &MdBullet) -> FormatResult<usize> {
     };
     formatted
         .prefix_layout()
-        .map(|(_, prefix_width)| prefix_width.printed)
+        .map(|(_, prefix_width)| prefix_width.content_alignment())
 }
 
 fn indent_width(indent: &MdIndentTokenList) -> FormatResult<usize> {
@@ -585,7 +592,7 @@ fn first_indented_code_post_marker_len(
 ) -> FormatResult<Option<usize>> {
     let Some(AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::AnyMdCodeBlock(
         AnyMdCodeBlock::MdIndentCodeBlock(code_block),
-    ))) = content.iter().find(|block| !block.is_newline())
+    ))) = content.iter().next()
     else {
         return Ok(None);
     };
