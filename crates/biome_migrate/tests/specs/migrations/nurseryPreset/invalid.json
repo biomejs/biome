@@ -1,0 +1,60 @@
+{
+  "linter": {
+    "rules": {
+      "nursery": {
+        "preset": "recommended",
+        "noUnusedClasses": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["only-member/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "recommended": true
+          }
+        }
+      }
+    },
+    {
+      "includes": ["middle-member/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noFloatingPromises": "error",
+            "preset": "all",
+            "noUnusedClasses": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["last-member/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnusedClasses": "error",
+            "recommended": false
+          }
+        }
+      }
+    },
+    {
+      "includes": ["both-options/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "recommended": true,
+            "preset": "none"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["single-line/**"],
+      "linter": { "rules": { "nursery": { "noUnusedClasses": "error", "preset": "all" } } }
+    }
+  ]
+}
