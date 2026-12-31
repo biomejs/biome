@@ -425,6 +425,7 @@ pub mod no_unsafe_finally;
 pub mod no_unsafe_iframe_sandbox;
 pub mod no_unsafe_member_access;
 pub mod no_unsafe_negation;
+pub mod no_unsafe_operand;
 pub mod no_unsafe_optional_chaining;
 pub mod no_unsafe_plus_operands;
 pub mod no_unsafe_return;
