@@ -1,5 +1,6 @@
 ---
 source: crates/biome_css_analyze/tests/spec_tests.rs
+assertion_line: 148
 expression: invalid.scss
 ---
 # Input
@@ -56,6 +57,41 @@ a {
   font: 12px hue($brand) {
     family: hue($brand);
   }
+}
+
+@function get-red($color) {
+  @return red($color);
+}
+
+@function get-hue($color) {
+  @return color.hue($color);
+}
+
+@function half-alpha($color) {
+  @return color.alpha($color) * 0.5;
+}
+
+@function nested-return($color) {
+  @return rgba(red($color), 0.5);
+}
+
+@function binary-return($color) {
+  @return red($color) + 1;
+}
+
+@function paren-return($color) {
+  @return(red($color));
+}
+
+@function spaced-interpolation-return($color) {
+  @return #{ red($color) };
+}
+
+@function conditional-return($color, $flag) {
+  @if $flag {
+    @return opacity($color);
+  }
+  @return color.blue($color)
 }
 
 ```
@@ -871,6 +907,188 @@ invalid.scss:51:13 lint/nursery/noScssDeprecatedColorFunctions ━━━━━�
   i Sass has deprecated this function and plans to remove it in a future version.
   
   i Replace it with color.channel($color, "hue", $space: hsl).
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:56:11 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of red().
+  
+    55 │ @function get-red($color) {
+  > 56 │   @return red($color);
+       │           ^^^
+    57 │ }
+    58 │ 
+  
+  i Sass has deprecated this function and plans to remove it in a future version.
+  
+  i Replace it with color.channel($color, "red", $space: rgb).
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:60:11 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of color.hue().
+  
+    59 │ @function get-hue($color) {
+  > 60 │   @return color.hue($color);
+       │           ^^^^^^^^^
+    61 │ }
+    62 │ 
+  
+  i Sass has deprecated this function and plans to remove it in a future version.
+  
+  i Replace it with color.channel($color, "hue", $space: hsl).
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:64:11 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of color.alpha().
+  
+    63 │ @function half-alpha($color) {
+  > 64 │   @return color.alpha($color) * 0.5;
+       │           ^^^^^^^^^^^
+    65 │ }
+    66 │ 
+  
+  i This function fails for colors outside the rgb, hsl and hwb color spaces, such as colors made with oklch().
+  
+  i Replace it with color.channel($color, "alpha").
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:68:16 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of red().
+  
+    67 │ @function nested-return($color) {
+  > 68 │   @return rgba(red($color), 0.5);
+       │                ^^^
+    69 │ }
+    70 │ 
+  
+  i Sass has deprecated this function and plans to remove it in a future version.
+  
+  i Replace it with color.channel($color, "red", $space: rgb).
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:72:11 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of red().
+  
+    71 │ @function binary-return($color) {
+  > 72 │   @return red($color) + 1;
+       │           ^^^
+    73 │ }
+    74 │ 
+  
+  i Sass has deprecated this function and plans to remove it in a future version.
+  
+  i Replace it with color.channel($color, "red", $space: rgb).
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:76:11 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of red().
+  
+    75 │ @function paren-return($color) {
+  > 76 │   @return(red($color));
+       │           ^^^
+    77 │ }
+    78 │ 
+  
+  i Sass has deprecated this function and plans to remove it in a future version.
+  
+  i Replace it with color.channel($color, "red", $space: rgb).
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:80:14 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of red().
+  
+    79 │ @function spaced-interpolation-return($color) {
+  > 80 │   @return #{ red($color) };
+       │              ^^^
+    81 │ }
+    82 │ 
+  
+  i Sass has deprecated this function and plans to remove it in a future version.
+  
+  i Replace it with color.channel($color, "red", $space: rgb).
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:85:13 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of opacity().
+  
+    83 │ @function conditional-return($color, $flag) {
+    84 │   @if $flag {
+  > 85 │     @return opacity($color);
+       │             ^^^^^^^
+    86 │   }
+    87 │   @return color.blue($color)
+  
+  i Sass has deprecated this function and plans to remove it in a future version.
+  
+  i Replace it with color.channel($color, "alpha").
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.scss:87:11 lint/nursery/noScssDeprecatedColorFunctions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use color.channel() instead of color.blue().
+  
+    85 │     @return opacity($color);
+    86 │   }
+  > 87 │   @return color.blue($color)
+       │           ^^^^^^^^^^
+    88 │ }
+    89 │ 
+  
+  i Sass has deprecated this function and plans to remove it in a future version.
+  
+  i Replace it with color.channel($color, "blue", $space: rgb).
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   

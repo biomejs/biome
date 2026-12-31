@@ -33,8 +33,28 @@ a {
   _filter: opacity(50%);
 }
 
-@function half-alpha($color) {
-  @return color.alpha($color) * 0.5;
+@function get-channel($color) {
+  @return color.channel($color, "red", $space: rgb);
+}
+
+@function get-aliased-hue($color) {
+  @return c.hue($color);
+}
+
+@function get-custom($color) {
+  @return custom-fn($color);
+}
+
+@function get-negated-hue($color) {
+  @return -hue($color);
+}
+
+@function get-interpolated-red($color) {
+  @return #{red($color)};
+}
+
+@function get-string-red($color) {
+  @return "red($color)";
 }
 
 @if alpha($brand) > 0 {
