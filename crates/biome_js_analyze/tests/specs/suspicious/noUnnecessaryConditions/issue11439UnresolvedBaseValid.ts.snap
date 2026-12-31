@@ -1,0 +1,18 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: issue11439UnresolvedBaseValid.ts
+---
+# Input
+```ts
+/* should not generate diagnostics */
+
+import type { Base } from "./missing-module";
+
+interface Extended extends Base {}
+
+declare function choose(fn: () => Extended): string | undefined;
+declare function choose(fn: () => number): string;
+
+export const a1 = choose(() => 1)?.length;
+
+```

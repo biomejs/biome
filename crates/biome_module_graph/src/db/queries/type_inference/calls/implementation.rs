@@ -12,8 +12,10 @@ use crate::db::type_inference::{
 };
 use crate::module_graph::ModuleInfoKind;
 use crate::{ModuleDb, module_for_key};
+use biome_js_semantic::ScopeId;
 use biome_js_type_info::{
-    RawTypeData, TypeReference, TypeResolverLevel, global_types,
+    Path, RawTypeData, TypeReference, TypeReferenceQualifier, TypeResolverLevel,
+    global_type_id_for_qualifier, global_types,
     interned_types::{
         CallArgumentType as InferredCallArgumentType,
         FunctionParameter as InferredFunctionParameter, InternedConstructor as InferredConstructor,
@@ -970,8 +972,9 @@ impl<'db> ArgumentTypeCompatibility<'db> {
     /// overload selection.
     ///
     /// Unsupported relations and work-budget exhaustion remain viable.
-    /// Callable types must also agree on whether they return a Promise, unless
-    /// the parameter discards its return value by declaring `void`.
+    /// Callable types must also agree on whether they return a Promise, and
+    /// their return types must remain viable, unless the parameter discards
+    /// its return value by declaring `void`.
     fn is_satisfied(self, db: &'db dyn ModuleDb) -> bool {
         if !self.may_match(db) {
             return false;
@@ -982,9 +985,21 @@ impl<'db> ArgumentTypeCompatibility<'db> {
             resolve_callable_function(db, CallableFunctionInput::new(db, self.argument_ty)),
         ) {
             (Some(parameter_function), Some(argument_function)) => {
-                returns_void(db, parameter_function)
-                    || parameter_function.returns_promise(db)
-                        == argument_function.returns_promise(db)
+                if returns_void(db, parameter_function) {
+                    return true;
+                }
+                if parameter_function.returns_promise(db) != argument_function.returns_promise(db) {
+                    return false;
+                }
+                match (
+                    parameter_function.return_type(db),
+                    argument_function.return_type(db),
+                ) {
+                    (ReturnType::Type(parameter_ty), ReturnType::Type(argument_ty)) => {
+                        Self::new(*parameter_ty, *argument_ty).may_match(db)
+                    }
+                    _ => true,
+                }
             }
             _ => true,
         }
@@ -1119,18 +1134,20 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                     ArgumentMatchAction::Mismatch
                 }
             }
-            (InferredTypeData::Union(union), arg_ty) => ArgumentMatchAction::Any(
-                union
-                    .types(db)
-                    .iter()
-                    .map(|parameter_ty| self.with_types(*parameter_ty, arg_ty))
-                    .collect(),
-            ),
+            // Split the argument union first. Each member of the argument must
+            // match some member of the parameter.
             (parameter_ty, InferredTypeData::Union(union)) => ArgumentMatchAction::All(
                 union
                     .types(db)
                     .iter()
                     .map(|arg_ty| self.with_types(parameter_ty, *arg_ty))
+                    .collect(),
+            ),
+            (InferredTypeData::Union(union), arg_ty) => ArgumentMatchAction::Any(
+                union
+                    .types(db)
+                    .iter()
+                    .map(|parameter_ty| self.with_types(*parameter_ty, arg_ty))
                     .collect(),
             ),
             (InferredTypeData::Intersection(intersection), arg_ty) => ArgumentMatchAction::All(
@@ -1293,6 +1310,43 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 | InferredTypeData::Object(_)
                 | InferredTypeData::Tuple(_),
             ) => ArgumentMatchAction::Match,
+            // An empty object type such as `{}` accepts every value except
+            // `null` and `undefined`.
+            (
+                InferredTypeData::Object(object),
+                InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol,
+            ) if object.members(db).is_empty() => ArgumentMatchAction::Match,
+            // An empty interface accepts the same values as `{}`. An interface
+            // whose bases the traversal could not visit in full also stays
+            // viable.
+            (
+                InferredTypeData::Interface(_),
+                InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol,
+            ) if is_empty_interface(db, self.parameter_ty) != Some(false) => {
+                ArgumentMatchAction::Match
+            }
+            // An interface with members accepts a primitive when the built-in
+            // type that wraps the primitive, such as `String`, has each required
+            // member. A wrapper that cannot be found keeps the overload viable.
+            (
+                InferredTypeData::Interface(_),
+                arg_ty @ (InferredTypeData::BigInt
+                | InferredTypeData::Boolean
+                | InferredTypeData::Number
+                | InferredTypeData::String
+                | InferredTypeData::Symbol),
+            ) => match primitive_wrapper_type(db, arg_ty) {
+                Some(wrapper_ty) => self.primitive_wrapper_action(db, wrapper_ty),
+                None => ArgumentMatchAction::Match,
+            },
             (
                 InferredTypeData::Class(_)
                 | InferredTypeData::Constructor(_)
@@ -1376,6 +1430,44 @@ impl<'db> ArgumentTypeCompatibility<'db> {
                 None if argument_lists_every_member => return ArgumentMatchAction::Mismatch,
                 None => {}
             }
+        }
+        ArgumentMatchAction::All(requirements)
+    }
+
+    /// Turns the relation between an interface and a primitive into one
+    /// requirement per member the interface requires.
+    ///
+    /// `wrapper_ty` is the built-in type that provides the members of the
+    /// primitive, such as `String`. The built-in declarations list every member
+    /// of these types, so a required member that `wrapper_ty` does not have
+    /// rejects the relation. Here `string` has `length`, so the first overload
+    /// is kept:
+    ///
+    /// ```ts
+    /// interface Lengthwise { length: number }
+    /// declare function choose(fn: () => Lengthwise): string | undefined;
+    /// declare function choose(fn: () => string): string;
+    /// ```
+    fn primitive_wrapper_action(
+        self,
+        db: &'db dyn ModuleDb,
+        wrapper_ty: InferredTypeData<'db>,
+    ) -> ArgumentMatchAction<'db> {
+        let Some(required_names) = required_structural_member_names(db, self.parameter_ty) else {
+            return ArgumentMatchAction::Match;
+        };
+        let mut requirements = Vec::with_capacity(required_names.len());
+        for name in required_names {
+            let Some(parameter_member) =
+                find_member_type_on_demand(db, self.parameter_ty, name.text())
+            else {
+                continue;
+            };
+            let Some(argument_member) = find_member_type_on_demand(db, wrapper_ty, name.text())
+            else {
+                return ArgumentMatchAction::Mismatch;
+            };
+            requirements.push(self.with_types(parameter_member, argument_member));
         }
         ArgumentMatchAction::All(requirements)
     }
@@ -1507,6 +1599,74 @@ impl<'db> ArgumentTypeCompatibility<'db> {
 
         false
     }
+}
+
+/// Returns the built-in type that provides the members of the primitive `ty`,
+/// such as `String` for `string`.
+///
+/// The result is `None` when `ty` is not a primitive with members, or when the
+/// built-in type cannot be found.
+fn primitive_wrapper_type<'db>(
+    db: &'db dyn ModuleDb,
+    ty: InferredTypeData<'db>,
+) -> Option<InferredTypeData<'db>> {
+    let name = match ty {
+        InferredTypeData::BigInt => "BigInt",
+        InferredTypeData::Boolean => "Boolean",
+        InferredTypeData::Number => "Number",
+        InferredTypeData::String => "String",
+        InferredTypeData::Symbol => "Symbol",
+        _ => return None,
+    };
+    let id = global_type_id_for_qualifier(&TypeReferenceQualifier::from_path(
+        ScopeId::GLOBAL,
+        Path::from(Text::new_static(name)),
+    ))?;
+    Some(global_types(db).get(id))
+}
+
+/// Returns whether `ty` is an interface without members whose `extends`
+/// clauses name only interfaces or object types without members, at every
+/// level.
+///
+/// The result is `Some(false)` when a base is of another kind, or when an
+/// object base may hold members that inference could not list. The result is
+/// `None` when a base cannot be resolved, or when the traversal exceeds its
+/// work limit, because the unknown part may hold either.
+fn is_empty_interface<'db>(db: &'db dyn ModuleDb, ty: InferredTypeData<'db>) -> Option<bool> {
+    let mut seen_types = FxHashSet::default();
+    let mut pending = Vec::from([ty]);
+
+    for _ in 0..MAX_STRUCTURAL_MEMBER_STEPS {
+        let Some(ty) = pending.pop() else {
+            return Some(true);
+        };
+        let ty = resolve_local_type_on_demand(db, ty);
+        if !seen_types.insert(ty) {
+            continue;
+        }
+
+        match ty {
+            InferredTypeData::Interface(interface) => {
+                if !interface.members(db).is_empty() {
+                    return Some(false);
+                }
+                pending.extend(interface.extends(db).iter().copied());
+            }
+            InferredTypeData::InstanceOf(instance) => pending.push(instance.ty(db)),
+            // An object type alias such as `type Base = {}` lowers to an object.
+            InferredTypeData::Object(object) => {
+                if object.has_unknown_members(db) || !object.members(db).is_empty() {
+                    return Some(false);
+                }
+            }
+            // A base that could not be resolved may hold members or not.
+            InferredTypeData::Unknown | InferredTypeData::Local(_) => return None,
+            _ => return Some(false),
+        }
+    }
+
+    None
 }
 
 /// Lists the names a value must carry to be usable as `ty`, in declaration
