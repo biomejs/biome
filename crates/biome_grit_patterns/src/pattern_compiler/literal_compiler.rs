@@ -100,6 +100,7 @@ fn unescape(string_literal: &str) -> String {
                 '\\' => value.push('\\'),
                 c => value.push(c),
             }
+            escaped = false;
         } else if c == '\\' {
             escaped = true;
         } else {
