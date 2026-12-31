@@ -1,0 +1,11 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: valid.js
+---
+# Input
+```js
+/* should not generate diagnostics */
+Buffer.from("Zm9v", "base64");
+Buffer.from("Zm9v", "base64url").toString();
+
+```

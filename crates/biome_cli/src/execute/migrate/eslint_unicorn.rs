@@ -156,3 +156,21 @@ impl From<ConsistentJsonFileReadOption>
         }
     }
 }
+
+#[derive(Debug, Default, Deserializable)]
+#[deserializable(unknown_fields = "allow")]
+pub(crate) struct PreferUint8ArrayBase64Options {
+    check_buffer_decoding: Option<bool>,
+}
+
+impl PreferUint8ArrayBase64Options {
+    pub(crate) fn into_biome_options(
+        self,
+    ) -> Option<biome_rule_options::use_uint8_array_base64::UseUint8ArrayBase64Options> {
+        Some(
+            biome_rule_options::use_uint8_array_base64::UseUint8ArrayBase64Options {
+                check_buffer_decoding: Some(self.check_buffer_decoding?),
+            },
+        )
+    }
+}

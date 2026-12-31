@@ -1,0 +1,84 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+Buffer.fromBase64(text);
+atob(text);
+bytes.toBase64().replaceAll("=", "");
+
+```
+
+# Diagnostics
+```
+invalid.js:2:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Buffer.fromBase64() returns a plain Uint8Array.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ Buffer.fromBase64(text);
+      │ ^^^^^^^^^^^^^^^^^
+    3 │ atob(text);
+    4 │ bytes.toBase64().replaceAll("=", "");
+  
+  i Call Uint8Array.fromBase64() directly to make the return type clear.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Decode with Uint8Array.fromBase64().
+  
+    1 1 │   /* should generate diagnostics */
+    2   │ - Buffer.fromBase64(text);
+      2 │ + Uint8Array.fromBase64(text);
+    3 3 │   atob(text);
+    4 4 │   bytes.toBase64().replaceAll("=", "");
+  
+
+```
+
+```
+invalid.js:3:1 lint/nursery/useUint8ArrayBase64 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! atob() decodes Base64 into a binary string.
+  
+    1 │ /* should generate diagnostics */
+    2 │ Buffer.fromBase64(text);
+  > 3 │ atob(text);
+      │ ^^^^
+    4 │ bytes.toBase64().replaceAll("=", "");
+    5 │ 
+  
+  i Each character represents a byte. Use Uint8Array.fromBase64() to get bytes, then TextDecoder if you need text.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:4:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+    2 │ Buffer.fromBase64(text);
+    3 │ atob(text);
+  > 4 │ bytes.toBase64().replaceAll("=", "");
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ 
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+    2 2 │   Buffer.fromBase64(text);
+    3 3 │   atob(text);
+    4   │ - bytes.toBase64().replaceAll("=",·"");
+      4 │ + bytes.toBase64({·omitPadding:·true·});
+    5 5 │   
+  
+
+```

@@ -1,0 +1,258 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidOptions.js
+---
+# Input
+```js
+/* should generate diagnostics */
+bytes.toBase64().replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+bytes.toBase64().replace(////g, "_").replaceAll(//+/gu, "-");
+bytes.toBase64().replaceAll(/=+$/g, "");
+bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+((bytes.toBase64())).replace(/=+$/, "");
+bytes.toBase64().replaceAll(/* keep */ "=", "");
+function encode() { return(bytes.toBase64()).replaceAll("=", ""); }
+(/* keep */ bytes.toBase64()).replaceAll("=", "");
+
+```
+
+# Diagnostics
+```
+invalidOptions.js:2:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ bytes.toBase64().replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ bytes.toBase64().replace(////g, "_").replaceAll(//+/gu, "-");
+    4 │ bytes.toBase64().replaceAll(/=+$/g, "");
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+     1  1 │   /* should generate diagnostics */
+     2    │ - bytes.toBase64().replaceAll("+",·"-").replaceAll("/",·"_").replace(/=+$/,·"");
+        2 │ + bytes.toBase64({·alphabet:·"base64url",·omitPadding:·true·});
+     3  3 │   bytes.toBase64().replace(////g, "_").replaceAll(//+/gu, "-");
+     4  4 │   bytes.toBase64().replaceAll(/=+$/g, "");
+  
+
+```
+
+```
+invalidOptions.js:3:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+    1 │ /* should generate diagnostics */
+    2 │ bytes.toBase64().replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  > 3 │ bytes.toBase64().replace(////g, "_").replaceAll(//+/gu, "-");
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ bytes.toBase64().replaceAll(/=+$/g, "");
+    5 │ bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   bytes.toBase64().replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+     3    │ - bytes.toBase64().replace(////g,·"_").replaceAll(//+/gu,·"-");
+        3 │ + bytes.toBase64({·alphabet:·"base64url"·});
+     4  4 │   bytes.toBase64().replaceAll(/=+$/g, "");
+     5  5 │   bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+  
+
+```
+
+```
+invalidOptions.js:4:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+    2 │ bytes.toBase64().replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+    3 │ bytes.toBase64().replace(////g, "_").replaceAll(//+/gu, "-");
+  > 4 │ bytes.toBase64().replaceAll(/=+$/g, "");
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    5 │ bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+    6 │ getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+     2  2 │   bytes.toBase64().replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+     3  3 │   bytes.toBase64().replace(////g, "_").replaceAll(//+/gu, "-");
+     4    │ - bytes.toBase64().replaceAll(/=+$/g,·"");
+        4 │ + bytes.toBase64({·omitPadding:·true·});
+     5  5 │   bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+     6  6 │   getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+  
+
+```
+
+```
+invalidOptions.js:5:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+    3 │ bytes.toBase64().replace(////g, "_").replaceAll(//+/gu, "-");
+    4 │ bytes.toBase64().replaceAll(/=+$/g, "");
+  > 5 │ bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+    7 │ ((bytes.toBase64())).replace(/=+$/, "");
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+     3  3 │   bytes.toBase64().replace(////g, "_").replaceAll(//+/gu, "-");
+     4  4 │   bytes.toBase64().replaceAll(/=+$/g, "");
+     5    │ - bytes.toBase64().replaceAll(`=`,·``).replaceAll("/",·"_").replaceAll(`/u{2b}`,·"-");
+        5 │ + bytes.toBase64({·alphabet:·"base64url",·omitPadding:·true·});
+     6  6 │   getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+     7  7 │   ((bytes.toBase64())).replace(/=+$/, "");
+  
+
+```
+
+```
+invalidOptions.js:6:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+    4 │ bytes.toBase64().replaceAll(/=+$/g, "");
+    5 │ bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+  > 6 │ getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ ((bytes.toBase64())).replace(/=+$/, "");
+    8 │ bytes.toBase64().replaceAll(/* keep */ "=", "");
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+     4  4 │   bytes.toBase64().replaceAll(/=+$/g, "");
+     5  5 │   bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+     6    │ - getBytes(/*·keep·*/).toBase64().replaceAll("=",·"").slice(1);
+        6 │ + getBytes(/*·keep·*/).toBase64({·omitPadding:·true·}).slice(1);
+     7  7 │   ((bytes.toBase64())).replace(/=+$/, "");
+     8  8 │   bytes.toBase64().replaceAll(/* keep */ "=", "");
+  
+
+```
+
+```
+invalidOptions.js:7:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+    5 │ bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+    6 │ getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+  > 7 │ ((bytes.toBase64())).replace(/=+$/, "");
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ bytes.toBase64().replaceAll(/* keep */ "=", "");
+    9 │ function encode() { return(bytes.toBase64()).replaceAll("=", ""); }
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+     5  5 │   bytes.toBase64().replaceAll(`=`, ``).replaceAll("/", "_").replaceAll(`/u{2b}`, "-");
+     6  6 │   getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+     7    │ - ((bytes.toBase64())).replace(/=+$/,·"");
+        7 │ + ((bytes.toBase64({·omitPadding:·true·})));
+     8  8 │   bytes.toBase64().replaceAll(/* keep */ "=", "");
+     9  9 │   function encode() { return(bytes.toBase64()).replaceAll("=", ""); }
+  
+
+```
+
+```
+invalidOptions.js:8:1 lint/nursery/useUint8ArrayBase64 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+     6 │ getBytes(/* keep */).toBase64().replaceAll("=", "").slice(1);
+     7 │ ((bytes.toBase64())).replace(/=+$/, "");
+   > 8 │ bytes.toBase64().replaceAll(/* keep */ "=", "");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     9 │ function encode() { return(bytes.toBase64()).replaceAll("=", ""); }
+    10 │ (/* keep */ bytes.toBase64()).replaceAll("=", "");
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidOptions.js:9:27 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+     7 │ ((bytes.toBase64())).replace(/=+$/, "");
+     8 │ bytes.toBase64().replaceAll(/* keep */ "=", "");
+   > 9 │ function encode() { return(bytes.toBase64()).replaceAll("=", ""); }
+       │                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ (/* keep */ bytes.toBase64()).replaceAll("=", "");
+    11 │ 
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+     7  7 │   ((bytes.toBase64())).replace(/=+$/, "");
+     8  8 │   bytes.toBase64().replaceAll(/* keep */ "=", "");
+     9    │ - function·encode()·{·return(bytes.toBase64()).replaceAll("=",·"");·}
+        9 │ + function·encode()·{·return(bytes.toBase64({·omitPadding:·true·}));·}
+    10 10 │   (/* keep */ bytes.toBase64()).replaceAll("=", "");
+    11 11 │   
+  
+
+```
+
+```
+invalidOptions.js:10:1 lint/nursery/useUint8ArrayBase64  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! These replacements manually change the Base64 output.
+  
+     8 │ bytes.toBase64().replaceAll(/* keep */ "=", "");
+     9 │ function encode() { return(bytes.toBase64()).replaceAll("=", ""); }
+  > 10 │ (/* keep */ bytes.toBase64()).replaceAll("=", "");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │ 
+  
+  i The alphabet and omitPadding options of toBase64() can produce the result in one step.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Pass the encoding options to toBase64().
+  
+     8  8 │   bytes.toBase64().replaceAll(/* keep */ "=", "");
+     9  9 │   function encode() { return(bytes.toBase64()).replaceAll("=", ""); }
+    10    │ - (/*·keep·*/·bytes.toBase64()).replaceAll("=",·"");
+       10 │ + (/*·keep·*/·bytes.toBase64({·omitPadding:·true·}));
+    11 11 │   
+  
+
+```

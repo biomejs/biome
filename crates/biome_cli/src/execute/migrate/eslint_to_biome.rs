@@ -1271,6 +1271,22 @@ fn migrate_eslint_rule(
                 }
             }
         }
+        eslint_eslint::Rule::UnicornPreferUint8ArrayBase64(conf) => {
+            if migrate_eslint_any_rule(rules, &name, conf.severity(), opts, results)
+                && let eslint_eslint::RuleConf::Option(severity, options) = conf
+                && let Some(options) = options.into_biome_options()
+                && let Some(SeverityOrGroup::Group(group)) = &mut rules.nursery
+            {
+                group.use_uint8_array_base64 =
+                    Some(biome_config::RuleFixConfiguration::WithOptions(
+                        biome_config::RuleWithFixOptions {
+                            level: severity.into(),
+                            fix: None,
+                            options,
+                        },
+                    ));
+            }
+        }
         eslint_eslint::Rule::UnicornFilenameCase(conf) => {
             if migrate_eslint_any_rule(rules, &name, conf.severity(), opts, results) {
                 let group = rules.style.get_or_insert_with(Default::default);

@@ -812,6 +812,11 @@ impl Rules {
                                 result.insert(Rule::UnicornNumericSeparatorsStyle(conf));
                             }
                         }
+                        "unicorn/prefer-uint8array-base64" => {
+                            if let Some(conf) = RuleConf::deserialize(ctx, &value, name) {
+                                result.insert(Rule::UnicornPreferUint8ArrayBase64(conf));
+                            }
+                        }
                         // Other rules
                         rule_name => {
                             if let Some(conf) = RuleConf::<()>::deserialize(ctx, &value, name) {
@@ -1405,6 +1410,7 @@ pub(crate) enum Rule {
     UnicornConsistentJsonFileRead(RuleConf<eslint_unicorn::ConsistentJsonFileReadOption>),
     UnicornFilenameCase(RuleConf<eslint_unicorn::FilenameCaseOptions>),
     UnicornNumericSeparatorsStyle(RuleConf<eslint_unicorn::NumericSeparatorsStyleOptions>),
+    UnicornPreferUint8ArrayBase64(RuleConf<eslint_unicorn::PreferUint8ArrayBase64Options>),
     UnusedImportsNoUnusedVars(RuleConf<NoUnusedVarsOptions>),
     VueBlockLang(RuleConf<eslint_vue::BlockLangOptions>),
     VueNoRestrictedHtmlElements(RuleConf<eslint_vue::RestrictedHtmlElement>),
@@ -1462,6 +1468,9 @@ impl Rule {
             Self::UnicornFilenameCase(_) => Cow::Borrowed("unicorn/filename-case"),
             Self::UnicornNumericSeparatorsStyle(_) => {
                 Cow::Borrowed("unicorn/numeric-separators-style")
+            }
+            Self::UnicornPreferUint8ArrayBase64(_) => {
+                Cow::Borrowed("unicorn/prefer-uint8array-base64")
             }
             Self::UnusedImportsNoUnusedVars(_) => Cow::Borrowed("unused-imports/no-unused-vars"),
             Self::VueNoRestrictedHtmlElements(_) => {
