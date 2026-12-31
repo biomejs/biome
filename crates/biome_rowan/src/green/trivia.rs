@@ -1,6 +1,6 @@
 use crate::TriviaPiece;
 use crate::arc::{ThinArc, ThinArcBorrow};
-use crate::green::GreenElementFlags;
+use crate::green::{GreenArena, GreenElementFlags};
 use biome_text_size::TextSize;
 use std::fmt::Formatter;
 use std::{fmt, ptr};
@@ -20,8 +20,7 @@ pub(crate) fn has_live() -> bool {
 ///
 /// Stands in for a `&'a GreenTrivia` and is `Copy` like one. A copy is another
 /// borrow of the same trivia, not a new owner: it leaves the reference count
-/// alone and can't outlive `'a`. [Self::to_owned] returns an owned
-/// [GreenTrivia].
+/// alone and can't outlive `'a`.
 #[derive(Clone, Copy)]
 pub(crate) struct GreenTriviaRef<'a> {
     ptr: Option<ThinArcBorrow<'a, GreenTriviaHead, TriviaPiece>>,
@@ -33,14 +32,6 @@ impl<'a> GreenTriviaRef<'a> {
         match self.ptr {
             None => &[],
             Some(ptr) => ptr.slice(),
-        }
-    }
-
-    /// Returns an owned handle to the trivia, incrementing its reference count.
-    #[inline]
-    pub(crate) fn to_owned(self) -> GreenTrivia {
-        GreenTrivia {
-            ptr: self.ptr.map(ThinArcBorrow::to_owned),
         }
     }
 
@@ -102,15 +93,41 @@ impl GreenTrivia {
         I: IntoIterator<Item = TriviaPiece>,
         I::IntoIter: ExactSizeIterator,
     {
-        let data = ThinArc::from_header_and_iter(
-            GreenTriviaHead {
-                #[cfg(feature = "countme")]
-                _c: countme::Count::new(),
-            },
-            pieces.into_iter(),
-        );
+        // SAFETY: there's no arena.
+        unsafe { Self::new_in(pieces, None) }
+    }
+
+    /// Creates a trivia, in `arena` if there is one.
+    ///
+    /// # Safety
+    /// As [GreenArena::alloc], if there is an arena.
+    pub(crate) unsafe fn new_in<I>(pieces: I, arena: Option<&GreenArena>) -> Self
+    where
+        I: IntoIterator<Item = TriviaPiece>,
+        I::IntoIter: ExactSizeIterator,
+    {
+        let head = GreenTriviaHead {
+            #[cfg(feature = "countme")]
+            _c: countme::Count::new(),
+        };
+        // SAFETY: the caller upholds the requirements of the arena.
+        let data = unsafe {
+            ThinArc::from_header_and_iter_with_in(head, pieces.into_iter(), |_, piece| piece, arena)
+        };
+        #[cfg(feature = "countme")]
+        if let Some(arena) = arena {
+            // SAFETY: the caller upholds the requirements of the arena, and the trivia never
+            // drops its count, as it's in the arena.
+            unsafe { arena.adopt_count(super::arena::duplicate(&data.header._c)) };
+        }
 
         Self { ptr: Some(data) }
+    }
+
+    /// The count field of the trivia, see [ThinArc::count_field], unless it's empty.
+    #[inline]
+    pub(crate) fn count_field(&self) -> Option<usize> {
+        self.ptr.as_ref().map(ThinArc::count_field)
     }
 
     /// Creates an empty trivia
