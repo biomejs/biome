@@ -55,23 +55,21 @@ if (a) {
 
 // Need parenthesis
 function* foo() {
-	if (a || b)
-		if (a ?? b)
-			if (a ? b : c)
-				if (a = b)
-					if (a += b)
-						if (a -= b)
-							if (a &&= b)
-								if (yield a)
-									if (a, b);
+	if (a || b) if (a ?? b);
+	if (a ?? b) if (a ? b : c);
+	if (a ? b : c) if (a = b);
+	if (a = b) if (a += b);
+	if (a += b) if (a -= b);
+	if (a -= b) if (a &&= b);
+	if (a &&= b) if (yield a);
+	if (yield a) if (a, b);
 }
 
 // Should not add parenthesis
 async function foo() {
-	if (a)
-		if (await a)
-			if (a.b)
-				if (a && b);
+	if (a) if (await a);
+	if (await a) if (a.b);
+	if (a.b) if (a && b);
 }
 
 // Don't case parenthesis in outer test
@@ -86,6 +84,34 @@ if (a) {
 	if (b) foo()
 }
 ;[].forEach(bar)
+
+// Only the outermost pair of a nest is reported
+if (a) {
+	if (b()) {
+		if (c) {
+			foo();
+		}
+	}
+}
+
+if (a) if (b()) if (c()) if (d()) foo();
+
+if (a) {
+	if (b()) {
+		foo();
+		if (c()) {
+			if (d()) {
+				bar();
+			}
+		}
+	}
+}
+
+if (a(() => { if (b()) { if (c()) foo(); } })) {
+	if (d()) {
+		bar();
+	}
+}
 
 /**
  * Suggested fixes:
@@ -336,21 +362,16 @@ invalid.js:45:2 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━�
 ```
 
 ```
-invalid.js:53:3 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:52:14 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
+    50 │ // Need parenthesis
     51 │ function* foo() {
-    52 │ 	if (a || b)
-  > 53 │ 		if (a ?? b)
-       │ 		^^^^^^^^^^^
-  > 54 │ 			if (a ? b : c)
-        ...
-  > 59 │ 								if (yield a)
-  > 60 │ 									if (a, b);
-       │ 									^^^^^^^^^^
-    61 │ }
-    62 │ 
+  > 52 │ 	if (a || b) if (a ?? b);
+       │ 	            ^^^^^^^^^^^^
+    53 │ 	if (a ?? b) if (a ? b : c);
+    54 │ 	if (a ? b : c) if (a = b);
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
@@ -358,400 +379,339 @@ invalid.js:53:3 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━�
   
      50  50 │   // Need parenthesis
      51  51 │   function* foo() {
-     52     │ - → if·(a·||·b)
-     53     │ - → → if·(a·??·b)
-     54     │ - → → → if·(a·?·b·:·c)
-         52 │ + → if·((a·||·b)·&&·(a·??·b))
-         53 │ + → → if·(a·?·b·:·c)
-     55  54 │           if (a = b)
-     56  55 │             if (a += b)
+     52     │ - → if·(a·||·b)·if·(a·??·b);
+         52 │ + → if·((a·||·b)·&&·(a·??·b))·;
+     53  53 │     if (a ?? b) if (a ? b : c);
+     54  54 │     if (a ? b : c) if (a = b);
   
 
 ```
 
 ```
-invalid.js:54:4 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:53:14 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    52 │ 	if (a || b)
-    53 │ 		if (a ?? b)
-  > 54 │ 			if (a ? b : c)
-       │ 			^^^^^^^^^^^^^^
-  > 55 │ 				if (a = b)
-        ...
-  > 59 │ 								if (yield a)
-  > 60 │ 									if (a, b);
-       │ 									^^^^^^^^^^
-    61 │ }
-    62 │ 
+    51 │ function* foo() {
+    52 │ 	if (a || b) if (a ?? b);
+  > 53 │ 	if (a ?? b) if (a ? b : c);
+       │ 	            ^^^^^^^^^^^^^^^
+    54 │ 	if (a ? b : c) if (a = b);
+    55 │ 	if (a = b) if (a += b);
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
      51  51 │   function* foo() {
-     52  52 │     if (a || b)
-     53     │ - → → if·(a·??·b)
-     54     │ - → → → if·(a·?·b·:·c)
-     55     │ - → → → → if·(a·=·b)
-         53 │ + → → if·((a·??·b)·&&·(a·?·b·:·c))
-         54 │ + → → → if·(a·=·b)
-     56  55 │             if (a += b)
-     57  56 │               if (a -= b)
+     52  52 │     if (a || b) if (a ?? b);
+     53     │ - → if·(a·??·b)·if·(a·?·b·:·c);
+         53 │ + → if·((a·??·b)·&&·(a·?·b·:·c))·;
+     54  54 │     if (a ? b : c) if (a = b);
+     55  55 │     if (a = b) if (a += b);
   
 
 ```
 
 ```
-invalid.js:55:5 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:54:17 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    53 │ 		if (a ?? b)
-    54 │ 			if (a ? b : c)
-  > 55 │ 				if (a = b)
-       │ 				^^^^^^^^^^
-  > 56 │ 					if (a += b)
-  > 57 │ 						if (a -= b)
-  > 58 │ 							if (a &&= b)
-  > 59 │ 								if (yield a)
-  > 60 │ 									if (a, b);
-       │ 									^^^^^^^^^^
-    61 │ }
-    62 │ 
+    52 │ 	if (a || b) if (a ?? b);
+    53 │ 	if (a ?? b) if (a ? b : c);
+  > 54 │ 	if (a ? b : c) if (a = b);
+       │ 	               ^^^^^^^^^^^
+    55 │ 	if (a = b) if (a += b);
+    56 │ 	if (a += b) if (a -= b);
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     52  52 │     if (a || b)
-     53  53 │       if (a ?? b)
-     54     │ - → → → if·(a·?·b·:·c)
-     55     │ - → → → → if·(a·=·b)
-     56     │ - → → → → → if·(a·+=·b)
-         54 │ + → → → if·((a·?·b·:·c)·&&·(a·=·b))
-         55 │ + → → → → if·(a·+=·b)
-     57  56 │               if (a -= b)
-     58  57 │                 if (a &&= b)
+     52  52 │     if (a || b) if (a ?? b);
+     53  53 │     if (a ?? b) if (a ? b : c);
+     54     │ - → if·(a·?·b·:·c)·if·(a·=·b);
+         54 │ + → if·((a·?·b·:·c)·&&·(a·=·b))·;
+     55  55 │     if (a = b) if (a += b);
+     56  56 │     if (a += b) if (a -= b);
   
 
 ```
 
 ```
-invalid.js:56:6 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:55:13 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    54 │ 			if (a ? b : c)
-    55 │ 				if (a = b)
-  > 56 │ 					if (a += b)
-       │ 					^^^^^^^^^^^
-  > 57 │ 						if (a -= b)
-  > 58 │ 							if (a &&= b)
-  > 59 │ 								if (yield a)
-  > 60 │ 									if (a, b);
-       │ 									^^^^^^^^^^
-    61 │ }
-    62 │ 
+    53 │ 	if (a ?? b) if (a ? b : c);
+    54 │ 	if (a ? b : c) if (a = b);
+  > 55 │ 	if (a = b) if (a += b);
+       │ 	           ^^^^^^^^^^^^
+    56 │ 	if (a += b) if (a -= b);
+    57 │ 	if (a -= b) if (a &&= b);
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     53  53 │       if (a ?? b)
-     54  54 │         if (a ? b : c)
-     55     │ - → → → → if·(a·=·b)
-     56     │ - → → → → → if·(a·+=·b)
-     57     │ - → → → → → → if·(a·-=·b)
-         55 │ + → → → → if·((a·=·b)·&&·(a·+=·b))
-         56 │ + → → → → → if·(a·-=·b)
-     58  57 │                 if (a &&= b)
-     59  58 │                   if (yield a)
+     53  53 │     if (a ?? b) if (a ? b : c);
+     54  54 │     if (a ? b : c) if (a = b);
+     55     │ - → if·(a·=·b)·if·(a·+=·b);
+         55 │ + → if·((a·=·b)·&&·(a·+=·b))·;
+     56  56 │     if (a += b) if (a -= b);
+     57  57 │     if (a -= b) if (a &&= b);
   
 
 ```
 
 ```
-invalid.js:57:7 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:56:14 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    55 │ 				if (a = b)
-    56 │ 					if (a += b)
-  > 57 │ 						if (a -= b)
-       │ 						^^^^^^^^^^^
-  > 58 │ 							if (a &&= b)
-  > 59 │ 								if (yield a)
-  > 60 │ 									if (a, b);
-       │ 									^^^^^^^^^^
-    61 │ }
-    62 │ 
+    54 │ 	if (a ? b : c) if (a = b);
+    55 │ 	if (a = b) if (a += b);
+  > 56 │ 	if (a += b) if (a -= b);
+       │ 	            ^^^^^^^^^^^^
+    57 │ 	if (a -= b) if (a &&= b);
+    58 │ 	if (a &&= b) if (yield a);
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     54  54 │         if (a ? b : c)
-     55  55 │           if (a = b)
-     56     │ - → → → → → if·(a·+=·b)
-     57     │ - → → → → → → if·(a·-=·b)
-     58     │ - → → → → → → → if·(a·&&=·b)
-         56 │ + → → → → → if·((a·+=·b)·&&·(a·-=·b))
-         57 │ + → → → → → → if·(a·&&=·b)
-     59  58 │                   if (yield a)
-     60  59 │                     if (a, b);
+     54  54 │     if (a ? b : c) if (a = b);
+     55  55 │     if (a = b) if (a += b);
+     56     │ - → if·(a·+=·b)·if·(a·-=·b);
+         56 │ + → if·((a·+=·b)·&&·(a·-=·b))·;
+     57  57 │     if (a -= b) if (a &&= b);
+     58  58 │     if (a &&= b) if (yield a);
   
 
 ```
 
 ```
-invalid.js:58:8 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:57:14 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    56 │ 					if (a += b)
-    57 │ 						if (a -= b)
-  > 58 │ 							if (a &&= b)
-       │ 							^^^^^^^^^^^^
-  > 59 │ 								if (yield a)
-  > 60 │ 									if (a, b);
-       │ 									^^^^^^^^^^
-    61 │ }
-    62 │ 
+    55 │ 	if (a = b) if (a += b);
+    56 │ 	if (a += b) if (a -= b);
+  > 57 │ 	if (a -= b) if (a &&= b);
+       │ 	            ^^^^^^^^^^^^^
+    58 │ 	if (a &&= b) if (yield a);
+    59 │ 	if (yield a) if (a, b);
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     55  55 │           if (a = b)
-     56  56 │             if (a += b)
-     57     │ - → → → → → → if·(a·-=·b)
-     58     │ - → → → → → → → if·(a·&&=·b)
-     59     │ - → → → → → → → → if·(yield·a)
-         57 │ + → → → → → → if·((a·-=·b)·&&·(a·&&=·b))
-         58 │ + → → → → → → → if·(yield·a)
-     60  59 │                     if (a, b);
-     61  60 │   }
+     55  55 │     if (a = b) if (a += b);
+     56  56 │     if (a += b) if (a -= b);
+     57     │ - → if·(a·-=·b)·if·(a·&&=·b);
+         57 │ + → if·((a·-=·b)·&&·(a·&&=·b))·;
+     58  58 │     if (a &&= b) if (yield a);
+     59  59 │     if (yield a) if (a, b);
   
 
 ```
 
 ```
-invalid.js:59:9 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:58:15 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    57 │ 						if (a -= b)
-    58 │ 							if (a &&= b)
-  > 59 │ 								if (yield a)
-       │ 								^^^^^^^^^^^^
-  > 60 │ 									if (a, b);
-       │ 									^^^^^^^^^^
-    61 │ }
-    62 │ 
+    56 │ 	if (a += b) if (a -= b);
+    57 │ 	if (a -= b) if (a &&= b);
+  > 58 │ 	if (a &&= b) if (yield a);
+       │ 	             ^^^^^^^^^^^^^
+    59 │ 	if (yield a) if (a, b);
+    60 │ }
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     56  56 │             if (a += b)
-     57  57 │               if (a -= b)
-     58     │ - → → → → → → → if·(a·&&=·b)
-     59     │ - → → → → → → → → if·(yield·a)
-     60     │ - → → → → → → → → → if·(a,·b);
-         58 │ + → → → → → → → if·((a·&&=·b)·&&·(yield·a))
-         59 │ + → → → → → → → → if·(a,·b);
-     61  60 │   }
-     62  61 │   
+     56  56 │     if (a += b) if (a -= b);
+     57  57 │     if (a -= b) if (a &&= b);
+     58     │ - → if·(a·&&=·b)·if·(yield·a);
+         58 │ + → if·((a·&&=·b)·&&·(yield·a))·;
+     59  59 │     if (yield a) if (a, b);
+     60  60 │   }
   
 
 ```
 
 ```
-invalid.js:60:10 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:59:15 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    58 │ 							if (a &&= b)
-    59 │ 								if (yield a)
-  > 60 │ 									if (a, b);
-       │ 									^^^^^^^^^^
-    61 │ }
-    62 │ 
+    57 │ 	if (a -= b) if (a &&= b);
+    58 │ 	if (a &&= b) if (yield a);
+  > 59 │ 	if (yield a) if (a, b);
+       │ 	             ^^^^^^^^^^
+    60 │ }
+    61 │ 
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     57  57 │               if (a -= b)
-     58  58 │                 if (a &&= b)
-     59     │ - → → → → → → → → if·(yield·a)
-     60     │ - → → → → → → → → → if·(a,·b);
-         59 │ + → → → → → → → → if·((yield·a)·&&·(a,·b))
-         60 │ + → → → → → → → → → ;
-     61  61 │   }
-     62  62 │   
+     57  57 │     if (a -= b) if (a &&= b);
+     58  58 │     if (a &&= b) if (yield a);
+     59     │ - → if·(yield·a)·if·(a,·b);
+         59 │ + → if·((yield·a)·&&·(a,·b))·;
+     60  60 │   }
+     61  61 │   
   
 
 ```
 
 ```
-invalid.js:66:3 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:64:9 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    64 │ async function foo() {
-    65 │ 	if (a)
-  > 66 │ 		if (await a)
-       │ 		^^^^^^^^^^^^
-  > 67 │ 			if (a.b)
-  > 68 │ 				if (a && b);
-       │ 				^^^^^^^^^^^^
-    69 │ }
-    70 │ 
+    62 │ // Should not add parenthesis
+    63 │ async function foo() {
+  > 64 │ 	if (a) if (await a);
+       │ 	       ^^^^^^^^^^^^^
+    65 │ 	if (await a) if (a.b);
+    66 │ 	if (a.b) if (a && b);
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     63  63 │   // Should not add parenthesis
-     64  64 │   async function foo() {
-     65     │ - → if·(a)
-     66     │ - → → if·(await·a)
-     67     │ - → → → if·(a.b)
-         65 │ + → if·(a·&&·(await·a))
-         66 │ + → → if·(a.b)
-     68  67 │           if (a && b);
-     69  68 │   }
+     62  62 │   // Should not add parenthesis
+     63  63 │   async function foo() {
+     64     │ - → if·(a)·if·(await·a);
+         64 │ + → if·(a·&&·(await·a))·;
+     65  65 │     if (await a) if (a.b);
+     66  66 │     if (a.b) if (a && b);
   
 
 ```
 
 ```
-invalid.js:67:4 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:65:15 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    65 │ 	if (a)
-    66 │ 		if (await a)
-  > 67 │ 			if (a.b)
-       │ 			^^^^^^^^
-  > 68 │ 				if (a && b);
-       │ 				^^^^^^^^^^^^
-    69 │ }
-    70 │ 
+    63 │ async function foo() {
+    64 │ 	if (a) if (await a);
+  > 65 │ 	if (await a) if (a.b);
+       │ 	             ^^^^^^^^^
+    66 │ 	if (a.b) if (a && b);
+    67 │ }
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     64  64 │   async function foo() {
-     65  65 │     if (a)
-     66     │ - → → if·(await·a)
-     67     │ - → → → if·(a.b)
-     68     │ - → → → → if·(a·&&·b);
-         66 │ + → → if·((await·a)·&&·a.b)
-         67 │ + → → → if·(a·&&·b);
-     69  68 │   }
-     70  69 │   
+     63  63 │   async function foo() {
+     64  64 │     if (a) if (await a);
+     65     │ - → if·(await·a)·if·(a.b);
+         65 │ + → if·((await·a)·&&·a.b)·;
+     66  66 │     if (a.b) if (a && b);
+     67  67 │   }
   
 
 ```
 
 ```
-invalid.js:68:5 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:66:11 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    66 │ 		if (await a)
-    67 │ 			if (a.b)
-  > 68 │ 				if (a && b);
-       │ 				^^^^^^^^^^^^
-    69 │ }
-    70 │ 
+    64 │ 	if (a) if (await a);
+    65 │ 	if (await a) if (a.b);
+  > 66 │ 	if (a.b) if (a && b);
+       │ 	         ^^^^^^^^^^^^
+    67 │ }
+    68 │ 
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     65  65 │     if (a)
-     66  66 │       if (await a)
-     67     │ - → → → if·(a.b)
-     68     │ - → → → → if·(a·&&·b);
-         67 │ + → → → if·(a.b·&&·a·&&·b)
-         68 │ + → → → → ;
-     69  69 │   }
-     70  70 │   
+     64  64 │     if (a) if (await a);
+     65  65 │     if (await a) if (a.b);
+     66     │ - → if·(a.b)·if·(a·&&·b);
+         66 │ + → if·(a.b·&&·a·&&·b)·;
+     67  67 │   }
+     68  68 │   
   
 
 ```
 
 ```
-invalid.js:72:17 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:70:17 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    71 │ // Don't case parenthesis in outer test
-  > 72 │ if (((a || b))) if (((c || d)));
+    69 │ // Don't case parenthesis in outer test
+  > 70 │ if (((a || b))) if (((c || d)));
        │                 ^^^^^^^^^^^^^^^^
-    73 │ 
-    74 │ // Semicolon
+    71 │ 
+    72 │ // Semicolon
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     70  70 │   
-     71  71 │   // Don't case parenthesis in outer test
-     72     │ - if·(((a·||·b)))·if·(((c·||·d)));
-         72 │ + if·(((a·||·b))·&&·((c·||·d)))·;
-     73  73 │   
-     74  74 │   // Semicolon
+     68  68 │   
+     69  69 │   // Don't case parenthesis in outer test
+     70     │ - if·(((a·||·b)))·if·(((c·||·d)));
+         70 │ + if·(((a·||·b))·&&·((c·||·d)))·;
+     71  71 │   
+     72  72 │   // Semicolon
   
 
 ```
 
 ```
-invalid.js:76:2 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:74:2 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    74 │ // Semicolon
-    75 │ if (a)
-  > 76 │ 	if (b) foo()
+    72 │ // Semicolon
+    73 │ if (a)
+  > 74 │ 	if (b) foo()
        │ 	^^^^^^^^^^^^
-  > 77 │ 	;[].forEach(bar)
+  > 75 │ 	;[].forEach(bar)
        │ 	^
-    78 │ 
-    79 │ if (a) {
+    76 │ 
+    77 │ if (a) {
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
   i Safe fix: Use collapsed if instead.
   
-     73  73 │   
-     74  74 │   // Semicolon
-     75     │ - if·(a)
-     76     │ - → if·(b)·foo()
-         75 │ + if·(a·&&·b)
-         76 │ + → foo()
-     77  77 │     ;[].forEach(bar)
-     78  78 │   
+     71  71 │   
+     72  72 │   // Semicolon
+     73     │ - if·(a)
+     74     │ - → if·(b)·foo()
+         73 │ + if·(a·&&·b)
+         74 │ + → foo()
+     75  75 │     ;[].forEach(bar)
+     76  76 │   
   
 
 ```
 
 ```
-invalid.js:80:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:78:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    79 │ if (a) {
-  > 80 │ 	if (b) foo()
+    77 │ if (a) {
+  > 78 │ 	if (b) foo()
        │ 	^^^^^^^^^^^^
-    81 │ }
-    82 │ ;[].forEach(bar)
+    79 │ }
+    80 │ ;[].forEach(bar)
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
@@ -759,78 +719,141 @@ invalid.js:80:2 lint/style/useCollapsedIf ━━━━━━━━━━━━�
 ```
 
 ```
-invalid.js:89:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:84:2 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    88 │ if (condition) { // Comment
-  > 89 │ 	if (anotherCondition) {
-       │ 	^^^^^^^^^^^^^^^^^^^^^^^
-  > 90 │ 		// ...
-  > 91 │ 	}
+    82 │ // Only the outermost pair of a nest is reported
+    83 │ if (a) {
+  > 84 │ 	if (b()) {
+       │ 	^^^^^^^^^^
+  > 85 │ 		if (c) {
+  > 86 │ 			foo();
+  > 87 │ 		}
+  > 88 │ 	}
        │ 	^
-    92 │ }
-    93 │ 
+    89 │ }
+    90 │ 
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
+  i Safe fix: Use collapsed if instead.
+  
+     81  81 │   
+     82  82 │   // Only the outermost pair of a nest is reported
+     83     │ - if·(a)·{
+     84     │ - → if·(b())·{
+     85     │ - → → if·(c)·{
+         83 │ + if·(a·&&·b())·{
+         84 │ + → → if·(c)·{
+     86  85 │         foo();
+     87  86 │       }
+     88     │ - → }
+     89     │ - }
+         87 │ + → }
+     90  88 │   
+     91  89 │   if (a) if (b()) if (c()) if (d()) foo();
+  
 
 ```
 
 ```
-invalid.js:96:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:91:8 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-     94 │ if (condition) {
-     95 │ 	// Comment
-   > 96 │ 	if (anotherCondition) {
-        │ 	^^^^^^^^^^^^^^^^^^^^^^^
-   > 97 │ 		// ...
-   > 98 │ 	}
-        │ 	^
-     99 │ }
-    100 │ 
+    89 │ }
+    90 │ 
+  > 91 │ if (a) if (b()) if (c()) if (d()) foo();
+       │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    92 │ 
+    93 │ if (a) {
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
+  i Safe fix: Use collapsed if instead.
+  
+     89  89 │   }
+     90  90 │   
+     91     │ - if·(a)·if·(b())·if·(c())·if·(d())·foo();
+         91 │ + if·(a·&&·b())·if·(c())·if·(d())·foo();
+     92  92 │   
+     93  93 │   if (a) {
+  
 
 ```
 
 ```
-invalid.js:102:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:94:2 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    101 │ if (condition) {
-  > 102 │ 	if (anotherCondition) {
-        │ 	^^^^^^^^^^^^^^^^^^^^^^^
-  > 103 │ 		// ...
-  > 104 │ 	} // Comment
+     93 │ if (a) {
+   > 94 │ 	if (b()) {
+        │ 	^^^^^^^^^^
+   > 95 │ 		foo();
+         ...
+  > 100 │ 		}
+  > 101 │ 	}
         │ 	^
-    105 │ }
-    106 │ 
+    102 │ }
+    103 │ 
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
+  i Safe fix: Use collapsed if instead.
+  
+     91  91 │   if (a) if (b()) if (c()) if (d()) foo();
+     92  92 │   
+     93     │ - if·(a)·{
+     94     │ - → if·(b())·{
+     95     │ - → → foo();
+         93 │ + if·(a·&&·b())·{
+         94 │ + → → foo();
+     96  95 │       if (c()) {
+     97  96 │         if (d()) {
+    ······· │ 
+     99  98 │         }
+    100  99 │       }
+    101     │ - → }
+    102     │ - }
+        100 │ + → }
+    103 101 │   
+    104 102 │   if (a(() => { if (b()) { if (c()) foo(); } })) {
+  
 
 ```
 
 ```
-invalid.js:108:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:105:2 lint/style/useCollapsedIf  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    107 │ if (condition) {
-  > 108 │ 	if (anotherCondition) {
-        │ 	^^^^^^^^^^^^^^^^^^^^^^^
-  > 109 │ 		// ...
-  > 110 │ 	}
+    104 │ if (a(() => { if (b()) { if (c()) foo(); } })) {
+  > 105 │ 	if (d()) {
+        │ 	^^^^^^^^^^
+  > 106 │ 		bar();
+  > 107 │ 	}
         │ 	^
-    111 │ 	// Comment
-    112 │ }
+    108 │ }
+    109 │ 
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
+  
+  i Safe fix: Use collapsed if instead.
+  
+    102 102 │   }
+    103 103 │   
+    104     │ - if·(a(()·=>·{·if·(b())·{·if·(c())·foo();·}·}))·{
+    105     │ - → if·(d())·{
+    106     │ - → → bar();
+    107     │ - → }
+    108     │ - }
+        104 │ + if·(a(()·=>·{·if·(b())·{·if·(c())·foo();·}·})·&&·d())·{
+        105 │ + → → bar();
+        106 │ + → }
+    109 107 │   
+    110 108 │   /**
   
 
 ```
@@ -840,13 +863,14 @@ invalid.js:115:2 lint/style/useCollapsedIf ━━━━━━━━━━━━�
 
   i This if statement can be collapsed into another if statement.
   
-    114 │ if (condition)
-  > 115 │ 	if (anotherCondition) // Comment
-        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  > 116 │ 		doSomething();
-        │ 		^^^^^^^^^^^^^^
-    117 │ 
-    118 │ // Semicolon
+    114 │ if (condition) { // Comment
+  > 115 │ 	if (anotherCondition) {
+        │ 	^^^^^^^^^^^^^^^^^^^^^^^
+  > 116 │ 		// ...
+  > 117 │ 	}
+        │ 	^
+    118 │ }
+    119 │ 
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   
@@ -854,16 +878,92 @@ invalid.js:115:2 lint/style/useCollapsedIf ━━━━━━━━━━━━�
 ```
 
 ```
-invalid.js:120:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.js:122:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   i This if statement can be collapsed into another if statement.
   
-    118 │ // Semicolon
-    119 │ if (a) {
-  > 120 │ 	if (b) foo()
+    120 │ if (condition) {
+    121 │ 	// Comment
+  > 122 │ 	if (anotherCondition) {
+        │ 	^^^^^^^^^^^^^^^^^^^^^^^
+  > 123 │ 		// ...
+  > 124 │ 	}
+        │ 	^
+    125 │ }
+    126 │ 
+  
+  i Nested if statements without an else can be written as one condition, which reduces nesting.
+  
+
+```
+
+```
+invalid.js:128:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This if statement can be collapsed into another if statement.
+  
+    127 │ if (condition) {
+  > 128 │ 	if (anotherCondition) {
+        │ 	^^^^^^^^^^^^^^^^^^^^^^^
+  > 129 │ 		// ...
+  > 130 │ 	} // Comment
+        │ 	^
+    131 │ }
+    132 │ 
+  
+  i Nested if statements without an else can be written as one condition, which reduces nesting.
+  
+
+```
+
+```
+invalid.js:134:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This if statement can be collapsed into another if statement.
+  
+    133 │ if (condition) {
+  > 134 │ 	if (anotherCondition) {
+        │ 	^^^^^^^^^^^^^^^^^^^^^^^
+  > 135 │ 		// ...
+  > 136 │ 	}
+        │ 	^
+    137 │ 	// Comment
+    138 │ }
+  
+  i Nested if statements without an else can be written as one condition, which reduces nesting.
+  
+
+```
+
+```
+invalid.js:141:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This if statement can be collapsed into another if statement.
+  
+    140 │ if (condition)
+  > 141 │ 	if (anotherCondition) // Comment
+        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 142 │ 		doSomething();
+        │ 		^^^^^^^^^^^^^^
+    143 │ 
+    144 │ // Semicolon
+  
+  i Nested if statements without an else can be written as one condition, which reduces nesting.
+  
+
+```
+
+```
+invalid.js:146:2 lint/style/useCollapsedIf ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This if statement can be collapsed into another if statement.
+  
+    144 │ // Semicolon
+    145 │ if (a) {
+  > 146 │ 	if (b) foo()
         │ 	^^^^^^^^^^^^
-    121 │ }
-    122 │ [].forEach(bar)
+    147 │ }
+    148 │ [].forEach(bar)
   
   i Nested if statements without an else can be written as one condition, which reduces nesting.
   

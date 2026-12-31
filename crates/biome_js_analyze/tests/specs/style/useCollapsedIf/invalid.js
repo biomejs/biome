@@ -49,23 +49,21 @@ if (a) {
 
 // Need parenthesis
 function* foo() {
-	if (a || b)
-		if (a ?? b)
-			if (a ? b : c)
-				if (a = b)
-					if (a += b)
-						if (a -= b)
-							if (a &&= b)
-								if (yield a)
-									if (a, b);
+	if (a || b) if (a ?? b);
+	if (a ?? b) if (a ? b : c);
+	if (a ? b : c) if (a = b);
+	if (a = b) if (a += b);
+	if (a += b) if (a -= b);
+	if (a -= b) if (a &&= b);
+	if (a &&= b) if (yield a);
+	if (yield a) if (a, b);
 }
 
 // Should not add parenthesis
 async function foo() {
-	if (a)
-		if (await a)
-			if (a.b)
-				if (a && b);
+	if (a) if (await a);
+	if (await a) if (a.b);
+	if (a.b) if (a && b);
 }
 
 // Don't case parenthesis in outer test
@@ -80,6 +78,34 @@ if (a) {
 	if (b) foo()
 }
 ;[].forEach(bar)
+
+// Only the outermost pair of a nest is reported
+if (a) {
+	if (b()) {
+		if (c) {
+			foo();
+		}
+	}
+}
+
+if (a) if (b()) if (c()) if (d()) foo();
+
+if (a) {
+	if (b()) {
+		foo();
+		if (c()) {
+			if (d()) {
+				bar();
+			}
+		}
+	}
+}
+
+if (a(() => { if (b()) { if (c()) foo(); } })) {
+	if (d()) {
+		bar();
+	}
+}
 
 /**
  * Suggested fixes:

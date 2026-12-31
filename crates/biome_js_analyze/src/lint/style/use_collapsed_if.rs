@@ -1,13 +1,13 @@
 use biome_analyze::{
-    Ast, FixKind, QueryMatch, Rule, RuleDiagnostic, RuleSource, context::RuleContext,
-    declare_lint_rule,
+    Ast, FixKind, QueryMatch, Rule, RuleDiagnostic, RuleSource, RuleSuppressions,
+    context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
 use biome_js_syntax::parentheses::NeedsParentheses;
-use biome_js_syntax::{AnyJsStatement, JsIfStatement, T};
-use biome_rowan::{AstNode, AstNodeList, BatchMutationExt};
+use biome_js_syntax::{AnyJsStatement, JsIfStatement, JsLanguage, T};
+use biome_rowan::{AstNode, AstNodeList, BatchMutationExt, WalkEvent};
 use biome_rule_options::use_collapsed_if::UseCollapsedIfOptions;
 
 use crate::JsRuleAction;
@@ -127,6 +127,23 @@ impl Rule for UseCollapsedIf {
             parent_if_statement: if_stmt.clone(),
             child_if_statement,
         })
+    }
+
+    fn suppressed_nodes(
+        ctx: &RuleContext<Self>,
+        _state: &Self::State,
+        suppressions: &mut RuleSuppressions<JsLanguage>,
+    ) {
+        // A fix for a nested `if` statement would rewrite the same code as this one.
+        for event in ctx
+            .query()
+            .syntax()
+            .preorder_of_kinds(JsIfStatement::KIND_SET)
+        {
+            if let WalkEvent::Enter(if_statement) = event {
+                suppressions.suppress_node(if_statement);
+            }
+        }
     }
 
     fn diagnostic(_ctx: &RuleContext<Self>, state: &Self::State) -> Option<RuleDiagnostic> {
