@@ -3,7 +3,9 @@ use biome_analyze::{
     Ast, Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext, declare_lint_rule,
 };
 use biome_console::markup;
-use biome_js_syntax::{AnyJsFunctionBoundary, JsCallExpression, JsSyntaxKind};
+use biome_js_syntax::{
+    AnyJsCallArgument, AnyJsFunctionBoundary, JsCallExpression, JsSyntaxKind,
+};
 use biome_rowan::{AstNode, AstSeparatedList};
 use biome_rule_options::no_conditional_expect::NoConditionalExpectOptions;
 
@@ -202,13 +204,24 @@ fn rejection_handler_reason(function: &biome_js_syntax::JsSyntaxNode) -> Option<
     let name = member.member().ok()?.as_js_name()?.value_token().ok()?;
     match name.text_trimmed() {
         "catch" => Some("catch callback"),
-        "then" => arguments
-            .args()
-            .iter()
-            .filter_map(Result::ok)
-            .position(|argument| argument.syntax() == &node)
-            .is_some_and(|index| index == 1)
-            .then_some("catch callback"),
+        "then" => {
+            for (index, argument) in arguments
+                .args()
+                .iter()
+                .filter_map(Result::ok)
+                .enumerate()
+            {
+                if argument.syntax() == &node {
+                    return (index == 1).then_some("catch callback");
+                }
+                if matches!(argument, AnyJsCallArgument::JsSpread(_)) {
+                    // The runtime position of the callback is unknown when a
+                    // preceding argument is spread.
+                    return None;
+                }
+            }
+            None
+        }
         _ => None,
     }
 }

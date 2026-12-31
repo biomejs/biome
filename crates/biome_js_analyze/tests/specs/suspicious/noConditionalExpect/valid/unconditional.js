@@ -69,3 +69,9 @@ test("then fulfillment handler", async () => {
         expect(value).toBeTruthy();
     });
 });
+
+test("then fulfillment handler after empty spread", async () => {
+    await load(1).then(...[], (value) => {
+        expect(value).toBeTruthy();
+    });
+});
