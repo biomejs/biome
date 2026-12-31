@@ -104,3 +104,62 @@ namespace CommentInside {
 	export const value = 1;
 	const a = CommentInside /* inside */.value;
 }
+
+// Every declaration in an ambient namespace can be accessed through the namespace.
+declare namespace AmbientType {
+	type Id = string;
+	interface Order {
+		id: AmbientType.Id;
+	}
+}
+
+declare namespace AmbientValue {
+	const first: number;
+	const second: typeof AmbientValue.first;
+}
+
+declare namespace AmbientNested {
+	namespace Inner {
+		type T = number;
+		interface Box {
+			value: AmbientNested.Inner.T;
+		}
+	}
+}
+
+declare namespace AmbientOuter {
+	type T = number;
+	namespace Inner {
+		interface Box {
+			value: AmbientOuter.T;
+		}
+	}
+}
+
+declare namespace AmbientEnum {
+	enum E {
+		A,
+	}
+	interface Box {
+		value: AmbientEnum.E;
+	}
+}
+
+// `declare` makes the nested namespace ambient.
+namespace ExportDeclare {
+	export declare namespace Inner {
+		type T = number;
+		interface Box {
+			value: ExportDeclare.Inner.T;
+		}
+	}
+}
+
+declare module "ambient-module" {
+	namespace InModule {
+		type T = number;
+		interface Box {
+			value: InModule.T;
+		}
+	}
+}

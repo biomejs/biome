@@ -130,4 +130,46 @@ class Klass {
 const object = { value: 1 };
 const fromObject = object.value;
 
+// An export list turns off the implicit export of the other declarations.
+declare namespace AmbientExportList {
+	type Id = string;
+	type Listed = number;
+	export { Listed };
+	interface Order {
+		id: AmbientExportList.Id;
+	}
+}
+
+declare namespace AmbientExportListNested {
+	namespace Inner {
+		type T = number;
+		interface Box {
+			value: AmbientExportListNested.Inner.T;
+		}
+	}
+	type Listed = number;
+	export { Listed };
+}
+
+// An import alias is only exported with `export`.
+declare namespace AmbientImportAlias {
+	namespace Inner {
+		type T = number;
+	}
+	import Alias = Inner;
+	interface Box {
+		value: AmbientImportAlias.Alias.T;
+	}
+}
+
+// The nested namespace is ambient, but it isn't exported from `DeclareInside`.
+namespace DeclareInside {
+	declare namespace Inner {
+		type T = number;
+	}
+	interface Box {
+		value: DeclareInside.Inner.T;
+	}
+}
+
 ```

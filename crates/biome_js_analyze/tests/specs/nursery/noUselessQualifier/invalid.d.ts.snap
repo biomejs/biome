@@ -1,0 +1,80 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.d.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+// Every namespace in a declaration file is ambient.
+export namespace DeclarationFile {
+	type Id = string;
+	interface Order {
+		id: DeclarationFile.Id;
+	}
+	namespace Inner {
+		type T = number;
+		interface Box {
+			value: DeclarationFile.Inner.T;
+		}
+	}
+}
+
+```
+
+# Diagnostics
+```
+invalid.d.ts:7:7 lint/nursery/noUselessQualifier  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The qualifier before Id is unnecessary.
+  
+    5 │ 	type Id = string;
+    6 │ 	interface Order {
+  > 7 │ 		id: DeclarationFile.Id;
+      │ 		    ^^^^^^^^^^^^^^^
+    8 │ 	}
+    9 │ 	namespace Inner {
+  
+  i Inside a namespace or an enum, its members can be used by their name alone, so the qualifier only repeats what is already known.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the qualifier.
+  
+     5  5 │     type Id = string;
+     6  6 │     interface Order {
+     7    │ - → → id:·DeclarationFile.Id;
+        7 │ + → → id:·Id;
+     8  8 │     }
+     9  9 │     namespace Inner {
+  
+
+```
+
+```
+invalid.d.ts:12:11 lint/nursery/noUselessQualifier  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The qualifier before T is unnecessary.
+  
+    10 │ 		type T = number;
+    11 │ 		interface Box {
+  > 12 │ 			value: DeclarationFile.Inner.T;
+       │ 			       ^^^^^^^^^^^^^^^^^^^^^
+    13 │ 		}
+    14 │ 	}
+  
+  i Inside a namespace or an enum, its members can be used by their name alone, so the qualifier only repeats what is already known.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the qualifier.
+  
+    10 10 │       type T = number;
+    11 11 │       interface Box {
+    12    │ - → → → value:·DeclarationFile.Inner.T;
+       12 │ + → → → value:·T;
+    13 13 │       }
+    14 14 │     }
+  
+
+```
