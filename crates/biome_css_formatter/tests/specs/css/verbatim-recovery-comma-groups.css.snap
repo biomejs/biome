@@ -1,0 +1,45 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: css/verbatim-recovery-comma-groups.css
+---
+
+# Input
+
+```css
+a{font-family:if(style(--x: 1) Arial),serif;}
+a{color:--value(--color-*),red;}
+a{color:blue,--value(--color-*),red;}
+a{grid-template-columns:--value(--color-*),1fr,2fr;}
+a{color:--value(--color-*)/* boundary */blue,red;}
+.following{color:red;}
+a{background:url("a.png",red;}
+
+```
+
+
+# Formatted
+
+```css
+a {
+	font-family:if(style(--x: 1) Arial),serif;
+}
+a {
+	color:--value(--color-*),red;
+}
+a {
+	color:blue,--value(--color-*),red;
+}
+a {
+	grid-template-columns:--value(--color-*),1fr,2fr;
+}
+a {
+	color:--value(--color-*)/* boundary */blue,red;
+}
+.following {
+	color: red;
+}
+a {
+	background:url("a.png",red;
+}
+
+```

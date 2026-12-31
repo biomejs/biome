@@ -154,6 +154,12 @@ impl CommaGroupsWriter<'_> {
             } else {
                 groups.entry(&group_separator, &group(&formatted_group));
             }
+
+            // Formatting an entry is what advances the cursor. The builder skips
+            // entries after a failure, so continuing would never end the loop.
+            if groups.has_error() {
+                break;
+            }
         }
 
         groups.finish()?;

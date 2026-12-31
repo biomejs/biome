@@ -3155,6 +3155,11 @@ impl<'a, 'buf, Context: FormatContext> FillBuilder<'a, 'buf, Context> {
         self
     }
 
+    /// Returns `true` if writing an entry failed. The builder ignores all entries added after a failure.
+    pub fn has_error(&self) -> bool {
+        self.result.is_err()
+    }
+
     /// Finishes the output and returns any error encountered
     pub fn finish(&mut self) -> FormatResult<()> {
         self.result
