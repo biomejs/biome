@@ -27,6 +27,30 @@ AssignedComponent = (props) => {
     return <div>{props.name}</div>;
 };
 
+const ParenthesizedBodyComponent = (props) => (
+    <div>{props.name}</div>
+);
+
+const LeadingCommentBodyComponent = (props) => (
+    // Shown on the home page
+    <div>{props.name}</div>
+);
+
+const ParenthesisCommentBodyComponent = (props) => ( // Shown on the home page
+    <div>{props.name}</div>
+);
+
+const NextLineBodyComponent = (props) =>
+    <div>{props.name}</div>;
+
+const NextLineCommentBodyComponent = (props) =>
+    // Shown on the home page
+    <div>{props.name}</div>;
+
+const TrailingCommentBodyComponent = (props) => (
+    <div>{props.name}</div>
+) // Shown on the home page
+
 ```
 
 # Diagnostics
@@ -183,6 +207,203 @@ invalid.jsx:20:1 lint/nursery/useReactFunctionComponentDefinition ━━━━�
   i Rewrite this component as a function declaration or configure `namedComponents` to allow an arrow function.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.jsx:24:7 lint/nursery/useReactFunctionComponentDefinition  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The React component ParenthesizedBodyComponent is defined as an arrow function.
+  
+    22 │ };
+    23 │ 
+  > 24 │ const ParenthesizedBodyComponent = (props) => (
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    25 │     <div>{props.name}</div>
+    26 │ );
+  
+  i Mixing component definition styles makes component declarations harder to scan.
+  
+  i Rewrite this component as a function declaration or configure `namedComponents` to allow an arrow function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use a function declaration for this component.
+  
+    22 22 │   };
+    23 23 │   
+    24    │ - const·ParenthesizedBodyComponent·=·(props)·=>·(
+       24 │ + function·ParenthesizedBodyComponent·(props)·{·return·(
+    25 25 │       <div>{props.name}</div>
+    26    │ - );
+       26 │ + );·}
+    27 27 │   
+    28 28 │   const LeadingCommentBodyComponent = (props) => (
+  
+
+```
+
+```
+invalid.jsx:28:7 lint/nursery/useReactFunctionComponentDefinition  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The React component LeadingCommentBodyComponent is defined as an arrow function.
+  
+    26 │ );
+    27 │ 
+  > 28 │ const LeadingCommentBodyComponent = (props) => (
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    29 │     // Shown on the home page
+    30 │     <div>{props.name}</div>
+  
+  i Mixing component definition styles makes component declarations harder to scan.
+  
+  i Rewrite this component as a function declaration or configure `namedComponents` to allow an arrow function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use a function declaration for this component.
+  
+    26 26 │   );
+    27 27 │   
+    28    │ - const·LeadingCommentBodyComponent·=·(props)·=>·(
+       28 │ + function·LeadingCommentBodyComponent·(props)·{·return·(
+    29 29 │       // Shown on the home page
+    30 30 │       <div>{props.name}</div>
+    31    │ - );
+       31 │ + );·}
+    32 32 │   
+    33 33 │   const ParenthesisCommentBodyComponent = (props) => ( // Shown on the home page
+  
+
+```
+
+```
+invalid.jsx:33:7 lint/nursery/useReactFunctionComponentDefinition  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The React component ParenthesisCommentBodyComponent is defined as an arrow function.
+  
+    31 │ );
+    32 │ 
+  > 33 │ const ParenthesisCommentBodyComponent = (props) => ( // Shown on the home page
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    34 │     <div>{props.name}</div>
+    35 │ );
+  
+  i Mixing component definition styles makes component declarations harder to scan.
+  
+  i Rewrite this component as a function declaration or configure `namedComponents` to allow an arrow function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use a function declaration for this component.
+  
+    31 31 │   );
+    32 32 │   
+    33    │ - const·ParenthesisCommentBodyComponent·=·(props)·=>·(·//·Shown·on·the·home·page
+       33 │ + function·ParenthesisCommentBodyComponent·(props)·{·return·(·//·Shown·on·the·home·page
+    34 34 │       <div>{props.name}</div>
+    35    │ - );
+       35 │ + );·}
+    36 36 │   
+    37 37 │   const NextLineBodyComponent = (props) =>
+  
+
+```
+
+```
+invalid.jsx:37:7 lint/nursery/useReactFunctionComponentDefinition  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The React component NextLineBodyComponent is defined as an arrow function.
+  
+    35 │ );
+    36 │ 
+  > 37 │ const NextLineBodyComponent = (props) =>
+       │       ^^^^^^^^^^^^^^^^^^^^^
+    38 │     <div>{props.name}</div>;
+    39 │ 
+  
+  i Mixing component definition styles makes component declarations harder to scan.
+  
+  i Rewrite this component as a function declaration or configure `namedComponents` to allow an arrow function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use a function declaration for this component.
+  
+    35 35 │   );
+    36 36 │   
+    37    │ - const·NextLineBodyComponent·=·(props)·=>
+    38    │ - ····<div>{props.name}</div>;
+       37 │ + function·NextLineBodyComponent·(props)·{·
+       38 │ + ····return·<div>{props.name}</div>;·}
+    39 39 │   
+    40 40 │   const NextLineCommentBodyComponent = (props) =>
+  
+
+```
+
+```
+invalid.jsx:40:7 lint/nursery/useReactFunctionComponentDefinition  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The React component NextLineCommentBodyComponent is defined as an arrow function.
+  
+    38 │     <div>{props.name}</div>;
+    39 │ 
+  > 40 │ const NextLineCommentBodyComponent = (props) =>
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    41 │     // Shown on the home page
+    42 │     <div>{props.name}</div>;
+  
+  i Mixing component definition styles makes component declarations harder to scan.
+  
+  i Rewrite this component as a function declaration or configure `namedComponents` to allow an arrow function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use a function declaration for this component.
+  
+    38 38 │       <div>{props.name}</div>;
+    39 39 │   
+    40    │ - const·NextLineCommentBodyComponent·=·(props)·=>
+       40 │ + function·NextLineCommentBodyComponent·(props)·{·
+    41 41 │       // Shown on the home page
+    42    │ - ····<div>{props.name}</div>;
+       42 │ + ····return·<div>{props.name}</div>;·}
+    43 43 │   
+    44 44 │   const TrailingCommentBodyComponent = (props) => (
+  
+
+```
+
+```
+invalid.jsx:44:7 lint/nursery/useReactFunctionComponentDefinition  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The React component TrailingCommentBodyComponent is defined as an arrow function.
+  
+    42 │     <div>{props.name}</div>;
+    43 │ 
+  > 44 │ const TrailingCommentBodyComponent = (props) => (
+       │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    45 │     <div>{props.name}</div>
+    46 │ ) // Shown on the home page
+  
+  i Mixing component definition styles makes component declarations harder to scan.
+  
+  i Rewrite this component as a function declaration or configure `namedComponents` to allow an arrow function.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use a function declaration for this component.
+  
+    42 42 │       <div>{props.name}</div>;
+    43 43 │   
+    44    │ - const·TrailingCommentBodyComponent·=·(props)·=>·(
+       44 │ + function·TrailingCommentBodyComponent·(props)·{·return·(
+    45 45 │       <div>{props.name}</div>
+    46    │ - )·//·Shown·on·the·home·page
+       46 │ + );·}·//·Shown·on·the·home·page
+    47 47 │   
   
 
 ```
