@@ -1,0 +1,565 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidDefaults.ts
+---
+# Input
+```ts
+// should generate diagnostics
+type Labels = Map<string, string>;
+type Wrapper<T = Labels> = T;
+type Same = Wrapper<Labels>;
+type Equivalent = Wrapper<Map<string, string>>;
+
+function values<T = string[]>() {}
+values<string[]>();
+
+function option<T = "auto">() {}
+option<'auto'>();
+
+function flag<T = true>() {}
+flag<true>();
+
+function count<T = 42>() {}
+count<42>();
+
+function pick<T = unknown>() {}
+pick<unknown>();
+
+function first<T = string>() {}
+first</* keep this comment */ string>();
+first<string> /* keep this too */ ();
+
+function last<T, U = boolean>() {}
+last<number, boolean,>();
+
+const api = { open<T = boolean>() {} };
+api.open<boolean>();
+
+const make = <T = string>() => {};
+make<string>();
+
+type Default = string;
+type Container<T = Default> = { content: T };
+type Named = Container<Default>;
+
+declare const Factory: new <T = number>() => object;
+new Factory<number>();
+
+interface Choice<T, U = string> {}
+type RecordPair = Choice<number, string>;
+
+declare const Base: { new <T = string>(): object };
+class Derived extends Base<string> {}
+
+function amount<T = -12n>() {}
+amount<-12n>();
+
+function nullable<T = string | null>() {}
+nullable<string | null>();
+nullable<null | string>();
+
+function fraction<T = 0.5>() {}
+fraction<0.5>();
+
+declare const maybe: (<T = number>() => void) | null;
+maybe?.<number>();
+
+function limit<T = 1_000n>() {}
+limit<1000n>();
+
+```
+
+# Diagnostics
+```
+invalidDefaults.ts:4:21 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    2 │ type Labels = Map<string, string>;
+    3 │ type Wrapper<T = Labels> = T;
+  > 4 │ type Same = Wrapper<Labels>;
+      │                     ^^^^^^
+    5 │ type Equivalent = Wrapper<Map<string, string>>;
+    6 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    4 │ type·Same·=·Wrapper<Labels>;
+      │                    -------- 
+
+```
+
+```
+invalidDefaults.ts:5:27 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    3 │ type Wrapper<T = Labels> = T;
+    4 │ type Same = Wrapper<Labels>;
+  > 5 │ type Equivalent = Wrapper<Map<string, string>>;
+      │                           ^^^^^^^^^^^^^^^^^^^
+    6 │ 
+    7 │ function values<T = string[]>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    5 │ type·Equivalent·=·Wrapper<Map<string,·string>>;
+      │                          --------------------- 
+
+```
+
+```
+invalidDefaults.ts:8:8 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+     7 │ function values<T = string[]>() {}
+   > 8 │ values<string[]>();
+       │        ^^^^^^^^
+     9 │ 
+    10 │ function option<T = "auto">() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    8 │ values<string[]>();
+      │       ----------   
+
+```
+
+```
+invalidDefaults.ts:11:8 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    10 │ function option<T = "auto">() {}
+  > 11 │ option<'auto'>();
+       │        ^^^^^^
+    12 │ 
+    13 │ function flag<T = true>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    11 │ option<'auto'>();
+       │       --------   
+
+```
+
+```
+invalidDefaults.ts:14:6 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    13 │ function flag<T = true>() {}
+  > 14 │ flag<true>();
+       │      ^^^^
+    15 │ 
+    16 │ function count<T = 42>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    14 │ flag<true>();
+       │     ------   
+
+```
+
+```
+invalidDefaults.ts:17:7 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    16 │ function count<T = 42>() {}
+  > 17 │ count<42>();
+       │       ^^
+    18 │ 
+    19 │ function pick<T = unknown>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    17 │ count<42>();
+       │      ----   
+
+```
+
+```
+invalidDefaults.ts:20:6 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    19 │ function pick<T = unknown>() {}
+  > 20 │ pick<unknown>();
+       │      ^^^^^^^
+    21 │ 
+    22 │ function first<T = string>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    20 │ pick<unknown>();
+       │     ---------   
+
+```
+
+```
+invalidDefaults.ts:23:31 lint/nursery/noUselessTypeArguments ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    22 │ function first<T = string>() {}
+  > 23 │ first</* keep this comment */ string>();
+       │                               ^^^^^^
+    24 │ first<string> /* keep this too */ ();
+    25 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidDefaults.ts:24:7 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    22 │ function first<T = string>() {}
+    23 │ first</* keep this comment */ string>();
+  > 24 │ first<string> /* keep this too */ ();
+       │       ^^^^^^
+    25 │ 
+    26 │ function last<T, U = boolean>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    22 22 │   function first<T = string>() {}
+    23 23 │   first</* keep this comment */ string>();
+    24    │ - first<string>·/*·keep·this·too·*/·();
+       24 │ + first·/*·keep·this·too·*/·();
+    25 25 │   
+    26 26 │   function last<T, U = boolean>() {}
+  
+
+```
+
+```
+invalidDefaults.ts:27:14 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    26 │ function last<T, U = boolean>() {}
+  > 27 │ last<number, boolean,>();
+       │              ^^^^^^^
+    28 │ 
+    29 │ const api = { open<T = boolean>() {} };
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    27 │ last<number,·boolean,>();
+       │            ----------    
+
+```
+
+```
+invalidDefaults.ts:30:10 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    29 │ const api = { open<T = boolean>() {} };
+  > 30 │ api.open<boolean>();
+       │          ^^^^^^^
+    31 │ 
+    32 │ const make = <T = string>() => {};
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    30 │ api.open<boolean>();
+       │         ---------   
+
+```
+
+```
+invalidDefaults.ts:33:6 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    32 │ const make = <T = string>() => {};
+  > 33 │ make<string>();
+       │      ^^^^^^
+    34 │ 
+    35 │ type Default = string;
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    33 │ make<string>();
+       │     --------   
+
+```
+
+```
+invalidDefaults.ts:37:24 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    35 │ type Default = string;
+    36 │ type Container<T = Default> = { content: T };
+  > 37 │ type Named = Container<Default>;
+       │                        ^^^^^^^
+    38 │ 
+    39 │ declare const Factory: new <T = number>() => object;
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    37 │ type·Named·=·Container<Default>;
+       │                       --------- 
+
+```
+
+```
+invalidDefaults.ts:40:13 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    39 │ declare const Factory: new <T = number>() => object;
+  > 40 │ new Factory<number>();
+       │             ^^^^^^
+    41 │ 
+    42 │ interface Choice<T, U = string> {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    40 │ new·Factory<number>();
+       │            --------   
+
+```
+
+```
+invalidDefaults.ts:43:34 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    42 │ interface Choice<T, U = string> {}
+  > 43 │ type RecordPair = Choice<number, string>;
+       │                                  ^^^^^^
+    44 │ 
+    45 │ declare const Base: { new <T = string>(): object };
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    43 │ type·RecordPair·=·Choice<number,·string>;
+       │                                --------  
+
+```
+
+```
+invalidDefaults.ts:46:28 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    45 │ declare const Base: { new <T = string>(): object };
+  > 46 │ class Derived extends Base<string> {}
+       │                            ^^^^^^
+    47 │ 
+    48 │ function amount<T = -12n>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    44 44 │   
+    45 45 │   declare const Base: { new <T = string>(): object };
+    46    │ - class·Derived·extends·Base<string>·{}
+       46 │ + class·Derived·extends·Base·{}
+    47 47 │   
+    48 48 │   function amount<T = -12n>() {}
+  
+
+```
+
+```
+invalidDefaults.ts:49:8 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    48 │ function amount<T = -12n>() {}
+  > 49 │ amount<-12n>();
+       │        ^^^^
+    50 │ 
+    51 │ function nullable<T = string | null>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    49 │ amount<-12n>();
+       │       ------   
+
+```
+
+```
+invalidDefaults.ts:52:10 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    51 │ function nullable<T = string | null>() {}
+  > 52 │ nullable<string | null>();
+       │          ^^^^^^^^^^^^^
+    53 │ nullable<null | string>();
+    54 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    52 │ nullable<string·|·null>();
+       │         ---------------   
+
+```
+
+```
+invalidDefaults.ts:53:10 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    51 │ function nullable<T = string | null>() {}
+    52 │ nullable<string | null>();
+  > 53 │ nullable<null | string>();
+       │          ^^^^^^^^^^^^^
+    54 │ 
+    55 │ function fraction<T = 0.5>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    53 │ nullable<null·|·string>();
+       │         ---------------   
+
+```
+
+```
+invalidDefaults.ts:56:10 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    55 │ function fraction<T = 0.5>() {}
+  > 56 │ fraction<0.5>();
+       │          ^^^
+    57 │ 
+    58 │ declare const maybe: (<T = number>() => void) | null;
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    56 │ fraction<0.5>();
+       │         -----   
+
+```
+
+```
+invalidDefaults.ts:59:9 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    58 │ declare const maybe: (<T = number>() => void) | null;
+  > 59 │ maybe?.<number>();
+       │         ^^^^^^
+    60 │ 
+    61 │ function limit<T = 1_000n>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    59 │ maybe?.<number>();
+       │        --------   
+
+```
+
+```
+invalidDefaults.ts:62:7 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    61 │ function limit<T = 1_000n>() {}
+  > 62 │ limit<1000n>();
+       │       ^^^^^
+    63 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    62 │ limit<1000n>();
+       │      -------   
+
+```

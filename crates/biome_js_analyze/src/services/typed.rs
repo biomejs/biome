@@ -5,11 +5,13 @@ use biome_analyze::{
 };
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyJsCallArgument, AnyJsExpression, AnyJsFunction, AnyJsRoot, JsCallArgumentList,
+    AnyJsCallArgument, AnyJsExpression, AnyJsFunction, AnyJsRoot, AnyTsName, JsCallArgumentList,
     JsClassDeclaration, JsClassExportDefaultDeclaration, JsClassExpression, JsLanguage,
-    JsObjectExpression, JsReferenceIdentifier, JsSyntaxNode,
+    JsObjectExpression, JsReferenceIdentifier, JsSyntaxNode, JsxReferenceIdentifier,
 };
-use biome_js_type_info::InferredType;
+use biome_js_type_info::{
+    InferredType, TypeReferenceQualifier, global_type_id_for_qualifier, resolved::InferredTypeData,
+};
 use biome_module_graph::{
     ModuleDb, ModuleInfo,
     type_inference::{
@@ -154,8 +156,35 @@ impl TypedService {
         range: TextRange,
         name: &str,
     ) -> Option<InferredType<'db>> {
-        let typed_module = self.module.as_ref()?;
         let binding = self.named_value_binding_range(range, name)?;
+        self.type_of_binding(range, binding)
+    }
+
+    /// Returns the component value referenced by a JSX tag, even when a
+    /// type-only declaration has the same name.
+    pub fn type_of_jsx_reference(&self, name: &JsxReferenceIdentifier) -> Option<InferredType<'_>> {
+        let binding = self.model.as_ref()?.binding(name)?;
+        self.type_of_binding(name.range(), binding.tree().range())
+    }
+
+    /// Returns the type declared by a simple type name, before applying type arguments.
+    pub fn type_of_ts_name(&self, name: &AnyTsName) -> Option<InferredType<'_>> {
+        let model = self.model.as_ref()?;
+        let identifier = name.as_js_reference_identifier()?;
+        if let Some(binding) = model.binding(identifier) {
+            return self.type_of_binding(name.range(), binding.tree().range());
+        }
+        let qualifier =
+            TypeReferenceQualifier::from_any_ts_name(model.scope(name.syntax()).id(), name)?;
+        let global = global_type_id_for_qualifier(&qualifier)?;
+        Some(InferredType::new(
+            self.module.as_ref()?.db.as_ref(),
+            InferredTypeData::GlobalType(global),
+        ))
+    }
+
+    fn type_of_binding(&self, range: TextRange, binding: TextRange) -> Option<InferredType<'_>> {
+        let typed_module = self.module.as_ref()?;
         let ty = self.execute_request(
             typed_module,
             NormalizedBindingTypeRequest::new(typed_module.module, range, binding),

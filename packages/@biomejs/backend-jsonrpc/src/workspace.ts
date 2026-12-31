@@ -3852,6 +3852,11 @@ export interface Nursery {
 	 */
 	noUselessSpread?: NoUselessSpreadConfiguration;
 	/**
+	 * Disallow a trailing type argument that repeats its type parameter's default.
+	 * See https://biomejs.dev/linter/rules/no-useless-type-arguments
+	 */
+	noUselessTypeArguments?: NoUselessTypeArgumentsConfiguration;
+	/**
 	 * Disallow type assertions that don't change the type of an expression.
 	 * See https://biomejs.dev/linter/rules/no-useless-type-assertion
 	 */
@@ -7343,6 +7348,8 @@ export type NoUselessSpliceConfiguration =
 	RulePlainConfiguration | RuleWithNoUselessSpliceOptions;
 export type NoUselessSpreadConfiguration =
 	RulePlainConfiguration | RuleWithNoUselessSpreadOptions;
+export type NoUselessTypeArgumentsConfiguration =
+	RulePlainConfiguration | RuleWithNoUselessTypeArgumentsOptions;
 export type NoUselessTypeAssertionConfiguration =
 	RulePlainConfiguration | RuleWithNoUselessTypeAssertionOptions;
 export type NoUselessTypeConversionConfiguration =
@@ -10586,6 +10593,14 @@ export interface RuleWithNoUselessSpreadOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoUselessSpreadOptions;
+}
+export interface RuleWithNoUselessTypeArgumentsOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoUselessTypeArgumentsOptions;
 }
 export interface RuleWithNoUselessTypeAssertionOptions {
 	/**
@@ -14304,6 +14319,7 @@ export type NoUselessRecursionOptions = {};
 export type NoUselessSetConstructionOptions = {};
 export type NoUselessSpliceOptions = {};
 export type NoUselessSpreadOptions = {};
+export type NoUselessTypeArgumentsOptions = {};
 export type NoUselessTypeAssertionOptions = {};
 export type NoUselessTypeConversionOptions = {};
 export interface NoVueAsyncComputedOptions {
@@ -16780,6 +16796,7 @@ export type Category =
 	| "lint/nursery/noUselessSetConstruction"
 	| "lint/nursery/noUselessSplice"
 	| "lint/nursery/noUselessSpread"
+	| "lint/nursery/noUselessTypeArguments"
 	| "lint/nursery/noUselessTypeAssertion"
 	| "lint/nursery/noUselessTypeConversion"
 	| "lint/nursery/noVueAsyncComputed"

@@ -1,6 +1,7 @@
 mod any_type_kind;
 mod boolean_coercion;
 mod spread_misuse;
+mod type_arguments;
 pub use any_type_kind::AnyTypeKind;
 pub use boolean_coercion::BooleanCoercion;
 pub use spread_misuse::ObjectSpreadMisuse;

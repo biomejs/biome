@@ -1,0 +1,379 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+// should generate diagnostics
+function create<T = number>() {}
+create<number>();
+
+function pair<T = number, U = string>() {}
+pair<boolean, string>();
+pair<number>();
+
+function tag<T = number>(parts: TemplateStringsArray) {}
+tag<number>`text`;
+
+class Box<T = number> {}
+new Box<number>();
+class Child extends Box<number> {}
+function read(box: Box<number>) {}
+
+interface Item<T = string> {}
+class Impl implements Item<string> {}
+interface Other extends Item<string> {}
+
+type Result<T = boolean> = { value: T };
+type Flag = Result<boolean>;
+
+type Conditional = Box<number>extends object ? 1 : 0;
+
+interface Factory {
+    new<T = number>(): object;
+}
+declare const make: Factory;
+new make<number>();
+
+pair<number, string>();
+function triple<T, U = number, V = boolean>() {}
+triple<string, number, boolean>();
+
+```
+
+# Diagnostics
+```
+invalid.ts:3:8 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    1 │ // should generate diagnostics
+    2 │ function create<T = number>() {}
+  > 3 │ create<number>();
+      │        ^^^^^^
+    4 │ 
+    5 │ function pair<T = number, U = string>() {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    3 │ create<number>();
+      │       --------   
+
+```
+
+```
+invalid.ts:6:15 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    5 │ function pair<T = number, U = string>() {}
+  > 6 │ pair<boolean, string>();
+      │               ^^^^^^
+    7 │ pair<number>();
+    8 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    6 │ pair<boolean,·string>();
+      │             --------    
+
+```
+
+```
+invalid.ts:7:6 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    5 │ function pair<T = number, U = string>() {}
+    6 │ pair<boolean, string>();
+  > 7 │ pair<number>();
+      │      ^^^^^^
+    8 │ 
+    9 │ function tag<T = number>(parts: TemplateStringsArray) {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    7 │ pair<number>();
+      │     --------   
+
+```
+
+```
+invalid.ts:10:5 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+     9 │ function tag<T = number>(parts: TemplateStringsArray) {}
+  > 10 │ tag<number>`text`;
+       │     ^^^^^^
+    11 │ 
+    12 │ class Box<T = number> {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    10 │ tag<number>`text`;
+       │    --------       
+
+```
+
+```
+invalid.ts:13:9 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    12 │ class Box<T = number> {}
+  > 13 │ new Box<number>();
+       │         ^^^^^^
+    14 │ class Child extends Box<number> {}
+    15 │ function read(box: Box<number>) {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    13 │ new·Box<number>();
+       │        --------   
+
+```
+
+```
+invalid.ts:14:25 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    12 │ class Box<T = number> {}
+    13 │ new Box<number>();
+  > 14 │ class Child extends Box<number> {}
+       │                         ^^^^^^
+    15 │ function read(box: Box<number>) {}
+    16 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    12 12 │   class Box<T = number> {}
+    13 13 │   new Box<number>();
+    14    │ - class·Child·extends·Box<number>·{}
+       14 │ + class·Child·extends·Box·{}
+    15 15 │   function read(box: Box<number>) {}
+    16 16 │   
+  
+
+```
+
+```
+invalid.ts:15:24 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    13 │ new Box<number>();
+    14 │ class Child extends Box<number> {}
+  > 15 │ function read(box: Box<number>) {}
+       │                        ^^^^^^
+    16 │ 
+    17 │ interface Item<T = string> {}
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    15 │ function·read(box:·Box<number>)·{}
+       │                       --------    
+
+```
+
+```
+invalid.ts:18:28 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    17 │ interface Item<T = string> {}
+  > 18 │ class Impl implements Item<string> {}
+       │                            ^^^^^^
+    19 │ interface Other extends Item<string> {}
+    20 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    16 16 │   
+    17 17 │   interface Item<T = string> {}
+    18    │ - class·Impl·implements·Item<string>·{}
+       18 │ + class·Impl·implements·Item·{}
+    19 19 │   interface Other extends Item<string> {}
+    20 20 │   
+  
+
+```
+
+```
+invalid.ts:19:30 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    17 │ interface Item<T = string> {}
+    18 │ class Impl implements Item<string> {}
+  > 19 │ interface Other extends Item<string> {}
+       │                              ^^^^^^
+    20 │ 
+    21 │ type Result<T = boolean> = { value: T };
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    17 17 │   interface Item<T = string> {}
+    18 18 │   class Impl implements Item<string> {}
+    19    │ - interface·Other·extends·Item<string>·{}
+       19 │ + interface·Other·extends·Item·{}
+    20 20 │   
+    21 21 │   type Result<T = boolean> = { value: T };
+  
+
+```
+
+```
+invalid.ts:22:20 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    21 │ type Result<T = boolean> = { value: T };
+  > 22 │ type Flag = Result<boolean>;
+       │                    ^^^^^^^
+    23 │ 
+    24 │ type Conditional = Box<number>extends object ? 1 : 0;
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    22 │ type·Flag·=·Result<boolean>;
+       │                   --------- 
+
+```
+
+```
+invalid.ts:24:24 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    22 │ type Flag = Result<boolean>;
+    23 │ 
+  > 24 │ type Conditional = Box<number>extends object ? 1 : 0;
+       │                        ^^^^^^
+    25 │ 
+    26 │ interface Factory {
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    22 22 │   type Flag = Result<boolean>;
+    23 23 │   
+    24    │ - type·Conditional·=·Box<number>extends·object·?·1·:·0;
+       24 │ + type·Conditional·=·Box·extends·object·?·1·:·0;
+    25 25 │   
+    26 26 │   interface Factory {
+  
+
+```
+
+```
+invalid.ts:30:10 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    28 │ }
+    29 │ declare const make: Factory;
+  > 30 │ new make<number>();
+       │          ^^^^^^
+    31 │ 
+    32 │ pair<number, string>();
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type argument.
+  
+    30 │ new·make<number>();
+       │         --------   
+
+```
+
+```
+invalid.ts:32:14 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    30 │ new make<number>();
+    31 │ 
+  > 32 │ pair<number, string>();
+       │              ^^^^^^
+    33 │ function triple<T, U = number, V = boolean>() {}
+    34 │ triple<string, number, boolean>();
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type arguments.
+  
+    32 │ pair<number,·string>();
+       │     ----------------   
+
+```
+
+```
+invalid.ts:34:24 lint/nursery/noUselessTypeArguments  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This type argument repeats the default for its type parameter.
+  
+    32 │ pair<number, string>();
+    33 │ function triple<T, U = number, V = boolean>() {}
+  > 34 │ triple<string, number, boolean>();
+       │                        ^^^^^^^
+    35 │ 
+  
+  i Omitting the default makes the types you override easier to see.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Remove the redundant type arguments.
+  
+    34 │ triple<string,·number,·boolean>();
+       │              -----------------    
+
+```
