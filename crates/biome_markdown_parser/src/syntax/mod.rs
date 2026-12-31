@@ -409,12 +409,12 @@ pub(crate) fn parse_any_block_with_indent_code_policy(
         {
             // After a link reference definition with no intervening blank line,
             // CommonMark treats the next line as paragraph continuation unless it
-            // begins a paragraph-interrupting block. Ordered lists with a starting
-            // number other than 1 cannot interrupt a paragraph (§5.2), so fall
-            // back to paragraph parsing.
+            // begins a paragraph-interrupting block. Only non-empty ordered items
+            // starting with 1 can interrupt a paragraph (§5.2), so anything else
+            // falls back to paragraph parsing.
             if p.state().link_reference_definition_continuation
                 && p.state().list_nesting_depth == 0
-                && !is_ordered_list_starts_with_one(p)
+                && !can_ordered_marker_interrupt_paragraph(p)
             {
                 parse_paragraph(p)
             } else {
@@ -2191,6 +2191,21 @@ fn is_ordered_marker_empty_after_whitespace(p: &mut MarkdownParser) -> bool {
         while p.at(MD_TEXTUAL_LITERAL) && p.cur_text().chars().all(|c| c == ' ' || c == '\t') {
             p.bump(MD_TEXTUAL_LITERAL);
         }
+        // After a quote prefix the lexer can keep the marker, with the
+        // whitespace around it, in one textual token such as ` 1.`.
+        if p.at(MD_TEXTUAL_LITERAL) && textual_starts_with_ordered_marker(p.cur_text()) {
+            let after_marker = p
+                .cur_text()
+                .trim_start_matches([' ', '\t'])
+                .trim_start_matches(|c: char| c.is_ascii_digit())
+                .get(1..)
+                .unwrap_or_default();
+            if !after_marker.chars().all(|c| c == ' ' || c == '\t') {
+                return false;
+            }
+            p.bump(MD_TEXTUAL_LITERAL);
+            return at_empty_list_item_end(p);
+        }
         is_empty_list_item(p)
     })
 }
@@ -2405,16 +2420,20 @@ fn is_empty_list_item(p: &mut MarkdownParser) -> bool {
         return false;
     }
 
-    // Check what follows the marker
-    if p.at(MD_TEXTUAL_LITERAL) && is_whitespace_only(p.cur_text()) {
-        p.bump(MD_TEXTUAL_LITERAL);
-    }
-
-    // Empty if: EOF or NEWLINE after optional whitespace
-    let is_empty = p.at(T![EOF]) || p.at(NEWLINE);
+    let is_empty = at_empty_list_item_end(p);
 
     p.rewind(checkpoint);
     is_empty
+}
+
+/// Whether only whitespace remains on the line after a list marker.
+///
+/// Advances past that whitespace; callers run it inside a lookahead.
+fn at_empty_list_item_end(p: &mut MarkdownParser) -> bool {
+    if p.at(MD_TEXTUAL_LITERAL) && is_whitespace_only(p.cur_text()) {
+        p.bump(MD_TEXTUAL_LITERAL);
+    }
+    p.at(T![EOF]) || p.at(NEWLINE)
 }
 
 pub(crate) fn is_whitespace_only(text: &str) -> bool {

@@ -1,0 +1,85 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/proseAlways/link_reference_definition_blank_line.md
+---
+
+# Input
+
+```md
+[a]: b
+foo
+
+[c]: d
+[e]: f
+# g
+
+[h]: i
+1.
+
+> [j]: k
+> bar
+
+> [l]: m
+> [n]: o
+> - p
+
+> [q]: r
+>     code
+
+[s]: t
+<span>
+
+> [u]: v
+> </span>
+
+```
+
+
+# Options
+
+```json
+{
+  "markdown": {
+    "formatter": {
+      "proseWrap": "always",
+      "lineWidth": 40,
+      "indentStyle": "space"
+    }
+  }
+}
+```
+
+# Formatted
+
+```md
+[a]: b
+
+foo
+
+[c]: d
+[e]: f
+
+# g
+
+[h]: i
+1.
+
+> [j]: k
+>
+> bar
+
+> [l]: m
+> [n]: o
+>
+> - p
+
+> [q]: r
+>     code
+
+[s]: t
+<span>
+
+> [u]: v
+> </span>
+
+```

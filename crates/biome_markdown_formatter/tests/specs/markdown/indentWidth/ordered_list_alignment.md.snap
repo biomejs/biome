@@ -1,0 +1,56 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/indentWidth/ordered_list_alignment.md
+---
+
+# Input
+
+```md
+1. a
+2. b
+
+Text
+
+10. c
+11. d
+
+Text
+
+ 1. e
+ 2. f
+
+```
+
+
+# Options
+
+```json
+{
+  "markdown": {
+    "formatter": {
+      "indentWidth": 4
+    },
+    "parser": {
+      "gfm": true
+    }
+  }
+}
+```
+
+# Formatted
+
+```md
+1. a
+2. b
+
+Text
+
+10. c
+11. d
+
+Text
+
+1.  e
+2.  f
+
+```

@@ -1,0 +1,293 @@
+---
+source: crates/biome_markdown_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```
+- a
+ - # b
+- c
+
+1. d
+ 2. ***
+3. e
+
+```
+
+
+## AST
+
+```
+MdRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    value: MdBlockList [
+        MdBulletListItem {
+            md_bullet_list: MdBulletList [
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [],
+                        marker: MINUS@0..1 "-" [] [],
+                        post_marker_space_token: MD_LIST_POST_MARKER_SPACE@1..2 " " [] [],
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdParagraph {
+                            list: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@2..3 "a" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@3..4 "\n" [] [],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [
+                            MdIndentToken {
+                                md_indent_char_token: MD_INDENT_CHAR@4..5 " " [] [],
+                            },
+                        ],
+                        marker: MINUS@5..6 "-" [] [],
+                        post_marker_space_token: MD_LIST_POST_MARKER_SPACE@6..7 " " [] [],
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdHeader {
+                            indent: MdIndentTokenList [],
+                            before: MdHashList [
+                                MdHash {
+                                    hash_token: HASH@7..8 "#" [] [],
+                                },
+                            ],
+                            content: MdParagraph {
+                                list: MdInlineItemList [
+                                    MdTextual {
+                                        value_token: MD_TEXTUAL_LITERAL@8..10 " b" [] [],
+                                    },
+                                ],
+                            },
+                            after: MdHashList [],
+                        },
+                        MdNewline {
+                            value_token: NEWLINE@10..11 "\n" [] [],
+                        },
+                    ],
+                },
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [],
+                        marker: MINUS@11..12 "-" [] [],
+                        post_marker_space_token: MD_LIST_POST_MARKER_SPACE@12..13 " " [] [],
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdParagraph {
+                            list: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@13..14 "c" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@14..15 "\n" [] [],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+        MdNewline {
+            value_token: NEWLINE@15..16 "\n" [] [],
+        },
+        MdOrderedListItem {
+            md_bullet_list: MdBulletList [
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [],
+                        marker: MD_ORDERED_LIST_MARKER@16..18 "1." [] [],
+                        post_marker_space_token: MD_LIST_POST_MARKER_SPACE@18..19 " " [] [],
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdParagraph {
+                            list: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@19..20 "d" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@20..21 "\n" [] [],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [
+                            MdIndentToken {
+                                md_indent_char_token: MD_INDENT_CHAR@21..22 " " [] [],
+                            },
+                        ],
+                        marker: MD_ORDERED_LIST_MARKER@22..24 "2." [] [],
+                        post_marker_space_token: MD_LIST_POST_MARKER_SPACE@24..25 " " [] [],
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdThematicBreakBlock {
+                            parts: MdThematicBreakPartList [
+                                MdThematicBreakChar {
+                                    value: STAR@25..26 "*" [] [],
+                                },
+                                MdThematicBreakChar {
+                                    value: STAR@26..27 "*" [] [],
+                                },
+                                MdThematicBreakChar {
+                                    value: STAR@27..28 "*" [] [],
+                                },
+                            ],
+                        },
+                        MdNewline {
+                            value_token: NEWLINE@28..29 "\n" [] [],
+                        },
+                    ],
+                },
+                MdBullet {
+                    prefix: MdListMarkerPrefix {
+                        pre_marker_indent: MdIndentTokenList [],
+                        marker: MD_ORDERED_LIST_MARKER@29..31 "3." [] [],
+                        post_marker_space_token: MD_LIST_POST_MARKER_SPACE@31..32 " " [] [],
+                        content_indent: MdIndentTokenList [],
+                    },
+                    content: MdBlockList [
+                        MdParagraph {
+                            list: MdInlineItemList [
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@32..33 "e" [] [],
+                                },
+                                MdTextual {
+                                    value_token: MD_TEXTUAL_LITERAL@33..34 "\n" [] [],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+    ],
+    eof_token: EOF@34..34 "" [] [],
+}
+```
+
+## CST
+
+```
+0: MD_ROOT@0..34
+  0: (empty)
+  1: (empty)
+  2: MD_BLOCK_LIST@0..34
+    0: MD_BULLET_LIST_ITEM@0..15
+      0: MD_BULLET_LIST@0..15
+        0: MD_BULLET@0..4
+          0: MD_LIST_MARKER_PREFIX@0..2
+            0: MD_INDENT_TOKEN_LIST@0..0
+            1: MINUS@0..1 "-" [] []
+            2: MD_LIST_POST_MARKER_SPACE@1..2 " " [] []
+            3: MD_INDENT_TOKEN_LIST@2..2
+          1: MD_BLOCK_LIST@2..4
+            0: MD_PARAGRAPH@2..4
+              0: MD_INLINE_ITEM_LIST@2..4
+                0: MD_TEXTUAL@2..3
+                  0: MD_TEXTUAL_LITERAL@2..3 "a" [] []
+                1: MD_TEXTUAL@3..4
+                  0: MD_TEXTUAL_LITERAL@3..4 "\n" [] []
+        1: MD_BULLET@4..11
+          0: MD_LIST_MARKER_PREFIX@4..7
+            0: MD_INDENT_TOKEN_LIST@4..5
+              0: MD_INDENT_TOKEN@4..5
+                0: MD_INDENT_CHAR@4..5 " " [] []
+            1: MINUS@5..6 "-" [] []
+            2: MD_LIST_POST_MARKER_SPACE@6..7 " " [] []
+            3: MD_INDENT_TOKEN_LIST@7..7
+          1: MD_BLOCK_LIST@7..11
+            0: MD_HEADER@7..10
+              0: MD_INDENT_TOKEN_LIST@7..7
+              1: MD_HASH_LIST@7..8
+                0: MD_HASH@7..8
+                  0: HASH@7..8 "#" [] []
+              2: MD_PARAGRAPH@8..10
+                0: MD_INLINE_ITEM_LIST@8..10
+                  0: MD_TEXTUAL@8..10
+                    0: MD_TEXTUAL_LITERAL@8..10 " b" [] []
+              3: MD_HASH_LIST@10..10
+            1: MD_NEWLINE@10..11
+              0: NEWLINE@10..11 "\n" [] []
+        2: MD_BULLET@11..15
+          0: MD_LIST_MARKER_PREFIX@11..13
+            0: MD_INDENT_TOKEN_LIST@11..11
+            1: MINUS@11..12 "-" [] []
+            2: MD_LIST_POST_MARKER_SPACE@12..13 " " [] []
+            3: MD_INDENT_TOKEN_LIST@13..13
+          1: MD_BLOCK_LIST@13..15
+            0: MD_PARAGRAPH@13..15
+              0: MD_INLINE_ITEM_LIST@13..15
+                0: MD_TEXTUAL@13..14
+                  0: MD_TEXTUAL_LITERAL@13..14 "c" [] []
+                1: MD_TEXTUAL@14..15
+                  0: MD_TEXTUAL_LITERAL@14..15 "\n" [] []
+    1: MD_NEWLINE@15..16
+      0: NEWLINE@15..16 "\n" [] []
+    2: MD_ORDERED_LIST_ITEM@16..34
+      0: MD_BULLET_LIST@16..34
+        0: MD_BULLET@16..21
+          0: MD_LIST_MARKER_PREFIX@16..19
+            0: MD_INDENT_TOKEN_LIST@16..16
+            1: MD_ORDERED_LIST_MARKER@16..18 "1." [] []
+            2: MD_LIST_POST_MARKER_SPACE@18..19 " " [] []
+            3: MD_INDENT_TOKEN_LIST@19..19
+          1: MD_BLOCK_LIST@19..21
+            0: MD_PARAGRAPH@19..21
+              0: MD_INLINE_ITEM_LIST@19..21
+                0: MD_TEXTUAL@19..20
+                  0: MD_TEXTUAL_LITERAL@19..20 "d" [] []
+                1: MD_TEXTUAL@20..21
+                  0: MD_TEXTUAL_LITERAL@20..21 "\n" [] []
+        1: MD_BULLET@21..29
+          0: MD_LIST_MARKER_PREFIX@21..25
+            0: MD_INDENT_TOKEN_LIST@21..22
+              0: MD_INDENT_TOKEN@21..22
+                0: MD_INDENT_CHAR@21..22 " " [] []
+            1: MD_ORDERED_LIST_MARKER@22..24 "2." [] []
+            2: MD_LIST_POST_MARKER_SPACE@24..25 " " [] []
+            3: MD_INDENT_TOKEN_LIST@25..25
+          1: MD_BLOCK_LIST@25..29
+            0: MD_THEMATIC_BREAK_BLOCK@25..28
+              0: MD_THEMATIC_BREAK_PART_LIST@25..28
+                0: MD_THEMATIC_BREAK_CHAR@25..26
+                  0: STAR@25..26 "*" [] []
+                1: MD_THEMATIC_BREAK_CHAR@26..27
+                  0: STAR@26..27 "*" [] []
+                2: MD_THEMATIC_BREAK_CHAR@27..28
+                  0: STAR@27..28 "*" [] []
+            1: MD_NEWLINE@28..29
+              0: NEWLINE@28..29 "\n" [] []
+        2: MD_BULLET@29..34
+          0: MD_LIST_MARKER_PREFIX@29..32
+            0: MD_INDENT_TOKEN_LIST@29..29
+            1: MD_ORDERED_LIST_MARKER@29..31 "3." [] []
+            2: MD_LIST_POST_MARKER_SPACE@31..32 " " [] []
+            3: MD_INDENT_TOKEN_LIST@32..32
+          1: MD_BLOCK_LIST@32..34
+            0: MD_PARAGRAPH@32..34
+              0: MD_INLINE_ITEM_LIST@32..34
+                0: MD_TEXTUAL@32..33
+                  0: MD_TEXTUAL_LITERAL@32..33 "e" [] []
+                1: MD_TEXTUAL@33..34
+                  0: MD_TEXTUAL_LITERAL@33..34 "\n" [] []
+  3: EOF@34..34 "" [] []
+
+```

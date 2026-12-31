@@ -1,0 +1,89 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/list_item_tight_blocks.md
+---
+
+# Input
+
+```md
+- a
+- # b
+- c
+
+Text
+
+1. d
+2. ***
+3. e
+
+Text
+
+- f
+  ***
+- g
+
+Text
+
+- h
+  # i
+  j
+- k
+
+Text
+
+- [l]: m
+  n
+- o
+
+Text
+
+- x
+
+* p
+  ***
+* q
+
+```
+
+
+# Formatted
+
+```md
+- a
+- # b
+- c
+
+Text
+
+1. d
+2. ***
+3. e
+
+Text
+
+- f
+  ***
+- g
+
+Text
+
+- h
+  # i
+  j
+- k
+
+Text
+
+- [l]: m
+  n
+- o
+
+Text
+
+- x
+
+* p
+  ***
+* q
+
+```

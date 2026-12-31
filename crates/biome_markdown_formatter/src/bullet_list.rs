@@ -9,7 +9,7 @@ use crate::markdown::auxiliary::newline::FormatMdNewlineOptions;
 use crate::markdown::auxiliary::paragraph::{FormatMdParagraph, FormatMdParagraphOptions};
 use crate::markdown::auxiliary::quote_prefix::FormatMdQuotePrefixOptions;
 use crate::markdown::auxiliary::setext_header::setext_header_keeps_underline;
-use crate::markdown::lists::block_list::list_ends_with_line_break;
+use crate::markdown::lists::block_list::{block_ends_with_line_break, list_ends_with_line_break};
 use crate::quote::quote_line_prefix;
 use crate::shared::{TextContext, TextPrintMode};
 use crate::words::is_block_marker_word;
@@ -17,11 +17,10 @@ use crate::{AsFormat, FormatNodeRule, MarkdownFormatter, prelude::format_suppres
 use biome_formatter::rowan::prelude::*;
 use biome_formatter::{Format, FormatOptions, FormatResult, format_args, write};
 use biome_markdown_syntax::list_ext::{AnyListItem, ListMarker, OrderedListDelimiter};
-use biome_markdown_syntax::thematic_break_ext::MdThematicBreakMarker;
 use biome_markdown_syntax::{
     AnyMdBlock, AnyMdCodeBlock, AnyMdContainerBlock, AnyMdInline, AnyMdLeafBlock, MarkdownLanguage,
     MdBlockList, MdBullet, MdBulletFields, MdBulletList, MdBulletListItem, MdContinuationIndent,
-    MdIndentTokenList, MdOrderedListItem, MdParagraph, MdQuote, MdQuotePrefix,
+    MdFencedCodeBlock, MdIndentTokenList, MdOrderedListItem, MdParagraph, MdQuote, MdQuotePrefix,
 };
 use biome_rowan::{AstNode, AstNodeList, AstNodeListIterator, Direction, SyntaxError};
 use std::collections::VecDeque;
@@ -58,7 +57,8 @@ impl Format<MarkdownFormatContext> for FmtAnyList {
             return Ok(());
         }
         let list = self.node.list();
-        BulletListPrinter::new(&list, list_sibling_index(&self.node)).fmt(f)
+        let tab_width = usize::from(f.options().indent_width().value());
+        BulletListPrinter::new(&list, list_sibling_index(&self.node), tab_width).fmt(f)
     }
 }
 
@@ -78,9 +78,10 @@ impl BulletListPrinter {
     /// The formatter uses this index to choose markers that keep adjacent parsed
     /// lists separate after formatting. Without this, two separate lists can be
     /// printed in a way that Markdown parses back as one list.
-    pub(crate) fn new(node: &MdBulletList, list_sibling_index: usize) -> Self {
+    pub(crate) fn new(node: &MdBulletList, list_sibling_index: usize, tab_width: usize) -> Self {
         let keep_pre_marker = should_keep_pre_marker(node);
         let marker_plan = ListMarkerPlan::from_list(node, list_sibling_index);
+        let aligned_tab_width = is_aligned_list(node, tab_width).then_some(tab_width);
 
         Self {
             bullets: node
@@ -91,6 +92,7 @@ impl BulletListPrinter {
                     unordered_marker: marker_plan.unordered_marker,
                     target_ordered_marker: marker_plan.ordered_marker_for_index(index),
                     keep_pre_marker,
+                    aligned_tab_width,
                 })
                 .collect(),
         }
@@ -109,15 +111,8 @@ struct ListMarkerPlan {
 
 impl ListMarkerPlan {
     fn from_list(node: &MdBulletList, list_sibling_index: usize) -> Self {
-        let has_dash_thematic_break = node
-            .iter()
-            .any(|bullet| first_block_is_dash_thematic_break(&bullet.content()));
-
         Self {
-            unordered_marker: unordered_marker_for_list(
-                list_sibling_index,
-                has_dash_thematic_break,
-            ),
+            unordered_marker: unordered_marker_for_list(list_sibling_index),
             ordered_marker: OrderedMarkerPlan::from_list(node, list_sibling_index),
         }
     }
@@ -244,6 +239,9 @@ pub(crate) struct ListBullet {
     /// Every bullet in a parsed list shares the same containing list item and
     /// nesting state, so the formatter computes this once for the whole list.
     keep_pre_marker: bool,
+    /// The indent width that an [aligned](is_aligned_list) ordered list pads its
+    /// markers to, or `None` when the list isn't aligned.
+    aligned_tab_width: Option<usize>,
 }
 
 fn is_nested(list: &MdBulletList) -> bool {
@@ -291,6 +289,102 @@ fn should_keep_pre_marker(list: &MdBulletList) -> bool {
     false
 }
 
+/// Returns whether an ordered list lines up the content of its items with the
+/// indent width. The markers of such a list are padded so that the content
+/// starts at the next column divisible by the indent width, as in `1.  item`
+/// with an indent width of 4.
+///
+/// The content of a list is lined up when one of these holds:
+///
+/// - the first item has more than one space after its marker;
+/// - the list has one item, whose content starts at a column divisible by the
+///   indent width;
+/// - the first two items start their content at the same column, and that
+///   column is divisible by the indent width or the second item has more than
+///   one space after its marker.
+///
+/// An ordered list inside an ordered list that doesn't line up its content
+/// doesn't line it up either.
+fn is_aligned_list(list: &MdBulletList, tab_width: usize) -> bool {
+    // An indent width below 2 leaves nothing to pad.
+    if tab_width < 2 {
+        return false;
+    }
+    let is_ordered = list
+        .syntax()
+        .parent()
+        .and_then(AnyListItem::cast)
+        .is_some_and(|list_item| list_item.is_ordered());
+    if !is_ordered {
+        return false;
+    }
+
+    list.syntax()
+        .ancestors()
+        .filter_map(AnyListItem::cast)
+        .filter(AnyListItem::is_ordered)
+        .all(|list_item| {
+            let list = list_item.list();
+            let mut bullets = list.iter();
+            let Some(first) = bullets.next() else {
+                return false;
+            };
+            if first
+                .prefix()
+                .ok()
+                .and_then(|prefix| prefix.post_marker_len())
+                .is_some_and(|len| len > 1)
+            {
+                return true;
+            }
+            let Some(first_column) = content_column(&first) else {
+                return false;
+            };
+            match bullets.next() {
+                None => first_column.is_multiple_of(tab_width),
+                Some(second) => {
+                    content_column(&second) == Some(first_column)
+                        && (first_column.is_multiple_of(tab_width)
+                            || second
+                                .prefix()
+                                .ok()
+                                .and_then(|prefix| prefix.post_marker_len())
+                                .is_some_and(|len| len > 1))
+                }
+            }
+        })
+}
+
+/// Returns the source column where the content of `bullet` starts, or `None`
+/// when the bullet has no content on the line of its marker.
+fn content_column(bullet: &MdBullet) -> Option<usize> {
+    if bullet
+        .content()
+        .iter()
+        .next()
+        .is_none_or(|block| block.is_newline())
+    {
+        return None;
+    }
+    let prefix = bullet.prefix().ok()?;
+    let marker = prefix.marker().ok()?;
+
+    let mut marker_column =
+        usize::from(marker.text_trimmed_range().start() - marker.text_range().start());
+    let mut previous = marker.prev_token();
+    while let Some(token) = previous {
+        let text = token.text();
+        if let Some(line_end) = text.rfind(['\n', '\r']) {
+            marker_column += text[line_end + 1..].chars().count();
+            break;
+        }
+        marker_column += text.chars().count();
+        previous = token.prev_token();
+    }
+
+    Some(marker_column + marker.text_trimmed().len() + prefix.post_marker_len()?)
+}
+
 impl ListBullet {
     fn prefix_layout(&self) -> FormatResult<(FormatMdListMarkerPrefixOptions, ListPrefixWidth)> {
         let MdBulletFields { content, prefix } = self.node.as_fields();
@@ -335,6 +429,25 @@ impl ListBullet {
         } else {
             0
         };
+        if is_ordered_marker
+            && let Some(tab_width) = self.aligned_tab_width
+            // A fenced code block in a quote prints the quote and list prefixes
+            // of its lines from the source, so a wider marker would move them.
+            && !content.syntax().descendants().any(|node| {
+                MdFencedCodeBlock::cast(node).is_some_and(|code| {
+                    code.content()
+                        .iter()
+                        .any(|item| matches!(item, AnyMdInline::MdQuotePrefix(_)))
+                })
+            })
+        {
+            let padding = (tab_width - (marker_width + 1) % tab_width) % tab_width;
+            // Four or more spaces of padding would turn the content into an
+            // indented code block, so the marker isn't padded then.
+            if padding < 4 {
+                min_post_marker_len = min_post_marker_len.max(1 + padding);
+            }
+        }
         if keep_pre_marker {
             let source_content_column =
                 marker.text_trimmed().len() + prefix.post_marker_len().unwrap_or(0);
@@ -364,7 +477,6 @@ impl ListBullet {
 
     /// Returns the spaces that indent the blocks after the bullet's first one
     /// past the list marker prefix, so that they start at the indent width.
-    /// Prettier applies `tabWidth` the same way.
     ///
     /// Returns an empty string when the bullet can't indent its blocks.
     fn block_indent(&self, prefix_width: ListPrefixWidth, f: &MarkdownFormatter) -> &'static str {
@@ -547,7 +659,7 @@ impl Format<MarkdownFormatContext> for ListBullet {
     }
 }
 
-pub(crate) fn list_marker_alignment(bullet: &MdBullet) -> FormatResult<usize> {
+pub(crate) fn list_marker_alignment(bullet: &MdBullet, tab_width: usize) -> FormatResult<usize> {
     let list = bullet
         .parent::<MdBulletList>()
         .ok_or(SyntaxError::MissingRequiredChild)?;
@@ -559,6 +671,7 @@ pub(crate) fn list_marker_alignment(bullet: &MdBullet) -> FormatResult<usize> {
         unordered_marker: bullet.prefix()?.list_marker()?,
         target_ordered_marker,
         keep_pre_marker: should_keep_pre_marker(&list),
+        aligned_tab_width: is_aligned_list(&list, tab_width).then_some(tab_width),
     };
     formatted
         .prefix_layout()
@@ -610,45 +723,17 @@ fn first_indented_code_post_marker_len(
     Ok(Some(1))
 }
 
-/// Returns true if the first block in `content` is a thematic break using `-`.
-fn first_block_is_dash_thematic_break(content: &MdBlockList) -> bool {
-    let Some(AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdThematicBreakBlock(block))) =
-        content.iter().next()
-    else {
-        return false;
-    };
-    block
-        .parts()
-        .into_iter()
-        .find_map(|p| p.as_md_thematic_break_char().cloned())
-        .is_some_and(|c| {
-            c.marker()
-                .is_ok_and(|marker| marker == MdThematicBreakMarker::Hyphen)
-        })
-}
-
 /// Chooses the marker for a single unordered list node.
 ///
 /// Adjacent unordered list nodes cannot always be printed with the same marker.
 /// If two parsed sibling lists are both printed with `-`, Markdown can parse
 /// them back as one loose list. Alternating between `-` and `*` keeps the
 /// boundary visible in the formatted text.
-///
-/// There is one safety rule: do not use `-` when one of the items starts with a
-/// thematic break made from dashes. Printing `- ---` is parsed as a thematic
-/// break, not as a list item that contains a thematic break. In that case, use
-/// `+` for even sibling lists and `*` for odd sibling lists, so the chosen marker
-/// still differs from adjacent unordered lists.
-fn unordered_marker_for_list(
-    list_sibling_index: usize,
-    has_dash_thematic_break: bool,
-) -> ListMarker {
-    if has_dash_thematic_break && list_sibling_index.is_multiple_of(2) {
-        ListMarker::Plus
-    } else if !list_sibling_index.is_multiple_of(2) {
-        ListMarker::Star
-    } else {
+fn unordered_marker_for_list(list_sibling_index: usize) -> ListMarker {
+    if list_sibling_index.is_multiple_of(2) {
         ListMarker::Minus
+    } else {
+        ListMarker::Star
     }
 }
 
@@ -713,7 +798,7 @@ fn has_git_diff_friendly_ordered_list(numbers: &[usize]) -> bool {
 /// keeps two parsed lists from becoming one parsed list after formatting.
 /// Newline and continuation-indent nodes are skipped because they are separators,
 /// not real content between the lists.
-fn list_sibling_index(node: &AnyListItem) -> usize {
+pub(crate) fn list_sibling_index(node: &AnyListItem) -> usize {
     let is_ordered = node.is_ordered();
     let mut index = 0;
 
@@ -797,7 +882,6 @@ impl ListBlockList {
     ) -> FormatResult<()> {
         let breaks = if pending_breaks > 0
             && (previous_content_was_fenced_code_block
-                || content.is_thematic_break()
                 || (content.is_fenced_block()
                     && previous_content_needs_blank_before_fenced_code_block))
         {
@@ -852,8 +936,8 @@ impl ListBlockList {
                 *pending_quote_continuation = false;
             }
             (1, false) => write!(f, [hard_line_break()])?,
-            // NOTE: Prettier emits a double hardline, but our Printer is different, it deduplicates continues hardlines.
-            // Our IR has an empty_line for that.
+            // The printer merges consecutive hard line breaks, so a blank line
+            // needs `empty_line`.
             _ => write!(f, [empty_line()])?,
         }
         Ok(())
@@ -999,10 +1083,8 @@ impl Format<MarkdownFormatContext> for ListBlockList {
         let iter = BlockListIterator::new(self.content.iter());
         let mut pending_breaks: u8 = 0;
         let mut pending_quote_continuation = false;
-        let mut last_content_was_thematic_break = false;
         let mut last_content_was_fenced_code_block = false;
         let mut last_content_needs_blank_before_fenced_code_block = false;
-        let mut last_content_has_trailing_newline = false;
         let mut at_line_terminator = false;
         for item in iter {
             match item {
@@ -1031,15 +1113,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         if at_line_terminator {
                             at_line_terminator = false;
                         } else {
-                            if pending_breaks > 0 {
-                                last_content_has_trailing_newline = true;
-                            }
                             pending_breaks += 1;
                         }
 
-                        if pending_breaks > 0 {
-                            last_content_has_trailing_newline = true;
-                        }
                         pending_breaks += 1;
 
                         write!(
@@ -1095,8 +1171,8 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         pending_quote_continuation |= Self::ends_with_quote_prefix(&content);
                     }
 
-                    let middle_is_terminator = middle_block.is_newline()
-                        && (content.is_html_block() || content.is_fenced_block());
+                    let middle_is_terminator =
+                        middle_block.is_newline() && !block_ends_with_line_break(&content);
                     if let AnyMdBlock::AnyMdLeafBlock(AnyMdLeafBlock::MdNewline(newline)) =
                         &middle_block
                     {
@@ -1125,11 +1201,9 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         1
                     };
                     at_line_terminator = false;
-                    last_content_was_thematic_break = content.is_thematic_break();
                     last_content_was_fenced_code_block = content.is_fenced_block();
                     last_content_needs_blank_before_fenced_code_block =
                         content_needs_blank_before_fenced_code_block(&content);
-                    last_content_has_trailing_newline = middle_block.is_newline();
                     pending_quote_continuation |= has_following_quote_prefix;
                 }
 
@@ -1178,9 +1252,6 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         if at_line_terminator {
                             at_line_terminator = false;
                         } else {
-                            if pending_breaks > 0 {
-                                last_content_has_trailing_newline = true;
-                            }
                             pending_breaks += 1;
                         }
 
@@ -1219,15 +1290,11 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                                 should_remove: true
                             })]
                     )?;
-                    pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
-                    last_content_was_thematic_break = content.is_thematic_break();
+                    pending_breaks = 1;
                     last_content_was_fenced_code_block = content.is_fenced_block();
                     last_content_needs_blank_before_fenced_code_block =
                         content_needs_blank_before_fenced_code_block(&content);
-                    last_content_has_trailing_newline = false;
-                    at_line_terminator = content.is_html_block()
-                        || content.is_fenced_block()
-                        || content.is_mdx_block();
+                    at_line_terminator = !block_ends_with_line_break(&content);
                     pending_quote_continuation |= has_following_quote_prefix;
                 }
 
@@ -1265,9 +1332,6 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                         if at_line_terminator {
                             at_line_terminator = false;
                         } else {
-                            if pending_breaks > 0 {
-                                last_content_has_trailing_newline = true;
-                            }
                             pending_breaks += 1;
                         }
                         write!(
@@ -1291,28 +1355,20 @@ impl Format<MarkdownFormatContext> for ListBlockList {
                             )?;
                         }
                         pending_quote_continuation |= Self::ends_with_quote_prefix(&content);
-                        pending_breaks = if content.is_thematic_break() { 2 } else { 1 };
-                        last_content_was_thematic_break = content.is_thematic_break();
+                        pending_breaks = 1;
                         last_content_was_fenced_code_block = content.is_fenced_block();
                         last_content_needs_blank_before_fenced_code_block =
                             content_needs_blank_before_fenced_code_block(&content);
-                        last_content_has_trailing_newline = false;
-                        at_line_terminator = content.is_html_block()
-                            || content.is_fenced_block()
-                            || content.is_mdx_block();
+                        at_line_terminator = !block_ends_with_line_break(&content);
                     }
                 }
             }
         }
 
         if pending_breaks > 0 {
-            match (
-                pending_breaks,
-                last_content_was_thematic_break && !last_content_has_trailing_newline,
-            ) {
-                (_, true) => write!(f, [hard_line_break()])?,
-                (1, false) => write!(f, [hard_line_break()])?,
-                (_, false) => match self.content.syntax().ancestors().find_map(MdQuote::cast) {
+            match pending_breaks {
+                1 => write!(f, [hard_line_break()])?,
+                _ => match self.content.syntax().ancestors().find_map(MdQuote::cast) {
                     // A blank line without `>` ends a blockquote, so trailing
                     // blank lines of an item inside a blockquote keep the
                     // quote's markers.
