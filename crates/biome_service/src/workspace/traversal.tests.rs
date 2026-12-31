@@ -273,3 +273,26 @@ fn traversal_waiting_for_a_setter_does_not_block_the_scanner() {
         );
     });
 }
+
+#[test]
+fn serialized_paths_follow_processing_priority() {
+    let result = TraverseResult {
+        duration: Duration::ZERO,
+        evaluated_paths: vec![
+            EvaluatedPath::new(BiomePath::new("/z.js"), false),
+            EvaluatedPath::new(BiomePath::new("/a.js"), true),
+            EvaluatedPath::new(BiomePath::new("/package.json"), false),
+        ],
+        stats: TraversalStats::default(),
+        messages: vec![],
+    };
+
+    assert_eq!(
+        serde_json::to_value(result).unwrap()["evaluatedPaths"],
+        serde_json::json!([
+            {"path": "/package.json", "wasWritten": false},
+            {"path": "/a.js", "wasWritten": true},
+            {"path": "/z.js", "wasWritten": false},
+        ])
+    );
+}

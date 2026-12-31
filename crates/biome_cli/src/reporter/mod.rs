@@ -22,8 +22,11 @@ use biome_json_syntax::{AnyJsonMemberName, AnyJsonValue, JsonMember, T};
 use biome_service::workspace::EvaluatedPath;
 use camino::Utf8Path;
 use serde::Serialize;
+use std::cell::LazyCell;
 use std::io;
 use std::time::Duration;
+
+pub(crate) type SortedPaths = LazyCell<Vec<EvaluatedPath>, Box<dyn FnOnce() -> Vec<EvaluatedPath>>>;
 
 #[derive(Debug)]
 pub struct DiagnosticsPayload {
@@ -183,7 +186,7 @@ pub(crate) trait ReporterVisitor {
     fn report_handled_paths(
         &mut self,
         _writer: &mut dyn ReporterWriter,
-        _evaluated_paths: Vec<EvaluatedPath>,
+        _evaluated_paths: &[EvaluatedPath],
         _working_directory: Option<&Utf8Path>,
     ) -> io::Result<()> {
         Ok(())

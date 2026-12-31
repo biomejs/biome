@@ -1,3 +1,4 @@
+use crate::reporter::SortedPaths;
 use crate::reporter::terminal::ConsoleTraversalSummary;
 use crate::reporter::{
     EvaluatedPathsDiagnostic, FixedPathsDiagnostic, Reporter, ReporterVisitor, ReporterWriter,
@@ -23,7 +24,7 @@ pub(crate) struct SummaryReporter<'a> {
     pub(crate) summary: TraversalSummary,
     pub(crate) diagnostics_payload: &'a DiagnosticsPayload,
     pub(crate) execution: &'a dyn Execution,
-    pub(crate) evaluated_paths: Vec<EvaluatedPath>,
+    pub(crate) evaluated_paths: &'a SortedPaths,
     pub(crate) working_directory: Option<Utf8PathBuf>,
     pub(crate) verbose: bool,
 }
@@ -87,7 +88,7 @@ impl ReporterVisitor for SummaryReporterVisitor {
     fn report_handled_paths(
         &mut self,
         writer: &mut dyn ReporterWriter,
-        evaluated_paths: Vec<EvaluatedPath>,
+        evaluated_paths: &[EvaluatedPath],
         working_directory: Option<&Utf8Path>,
     ) -> io::Result<()> {
         let evaluated_paths_diagnostic = EvaluatedPathsDiagnostic {

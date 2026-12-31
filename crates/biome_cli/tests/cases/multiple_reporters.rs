@@ -166,3 +166,37 @@ fn only_report_file() {
         result,
     ));
 }
+
+#[test]
+fn verbose_reporters_share_processed_paths() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+    fs.insert("z.js".into(), b"debugger;\n");
+    fs.insert("a.js".into(), b"export const a = 1;\n");
+
+    let (fs, result) = run_cli(
+        fs,
+        &mut console,
+        Args::from(
+            [
+                "lint",
+                "--write",
+                "--unsafe",
+                "--verbose",
+                "--reporter=default",
+                "--reporter=summary",
+                "z.js",
+                "a.js",
+            ]
+            .as_slice(),
+        ),
+    );
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "verbose_reporters_share_processed_paths",
+        fs,
+        console,
+        result,
+    ));
+}

@@ -102,11 +102,21 @@ pub enum TraversalMode {
 #[serde(rename_all = "camelCase")]
 pub struct TraverseResult {
     pub duration: Duration,
+    #[serde(serialize_with = "serialize_evaluated_paths")]
     pub evaluated_paths: Vec<EvaluatedPath>,
     /// Totals for all processed files, including diagnostics omitted by the limit.
     pub stats: TraversalStats,
     /// Diagnostic details in arrival order after filtering and limiting.
     pub messages: Vec<TraversalMessage>,
+}
+
+fn serialize_evaluated_paths<S: serde::Serializer>(
+    paths: &[EvaluatedPath],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let mut paths: Vec<_> = paths.iter().collect();
+    paths.sort_unstable_by(|left, right| left.path().cmp_processing_priority(right.path()));
+    paths.serialize(serializer)
 }
 
 /// Records a processed path and whether the command wrote new content to it.
@@ -259,13 +269,11 @@ impl<'a, P: ProcessFile> Traversal<'a, P> {
         }));
 
         let written_paths = self.written_paths.pin();
-        let mut evaluated_paths: Vec<_> = self
+        let evaluated_paths = self
             .evaluated_paths()
             .into_iter()
             .map(|path| EvaluatedPath::new(path.clone(), written_paths.contains(path)))
             .collect();
-        evaluated_paths
-            .sort_unstable_by(|left, right| left.path().cmp_processing_priority(right.path()));
         let duration = start.elapsed();
 
         // Publishing changes while other workers are reading can cancel their queries.
