@@ -73,7 +73,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoGithubActionsWorkflowWildcardPermissions {
-        version: "next",
+        version: "2.6.13",
         name: "noGithubActionsWorkflowWildcardPermissions",
         language: "yaml",
         recommended: false,

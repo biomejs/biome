@@ -110,7 +110,7 @@ declare_lint_rule! {
     /// ```
     ///
     pub NoUnknownMediaFeatureValue {
-        version: "next",
+        version: "2.6.13",
         name: "noUnknownMediaFeatureValue",
         language: "css",
         recommended: false,
