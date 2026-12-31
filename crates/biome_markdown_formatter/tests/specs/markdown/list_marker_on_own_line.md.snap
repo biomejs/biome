@@ -1,0 +1,49 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: markdown/list_marker_on_own_line.md
+---
+
+# Input
+
+```md
+-
+  foo
+-
+  ```
+  bar
+  ```
+-
+      baz
+
+1.
+   ordered
+2.
+   - nested
+
+> -
+>   quoted
+
+```
+
+
+# Formatted
+
+```md
+-
+  foo
+-
+  ```
+  bar
+  ```
+-
+      baz
+
+1.
+   ordered
+2.
+   - nested
+
+> -
+>   quoted
+
+```
