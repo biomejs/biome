@@ -1,3 +1,4 @@
+/* should generate diagnostics */
 const ts = new Date().getTime();
 const ts1 = (new Date()).getTime();
 const ts2 = (new Date().getTime());
@@ -40,3 +41,7 @@ function foo() {
 }
 await +new Date();
 typeof+new Date();
+
+// `BigInt()` keeps its call
+const tsBigInt2 = BigInt(new Date());
+typeof BigInt((new Date()));
