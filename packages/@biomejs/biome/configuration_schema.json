@@ -2338,6 +2338,20 @@
 				}
 			]
 		},
+		"GenericConstructorStyle": {
+			"oneOf": [
+				{
+					"description": "Write type arguments on the constructor call: `const map = new Map<string, number>();`",
+					"type": "string",
+					"const": "constructor"
+				},
+				{
+					"description": "Write type arguments on the type annotation: `const map: Map<string, number> = new Map();`",
+					"type": "string",
+					"const": "typeAnnotation"
+				}
+			]
+		},
 		"Glob": {
 			"description": "Matches case-sensitive paths with `/` separators. Supports `*` within a path segment,\nsegment-only `**`, brace alternatives such as `{js,ts}`, backslash escaping, and leading `!` or\n`!!` negation. Does not support `?`, character classes, nested brace alternatives, partial\nglobstars, or consecutive globstars.",
 			"type": "string"
@@ -3615,16 +3629,6 @@
 			]
 		},
 		"NoArrayDeleteOptions": { "type": "object", "additionalProperties": false },
-		"NoArrayForEachConfiguration": {
-			"oneOf": [
-				{ "$ref": "#/$defs/RulePlainConfiguration" },
-				{ "$ref": "#/$defs/RuleWithNoArrayForEachOptions" }
-			]
-		},
-		"NoArrayForEachOptions": {
-			"type": "object",
-			"additionalProperties": false
-		},
 		"NoArrayIndexKeyConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -3652,6 +3656,22 @@
 			]
 		},
 		"NoArrayReduceOptions": { "type": "object", "additionalProperties": false },
+		"NoArrayReverseConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoArrayReverseOptions" }
+			]
+		},
+		"NoArrayReverseOptions": {
+			"type": "object",
+			"properties": {
+				"allowExpressionStatement": {
+					"description": "Allow `reverse()` calls whose return value isn't used, such as `array.reverse();`.\nEnabled by default.",
+					"type": ["boolean", "null"]
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoArraySortForMinMaxConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -4254,6 +4274,16 @@
 			]
 		},
 		"NoDebuggerOptions": { "type": "object", "additionalProperties": false },
+		"NoDeclarationsBeforeEarlyExitConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoDeclarationsBeforeEarlyExitOptions" }
+			]
+		},
+		"NoDeclarationsBeforeEarlyExitOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoDefaultExportConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -4642,6 +4672,16 @@
 			]
 		},
 		"NoDuplicateJsxPropsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoDuplicateLogicalOperandsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoDuplicateLogicalOperandsOptions" }
+			]
+		},
+		"NoDuplicateLogicalOperandsOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -5052,6 +5092,25 @@
 			},
 			"additionalProperties": false
 		},
+		"NoExcessiveNestedCallsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoExcessiveNestedCallsOptions" }
+			]
+		},
+		"NoExcessiveNestedCallsOptions": {
+			"type": "object",
+			"properties": {
+				"max": {
+					"description": "The maximum number of calls that can be nested inside each other's arguments (default: 3).",
+					"type": ["integer", "null"],
+					"format": "uint8",
+					"maximum": 255,
+					"minimum": 1
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoExcessiveNestedTestSuitesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -5336,6 +5395,18 @@
 			]
 		},
 		"NoFunctionAssignOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoGithubActionsWorkflowWildcardPermissionsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{
+					"$ref": "#/$defs/RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions"
+				}
+			]
+		},
+		"NoGithubActionsWorkflowWildcardPermissionsOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -5945,6 +6016,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoMisleadingLineBreaksConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoMisleadingLineBreaksOptions" }
+			]
+		},
+		"NoMisleadingLineBreaksOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoMisleadingReturnTypeConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -5952,6 +6033,26 @@
 			]
 		},
 		"NoMisleadingReturnTypeOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoMismatchedAccessorTypesConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoMismatchedAccessorTypesOptions" }
+			]
+		},
+		"NoMismatchedAccessorTypesOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoMismatchedArraySpreadFallbackConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoMismatchedArraySpreadFallbackOptions" }
+			]
+		},
+		"NoMismatchedArraySpreadFallbackOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -7183,6 +7284,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoSolidEarlyReturnConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoSolidEarlyReturnOptions" }
+			]
+		},
+		"NoSolidEarlyReturnOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"NoSparseArrayConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -7815,6 +7926,23 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"NoUnknownAtRuleDescriptorConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnknownAtRuleDescriptorOptions" }
+			]
+		},
+		"NoUnknownAtRuleDescriptorOptions": {
+			"type": "object",
+			"properties": {
+				"allow": {
+					"description": "Descriptor names to allow in any at-rule (case-insensitive).",
+					"type": ["array", "null"],
+					"items": { "type": "string" }
+				}
+			},
+			"additionalProperties": false
+		},
 		"NoUnknownAtRulesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -7870,6 +7998,26 @@
 		},
 		"NoUnknownMediaFeatureNameOptions": {
 			"type": "object",
+			"additionalProperties": false
+		},
+		"NoUnknownMediaFeatureValueConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnknownMediaFeatureValueOptions" }
+			]
+		},
+		"NoUnknownMediaFeatureValueOptions": {
+			"type": "object",
+			"properties": {
+				"allow": {
+					"description": "Additional values to allow for each media feature (case-insensitive).\nEach key is the name of a media feature, without a `min-`, `max-`, or vendor prefix.\nThe value `*` allows any value.",
+					"type": ["object", "null"],
+					"additionalProperties": {
+						"type": "array",
+						"items": { "type": "string" }
+					}
+				}
+			},
 			"additionalProperties": false
 		},
 		"NoUnknownPropertyConfiguration": {
@@ -8074,6 +8222,16 @@
 			]
 		},
 		"NoUnsafeIframeSandboxOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"NoUnsafeMemberAccessConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithNoUnsafeMemberAccessOptions" }
+			]
+		},
+		"NoUnsafeMemberAccessOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -9775,13 +9933,6 @@
 						{ "type": "null" }
 					]
 				},
-				"noArrayForEach": {
-					"description": "Disallow the forEach() method in favor of for...of loops.\nSee https://biomejs.dev/linter/rules/no-array-for-each",
-					"anyOf": [
-						{ "$ref": "#/$defs/NoArrayForEachConfiguration" },
-						{ "type": "null" }
-					]
-				},
 				"noArrayMethodsOnArguments": {
 					"description": "Disallow calling array methods on the arguments object.\nSee https://biomejs.dev/linter/rules/no-array-methods-on-arguments",
 					"anyOf": [
@@ -9793,6 +9944,13 @@
 					"description": "Disallow the reduce() and reduceRight() array methods.\nSee https://biomejs.dev/linter/rules/no-array-reduce",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoArrayReduceConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noArrayReverse": {
+					"description": "Prefer toReversed() over reverse().\nSee https://biomejs.dev/linter/rules/no-array-reverse",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoArrayReverseConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -9980,6 +10138,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noDeclarationsBeforeEarlyExit": {
+					"description": "Disallow declaring a variable before an early exit when the variable is only used after it.\nSee https://biomejs.dev/linter/rules/no-declarations-before-early-exit",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoDeclarationsBeforeEarlyExitConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noDisabledAttribute": {
 					"description": "Discourages the disabled attribute on form controls and on elements that act as buttons.\nSee https://biomejs.dev/linter/rules/no-disabled-attribute",
 					"anyOf": [
@@ -10014,6 +10179,13 @@
 					"description": "Disallow two branches next to each other in an if statement from running the same code.\nSee https://biomejs.dev/linter/rules/no-duplicate-if-branches",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoDuplicateIfBranchesConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noDuplicateLogicalOperands": {
+					"description": "Disallow using the same operand on both sides of && or ||.\nSee https://biomejs.dev/linter/rules/no-duplicate-logical-operands",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoDuplicateLogicalOperandsConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -10066,6 +10238,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noExcessiveNestedCalls": {
+					"description": "Enforce a maximum depth for calls nested inside the arguments of other calls.\nSee https://biomejs.dev/linter/rules/no-excessive-nested-calls",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoExcessiveNestedCallsConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noExcessiveSelectorComplexity": {
 					"description": "Limit how complex selectors can be, and disallow chosen parts of selectors.\nSee https://biomejs.dev/linter/rules/no-excessive-selector-complexity",
 					"anyOf": [
@@ -10098,6 +10277,15 @@
 					"description": "Require Promise-like statements to be handled appropriately.\nSee https://biomejs.dev/linter/rules/no-floating-promises",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoFloatingPromisesConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noGithubActionsWorkflowWildcardPermissions": {
+					"description": "Disallow wildcard permissions in a GitHub Actions workflow.\nSee https://biomejs.dev/linter/rules/no-github-actions-workflow-wildcard-permissions",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/NoGithubActionsWorkflowWildcardPermissionsConfiguration"
+						},
 						{ "type": "null" }
 					]
 				},
@@ -10206,10 +10394,31 @@
 						{ "type": "null" }
 					]
 				},
+				"noMisleadingLineBreaks": {
+					"description": "Disallow line breaks that look like the end of a statement but aren't.\nSee https://biomejs.dev/linter/rules/no-misleading-line-breaks",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoMisleadingLineBreaksConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noMisleadingReturnType": {
 					"description": "Detect return type annotations that are misleadingly wider than what the implementation actually returns.\nSee https://biomejs.dev/linter/rules/no-misleading-return-type",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoMisleadingReturnTypeConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noMismatchedAccessorTypes": {
+					"description": "Require a getter's return type to be accepted by the setter of the same property.\nSee https://biomejs.dev/linter/rules/no-mismatched-accessor-types",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoMismatchedAccessorTypesConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noMismatchedArraySpreadFallback": {
+					"description": "Use an empty value of the same type as the other branch when spreading a conditional expression into an array.\nSee https://biomejs.dev/linter/rules/no-mismatched-array-spread-fallback",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoMismatchedArraySpreadFallbackConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -10523,6 +10732,13 @@
 						{ "type": "null" }
 					]
 				},
+				"noSolidEarlyReturn": {
+					"description": "Disallow early returns in Solid components.\nSee https://biomejs.dev/linter/rules/no-solid-early-return",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoSolidEarlyReturnConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noSubtractionComparison": {
 					"description": "Disallow subtracting two values only to compare the result with 0.\nSee https://biomejs.dev/linter/rules/no-subtraction-comparison",
 					"anyOf": [
@@ -10756,6 +10972,20 @@
 						{ "type": "null" }
 					]
 				},
+				"noUnknownAtRuleDescriptor": {
+					"description": "Disallow unknown descriptors in at-rules.\nSee https://biomejs.dev/linter/rules/no-unknown-at-rule-descriptor",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnknownAtRuleDescriptorConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noUnknownMediaFeatureValue": {
+					"description": "Disallow unknown values for media features.\nSee https://biomejs.dev/linter/rules/no-unknown-media-feature-value",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnknownMediaFeatureValueConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"noUnmodifiedLoopCondition": {
 					"description": "Disallow loop conditions whose variables are never modified in the loop.\nSee https://biomejs.dev/linter/rules/no-unmodified-loop-condition",
 					"anyOf": [
@@ -10795,6 +11025,13 @@
 					"description": "Disallow allow-scripts together with allow-same-origin in an iframe sandbox.\nSee https://biomejs.dev/linter/rules/no-unsafe-iframe-sandbox",
 					"anyOf": [
 						{ "$ref": "#/$defs/NoUnsafeIframeSandboxConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"noUnsafeMemberAccess": {
+					"description": "Disallow accessing members of a value typed as any.\nSee https://biomejs.dev/linter/rules/no-unsafe-member-access",
+					"anyOf": [
+						{ "$ref": "#/$defs/NoUnsafeMemberAccessConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -11476,10 +11713,24 @@
 						{ "type": "null" }
 					]
 				},
+				"useAsyncPromiseFunction": {
+					"description": "Require functions that return a Promise to be async.\nSee https://biomejs.dev/linter/rules/use-async-promise-function",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseAsyncPromiseFunctionConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useAtomicUpdates": {
 					"description": "Disallow assignments that can be based on outdated values because of await or yield.\nSee https://biomejs.dev/linter/rules/use-atomic-updates",
 					"anyOf": [
 						{ "$ref": "#/$defs/UseAtomicUpdatesConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useAwaitInsteadOfThen": {
+					"description": "Require await instead of .then(), .catch(), and .finally() to read promise results.\nSee https://biomejs.dev/linter/rules/use-await-instead-of-then",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseAwaitInsteadOfThenConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -11592,6 +11843,13 @@
 					"description": "Enforce consistent use of function declarations or expressions assigned to variables.\nSee https://biomejs.dev/linter/rules/use-consistent-function-style",
 					"anyOf": [
 						{ "$ref": "#/$defs/UseConsistentFunctionStyleConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useConsistentGenericConstructors": {
+					"description": "Require the type arguments of a constructor call to be written in a consistent place.\nSee https://biomejs.dev/linter/rules/use-consistent-generic-constructors",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseConsistentGenericConstructorsConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -11784,6 +12042,34 @@
 						{ "type": "null" }
 					]
 				},
+				"useFormMethod": {
+					"description": "Require an explicit, valid method attribute on every \\<form> element.\nSee https://biomejs.dev/linter/rules/use-form-method",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseFormMethodConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useGithubActionsWorkflowJobName": {
+					"description": "Require a name for the jobs of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseGithubActionsWorkflowJobNameConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useGithubActionsWorkflowName": {
+					"description": "Require a name for GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-name",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseGithubActionsWorkflowNameConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useGithubActionsWorkflowStepName": {
+					"description": "Require a name for the steps of GitHub Actions workflows.\nSee https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseGithubActionsWorkflowStepNameConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useGlobalRegexInMatchAll": {
 					"description": "Require regular expressions passed to matchAll() to have the g flag.\nSee https://biomejs.dev/linter/rules/use-global-regex-in-match-all",
 					"anyOf": [
@@ -11938,6 +12224,27 @@
 						{ "type": "null" }
 					]
 				},
+				"usePackageJsonValidOs": {
+					"description": "Require the os field in package.json to be a valid list of operating systems.\nSee https://biomejs.dev/linter/rules/use-package-json-valid-os",
+					"anyOf": [
+						{ "$ref": "#/$defs/UsePackageJsonValidOsConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"usePlaywrightWebFirstAssertions": {
+					"description": "Use retrying Playwright assertions to check locator state.\nSee https://biomejs.dev/linter/rules/use-playwright-web-first-assertions",
+					"anyOf": [
+						{ "$ref": "#/$defs/UsePlaywrightWebFirstAssertionsConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"usePromiseParamNames": {
+					"description": "Enforce standard names for the parameters of the function passed to new Promise().\nSee https://biomejs.dev/linter/rules/use-promise-param-names",
+					"anyOf": [
+						{ "$ref": "#/$defs/UsePromiseParamNamesConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"usePromiseRejectErrors": {
 					"description": "Require Error objects as Promise rejection reasons.\nSee https://biomejs.dev/linter/rules/use-promise-reject-errors",
 					"anyOf": [
@@ -11977,10 +12284,24 @@
 						{ "type": "null" }
 					]
 				},
+				"useRegexIgnoreCase": {
+					"description": "Require the i flag when it makes a regular expression simpler.\nSee https://biomejs.dev/linter/rules/use-regex-ignore-case",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseRegexIgnoreCaseConfiguration" },
+						{ "type": "null" }
+					]
+				},
 				"useRegexpExec": {
 					"description": "Enforce RegExp#exec over String#match if no global flag is provided.\nSee https://biomejs.dev/linter/rules/use-regexp-exec",
 					"anyOf": [
 						{ "$ref": "#/$defs/UseRegexpExecConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useSetHas": {
+					"description": "Prefer a Set and its has() method over an array and its includes() method when checking whether a value is present.\nSee https://biomejs.dev/linter/rules/use-set-has",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseSetHasConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -12079,6 +12400,13 @@
 					"description": "Require Svelte stores to be created with an initial value.\nSee https://biomejs.dev/linter/rules/use-svelte-store-initial-value",
 					"anyOf": [
 						{ "$ref": "#/$defs/UseSvelteStoreInitialValueConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useSvgViewBox": {
+					"description": "Require a non-empty viewBox attribute on \\<svg> elements.\nSee https://biomejs.dev/linter/rules/use-svg-view-box",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseSvgViewBoxConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -12327,6 +12655,13 @@
 					"description": "Require the validator function of a Vue event to return a true value when the event is valid.\nSee https://biomejs.dev/linter/rules/use-vue-emits-validator-return",
 					"anyOf": [
 						{ "$ref": "#/$defs/UseVueEmitsValidatorReturnConfiguration" },
+						{ "type": "null" }
+					]
+				},
+				"useVueExpose": {
+					"description": "Require Vue components to declare which properties parent components can access.\nSee https://biomejs.dev/linter/rules/use-vue-expose",
+					"anyOf": [
+						{ "$ref": "#/$defs/UseVueExposeConfiguration" },
 						{ "type": "null" }
 					]
 				},
@@ -13359,6 +13694,7 @@
 				"biomePlugin": { "$ref": "#/$defs/RuleDomainValue" },
 				"convex": { "$ref": "#/$defs/RuleDomainValue" },
 				"drizzle": { "$ref": "#/$defs/RuleDomainValue" },
+				"github": { "$ref": "#/$defs/RuleDomainValue" },
 				"next": { "$ref": "#/$defs/RuleDomainValue" },
 				"playwright": { "$ref": "#/$defs/RuleDomainValue" },
 				"project": { "$ref": "#/$defs/RuleDomainValue" },
@@ -13550,15 +13886,6 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
-		"RuleWithNoArrayForEachOptions": {
-			"type": "object",
-			"properties": {
-				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
-				"options": { "$ref": "#/$defs/NoArrayForEachOptions" }
-			},
-			"additionalProperties": false,
-			"required": ["level"]
-		},
 		"RuleWithNoArrayIndexKeyOptions": {
 			"type": "object",
 			"properties": {
@@ -13582,6 +13909,19 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoArrayReduceOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoArrayReverseOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoArrayReverseOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -14203,6 +14543,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoDeclarationsBeforeEarlyExitOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoDeclarationsBeforeEarlyExitOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoDefaultExportOptions": {
 			"type": "object",
 			"properties": {
@@ -14535,6 +14888,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoDuplicateLogicalOperandsOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoDuplicateLogicalOperandsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoDuplicateMapKeysOptions": {
 			"type": "object",
 			"properties": {
@@ -14837,6 +15203,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoExcessiveNestedCallsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoExcessiveNestedCallsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoExcessiveNestedTestSuitesOptions": {
 			"type": "object",
 			"properties": {
@@ -15019,6 +15394,17 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoFunctionAssignOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": {
+					"$ref": "#/$defs/NoGithubActionsWorkflowWildcardPermissionsOptions"
+				}
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -15612,11 +15998,42 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoMisleadingLineBreaksOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoMisleadingLineBreaksOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoMisleadingReturnTypeOptions": {
 			"type": "object",
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoMisleadingReturnTypeOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoMismatchedAccessorTypesOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoMismatchedAccessorTypesOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoMismatchedArraySpreadFallbackOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoMismatchedArraySpreadFallbackOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -16824,6 +17241,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoSolidEarlyReturnOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoSolidEarlyReturnOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoSparseArrayOptions": {
 			"type": "object",
 			"properties": {
@@ -17358,6 +17788,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithNoUnknownAtRuleDescriptorOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnknownAtRuleDescriptorOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithNoUnknownAtRulesOptions": {
 			"type": "object",
 			"properties": {
@@ -17390,6 +17829,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUnknownMediaFeatureNameOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnknownMediaFeatureValueOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnknownMediaFeatureValueOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -17573,6 +18021,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/NoUnsafeIframeSandboxOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithNoUnsafeMemberAccessOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/NoUnsafeMemberAccessOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -19273,6 +19730,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseAsyncPromiseFunctionOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseAsyncPromiseFunctionOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseAtIndexOptions": {
 			"type": "object",
 			"properties": {
@@ -19291,6 +19761,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseAtomicUpdatesOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseAwaitInsteadOfThenOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseAwaitInsteadOfThenOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -19622,6 +20101,19 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseConsistentFunctionStyleOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseConsistentGenericConstructorsOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseConsistentGenericConstructorsOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -20262,6 +20754,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseFormMethodOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseFormMethodOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseFragmentSyntaxOptions": {
 			"type": "object",
 			"properties": {
@@ -20289,6 +20790,33 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseGetterReturnOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseGithubActionsWorkflowJobNameOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseGithubActionsWorkflowJobNameOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseGithubActionsWorkflowNameOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseGithubActionsWorkflowNameOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseGithubActionsWorkflowStepNameOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseGithubActionsWorkflowStepNameOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -21003,6 +21531,15 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUsePackageJsonValidOsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UsePackageJsonValidOsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseParseIntRadixOptions": {
 			"type": "object",
 			"properties": {
@@ -21023,6 +21560,24 @@
 				"options": {
 					"$ref": "#/$defs/UsePlaywrightValidDescribeCallbackOptions"
 				}
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUsePlaywrightWebFirstAssertionsOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UsePlaywrightWebFirstAssertionsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUsePromiseParamNamesOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UsePromiseParamNamesOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -21173,6 +21728,19 @@
 			"additionalProperties": false,
 			"required": ["level"]
 		},
+		"RuleWithUseRegexIgnoreCaseOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseRegexIgnoreCaseOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
 		"RuleWithUseRegexLiteralsOptions": {
 			"type": "object",
 			"properties": {
@@ -21248,6 +21816,19 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseSemanticElementsOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseSetHasOptions": {
+			"type": "object",
+			"properties": {
+				"fix": {
+					"description": "Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.",
+					"anyOf": [{ "$ref": "#/$defs/FixKind" }, { "type": "null" }]
+				},
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseSetHasOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -21524,6 +22105,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseSvelteStoreInitialValueOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseSvgViewBoxOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseSvgViewBoxOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -22183,6 +22773,15 @@
 			"properties": {
 				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
 				"options": { "$ref": "#/$defs/UseVueEmitsValidatorReturnOptions" }
+			},
+			"additionalProperties": false,
+			"required": ["level"]
+		},
+		"RuleWithUseVueExposeOptions": {
+			"type": "object",
+			"properties": {
+				"level": { "$ref": "#/$defs/RulePlainConfiguration" },
+				"options": { "$ref": "#/$defs/UseVueExposeOptions" }
 			},
 			"additionalProperties": false,
 			"required": ["level"]
@@ -25190,6 +25789,22 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseAsyncPromiseFunctionConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseAsyncPromiseFunctionOptions" }
+			]
+		},
+		"UseAsyncPromiseFunctionOptions": {
+			"type": "object",
+			"properties": {
+				"allowAny": {
+					"description": "Allows functions whose return type is `any` or `unknown` to not be\n`async`. When set to `false`, these functions are reported, because\nthey might return a Promise. Enabled by default.",
+					"type": ["boolean", "null"]
+				}
+			},
+			"additionalProperties": false
+		},
 		"UseAtIndexConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -25212,6 +25827,16 @@
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
 				{ "$ref": "#/$defs/RuleWithUseAwaitOptions" }
 			]
+		},
+		"UseAwaitInsteadOfThenConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseAwaitInsteadOfThenOptions" }
+			]
+		},
+		"UseAwaitInsteadOfThenOptions": {
+			"type": "object",
+			"additionalProperties": false
 		},
 		"UseAwaitOptions": { "type": "object", "additionalProperties": false },
 		"UseAwaitThenableConfiguration": {
@@ -25655,6 +26280,25 @@
 				"style": {
 					"description": "The function style to enforce. Default: `\"expression\"`.",
 					"anyOf": [{ "$ref": "#/$defs/FunctionStyle" }, { "type": "null" }]
+				}
+			},
+			"additionalProperties": false
+		},
+		"UseConsistentGenericConstructorsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseConsistentGenericConstructorsOptions" }
+			]
+		},
+		"UseConsistentGenericConstructorsOptions": {
+			"type": "object",
+			"properties": {
+				"style": {
+					"description": "Where the type arguments of a constructor call must be written.",
+					"anyOf": [
+						{ "$ref": "#/$defs/GenericConstructorStyle" },
+						{ "type": "null" }
+					]
 				}
 			},
 			"additionalProperties": false
@@ -26432,6 +27076,13 @@
 			]
 		},
 		"UseForOfOptions": { "type": "object", "additionalProperties": false },
+		"UseFormMethodConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseFormMethodOptions" }
+			]
+		},
+		"UseFormMethodOptions": { "type": "object", "additionalProperties": false },
 		"UseFragmentSyntaxConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -26459,6 +27110,36 @@
 			]
 		},
 		"UseGetterReturnOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseGithubActionsWorkflowJobNameConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseGithubActionsWorkflowJobNameOptions" }
+			]
+		},
+		"UseGithubActionsWorkflowJobNameOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseGithubActionsWorkflowNameConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseGithubActionsWorkflowNameOptions" }
+			]
+		},
+		"UseGithubActionsWorkflowNameOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UseGithubActionsWorkflowStepNameConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseGithubActionsWorkflowStepNameOptions" }
+			]
+		},
+		"UseGithubActionsWorkflowStepNameOptions": {
 			"type": "object",
 			"additionalProperties": false
 		},
@@ -27107,11 +27788,11 @@
 			"type": "object",
 			"properties": {
 				"ignoreBooleanCoercion": {
-					"description": "Whether to ignore `||` and `||=` binary operations used inside a `Boolean()` call (default: `false`).",
+					"description": "Whether to ignore `||` and `||=` whose value is passed to the global `Boolean()` function (default: `false`).",
 					"type": ["boolean", "null"]
 				},
 				"ignoreConditionalTests": {
-					"description": "Ignore `||` expressions in conditional test positions (default: `true`).",
+					"description": "Ignore `||` and `||=` whose value decides the test of an `if`, `while`, `do-while`, `for`, or ternary expression (default: `true`).",
 					"type": ["boolean", "null"]
 				},
 				"ignoreIfStatements": {
@@ -27290,6 +27971,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UsePackageJsonValidOsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUsePackageJsonValidOsOptions" }
+			]
+		},
+		"UsePackageJsonValidOsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"UseParseIntRadixConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -27308,6 +27999,38 @@
 		},
 		"UsePlaywrightValidDescribeCallbackOptions": {
 			"type": "object",
+			"additionalProperties": false
+		},
+		"UsePlaywrightWebFirstAssertionsConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUsePlaywrightWebFirstAssertionsOptions" }
+			]
+		},
+		"UsePlaywrightWebFirstAssertionsOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
+		"UsePromiseParamNamesConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUsePromiseParamNamesOptions" }
+			]
+		},
+		"UsePromiseParamNamesOptions": {
+			"type": "object",
+			"properties": {
+				"rejectNames": {
+					"description": "Names allowed for the second parameter of the function passed to `new Promise()`.\nEach name is also allowed with a leading underscore.\n\nDefault: `[\"reject\"]`",
+					"type": ["array", "null"],
+					"items": { "type": "string" }
+				},
+				"resolveNames": {
+					"description": "Names allowed for the first parameter of the function passed to `new Promise()`.\nEach name is also allowed with a leading underscore.\n\nDefault: `[\"resolve\"]`",
+					"type": ["array", "null"],
+					"items": { "type": "string" }
+				}
+			},
 			"additionalProperties": false
 		},
 		"UsePromiseRejectErrorsConfiguration": {
@@ -27483,6 +28206,16 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseRegexIgnoreCaseConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseRegexIgnoreCaseOptions" }
+			]
+		},
+		"UseRegexIgnoreCaseOptions": {
+			"type": "object",
+			"additionalProperties": false
+		},
 		"UseRegexLiteralsConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -27554,6 +28287,24 @@
 		},
 		"UseSemanticElementsOptions": {
 			"type": "object",
+			"additionalProperties": false
+		},
+		"UseSetHasConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseSetHasOptions" }
+			]
+		},
+		"UseSetHasOptions": {
+			"type": "object",
+			"properties": {
+				"minimumItems": {
+					"description": "The smallest number of items an array must have before the rule reports it (default: 0).\n\nWhen this is greater than `0`, the rule only reports arrays whose number of items is\nwritten directly in the code, such as `[1, 2, 3]`, `Array.of(1, 2, 3)`, or `new Array(3)`.",
+					"type": ["integer", "null"],
+					"format": "uint32",
+					"minimum": 0
+				}
+			},
 			"additionalProperties": false
 		},
 		"UseSetMethodsConfiguration": {
@@ -27916,6 +28667,13 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseSvgViewBoxConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseSvgViewBoxOptions" }
+			]
+		},
+		"UseSvgViewBoxOptions": { "type": "object", "additionalProperties": false },
 		"UseSymbolDescriptionConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },
@@ -28697,6 +29455,13 @@
 			"type": "object",
 			"additionalProperties": false
 		},
+		"UseVueExposeConfiguration": {
+			"oneOf": [
+				{ "$ref": "#/$defs/RulePlainConfiguration" },
+				{ "$ref": "#/$defs/RuleWithUseVueExposeOptions" }
+			]
+		},
+		"UseVueExposeOptions": { "type": "object", "additionalProperties": false },
 		"UseVueHyphenatedAttributesConfiguration": {
 			"oneOf": [
 				{ "$ref": "#/$defs/RulePlainConfiguration" },

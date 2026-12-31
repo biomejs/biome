@@ -106,6 +106,7 @@ impl DeriveInput {
                                     ident,
                                     key,
                                     required: attrs.required,
+                                    transport_only: attrs.transport_only,
                                     validate: attrs.validate,
                                 })
                             })
@@ -199,6 +200,7 @@ pub struct DeserializableFieldData {
     ident: Ident,
     key: String,
     required: bool,
+    transport_only: bool,
     validate: Option<Path>,
 }
 
@@ -254,7 +256,7 @@ fn generate_deserializable_enum(
 
     let validator = if data.with_validator {
         quote! {
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
                 return None;
             }
         }
@@ -297,7 +299,7 @@ fn generate_deserializable_newtype(
 ) -> TokenStream {
     let validator = if data.with_validator {
         quote! {
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
                 return None;
             }
         }
@@ -332,7 +334,7 @@ fn generate_deserializable_struct(
         .fields
         .iter()
         // It's not helpful to report deprecated keys as valid alternative.
-        .filter(|data| data.deprecated.is_none())
+        .filter(|data| data.deprecated.is_none() && !data.transport_only)
         .map(|DeserializableFieldData { key, .. }| quote! { #key })
         .collect();
 
@@ -377,7 +379,7 @@ fn generate_deserializable_struct(
 
             let validate = field_data.validate.map(|path| {
                 quote! {
-                    .filter(|v| #path(ctx, v, #key, value.range()))
+                    .filter(|v| ctx.is_transport() || #path(ctx, v, #key, value.range()))
                 }
             });
 
@@ -387,8 +389,12 @@ fn generate_deserializable_struct(
                 quote! { {} }
             };
 
+            let guard = field_data
+                .transport_only
+                .then(|| quote! { if ctx.is_transport() });
+
             quote! {
-                #key => {
+                #key #guard => {
                     #mark_seen
                     ctx.enter_property(key_text.text(), key.range(), value.range());
                     let deserialized = Deserializable::deserialize(ctx, &value, &key_text)#validate;
@@ -440,7 +446,7 @@ fn generate_deserializable_struct(
     let validator = if data.with_validator {
         quote! {
             #validator
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, range) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, range) {
                 return None;
             }
         }
@@ -541,7 +547,7 @@ fn generate_deserializable_from(
     let from = data.from;
     let validator = if data.with_validator {
         quote! {
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
                 return None;
             }
         }
@@ -574,7 +580,7 @@ fn generate_deserializable_try_from(
     let try_from = data.try_from;
     let validator = if data.with_validator {
         quote! {
-            if !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
+            if !ctx.is_transport() && !biome_deserialize::DeserializableValidator::validate(&mut result, ctx, name, value.range()) {
                 return None;
             }
         }

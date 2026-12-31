@@ -393,6 +393,7 @@ impl ExtensionHandler for YamlFileHandler {
                 fix_all: Some(fix_all),
                 rename: None,
                 update_snippets: None,
+                fix_all_snippets: None,
                 pull_diagnostics_and_actions: None,
             },
             formatter: FormatterCapabilities {
@@ -699,8 +700,11 @@ fn code_actions(params: CodeActionsParams) -> PullActionsResult {
     PullActionsResult { actions }
 }
 
-#[tracing::instrument(level = "debug", skip(params))]
-pub(crate) fn fix_all(params: FixAllParams) -> Result<Option<FixedFileResult>, WorkspaceError> {
+#[tracing::instrument(level = "debug", skip_all)]
+pub(crate) fn fix_all(
+    params: FixAllParams,
+    _inspector: Option<EmbeddedSignalInspector<'_, '_>>,
+) -> Result<Option<FixedFileResult>, WorkspaceError> {
     let mut tree: YamlRoot = params.parsed_source.tree(&params.workspace_db);
 
     let analyzer_options = resolve_analyzer_options(

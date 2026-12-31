@@ -184,12 +184,6 @@ pub(crate) fn parse_ts_type_annotation(p: &mut JsParser, context: TypeContext) -
     Present(m.complete(p, TS_TYPE_ANNOTATION))
 }
 
-// test ts ts_return_type_annotation
-// type A = (a) => a is string;
-// type B = { test(a): a is string }
-// type C = { (a): a is string }
-// const a = { test(x): x is string { return typeof x === "string" } }
-// class D { test(x): x is string { return typeof x === "string"; } }
 pub(crate) fn parse_ts_return_type_annotation(
     p: &mut JsParser,
     context: TypeContext,
@@ -220,13 +214,6 @@ fn parse_ts_type_parameter_name(p: &mut JsParser) -> ParsedSyntax {
     parse_identifier(p, TS_TYPE_PARAMETER_NAME)
 }
 
-// test ts ts_type_parameters
-// type A<X extends string, Y = number, Z extends string | number = number> = { x: X, y: Y, z: Z }
-// type A<> = {}
-// interface A<> {}
-
-// test_err ts ts_type_parameters_incomplete
-// type A<T
 pub(crate) fn parse_ts_type_parameters(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !is_nth_at_ts_type_parameters(p, 0) {
         return Absent;
@@ -303,110 +290,6 @@ impl ParseSeparatedList for TsTypeParameterList {
         true
     }
 }
-
-// test_err ts type_parameter_modifier
-// export default function foo<in T>() {}
-// export function foo<out T>() {}
-// export function foo1<in T>() {}
-// export function foo2<out T>() {}
-// let foo: Foo<in T>
-// let foo: Foo<out T>
-// declare function foo<in T>()
-// declare function foo<out T>()
-// declare let foo: Foo<in T>
-// declare let foo: Foo<out T>
-// foo = function <in T>() {}
-// foo = function <out T>() {}
-// class Foo { foo<in T>(): T {} }
-// class Foo { foo<out T>(): T {} }
-// foo = { foo<in T>(): T {} };
-// foo = { foo<out T>(): T {} };
-// <in T>() => {};
-// <out T>() => {};
-// <in T, out T>() => {};
-// let x: <in T>() => {};
-// let x: <out T>() => {};
-// let x: <in T, out T>() => {};
-// let x: new <in T>() => {};
-// let x: new <out T>() => {};
-// let x: new <in T, out T>() => {};
-// let x: { y<in T>(): any };
-// let x: { y<out T>(): any };
-// let x: { y<in T, out T>(): any };
-// type Foo<i\\u006E T> = {}
-// type Foo<ou\\u0074 T> = {}
-// type Foo<in in> = {}
-// type Foo<out in> = {}
-// type Foo<out in T> = {}
-// type Foo<public T> = {}
-// type Foo<innn T> = {}
-// type Foo<in out in T> = {}
-// type Foo<in out out T> = {}
-// function foo<in T>() {}
-// function foo<out T>() {}
-// type Foo<const U> = {};
-
-// test tsx type_parameter_modifier_tsx
-// <in T></in>;
-// <out T></out>;
-// <const T></const>;
-// <in out T></in>;
-// <out in T></out>;
-// <in T extends={true}></in>;
-// <out T extends={true}></out>;
-// <in out T extends={true}></in>;
-
-// test ts type_parameter_modifier
-// type Foo<in T> = {}
-// type Foo<out> = {}
-// type Foo<out T> = {}
-// type Foo<in out> = {}
-// type Foo<out out> = {}
-// type Foo<in out out> = {}
-// type Foo<in X, out Y> = {}
-// type Foo<out X, in Y> = {}
-// type Foo<out X, out Y extends keyof X> = {}
-// class Foo<in T> {}
-// class Foo<out T> {}
-// export default class Foo<in T> {}
-// class Foo<out T> {}
-// interface Foo<in T> {}
-// interface Foo<out T> {}
-// declare class Foo<in T> {}
-// declare class Foo<out T> {}
-// declare interface Foo<in T> {}
-// declare interface Foo<out T> {}
-// function a<const T>() {}
-// function b<const T extends U>() {}
-// function c<T, const U>() {}
-// declare function d<const T>();
-// <T>() => {};
-// <const T>() => {};
-// (function <const T>() {});
-// (function <const T extends U>() {});
-// (function <T, const U>() {});
-// class A<const T> {}
-// class B<const T extends U> {}
-// class C<T, const U> {}
-// class D<in const T> {}
-// class E<const in T> {}
-// class F<in const out T> {}
-// (class <const T> {});
-// (class <const T extends U> {});
-// (class <T, const U> {});
-// (class <in const T> {});
-// (class <const in T> {});
-// class _ {
-//   method<const T>() {}
-//   method<const T extends U>() {}
-//   method<T, const U>() {}
-// }
-// declare module a {
-//   function test<const T>(): T;
-// }
-// const obj = {
-//   a<const T>(b: any): b is T { return true; }
-// }
 
 fn parse_ts_type_parameter(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     let m = p.start();
@@ -542,9 +425,6 @@ fn parse_ts_type_parameter_modifiers(p: &mut JsParser, context: TypeContext) -> 
     Present(list.complete(p, TS_TYPE_PARAMETER_MODIFIER_LIST))
 }
 
-// test ts ts_type_constraint_clause
-// type A<X extends number> = X;
-// type B<X extends number | string> = { a: X }
 fn parse_ts_type_constraint_clause(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T![extends]) {
         return Absent;
@@ -557,9 +437,6 @@ fn parse_ts_type_constraint_clause(p: &mut JsParser, context: TypeContext) -> Pa
     Present(m.complete(p, TS_TYPE_CONSTRAINT_CLAUSE))
 }
 
-// test ts ts_default_type_clause
-// type A<X=string> = X;
-// type B<X extends number | string = string> = { a: X }
 fn parse_ts_default_type_clause(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![=]) {
         return Absent;
@@ -588,30 +465,8 @@ pub(crate) fn parse_ts_type(p: &mut JsParser, context: TypeContext) -> ParsedSyn
 
         let left = parse_ts_union_type_or_higher(p, context);
 
-        // test ts ts_conditional_type_call_signature_lhs
-        // type X<V> = V extends (...args: any[]) => any ? (...args: Parameters<V>) => void : Function;
         if context.is_conditional_type_allowed() {
             left.map(|left| {
-                // test ts ts_conditional_type
-                // type A = number;
-                // type B = string extends number ? string : number;
-                // type C = A extends (B extends A ? number : string) ? void : number;
-                // type D<T> = T extends [infer S extends string, ...unknown[]] ? S : never;
-                // type E<U, T> = T extends (infer U extends number ? U : T ) ? U : T
-                // type F<T> = T extends { [P in infer U extends keyof T ? 1 : 0]: 1; } ? 1 : 0;
-                // type G<T> = T extends [unknown, infer S extends string] ? S : never;
-                // type H = A extends () => B extends C ? D : E ? F : G;
-                // type J<T> = T extends ((...a: any[]) => infer R extends string) ? R : never;
-                // type Equals = A extends (x: B extends C ? D : E) => 0 ? F : G;
-                // type Curry<F extends ((...args: any) => any)> =
-                //     <T extends any[]>(...args: Tools.Cast<Tools.Cast<T, Gaps<Parameters<F>>>, any[]>) =>
-                //          GapsOf<T, Parameters<F>> extends [any, ...any[]]
-                //          ? Curry<(...args: GapsOf<T, Parameters<F>> extends infer G ? Tools.Cast<G, any[]> : never) => ReturnType<F>>
-                //          : ReturnType<F>;
-                // interface GapsOfWorker<T1 extends any[], T2 extends any[], TN extends any[] = [], I extends any[] = []> {
-                //     0: GapsOf<T1, T2, GapOf<T1, T2, TN, I> extends infer G ? Tools.Cast<G, any[]> : never, Tools.Next<I>>;
-                //     1: Tools.Concat<TN, Tools.Drop<Tools.Pos<I>, T2> extends infer D ? Tools.Cast<D, any[]> : never>;
-                // }
                 if !p.has_preceding_line_break() && p.at(T![extends]) {
                     let m = left.precede(p);
                     p.expect(T![extends]);
@@ -638,17 +493,10 @@ pub(crate) fn parse_ts_type(p: &mut JsParser, context: TypeContext) -> ParsedSyn
     })
 }
 
-// test ts ts_union_type
-// type A = string | number;
-// type B = | A | void | null;
-// type C = A & C | C;
 fn parse_ts_union_type_or_higher(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     parse_ts_union_or_intersection_type(p, IntersectionOrUnionType::Union, context)
 }
 
-// test ts ts_intersection_type
-// type A = string & number;
-// type B = & A & void & null;
 fn parse_ts_intersection_type_or_higher(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     parse_ts_union_or_intersection_type(p, IntersectionOrUnionType::Intersection, context)
 }
@@ -747,9 +595,6 @@ fn eat_ts_union_or_intersection_type_elements(
 }
 
 fn parse_ts_primary_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
-    // test ts ts_inferred_type
-    // type A = A extends infer B ? B : never;
-    // type B = A extends { a: infer U; b: infer U} ? U : never;
     if p.at(T![infer]) {
         let m = p.start();
         p.expect(T![infer]);
@@ -757,74 +602,8 @@ fn parse_ts_primary_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax
         try_parse_constraint_of_infer_type(p, context).ok();
 
         return if context.in_conditional_extends() {
-            // test ts ts_infer_type_allowed
-            // type Args<F> = F extends (...args: infer A) => void ? A : never;
-            // type A = T extends import("test").C<infer P> ? P : never
-            // type A = T extends typeof Array<infer P> ? P : never
-            // type A = T extends { set(a: infer P): number } ? P : never
-            // type A = T extends { get(): infer P } ? P : never
-            // type A = T extends { method(this: infer P): number } ? P : never
-            // type valid9<T> = T extends Array<infer R> ? R : any;
-            // type ContentBetweenBrackets<S> = S extends `[${infer T}]` ? T : never;
-            // type WithSelectors<S> = S extends { getState: () => infer T }
-            //     ? S & { use: { [K in keyof T]: () => T[K] } }
-            //     : never;
-            // type A = MyType extends (OtherType extends infer T ? infer U : InnerFalse) ? OuterTrue : OuterFalse
-            // type Join<T extends unknown[], D extends string> =
-            //      T extends [] ? '' :
-            //      T extends [string | number | boolean | bigint] ? `${T[0]}` :
-            //      T extends [string | number | boolean | bigint, ...infer U] ? `${T[0]}${D}${Join<U, D>}` :
-            //      string;
-            // type MatchPair<S extends string> = S extends `[${infer A},${infer B}]` ? [A, B] : unknown;
-            // type FirstTwoAndRest<S extends string> = S extends `${infer A}${infer B}${infer R}` ? [`${A}${B}`, R] : unknown;
-            // type Trim<S extends string> =
-            //      S extends `${infer T} ` ? Trim<T> :
-            //      S;
-            // type Foo<T> = T extends `*${infer S}*` ? S : never;
-            // type Unpacked<T> = T extends (infer U)[] ? U :
-            //     T extends (...args: any[]) => infer U ? U :
-            //     T extends Promise<infer U> ? U :
-            //     T;
-            // type ArgumentType<T extends (x: any) => any> = T extends (a: infer A) => any ? A : any;
-            // type X3<T> = T extends { a: (x: infer U) => void, b: (x: infer U) => void } ? U : never;
-            // type X1<T extends { x: any, y: any }> = T extends { x: infer X, y: infer Y } ? [X, Y] : any;
-            // type T62<T> = U extends (infer U)[] ? U : U;
-            // type T63<T> = T extends ((infer A) extends infer B ? infer C : infer D) ? string : number;
-            // type T75<T> = T extends T74<infer U, infer U> ? T70<U> | T72<U> | T74<U, U> : never;
-            // type Jsonified<T> = T extends string | number | boolean | null ? T
-            //     : T extends undefined | Function ? never
-            //     : T extends { toJSON(): infer R } ? R
-            //     : T extends object ? JsonifiedObject<T>
-            // : "what is this";
-            // type T1 = F1 extends (...args: (infer T)) => void ? T : never;
-            // type T2 = F1 extends (args: [...(infer T)]) => void ? T : never;
-            // type T3<T> = T extends IsNumber<(infer N)> ? true : false;
-            // type T4 = F1 extends (...args: ((infer T))) => void ? T : never;
-            // type T5 = F1 extends (args: [...((infer T))]) => void ? T : never;
-            // type T6<T> = T extends IsNumber<((infer N))> ? true : false;
-            // type T7 = F1 extends (...args: ((((infer T))))) => void ? T : never;
-            // type T8 = F1 extends (args: [...((((infer T))))]) => void ? T : never;
-            // type T9<T> = T extends IsNumber<((((infer N))))> ? true : false;
-            // type Prepend<E, T extends any[]> =
-            //     ((head: E, ...args: T) => any) extends ((...args: infer U) => any)
-            //     ? U
-            //     : T;
             Present(m.complete(p, TS_INFER_TYPE))
         } else {
-            // test_err ts ts_infer_type_not_allowed
-            // type WithSelectors<S> = S extends { getState: () => infer T }
-            //   ? { use: { [K in keyof infer /*error*/ T]: () => T[K] } }
-            //   : never;
-            // type TV1 = `${infer X}`;
-            // type T61<T> = (infer A) extends infer B ? infer C : infer D;
-            // type A = {a: infer T}
-            // type A = () => infer T;
-            // let s: (infer string)[] = symbol();
-            // let s: unique (infer string);
-            // let s: [number, ...infer string]
-            // let s: [(infer string)?]
-            // let s: (infer string)[a]
-            // let s: a[(infer string)]
             let infer_type = m.complete(p, TS_BOGUS_TYPE);
             p.error(infer_not_allowed(p, infer_type.range(p)));
 
@@ -832,11 +611,6 @@ fn parse_ts_primary_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax
         };
     }
 
-    // test ts ts_type_operator
-    // type A = { x: string, y: number };
-    // type B = keyof A;
-    // type C = readonly string[];
-    // const d: unique symbol = Symbol();
     let is_type_operator = matches!(p.cur(), T![unique] | T![keyof] | T![readonly]);
     if is_type_operator {
         let m = p.start();
@@ -877,15 +651,9 @@ fn parse_postfix_type_or_higher(p: &mut JsParser, context: TypeContext) -> Parse
             p.bump(T!['[']);
 
             left = if parse_ts_type(p, context).is_present() {
-                // test ts ts_indexed_access_type
-                // type A = string[number];
-                // type B = string[number][number][number][];
                 p.expect(T![']']);
                 m.complete(p, TS_INDEXED_ACCESS_TYPE)
             } else {
-                // test ts ts_array_type
-                // type A = string[];
-                // type B = { a: number } [];
                 p.expect(T![']']);
                 m.complete(p, TS_ARRAY_TYPE)
             }
@@ -896,18 +664,6 @@ fn parse_postfix_type_or_higher(p: &mut JsParser, context: TypeContext) -> Parse
 }
 
 fn parse_ts_non_array_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
-    // test ts ts_predefined_type
-    // type A = any
-    // type B = number;
-    // type C = object;
-    // type D = boolean;
-    // type E = bigint;
-    // type F = string;
-    // type G = symbol;
-    // type H = void;
-    // type I = undefined;
-    // type J = null;
-    // type K = never
     match p.cur() {
         T!['('] => parse_ts_parenthesized_type(p, context),
         T!['{'] => {
@@ -966,12 +722,6 @@ fn parse_ts_non_array_type(p: &mut JsParser, context: TypeContext) -> ParsedSynt
     }
 }
 
-// test ts ts_reference_type
-// type A = object;
-// type B = string;
-// type C = A;
-// type D = B.a;
-// type E = D.c.b.a;
 pub(crate) fn parse_ts_reference_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     parse_ts_name(p).map(|name| {
         let m = name.precede(p);
@@ -1003,15 +753,6 @@ pub(crate) fn parse_ts_name(p: &mut JsParser) -> ParsedSyntax {
     left
 }
 
-// test ts ts_typeof_type
-// let a = "test";
-// type B = typeof a;
-// type T21 = typeof Array<string>;
-// type A<U> = InstanceType<typeof Array<U>>;
-
-// test tsx ts_typeof_type2
-// type X = typeof Array
-// <div>a</div>;
 fn parse_ts_typeof_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T![typeof]) {
         return Absent;
@@ -1027,15 +768,6 @@ fn parse_ts_typeof_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax 
     Present(m.complete(p, TS_TYPEOF_TYPE))
 }
 
-// test ts ts_this_type
-// class A {
-//     method() {
-//         type A = this;
-//     }
-//     predicate(): this is string {
-//         return typeof this === "string"
-//     }
-// }
 fn parse_ts_this_type(p: &mut JsParser) -> ParsedSyntax {
     if !p.at(T![this]) {
         return Absent;
@@ -1046,8 +778,6 @@ fn parse_ts_this_type(p: &mut JsParser) -> ParsedSyntax {
     Present(m.complete(p, TS_THIS_TYPE))
 }
 
-// test ts ts_parenthesized_type
-// type A = (string)
 fn parse_ts_parenthesized_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T!['(']) {
         return Absent;
@@ -1080,25 +810,6 @@ fn is_at_start_of_mapped_type(p: &mut JsParser) -> bool {
         && p.nth_at(offset + 2, T![in])
 }
 
-// test ts issue_2790
-// var x: {
-//   readonly [A in keyof B]?: any;
-// };
-
-// test ts ts_mapped_type
-// type A = { [test in "a" | "b"] }
-// type OptionsFlags<Type> = {
-//   [Property in keyof Type]: boolean;
-// };
-// type CreateMutable<Type> = {
-// 	-readonly [Property in keyof Type]: Type[Property];
-// };
-// type Concrete<Type> = {
-//   [Property in keyof Type]-?: Type[Property]
-// };
-// type Getters<Type> = {
-//     [Property in keyof Type as `get${Capitalize<string & Property>}`]: () => Type[Property]
-// };
 fn parse_ts_mapped_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T!['{']) {
         return Absent;
@@ -1164,17 +875,6 @@ fn parse_ts_mapped_type_optional_modifier_clause(p: &mut JsParser) -> ParsedSynt
     }
 }
 
-// test ts ts_import_type
-// type A = typeof import("test");
-// type B = import("test");
-// type C = typeof import("test").a.b.c.d.e.f;
-// type D = import("test")<string>;
-// type E = import("test").C<string>;
-// type F = typeof import("test", { with: { "resolution-mode": "import" } });
-// type G = import("test", { with: { "resolution-mode": "import" } }).TypeFromImport;
-// type H = import("test", { with: { "resolution-mode": "import" } })<string>;
-// type I = import("test", { with: { "resolution-mode": "require" } }).C<string>;
-// type J = typeof import("test", { with: { "resolution-mode": "require" } }).a.b.c.d.e.f;
 fn parse_ts_import_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T![typeof]) && !p.at(T![import]) {
         return Absent;
@@ -1199,14 +899,6 @@ fn parse_ts_import_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax 
     Present(m.complete(p, TS_IMPORT_TYPE))
 }
 
-// test ts ts_object_type
-// type A = { a: string, b: number };
-// type B = { a: string; b: number };
-// type C = { a: string, b: number; c: string };
-// type D = {
-// 	a: string
-//  b: number
-// }
 fn parse_ts_object_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T!['{']) {
         return Absent;
@@ -1259,12 +951,6 @@ impl ParseNodeList for TypeMembers {
 }
 
 fn parse_ts_type_member(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
-    // test ts ts_index_signature_member
-    // type A = { [a: number]: string }
-    // type B = { readonly [a: number]: string }
-    // // not an index signature
-    // type C = { [a]: string }
-    // type D = { readonly [a]: string }
     if is_at_ts_index_signature_member(p) {
         let m = p.start();
         return Present(expect_ts_index_signature_member(
@@ -1290,13 +976,6 @@ fn parse_ts_type_member(p: &mut JsParser, context: TypeContext) -> ParsedSyntax 
     }
 }
 
-// test ts ts_property_or_method_signature_member
-// type A = { a?: string; b?(): number }
-// type B = { a: string, b(): number }
-// type C = { m(a: string, b: number, c: string): any }
-// type D = { readonly: string, readonly a: number }
-// type E = { m<A, B>(a: A, b: B): never }
-// type F = { m<const A>(a: A): never }
 fn parse_ts_property_or_method_signature_type_member(
     p: &mut JsParser,
     context: TypeContext,
@@ -1338,11 +1017,6 @@ fn parse_ts_property_or_method_signature_type_member(
     }
 }
 
-// test ts ts_call_signature_member
-// type A = { (): string; }
-// type B = { (a, b, c): number }
-// type C = { <A, B>(a: A, b: B): number }
-// type D = { <const A>(a: A): number }
 fn parse_ts_call_signature_type_member(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !(p.at(T!['(']) || p.at(T![<])) {
         return Absent;
@@ -1354,14 +1028,6 @@ fn parse_ts_call_signature_type_member(p: &mut JsParser, context: TypeContext) -
     Present(m.complete(p, TS_CALL_SIGNATURE_TYPE_MEMBER))
 }
 
-// test ts ts_construct_signature_member
-// type A = { new (): string; }
-// type B = { new (a: string, b: number) }
-// type C = { new <A, B>(a: A, b: B): string }
-// type D = { new <const T>(a: T, b: B): string }
-
-// test_err ts ts_construct_signature_member_err
-// type C = { new <>(a: A, b: B): string }
 fn parse_ts_construct_signature_type_member(
     p: &mut JsParser,
     context: TypeContext,
@@ -1392,13 +1058,6 @@ fn parse_ts_construct_signature_type_member(
     Present(m.complete(p, TS_CONSTRUCT_SIGNATURE_TYPE_MEMBER))
 }
 
-// test ts ts_getter_signature_member
-// type A = { get a(): number }
-// type B = { get a() }
-// // members that look like getters but aren't getters
-// type C = { get(): number }
-// type D = { get: number }
-// type E = { get }
 fn parse_ts_getter_signature_type_member(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T![get]) {
         return Absent;
@@ -1414,16 +1073,6 @@ fn parse_ts_getter_signature_type_member(p: &mut JsParser, context: TypeContext)
     Present(m.complete(p, TS_GETTER_SIGNATURE_TYPE_MEMBER))
 }
 
-// test ts ts_setter_signature_member
-// type A = { set a(b: number) }
-// type B = { set a(b) }
-// // members that look like setters but aren't setters
-// type C = { set(a) }
-// type D = { set: number }
-// type E = { set }
-// type F = { set(b: number,) }
-// type G = {set a(b,)}
-// type H = {set(a, ) }
 fn parse_ts_setter_signature_type_member(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T![set]) {
         return Absent;
@@ -1434,11 +1083,6 @@ fn parse_ts_setter_signature_type_member(p: &mut JsParser, context: TypeContext)
     parse_object_member_name(p).or_add_diagnostic(p, expected_object_member_name);
     p.expect(T!['(']);
 
-    // test_err ts ts_decorator_setter_signature
-    // type A = { set a(@dec b: number) }
-    // type B = { set a(@dec(val) b) }
-    // type AA = { set a(@dec b: number) }
-    // type BB = { set a(@dec(val) b) }
     let decorator_list = parse_decorators(p)
         .add_diagnostic_if_present(p, decorators_not_allowed)
         .map(|mut decorator_list| {
@@ -1465,16 +1109,6 @@ fn parse_ts_setter_signature_type_member(p: &mut JsParser, context: TypeContext)
     Present(m.complete(p, TS_SETTER_SIGNATURE_TYPE_MEMBER))
 }
 
-// test ts ts_tuple_type
-// type A = [string, number, any]
-// type B = [a: string, b: number, c: any]
-// type C = [a: string, b: number, ...c: any[]]
-// type D = [a?: string]
-// type E = [...string[]]
-// type F = [string?]
-//
-// test_err ts ts_tuple_type_incomplete
-// type A = [string,
 fn parse_ts_tuple_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T!['[']) {
         return Absent;
@@ -1507,8 +1141,6 @@ impl ParseSeparatedList for TsTupleTypeElementList {
 
             let mut syntax = m.complete(p, TS_NAMED_TUPLE_TYPE_ELEMENT);
 
-            // test_err ts ts_tuple_type_cannot_be_optional_and_rest
-            // type A = [ ...name?: string[] ]
             if has_ellipsis && has_question_mark {
                 let err = p.err_builder(
                     "A tuple member cannot be both optional and rest.",
@@ -1582,15 +1214,6 @@ fn is_at_named_tuple_type_element(p: &mut JsParser) -> bool {
     is_nth_at_identifier_or_keyword(p, offset) && (is_colon || is_question_colon)
 }
 
-// test ts ts_literal_type
-// type A = 5;
-// type B = -5;
-// type C = 5n;
-// type D = -5n;
-// type E = "abvcd";
-// type F = true;
-// type G = false;
-// type H = null;
 fn parse_ts_literal_type(p: &mut JsParser) -> ParsedSyntax {
     if p.cur() == JS_REGEX_LITERAL {
         return Absent;
@@ -1631,16 +1254,6 @@ fn parse_ts_literal_type(p: &mut JsParser) -> ParsedSyntax {
     })
 }
 
-// test ts ts_template_literal_type
-// type A = `abcd`
-// type B = `a${A}`
-// type C<X extends string> = `c${X}`
-//
-// test_err ts ts_template_literal_error
-// type A = "a";
-// type B = "b"
-// type C = `${A B}bcd`
-// type D = `${A B`
 fn parse_ts_template_literal_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(BACKTICK) {
         return Absent;
@@ -1666,15 +1279,6 @@ fn is_at_ts_construct_signature_type_member(p: &mut JsParser) -> bool {
     p.at(T![new]) && (p.nth_at(1, T!['(']) || is_nth_at_ts_type_parameters(p, 1))
 }
 
-// test ts ts_constructor_type
-// type A = new(a: string, b: number) => string;
-// type B = abstract new(a: string, b: number) => string;
-// type C = new<A, B>(a: A, b: B) => string;
-// type D = abstract new<A, B>(a: A, b: B) => string;
-
-// test_err ts ts_constructor_type_err
-// type C = new<>(a: A, b: B) => string;
-// type D = abstract new<>(a: A, b: B) => string;
 fn parse_ts_constructor_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !is_at_constructor_type(p) {
         return Absent;
@@ -1818,19 +1422,6 @@ fn is_at_function_type(p: &mut JsParser) -> bool {
     })
 }
 
-// test ts ts_function_type
-// type A = () => string;
-// type B = (a: string) => string;
-// type C = (b = "test") => string;
-// type D = (c, d) => string
-// type E = ([a]) => string
-// type F = ({a}) => string
-// type G = <A, B>(a: A, b: B) => string
-// type H = (a: any) => a is string;
-// type I = ({ a, b }?) => string;
-
-// test_err ts ts_function_type_err
-// type G = <>(a: A, b: B) => string
 fn parse_ts_function_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T![<]) && !p.at(T!['(']) {
         return Absent;
@@ -1852,13 +1443,6 @@ fn parse_ts_function_type(p: &mut JsParser, context: TypeContext) -> ParsedSynta
     Present(m.complete(p, TS_FUNCTION_TYPE))
 }
 
-// test ts ts_return_type_asi
-// interface I {
-//  foo(test: string): I
-//  is(): boolean;
-//  bar(test: string): I
-//  asserts(): boolean;
-// }
 fn parse_ts_return_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     let is_asserts_predicate =
         p.at(T![asserts]) && (is_nth_at_identifier(p, 1) || p.nth_at(1, T![this]));
@@ -1871,12 +1455,6 @@ fn parse_ts_return_type(p: &mut JsParser, context: TypeContext) -> ParsedSyntax 
     }
 }
 
-// test ts ts_type_predicate
-// type A = (a) => a is string;
-// type B = (a) => asserts a is string;
-// type C = (a) => asserts a;
-// type asserts = string;
-// type D = () => asserts;
 fn parse_ts_type_predicate(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     let m = p.start();
     let is_asserts = p.eat(T![asserts]);
@@ -1904,253 +1482,6 @@ fn parse_ts_type_predicate(p: &mut JsParser, context: TypeContext) -> ParsedSynt
     Present(m.complete(p, kind))
 }
 
-// test ts ts_instantiation_expressions
-// let f1 = fx<string>;
-// let f2 = fx<string, number>;
-// let f3 = fx['test']<string>;
-// const a2 = f.g<number>;  // () => number
-// const a5 = f['g']<number>;  // () => number
-// const a7 = (f<number>)['g'];
-// const a6 = f<number>['g'];  // type Error
-// const b2 = f?.<number>();
-// const b3 = f<number>?.();
-// const b4 = f<number>?.<number>();  // Type Error, expected no type arguments
-// const x1 = f<true>
-// (true);
-// const x2 = f<true>
-// true;
-// const x3 = f<true>;
-// true;
-// (f<T>)<K>;
-// (f<T>)<K>();
-// (f<T>)<K>?.();
-// (a?.f<T>)<K>();
-// new (a<T>)<K>();
-// f<<T>() => T>?.();
-// f?.<<T>() => T>();
-// f<x> ? g<y> : h<z>;
-// [f<x>];
-// { f<x> }
-
-// test ts ts_type_instantiation_expression
-// type StringBox = Box<string>;
-
-// test ts ts_instantiation_expressions_1
-// class A {
-//  constructor() {
-//    f<T> super();
-//  }
-// }
-// f<TemplateStringsArray>``;
-// f<T>(1);
-// f<T> ?? 1;
-// f<T> || 1;
-// f<T> && 1;
-// f<T> | 1;
-// f<T> ^ 1;
-// f<T> & 1;
-// f<T> == f<T>;
-// f<T> != f<T>;
-// f<T> === f<T>;
-// f<T> !== f<T>;
-// f<T> <= f<T>;
-// f<T> instanceof f<T>;
-// f<T> in {};
-// f<T> as {};
-// f<T> satisfies {};
-// f<T> * f<T>;
-// f<T> / f<T>;
-// f<T> % f<T>;
-// f<T> ** f<T>;
-// f < T > +f<T>;
-// f < T > -f<T>;
-// f < T > this;
-// f < T > null;
-// f < T > true;
-// f < T > false;
-// f < T > 1;
-// f < T > 123n;
-// f < T > [];
-// f < T > {};
-// f < T > function test() {};
-// f < T > class A {};
-// f < T > new A();
-// f<T> / 1;
-// f < T > +1;
-// f < T > -1;
-// f < T > ~1;
-// f < T > !1;
-// f < T > someIdentifier;
-// f < T > delete a[field];
-// f < T > typeof MyClass;
-// f < T > void a;
-// f<T> <= 1;
-// f < T > (await 1);
-// f < T > import.meta;
-// f < T > import("123");
-// a < b >> c;
-// f = h >>> 0 < j >>> 0;
-
-// test ts ts_instantiation_expressions_new_line
-// class A {
-//  constructor() {
-//    f<T>
-//      super();
-//  }
-// }
-// function *f() {
-//     const f = f<T>
-//     yield;
-// }
-// f<T>
-// ?? 1;
-// f<T>
-// || 1;
-// f<T>
-// && 1;
-// f<T>
-// | 1;
-// f<T>
-// ^ 1;
-// f<T>
-// & 1;
-// f<T>
-// == f<T>;
-// f<T>
-// <= f<T>;
-// f<T>
-// != f<T>;
-// f<T>
-// === f<T>;
-// f<T>
-// !== f<T>;
-// f<T>
-// instanceof f<T>;
-// f<T>
-// in {};
-// f<T>
-// * f<T>;
-// f<T>
-// / f<T>;
-// f<T>
-// % f<T>;
-// f<T>
-// ** f<T>;
-// f <T>
-// +f<T>;
-// f <T>
-// -f<T>;
-// f <T>
-// this;
-// f <T>
-// null;
-// f <T>
-// true;
-// f <T>
-// false;
-// f <T>
-// 1;
-// f <T>
-// 123n;
-// f <T>
-// {};
-// f <T>
-// function test() {};
-// f <T>
-// class A {};
-// f <T>
-// new A();
-// f<T>
-// / 1;
-// f <T>
-// +1;
-// f <T>
-// -1;
-// f <T>
-// ~1;
-// f <T>
-// !1;
-// f <T>
-// someIdentifier;
-// f <T>
-// delete a[field];
-// f <T>
-// typeof MyClass;
-// f <T>
-// void a;
-// f<T>
-// <= 1;
-// f <T>
-// (await 1);
-// f <T>
-// import.meta;
-// f <T>
-// import("123");
-
-// test ts ts_instantiation_expressions_asi
-// const x5 = f<true>
-// let yy = 0;
-// const x6 = f<true>
-// interface I {}
-// let x10 = f<true>
-// this.bar()
-// let x11 = f<true>
-// function bar() {}
-// let x12 = f<true>
-// class C {}
-// let x13 = f<true>
-// bar()
-// let x14 = f<true>
-// void bar()
-// class C1 {
-//     static specialFoo = f<string>
-//     static bar = 123
-// }
-// class C2 {
-//     public specialFoo = f<string>
-//     public bar = 123
-// }
-// class C3 {
-//     private specialFoo = f<string>
-//     private bar = 123
-// }
-// class C4 {
-//     protected specialFoo = f<string>
-//     protected bar = 123
-// }
-// class C5 {
-//     protected specialFoo = f<string>
-//     #bar = 123
-// }
-// const Bar = Foo<string>
-// const Baz = 123
-
-// test_err ts ts_instantiation_expressions_1
-// const a8 = f<number><number>;  // Relational operator error
-// const b1 = f?.<number>;  // Error, `(` expected
-// f<T> << f<T>;
-// f<T> = g<K>;
-// f<T> >> f<T>;
-// f<T> >= f<T>;
-// f<T> < f<T>;
-// f<T> > f<T>;
-// f<T> import<1>;
-// f<T> yield;
-// f<T> ++;
-// f<T> --;
-// f<T> /= 1;
-// f<T> <= f<T>;
-// f <T>
-// [];
-// f<T>
-// as {};
-// f<T>
-// satisfies {};
-// class C5 {
-//     protected specialFoo = f<string> #bar = 123
-// }
-// for (const a = b.test<string> in []) {}
-
 pub(crate) fn parse_ts_type_arguments_in_expression(
     p: &mut JsParser,
     context: ExpressionContext,
@@ -2158,15 +1489,10 @@ pub(crate) fn parse_ts_type_arguments_in_expression(
     // Don't parse type arguments in JS because the syntax is ambiguous
     // https://github.com/microsoft/TypeScript/issues/36662
 
-    // test js type_arguments_like_expression
-    // ((0)<5>(6))
-
     if TypeScript.is_unsupported(p) || !matches!(p.cur(), T![<] | T![<<]) {
         return Absent;
     }
 
-    // test ts ts_type_arguments_like_expression
-    // 0 < (0 >= 1);
     try_parse(p, |p| {
         p.re_lex(JsReLexContext::TypeArgumentLessThan);
         let m = p.start();
@@ -2209,9 +1535,6 @@ fn can_follow_type_arguments_in_expr(p: &mut JsParser, context: ExpressionContex
 }
 
 pub(crate) fn parse_ts_type_arguments(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
-    // test ts ts_type_arguments_left_shift
-    // type A<T> = T;
-    // type B = A<<C>(c: C) => undefined>;
     let current = p.re_lex(JsReLexContext::TypeArgumentLessThan);
     if current != T![<] {
         return Absent;
@@ -2220,8 +1543,6 @@ pub(crate) fn parse_ts_type_arguments(p: &mut JsParser, context: TypeContext) ->
     Present(parse_ts_type_arguments_impl(p, context, true))
 }
 
-// test_err ts type_arguments_incomplete
-// func<T,
 pub(crate) fn parse_ts_type_arguments_impl(
     p: &mut JsParser,
     context: TypeContext,
@@ -2268,17 +1589,6 @@ impl ParseSeparatedList for TypeArgumentsList {
 
     fn recover(&mut self, p: &mut JsParser, parsed_element: ParsedSyntax) -> RecoveryResult {
         if parsed_element.is_absent() && !self.recover_on_errors {
-            // test ts type_arguments_no_recovery
-            // for (let i = 0 ; i < 3; ++i) {
-            //     verify.completions({
-            //         marker: `${i + 1}`,
-            //         exact: [
-            //             { name: "foo", replacementSpan: test.ranges()[i] },
-            //             { name: "bar", replacementSpan: test.ranges()[i] },
-            //         ]
-            //     });
-            // }
-
             // Parse conditional expression speculatively tries to parse a list of type arguments
             // The parser shouldn't perform error recovery in that case and simply bail out of parsing
             RecoveryResult::Err(RecoveryError::AlreadyRecovered)

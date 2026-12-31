@@ -1,0 +1,617 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.js
+---
+# Input
+```js
+/* should generate diagnostics */
+function foo() { hey.then(x => {}) }
+function chained() { hey.then(function() { }).then() }
+function chainedCatch() { hey.then(function() { }).then(x).catch() }
+async function asyncChained() { hey.then(function() { }).then(function() { }) }
+function catchCall() { hey.catch(x => {}) }
+function finallyCall() { hey.finally(x => {}) }
+
+// Inside `await` or `yield`.
+async function awaited() { await thing().then() }
+async function awaitedCatch() { await thing().catch() }
+async function awaitedFinally() { await thing().finally() }
+function * yielded() { yield thing().then() }
+
+// Inside a constructor.
+class Foo {
+  constructor () {
+    doSomething.then(abc);
+  }
+}
+
+// Other function-like scopes.
+const arrow = () => promise.then(callback);
+const object = {
+  method() { return promise.then(callback) },
+  get value() { return promise.then(callback) },
+};
+class Bar {
+  field = promise.then(callback);
+  static { promise.then(callback) }
+  get value() { return promise.then(callback) }
+}
+
+// Other ways of accessing the method.
+function optional() { promise?.then(callback) }
+function parenthesized() { (promise.then)(callback) }
+function stringMember() { promise["then"](callback) }
+
+// A chain that only looks like Cypress.
+function notCypress() { cy.foo.then(callback) }
+function notCypressCall() { cypress.get().then(callback) }
+
+// Computed keys inside a function.
+function keysInFunction() {
+  return { [promise.then(callback)]() {} };
+}
+
+```
+
+# Diagnostics
+```
+invalid.js:2:22 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ function foo() { hey.then(x => {}) }
+      │                      ^^^^
+    3 │ function chained() { hey.then(function() { }).then() }
+    4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:3:26 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    1 │ /* should generate diagnostics */
+    2 │ function foo() { hey.then(x => {}) }
+  > 3 │ function chained() { hey.then(function() { }).then() }
+      │                          ^^^^
+    4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+    5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:3:47 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    1 │ /* should generate diagnostics */
+    2 │ function foo() { hey.then(x => {}) }
+  > 3 │ function chained() { hey.then(function() { }).then() }
+      │                                               ^^^^
+    4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+    5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:4:31 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    2 │ function foo() { hey.then(x => {}) }
+    3 │ function chained() { hey.then(function() { }).then() }
+  > 4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+      │                               ^^^^
+    5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+    6 │ function catchCall() { hey.catch(x => {}) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:4:52 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    2 │ function foo() { hey.then(x => {}) }
+    3 │ function chained() { hey.then(function() { }).then() }
+  > 4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+      │                                                    ^^^^
+    5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+    6 │ function catchCall() { hey.catch(x => {}) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:4:60 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .catch() instead of await.
+  
+    2 │ function foo() { hey.then(x => {}) }
+    3 │ function chained() { hey.then(function() { }).then() }
+  > 4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+      │                                                            ^^^^^
+    5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+    6 │ function catchCall() { hey.catch(x => {}) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:5:37 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    3 │ function chained() { hey.then(function() { }).then() }
+    4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+  > 5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+      │                                     ^^^^
+    6 │ function catchCall() { hey.catch(x => {}) }
+    7 │ function finallyCall() { hey.finally(x => {}) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:5:58 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    3 │ function chained() { hey.then(function() { }).then() }
+    4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+  > 5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+      │                                                          ^^^^
+    6 │ function catchCall() { hey.catch(x => {}) }
+    7 │ function finallyCall() { hey.finally(x => {}) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:6:28 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .catch() instead of await.
+  
+    4 │ function chainedCatch() { hey.then(function() { }).then(x).catch() }
+    5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+  > 6 │ function catchCall() { hey.catch(x => {}) }
+      │                            ^^^^^
+    7 │ function finallyCall() { hey.finally(x => {}) }
+    8 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:7:30 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .finally() instead of await.
+  
+    5 │ async function asyncChained() { hey.then(function() { }).then(function() { }) }
+    6 │ function catchCall() { hey.catch(x => {}) }
+  > 7 │ function finallyCall() { hey.finally(x => {}) }
+      │                              ^^^^^^^
+    8 │ 
+    9 │ // Inside `await` or `yield`.
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:10:42 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+     9 │ // Inside `await` or `yield`.
+  > 10 │ async function awaited() { await thing().then() }
+       │                                          ^^^^
+    11 │ async function awaitedCatch() { await thing().catch() }
+    12 │ async function awaitedFinally() { await thing().finally() }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:11:47 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .catch() instead of await.
+  
+     9 │ // Inside `await` or `yield`.
+    10 │ async function awaited() { await thing().then() }
+  > 11 │ async function awaitedCatch() { await thing().catch() }
+       │                                               ^^^^^
+    12 │ async function awaitedFinally() { await thing().finally() }
+    13 │ function * yielded() { yield thing().then() }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:12:49 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .finally() instead of await.
+  
+    10 │ async function awaited() { await thing().then() }
+    11 │ async function awaitedCatch() { await thing().catch() }
+  > 12 │ async function awaitedFinally() { await thing().finally() }
+       │                                                 ^^^^^^^
+    13 │ function * yielded() { yield thing().then() }
+    14 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:13:38 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    11 │ async function awaitedCatch() { await thing().catch() }
+    12 │ async function awaitedFinally() { await thing().finally() }
+  > 13 │ function * yielded() { yield thing().then() }
+       │                                      ^^^^
+    14 │ 
+    15 │ // Inside a constructor.
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:18:17 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    16 │ class Foo {
+    17 │   constructor () {
+  > 18 │     doSomething.then(abc);
+       │                 ^^^^
+    19 │   }
+    20 │ }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:23:29 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    22 │ // Other function-like scopes.
+  > 23 │ const arrow = () => promise.then(callback);
+       │                             ^^^^
+    24 │ const object = {
+    25 │   method() { return promise.then(callback) },
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:25:29 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    23 │ const arrow = () => promise.then(callback);
+    24 │ const object = {
+  > 25 │   method() { return promise.then(callback) },
+       │                             ^^^^
+    26 │   get value() { return promise.then(callback) },
+    27 │ };
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:26:32 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    24 │ const object = {
+    25 │   method() { return promise.then(callback) },
+  > 26 │   get value() { return promise.then(callback) },
+       │                                ^^^^
+    27 │ };
+    28 │ class Bar {
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:29:19 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    27 │ };
+    28 │ class Bar {
+  > 29 │   field = promise.then(callback);
+       │                   ^^^^
+    30 │   static { promise.then(callback) }
+    31 │   get value() { return promise.then(callback) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:30:20 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    28 │ class Bar {
+    29 │   field = promise.then(callback);
+  > 30 │   static { promise.then(callback) }
+       │                    ^^^^
+    31 │   get value() { return promise.then(callback) }
+    32 │ }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:31:32 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    29 │   field = promise.then(callback);
+    30 │   static { promise.then(callback) }
+  > 31 │   get value() { return promise.then(callback) }
+       │                                ^^^^
+    32 │ }
+    33 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:35:32 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    34 │ // Other ways of accessing the method.
+  > 35 │ function optional() { promise?.then(callback) }
+       │                                ^^^^
+    36 │ function parenthesized() { (promise.then)(callback) }
+    37 │ function stringMember() { promise["then"](callback) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:36:37 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    34 │ // Other ways of accessing the method.
+    35 │ function optional() { promise?.then(callback) }
+  > 36 │ function parenthesized() { (promise.then)(callback) }
+       │                                     ^^^^
+    37 │ function stringMember() { promise["then"](callback) }
+    38 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:37:35 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    35 │ function optional() { promise?.then(callback) }
+    36 │ function parenthesized() { (promise.then)(callback) }
+  > 37 │ function stringMember() { promise["then"](callback) }
+       │                                   ^^^^^^
+    38 │ 
+    39 │ // A chain that only looks like Cypress.
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:40:32 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    39 │ // A chain that only looks like Cypress.
+  > 40 │ function notCypress() { cy.foo.then(callback) }
+       │                                ^^^^
+    41 │ function notCypressCall() { cypress.get().then(callback) }
+    42 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:41:43 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    39 │ // A chain that only looks like Cypress.
+    40 │ function notCypress() { cy.foo.then(callback) }
+  > 41 │ function notCypressCall() { cypress.get().then(callback) }
+       │                                           ^^^^
+    42 │ 
+    43 │ // Computed keys inside a function.
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.js:45:21 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    43 │ // Computed keys inside a function.
+    44 │ function keysInFunction() {
+  > 45 │   return { [promise.then(callback)]() {} };
+       │                     ^^^^
+    46 │ }
+    47 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

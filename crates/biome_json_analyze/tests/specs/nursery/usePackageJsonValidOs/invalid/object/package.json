@@ -1,0 +1,6 @@
+{
+	"name": "my-package",
+	"os": {
+		"linux": true
+	}
+}

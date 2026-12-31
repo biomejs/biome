@@ -12,6 +12,11 @@ This file contains rules that apply to every automated contribution. Detailed wo
 - Do not claim a Biome function, module, behavior, or convention exists without an exact file and line, a source excerpt, or a reproducible command.
 - If evidence is unavailable, state that rather than presenting the claim as fact.
 
+## Choosing Work
+
+- Do not implement issues labeled `S-Needs triage`, `S-Needs repro`, or `S-Needs discussion`.
+- Before starting, read the issue's labels and comments with `gh issue view`. Skip it if a maintainer has said they won't accept PRs or asked contributors not to pick it up, or if it is already assigned or has an open PR.
+
 ## Before Editing
 
 - Read files in full before wide-ranging changes, before editing an unfamiliar file, and whenever the user requests an investigation or audit.
@@ -54,6 +59,10 @@ After implementation, code generation, formatting, linting, and tests, review th
 Before opening a PR, explicitly confirm whether the change is user-facing. User-facing behavior requires a changeset; internal refactors, tests, CI, and documentation-only changes do not.
 
 For a user-facing change, load [changeset](./.agents/skills/changeset/SKILL.md) to choose the release level and create or edit the entry. Branch targeting and changeset policy are canonical in [`CONTRIBUTING.md`](./CONTRIBUTING.md#creating-pull-requests).
+
+## Commits
+
+- Preserve human authorship. Automated agents must not add `Co-authored-by` or similar commit trailers naming themselves, their model, vendor, or bot account.
 
 ## Pull Requests
 

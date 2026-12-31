@@ -279,38 +279,21 @@ impl<L: Language> AnalyzerSignal<L> for PluginSignal<'_, L> {
         }
 
         if let Some(suppression) = self.suppression() {
-            if filter.is_inline_suppression()
-                && let Some(text_range) = self.diagnostic.span()
-                && let Some(action) = build_inline_suppression(
-                    suppression.file_root.clone(),
-                    &text_range,
-                    RuleCategory::Lint,
-                    PLUGIN_GROUP,
-                    &suppression.plugin_name,
-                    suppression.suppression_action,
-                    suppression.options.suppression_reason.as_deref(),
-                )
-            {
-                actions.push(plugin_suppress_action_to_analyzer_action(
-                    ActionCategory::Other(OtherActionCategory::InlineSuppression),
-                    action,
-                ));
-            }
-
-            if filter.is_toplevel_suppression()
-                && let Some(action) = build_top_level_suppression(
-                    suppression.file_root.clone(),
-                    RuleCategory::Lint,
-                    PLUGIN_GROUP,
-                    &suppression.plugin_name,
-                    suppression.suppression_action,
-                )
-            {
-                actions.push(plugin_suppress_action_to_analyzer_action(
-                    ActionCategory::Other(OtherActionCategory::ToplevelSuppression),
-                    action,
-                ));
-            }
+            push_suppression_actions(
+                &mut actions,
+                filter,
+                SuppressionTarget {
+                    root: suppression.file_root,
+                    text_range: self.diagnostic.span(),
+                    category: RuleCategory::Lint,
+                    group_name: PLUGIN_GROUP,
+                    rule_name: &suppression.plugin_name,
+                    // Plugin names aren't `'static`.
+                    action_rule_name: None,
+                },
+                suppression.suppression_action,
+                suppression.options,
+            );
         }
 
         AnalyzerActionIter::new(actions)
@@ -322,21 +305,6 @@ impl<L: Language> AnalyzerSignal<L> for PluginSignal<'_, L> {
 
     fn transformations(&self) -> AnalyzerTransformationIter<L> {
         AnalyzerTransformationIter::new(vec![])
-    }
-}
-
-/// Plugin names aren't `'static`, so these actions have no `rule_name`.
-fn plugin_suppress_action_to_analyzer_action<L: Language>(
-    category: ActionCategory,
-    action: SuppressAction<L>,
-) -> AnalyzerAction<L> {
-    AnalyzerAction {
-        rule_name: None,
-        category,
-        applicability: Applicability::Always,
-        mutation: action.mutation,
-        message: action.message,
-        text_edit: None,
     }
 }
 
@@ -564,6 +532,8 @@ pub(crate) struct RuleSignal<'phase, R: Rule> {
     root: &'phase RuleRoot<R>,
     query_result: <<R as Rule>::Query as Queryable>::Output,
     state: R::State,
+    /// The range that [Rule::text_range] returned for `state`.
+    text_range: Option<TextRange>,
     services: &'phase ServiceBag,
     /// An optional action to suppress the rule.
     suppression_action: &'phase dyn SuppressionAction<Language = RuleLanguage<R>>,
@@ -579,6 +549,7 @@ where
         root: &'phase RuleRoot<R>,
         query_result: <<R as Rule>::Query as Queryable>::Output,
         state: R::State,
+        text_range: Option<TextRange>,
         services: &'phase ServiceBag,
         suppression_action: &'phase dyn SuppressionAction<
             Language = <<R as Rule>::Query as Queryable>::Language,
@@ -589,128 +560,56 @@ where
             root,
             query_result,
             state,
+            text_range,
             services,
             suppression_action,
             options,
         }
     }
+
+    fn context(&self) -> Option<RuleContext<'_, R>> {
+        RuleContext::new(&self.query_result, self.root, self.services, self.options).ok()
+    }
 }
 
+// These methods are compiled once per rule. Code that doesn't need the types of
+// `R` belongs in the functions that they call.
 impl<R> AnalyzerSignal<RuleLanguage<R>> for RuleSignal<'_, R>
 where
     R: Rule<Options: Default> + 'static,
 {
     fn diagnostic(&self) -> Option<AnalyzerDiagnostic> {
-        let globals = self.options.globals();
-        let preferred_quote = self.options.preferred_quote();
-        let preferred_jsx_quote = self.options.preferred_jsx_quote();
-        let preferred_indentation = self.options.preferred_indentation();
-        let options = self.options.rule_options::<R>().unwrap_or_default();
-        let ctx = RuleContext::new(
-            &self.query_result,
-            self.root,
-            self.services,
-            globals,
-            self.options.file_path.as_path(),
-            &options,
-            preferred_quote,
-            preferred_jsx_quote,
-            preferred_indentation,
-            self.options.jsx_runtime(),
-            self.options.jsx_factory(),
-            self.options.jsx_fragment_factory(),
-            self.options.working_directory.as_deref(),
-        )
-        .ok()?;
-
-        R::diagnostic(&ctx, &self.state).map(|diagnostic| {
-            build_analyzer_diagnostic(diagnostic, ctx.metadata(), <R::Group as RuleGroup>::NAME)
-        })
+        let diagnostic = R::diagnostic(&self.context()?, &self.state)?;
+        Some(build_analyzer_diagnostic(
+            diagnostic,
+            &R::METADATA,
+            <R::Group as RuleGroup>::NAME,
+        ))
     }
 
     fn actions(&self, filter: ActionFilter) -> AnalyzerActionIter<RuleLanguage<R>> {
-        let globals = self.options.globals();
         let configured_fix_kind = self.options.rule_fix_kind::<R>();
-
-        // When fix is set to "none", disable the rule fix but still allow
-        // suppression actions.
-        let fix_disabled = matches!(configured_fix_kind, Some(FixKind::None));
-        let configured_applicability = if filter.is_rule_fix() && !fix_disabled {
-            if let Some(fix_kind) = configured_fix_kind {
-                match fix_kind {
-                    FixKind::None => None,
-                    FixKind::Safe => Some(Applicability::Always),
-                    FixKind::Unsafe => Some(Applicability::MaybeIncorrect),
-                }
-            } else {
-                None
-            }
+        let rule_action = if should_build_rule_fix(filter, configured_fix_kind) {
+            self.context().and_then(|ctx| R::action(&ctx, &self.state))
         } else {
             None
         };
-        let options = self.options.rule_options::<R>().unwrap_or_default();
-        let ctx = RuleContext::new(
-            &self.query_result,
-            self.root,
-            self.services,
-            globals,
-            self.options.file_path.as_path(),
-            &options,
-            self.options.preferred_quote(),
-            self.options.preferred_jsx_quote(),
-            self.options.preferred_indentation(),
-            self.options.jsx_runtime(),
-            self.options.jsx_factory(),
-            self.options.jsx_fragment_factory(),
-            self.options.working_directory.as_deref(),
+
+        build_rule_actions(
+            rule_action,
+            configured_fix_kind,
+            filter,
+            SuppressionTarget {
+                root: self.root,
+                text_range: self.text_range,
+                category: <<R::Group as RuleGroup>::Category as GroupCategory>::CATEGORY,
+                group_name: <R::Group as RuleGroup>::NAME,
+                rule_name: R::METADATA.name,
+                action_rule_name: Some((<R::Group as RuleGroup>::NAME, R::METADATA.name)),
+            },
+            self.suppression_action,
+            self.options,
         )
-        .ok();
-        let mut actions = Vec::new();
-        if let Some(ctx) = ctx {
-            let rule_name = (<R::Group as RuleGroup>::NAME, R::METADATA.name);
-
-            if filter.is_rule_fix()
-                && !fix_disabled
-                && let Some(action) = R::action(&ctx, &self.state)
-            {
-                actions.push(rule_action_to_analyzer_action(
-                    rule_name,
-                    configured_applicability,
-                    action,
-                ));
-            }
-
-            if filter.is_inline_suppression()
-                && let Some(text_range) = R::text_range(&ctx, &self.state)
-                && let Some(suppression_action) = R::inline_suppression(
-                    &ctx,
-                    &text_range,
-                    self.suppression_action,
-                    self.options.suppression_reason.as_deref(),
-                )
-            {
-                actions.push(suppress_action_to_analyzer_action(
-                    rule_name,
-                    ActionCategory::Other(OtherActionCategory::InlineSuppression),
-                    suppression_action,
-                ));
-            }
-
-            if filter.is_toplevel_suppression()
-                && let Some(suppression_action) =
-                    R::top_level_suppression(&ctx, self.suppression_action)
-            {
-                actions.push(suppress_action_to_analyzer_action(
-                    rule_name,
-                    ActionCategory::Other(OtherActionCategory::ToplevelSuppression),
-                    suppression_action,
-                ));
-            }
-
-            AnalyzerActionIter::new(actions)
-        } else {
-            AnalyzerActionIter::new(vec![])
-        }
     }
 
     fn actions_metadata(&self) -> Vec<ActionMetadata> {
@@ -723,35 +622,22 @@ where
     }
 
     fn transformations(&self) -> AnalyzerTransformationIter<RuleLanguage<R>> {
-        let globals = self.options.globals();
-        let options = self.options.rule_options::<R>().unwrap_or_default();
-        let ctx = RuleContext::new(
-            &self.query_result,
-            self.root,
-            self.services,
-            globals,
-            self.options.file_path.as_path(),
-            &options,
-            self.options.preferred_quote(),
-            self.options.preferred_jsx_quote(),
-            self.options.preferred_indentation(),
-            self.options.jsx_runtime(),
-            self.options.jsx_factory(),
-            self.options.jsx_fragment_factory(),
-            self.options.working_directory.as_deref(),
-        )
-        .ok();
-        if let Some(ctx) = ctx {
-            let mut transformations = Vec::new();
-            let mutation = R::transform(&ctx, &self.state);
-            if let Some(mutation) = mutation {
-                let transformation = AnalyzerTransformation { mutation };
-                transformations.push(transformation)
-            }
-            AnalyzerTransformationIter::new(transformations)
-        } else {
-            AnalyzerTransformationIter::new(vec![])
+        // The category is a constant, so the compiler can drop the rest of this
+        // method for the rules of other categories.
+        if <<R::Group as RuleGroup>::Category as GroupCategory>::CATEGORY
+            != RuleCategory::Transformation
+        {
+            return AnalyzerTransformationIter::default();
         }
+
+        let Some(mutation) = self
+            .context()
+            .and_then(|ctx| R::transform(&ctx, &self.state))
+        else {
+            return AnalyzerTransformationIter::default();
+        };
+
+        AnalyzerTransformationIter::new([AnalyzerTransformation { mutation }])
     }
 }
 
@@ -778,29 +664,110 @@ fn build_analyzer_diagnostic(
     AnalyzerDiagnostic::from(diagnostic)
 }
 
-fn rule_action_to_analyzer_action<L: Language>(
-    rule_name: (&'static str, &'static str),
-    configured_applicability: Option<Applicability>,
-    action: RuleAction<L>,
-) -> AnalyzerAction<L> {
-    AnalyzerAction {
-        rule_name: Some(rule_name),
-        applicability: configured_applicability.unwrap_or(action.applicability()),
-        category: action.category,
-        mutation: action.mutation,
-        message: action.message,
-        text_edit: None,
+/// Returns whether to compute the fix of a rule. Setting the fix kind to `none`
+/// disables the fix and keeps the suppression actions.
+fn should_build_rule_fix(filter: ActionFilter, configured_fix_kind: Option<FixKind>) -> bool {
+    filter.is_rule_fix() && configured_fix_kind != Some(FixKind::None)
+}
+
+/// Returns the fix of a rule, followed by the suppression actions that `filter`
+/// selects.
+fn build_rule_actions<L: Language>(
+    rule_action: Option<RuleAction<L>>,
+    configured_fix_kind: Option<FixKind>,
+    filter: ActionFilter,
+    target: SuppressionTarget<L>,
+    suppression_action: &dyn SuppressionAction<Language = L>,
+    options: &AnalyzerOptions,
+) -> AnalyzerActionIter<L> {
+    let mut actions = Vec::new();
+
+    if let Some(action) = rule_action {
+        let applicability = match configured_fix_kind {
+            Some(FixKind::Safe) => Applicability::Always,
+            Some(FixKind::Unsafe) => Applicability::MaybeIncorrect,
+            Some(FixKind::None) | None => action.applicability(),
+        };
+        actions.push(AnalyzerAction {
+            rule_name: target.action_rule_name,
+            applicability,
+            category: action.category,
+            mutation: action.mutation,
+            message: action.message,
+            text_edit: None,
+        });
+    }
+
+    push_suppression_actions(&mut actions, filter, target, suppression_action, options);
+
+    AnalyzerActionIter::new(actions)
+}
+
+/// Identifies the rule that a suppression comment names, and the code that it
+/// applies to.
+struct SuppressionTarget<'a, L: Language> {
+    root: &'a LanguageRoot<L>,
+    /// Without a range, there is no line to add an inline suppression to.
+    text_range: Option<TextRange>,
+    category: RuleCategory,
+    group_name: &'a str,
+    rule_name: &'a str,
+    /// The value of [AnalyzerAction::rule_name] for every action of the rule.
+    action_rule_name: Option<(&'static str, &'static str)>,
+}
+
+/// Adds the suppression actions that `filter` selects to `actions`.
+fn push_suppression_actions<L: Language>(
+    actions: &mut Vec<AnalyzerAction<L>>,
+    filter: ActionFilter,
+    target: SuppressionTarget<L>,
+    suppression_action: &dyn SuppressionAction<Language = L>,
+    options: &AnalyzerOptions,
+) {
+    if filter.is_inline_suppression()
+        && let Some(text_range) = target.text_range
+        && let Some(action) = build_inline_suppression(
+            target.root.clone(),
+            &text_range,
+            target.category,
+            target.group_name,
+            target.rule_name,
+            suppression_action,
+            options.suppression_reason.as_deref(),
+        )
+    {
+        actions.push(suppress_action_to_analyzer_action(
+            target.action_rule_name,
+            OtherActionCategory::InlineSuppression,
+            action,
+        ));
+    }
+
+    if filter.is_toplevel_suppression()
+        && let Some(action) = build_top_level_suppression(
+            target.root.clone(),
+            target.category,
+            target.group_name,
+            target.rule_name,
+            suppression_action,
+        )
+    {
+        actions.push(suppress_action_to_analyzer_action(
+            target.action_rule_name,
+            OtherActionCategory::ToplevelSuppression,
+            action,
+        ));
     }
 }
 
 fn suppress_action_to_analyzer_action<L: Language>(
-    rule_name: (&'static str, &'static str),
-    category: ActionCategory,
+    rule_name: Option<(&'static str, &'static str)>,
+    category: OtherActionCategory,
     action: SuppressAction<L>,
 ) -> AnalyzerAction<L> {
     AnalyzerAction {
-        rule_name: Some(rule_name),
-        category,
+        rule_name,
+        category: ActionCategory::Other(category),
         applicability: Applicability::Always,
         mutation: action.mutation,
         message: action.message,

@@ -5,9 +5,7 @@ use crate::module_graph::ModuleInfo;
 use crate::projects::ProjectInput;
 #[cfg(feature = "module_graph")]
 use crate::scanner::WorkspaceWatcherBridge;
-use crate::settings::ModuleGraphResolutionKind;
 use crate::test_utils::setup_workspace_and_open_project;
-use crate::workspace::UpdateSettingsParams;
 use biome_analyze::RuleCategoriesBuilder;
 use biome_configuration::{
     FilesConfiguration, FormatterConfiguration, HtmlConfiguration, JsConfiguration,
@@ -20,7 +18,7 @@ use biome_configuration::{
     vcs::{VcsClientKind, VcsConfiguration},
 };
 use biome_css_syntax::CssLanguage;
-use biome_formatter::{IndentStyle, LineWidth, QuoteStyle};
+use biome_formatter::{IndentStyle, IndentWidth, LineWidth, QuoteStyle};
 use biome_fs::MemoryFileSystem;
 use biome_js_syntax::{JsLanguage, JsSyntaxNode};
 use biome_json_formatter::context::TrailingCommas;
@@ -86,22 +84,15 @@ fn tsconfig_change_reresolves_existing_importers() {
         })
         .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration::default(),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -208,22 +199,15 @@ fn scanned_lsp_workspace(
         })
         .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            workspace_directory: Some(BiomePath::new(project_path)),
-            configuration: Configuration::default(),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
     (workspace, project_key)
@@ -613,19 +597,21 @@ import Card from './Card.vue';
 
     let (workspace, project_key, _) = lsp_workspace(&[(PATH, DISK)]);
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 html: Some(HtmlConfiguration {
                     experimental_full_support_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
     watcher(&workspace)
@@ -1179,22 +1165,15 @@ fn added_dependency_directory_reresolves_existing_importers() {
         })
         .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration::default(),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -1296,22 +1275,15 @@ fn package_types_change_discovers_unrecorded_target() {
         .unwrap()
         .project_key;
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration::default(),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -1399,31 +1371,21 @@ fn shared_manifest_refresh_preserves_project_settings_and_dependency_ownership()
         })
         .unwrap()
         .project_key;
-    for (project_key, path, resolution_kind) in [
-        (first_project, "/first", ModuleGraphResolutionKind::Modules),
-        (
-            second_project,
-            "/second",
-            ModuleGraphResolutionKind::ModulesAndTypes,
-        ),
+    // A project scan resolves the module graph without types.
+    for (project_key, scan_kind) in [
+        (first_project, ScanKind::Project),
+        (second_project, ScanKind::TypeAware),
     ] {
-        workspace
-            .update_settings(UpdateSettingsParams {
-                project_key,
-                workspace_directory: Some(BiomePath::new(path)),
-                configuration: Configuration::default(),
-                extended_configurations: vec![],
-                module_graph_resolution_kind: resolution_kind,
-                inline_config: None,
-            })
-            .unwrap();
         workspace
             .scan_project(ScanProjectParams {
                 project_key,
                 watch: false,
                 force: false,
-                scan_kind: ScanKind::TypeAware,
+                scan_kind,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::default())),
+                inline_configuration: None,
             })
             .unwrap();
     }
@@ -1617,10 +1579,14 @@ fn assert_settings_query_routes(db_state: fn(Arc<dyn FsWithResolverProxy>) -> Db
     assert_eq!(diagnostics.diagnostics.len(), 1);
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     formatter: Some(JsFormatterConfiguration {
                         quote_style: Some(QuoteStyle::Single),
@@ -1630,10 +1596,8 @@ fn assert_settings_query_routes(db_state: fn(Arc<dyn FsWithResolverProxy>) -> Db
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -1721,10 +1685,14 @@ fn json_language_hint_preserves_path_specific_sources() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 json: Some(JsonConfiguration {
                     formatter: Some(JsonFormatterConfiguration {
                         trailing_commas: Some(TrailingCommas::All),
@@ -1733,10 +1701,8 @@ fn json_language_hint_preserves_path_specific_sources() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -1829,13 +1795,15 @@ fn settings_query_preserves_sequential_analyzer_rule_options() {
     .into_deserialized()
     .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration,
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Vec::new(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -1902,13 +1870,17 @@ fn settings_query_uses_inline_analyzer_override_indices() {
         .into_deserialized()
         .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: project_configuration,
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Vec::new(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(
+                project_configuration,
+            ))),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -2045,10 +2017,14 @@ fn parser_options_change_parses_open_documents_again() {
         .unwrap();
     let allow_comments = |allow_comments: bool| {
         workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key,
-                workspace_directory: Some(BiomePath::new("/project")),
-                configuration: Configuration {
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                     json: Some(JsonConfiguration {
                         parser: Some(biome_configuration::json::JsonParserConfiguration {
                             allow_comments: Some(allow_comments.into()),
@@ -2057,10 +2033,8 @@ fn parser_options_change_parses_open_documents_again() {
                         ..Default::default()
                     }),
                     ..Default::default()
-                },
-                extended_configurations: vec![],
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                inline_config: None,
+                }))),
+                inline_configuration: None,
             })
             .unwrap();
     };
@@ -2115,13 +2089,15 @@ fn update_configuration(
     configuration: Configuration,
 ) {
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration,
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 }
@@ -2447,19 +2423,21 @@ fn process_file_preserves_embedded_content_after_formatting() {
     fs.insert(Utf8PathBuf::from(PATH), SOURCE.as_bytes());
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 html: Some(HtmlConfiguration {
                     experimental_full_support_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -2519,19 +2497,21 @@ fn process_file_reports_syntax_errors_for_formatted_output() {
     fs.insert(Utf8PathBuf::from(PATH), SOURCE.as_bytes());
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 formatter: Some(FormatterConfiguration {
                     format_with_errors: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -2585,10 +2565,14 @@ fn process_file_reports_syntax_errors_added_by_formatting() {
     fs.insert(Utf8PathBuf::from(PATH), SOURCE.as_bytes());
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 json: Some(JsonConfiguration {
                     formatter: Some(JsonFormatterConfiguration {
                         trailing_commas: Some(TrailingCommas::All),
@@ -2597,10 +2581,8 @@ fn process_file_reports_syntax_errors_added_by_formatting() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -2656,19 +2638,21 @@ fn process_html_file_with_syntax_category(
     fs.insert(Utf8PathBuf::from(PATH), source.as_bytes());
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 html: Some(HtmlConfiguration {
                     experimental_full_support_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..configuration
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -2785,22 +2769,15 @@ fn change_file_resumes_module_update_after_cancellation() {
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration::default(),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -2894,11 +2871,9 @@ fn change_file_resumes_module_update_after_cancellation() {
 }
 
 /// Creates an Owned-mode workspace, which is the mode of the daemon, with a
-/// project at `/project` that resolves its module graph as `resolution_kind`.
-fn lsp_workspace_with_project(
-    fs: &Arc<MemoryFileSystem>,
-    resolution_kind: ModuleGraphResolutionKind,
-) -> (LocalWorkspace, ProjectKey) {
+/// project at `/project` that has the default configuration and isn't
+/// scanned.
+fn lsp_workspace_with_project(fs: &Arc<MemoryFileSystem>) -> (LocalWorkspace, ProjectKey) {
     let (watcher_tx, _) = crossbeam::channel::unbounded();
     let (service_tx, _) = tokio::sync::watch::channel(ServiceNotification::IndexUpdated);
     let mut workspace = LocalWorkspace::new(
@@ -2916,13 +2891,15 @@ fn lsp_workspace_with_project(
         })
         .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration::default(),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: resolution_kind,
-            inline_config: None,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
     (workspace, project_key)
@@ -2938,6 +2915,9 @@ fn scan_without_watching(workspace: &LocalWorkspace, project_key: ProjectKey) {
             force: true,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 }
@@ -3006,8 +2986,7 @@ fn owned_rescan_updates_existing_inputs() {
 
     let fs = Arc::new(MemoryFileSystem::default());
     fs.insert(Utf8PathBuf::from(PATH), b"export const value = 1;");
-    let (workspace, project_key) =
-        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
 
     scan_without_watching(&workspace, project_key);
     let db = workspace.get_db();
@@ -3051,8 +3030,7 @@ fn owned_rescan_updates_existing_project_input() {
         Utf8PathBuf::from("/project/packages/a/index.js"),
         b"export const value = 1;",
     );
-    let (workspace, project_key) =
-        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
     let project_inputs = || {
         let db = workspace.get_db();
         ProjectInput::ingredient(&db).entries(db.zalsa()).count()
@@ -3083,8 +3061,7 @@ fn owned_scan_loads_hidden_nested_configuration() {
         Utf8PathBuf::from("/project/packages/a/index.js"),
         b"export const value = 1;",
     );
-    let (workspace, project_key) =
-        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
 
     scan_without_watching(&workspace, project_key);
 
@@ -3116,8 +3093,7 @@ fn owned_scan_applies_catalogs_of_nested_settings() {
         Utf8PathBuf::from("/project/packages/app/biome.json"),
         br#"{ "root": false, "javascript": { "resolver": { "experimentalPnpmCatalogs": true } } }"#,
     );
-    let (workspace, project_key) =
-        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
 
     scan_without_watching(&workspace, project_key);
 
@@ -3143,8 +3119,7 @@ fn owned_rescan_applies_changed_manifest_first() {
     let fs = Arc::new(MemoryFileSystem::default());
     fs.insert(Utf8PathBuf::from(MANIFEST), br#"{ "type": "module" }"#);
     fs.insert(Utf8PathBuf::from(PATH), b"export const value = 1;");
-    let (workspace, project_key) =
-        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
     let is_script = || {
         let db = workspace.get_db();
         let source = db.get_parsed_source(Utf8Path::new(PATH)).unwrap();
@@ -3174,8 +3149,7 @@ fn owned_rescan_updates_inputs_of_changed_manifests() {
     fs.insert(Utf8PathBuf::from(CONFIGURATION), b"{}");
     fs.insert(Utf8PathBuf::from(MANIFEST), br#"{ "name": "first" }"#);
     fs.insert(Utf8PathBuf::from(PATH), b"export const value = 1;");
-    let (workspace, project_key) =
-        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
     let parsed_source = |path: &str| {
         workspace
             .get_db()
@@ -3214,7 +3188,7 @@ fn owned_manifest_rescan_updates_inputs_of_changed_manifest() {
 
     let fs = Arc::new(MemoryFileSystem::default());
     fs.insert(Utf8PathBuf::from(MANIFEST), br#"{ "name": "first" }"#);
-    let (workspace, project_key) = lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::None);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
     let scan = || {
         workspace
             .scan_project(ScanProjectParams {
@@ -3223,6 +3197,9 @@ fn owned_manifest_rescan_updates_inputs_of_changed_manifest() {
                 force: true,
                 scan_kind: ScanKind::NoScanner,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             })
             .unwrap();
     };
@@ -3260,7 +3237,7 @@ fn owned_reopened_file_reuses_its_inputs() {
 
     let fs = Arc::new(MemoryFileSystem::default());
     fs.insert(Utf8PathBuf::from(PATH), b"export const value = 1;");
-    let (workspace, project_key) = lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::None);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
 
     let (first, first_root) = check_file(&workspace, project_key, PATH);
     let (second, second_root) = check_file(&workspace, project_key, PATH);
@@ -3288,8 +3265,7 @@ fn owned_new_clients_reuse_inputs_of_closed_file() {
 
     let fs = Arc::new(MemoryFileSystem::default());
     fs.insert(Utf8PathBuf::from(PATH), b"export const value = 1;");
-    let (workspace, project_key) =
-        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
 
     for (id, content) in [(1, "export const value = 1;"), (2, UPDATED)] {
         let client = client(&workspace, id);
@@ -3327,8 +3303,7 @@ fn owned_scan_reuses_inputs_of_closed_files() {
         b"export const value = 1;",
     );
     fs.insert(Utf8PathBuf::from(CHANGED_PATH), b"export const value = 1;");
-    let (workspace, project_key) =
-        lsp_workspace_with_project(&fs, ModuleGraphResolutionKind::Modules);
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
 
     let (unchanged, _) = check_file(&workspace, project_key, UNCHANGED_PATH);
     let (changed, _) = check_file(&workspace, project_key, CHANGED_PATH);
@@ -3381,10 +3356,14 @@ fn vcs_ignore_refresh_keeps_concurrent_settings_updates() {
         .unwrap();
     let update_settings = |formatter_enabled: bool| {
         workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key,
-                workspace_directory: Some(BiomePath::new("/project")),
-                configuration: Configuration {
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                     vcs: Some(VcsConfiguration {
                         enabled: Some(true.into()),
                         client_kind: Some(VcsClientKind::Git),
@@ -3396,10 +3375,8 @@ fn vcs_ignore_refresh_keeps_concurrent_settings_updates() {
                         ..Default::default()
                     }),
                     ..Default::default()
-                },
-                extended_configurations: vec![],
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                inline_config: None,
+                }))),
+                inline_configuration: None,
             })
             .unwrap();
     };
@@ -3467,16 +3444,20 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
             open_uninitialized: true,
         })
         .unwrap();
-    workspace
+    // The settings are set without `scan_project`, so that the scan below
+    // doesn't apply them again before it reads them.
+    let update = workspace
+        .as_workspace()
         .update_settings(UpdateSettingsParams {
             project_key,
             workspace_directory: Some(BiomePath::new("/project")),
             configuration: Configuration::default(),
             extended_configurations: vec![],
             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            inline_configuration: None,
         })
         .unwrap();
+    assert!(update.diagnostics.is_empty());
 
     let test_state = &workspace.server.scanner_test_state;
     test_state
@@ -3496,6 +3477,9 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
                         force: true,
                         scan_kind: ScanKind::Project,
                         verbose: false,
+                        load_configuration_only: false,
+                        configuration: None,
+                        inline_configuration: None,
                     })
             });
             let scan_paused = wait_until(TIMEOUT, || {
@@ -3516,7 +3500,7 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
                             configuration: Configuration::default(),
                             extended_configurations: vec![],
                             module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                            inline_config: None,
+                            inline_configuration: None,
                         })
                 })
             });
@@ -3552,7 +3536,10 @@ fn scanner_epoch_queues_setters_without_cancelling_scan() {
         "a setter queued behind the scanner epoch must not cancel reads"
     );
     assert!(scan_result.is_ok());
-    assert!(update_result.is_some_and(|result| result.is_ok()));
+    assert!(
+        update_result
+            .is_some_and(|result| result.is_ok_and(|update| update.diagnostics.is_empty()))
+    );
     assert_eq!(
         test_state.project_scan_attempts.load(Ordering::Acquire),
         1,
@@ -3594,13 +3581,15 @@ fn incremental_index_retries_pending_write() {
         })
         .unwrap();
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration::default(),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::default())),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -3620,13 +3609,15 @@ fn incremental_index_retries_pending_write() {
             let update = scope.spawn(move || {
                 update_workspace
                     .as_workspace()
-                    .update_settings(UpdateSettingsParams {
+                    .scan_project(ScanProjectParams {
                         project_key,
-                        workspace_directory: Some(BiomePath::new("/project")),
-                        configuration: Configuration::default(),
-                        extended_configurations: vec![],
-                        module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                        inline_config: None,
+                        watch: false,
+                        force: false,
+                        scan_kind: ScanKind::NoScanner,
+                        verbose: false,
+                        load_configuration_only: false,
+                        configuration: Some(ProjectConfiguration::Inline(Box::default())),
+                        inline_configuration: None,
                     })
             });
             let setter_pending = wait_until(TIMEOUT, || workspace.db_state.pending_setters() == 1);
@@ -3718,6 +3709,9 @@ fn retrying_workspace_does_not_retry_project_scan() {
                 force: true,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
     }));
@@ -3752,6 +3746,9 @@ fn commonjs_file_rejects_import_statement() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -3820,10 +3817,14 @@ fn pnpm_workspace_update_reapplies_catalogs() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::Project,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     resolver: Some(JsResolverConfiguration {
                         experimental_pnpm_catalogs: Some(Bool(true)),
@@ -3831,20 +3832,8 @@ fn pnpm_workspace_update_reapplies_catalogs() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
-        })
-        .unwrap();
-
-    workspace
-        .scan_project(ScanProjectParams {
-            project_key,
-            watch: false,
-            force: false,
-            scan_kind: ScanKind::Project,
-            verbose: false,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4157,23 +4146,15 @@ function Foo({cond}) {
     };
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration,
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4278,23 +4259,15 @@ function Foo({cond}) {
     };
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration,
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4376,6 +4349,9 @@ fn pull_diagnostics_and_actions_for_js_file() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4458,6 +4434,9 @@ fn no_diagnostics_for_unsupported_script_types() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4522,6 +4501,9 @@ const items = ['a', 'b'];
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4577,6 +4559,9 @@ const total = 1;
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4632,19 +4617,21 @@ const Bar = styled(Component)`
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4723,19 +4710,21 @@ const Grault = graphql(A).b()`
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4826,19 +4815,21 @@ fn format_js_with_embedded_css_with_interpolations() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4929,19 +4920,21 @@ fn format_js_with_embedded_css_breaking_interpolations() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -4990,19 +4983,21 @@ const Empty = <div style />;"#;
     fs.insert(Utf8PathBuf::from(FILE_PATH), FILE_CONTENT);
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
     workspace
@@ -5066,19 +5061,21 @@ styled.div`
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5144,19 +5141,21 @@ fn parses_embedded_css_with_interpolations() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5215,10 +5214,14 @@ const PortfolioIcon = styled.div`
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 formatter: Some(FormatterConfiguration {
                     indent_style: Some(IndentStyle::Space),
                     ..Default::default()
@@ -5228,10 +5231,8 @@ const PortfolioIcon = styled.div`
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5284,19 +5285,21 @@ fn issue_9994() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5393,19 +5396,21 @@ const Container = styled.div`
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5519,19 +5524,21 @@ const Baz = graphql`
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5607,19 +5614,21 @@ const highlight = foo`some tagged template` // unknown tagged template
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5675,19 +5684,21 @@ graphql(`
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5733,19 +5744,21 @@ fn issue_9484_propagate_expand_after_embed() {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5801,19 +5814,21 @@ const Table = () => {
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: None,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 javascript: Some(JsConfiguration {
                     experimental_embedded_snippets_enabled: Some(true.into()),
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -5945,6 +5960,9 @@ fn no_undeclared_classes_reports_unknown_class() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6009,6 +6027,9 @@ fn no_undeclared_classes_passes_when_class_is_defined() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6067,6 +6088,9 @@ fn no_undeclared_classes_silent_without_style_info() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6125,6 +6149,9 @@ fn no_undeclared_classes_reports_only_undeclared_in_multi_class() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6184,6 +6211,9 @@ fn no_unused_classes_reports_unreferenced_class() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6249,6 +6279,9 @@ fn no_unused_classes_passes_when_class_is_referenced_in_jsx() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6308,6 +6341,9 @@ fn no_unused_classes_reports_only_unreferenced_classes() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6378,6 +6414,9 @@ fn no_unused_classes_passes_with_transitive_css_import() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6476,9 +6515,14 @@ fn virtual_documents_bypass_filesystem_overrides() {
     let (workspace, project_key) =
         setup_workspace_and_open_project(MemoryFileSystem::default(), "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 formatter: Some(FormatterConfiguration {
                     format_with_errors: Some(false.into()),
                     ..FormatterConfiguration::default()
@@ -6516,11 +6560,8 @@ fn virtual_documents_bypass_filesystem_overrides() {
                     ..OverridePattern::default()
                 }])),
                 ..Configuration::default()
-            },
-            workspace_directory: Some(BiomePath::new("/project")),
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -6604,19 +6645,21 @@ fn virtual_full_html_documents_parse_embedded_scripts() {
     let (workspace, project_key) =
         setup_workspace_and_open_project(MemoryFileSystem::default(), "/project");
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 html: Some(HtmlConfiguration {
                     experimental_full_support_enabled: Some(true.into()),
                     ..HtmlConfiguration::default()
                 }),
                 ..Configuration::default()
-            },
-            workspace_directory: None,
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7028,9 +7071,14 @@ fn virtual_documents_keep_client_project_contexts() {
 
     for (project_key, jsx_everywhere) in [(first_project, false), (second_project, true)] {
         workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key,
-                configuration: Configuration {
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                     javascript: Some(JsConfiguration {
                         parser: Some(JsParserConfiguration {
                             jsx_everywhere: Some(jsx_everywhere.into()),
@@ -7039,11 +7087,8 @@ fn virtual_documents_keep_client_project_contexts() {
                         ..JsConfiguration::default()
                     }),
                     ..Configuration::default()
-                },
-                workspace_directory: None,
-                extended_configurations: vec![],
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                inline_config: None,
+                }))),
+                inline_configuration: None,
             })
             .unwrap();
     }
@@ -7126,9 +7171,14 @@ fn assert_virtual_document_rebinds_after_its_project_closes(
 
     for (project_key, jsx_everywhere) in [(first_project, false), (second_project, true)] {
         workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key,
-                configuration: Configuration {
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                     javascript: Some(JsConfiguration {
                         parser: Some(JsParserConfiguration {
                             jsx_everywhere: Some(jsx_everywhere.into()),
@@ -7137,11 +7187,8 @@ fn assert_virtual_document_rebinds_after_its_project_closes(
                         ..JsConfiguration::default()
                     }),
                     ..Configuration::default()
-                },
-                workspace_directory: None,
-                extended_configurations: vec![],
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                inline_config: None,
+                }))),
+                inline_configuration: None,
             })
             .unwrap();
     }
@@ -7275,6 +7322,9 @@ fn go_to_definition_named_import() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7323,6 +7373,9 @@ fn go_to_definition_default_import() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7360,6 +7413,9 @@ fn go_to_definition_same_file_local_binding() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7407,6 +7463,9 @@ fn go_to_definition_returns_none_for_node_modules() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7450,6 +7509,9 @@ fn go_to_definition_returns_none_for_cursor_on_non_identifier() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7498,6 +7560,9 @@ fn go_to_definition_jsx_classname_to_css() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7546,6 +7611,9 @@ fn go_to_definition_jsx_classname_multiple_classes() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7597,6 +7665,9 @@ fn go_to_definition_html_class_to_css() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7646,6 +7717,9 @@ fn go_to_definition_html_class_inline_style() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7719,6 +7793,9 @@ fn go_to_definition_inline_style_no_substring_match() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7775,23 +7852,15 @@ fn go_to_definition_vue_class_to_inline_style() {
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration,
-            workspace_directory: Some(BiomePath::new("/")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
-            scan_kind: ScanKind::Project,
+            scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7873,23 +7942,15 @@ foo();
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration,
-            workspace_directory: Some(BiomePath::new("/")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
-            scan_kind: ScanKind::Project,
+            scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -7964,23 +8025,15 @@ fn go_to_definition_vue_class_to_external_css() {
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration,
-            workspace_directory: Some(BiomePath::new("/")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -8036,6 +8089,9 @@ import './styles.css';
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -8087,6 +8143,9 @@ fn go_to_definition_css_class_multiple_matches() {
             force: false,
             scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -8154,6 +8213,9 @@ fn go_to_definition_css_class_via_transitive_import() {
             force: false,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -8195,19 +8257,21 @@ fn fix_file_respects_inline_format_with_errors() {
         fs.insert(Utf8PathBuf::from(FILE_PATH), FILE_CONTENT);
         let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
         workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key,
-                configuration: Configuration {
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                     formatter: Some(FormatterConfiguration {
                         format_with_errors: Some(project_format_with_errors.into()),
                         ..Default::default()
                     }),
                     ..Default::default()
-                },
-                workspace_directory: Some(BiomePath::new("/project")),
-                extended_configurations: vec![],
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                inline_config: None,
+                }))),
+                inline_configuration: None,
             })
             .unwrap();
         workspace
@@ -8347,23 +8411,15 @@ const x = 1;
         .unwrap();
 
     workspace
-        .update_settings(UpdateSettingsParams {
-            project_key,
-            configuration,
-            workspace_directory: Some(BiomePath::new("/")),
-            extended_configurations: Default::default(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::ModulesAndTypes,
-            inline_config: None,
-        })
-        .unwrap();
-
-    workspace
         .scan_project(ScanProjectParams {
             project_key,
             watch: false,
             force: false,
-            scan_kind: ScanKind::Project,
+            scan_kind: ScanKind::TypeAware,
             verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -8443,18 +8499,20 @@ export const useLet = defineRule({
         fs.insert(Utf8PathBuf::from(FILE_PATH), FILE_CONTENT);
         let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
         workspace
-            .update_settings(UpdateSettingsParams {
+            .scan_project(ScanProjectParams {
                 project_key,
-                workspace_directory: Some(BiomePath::new("/project")),
-                configuration: Configuration {
+                watch: false,
+                force: false,
+                scan_kind: ScanKind::NoScanner,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                     plugins: Some(Plugins(vec![PluginConfiguration::Path(
                         "plugin.js".to_string(),
                     )])),
                     ..Default::default()
-                },
-                extended_configurations: vec![],
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                inline_config: None,
+                }))),
+                inline_configuration: None,
             })
             .unwrap();
         workspace
@@ -8605,18 +8663,20 @@ export const reportArguments = defineRule({
     let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            workspace_directory: Some(BiomePath::new("/project")),
-            configuration: Configuration {
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(Configuration {
                 plugins: Some(Plugins(vec![PluginConfiguration::Path(
                     "plugin.ts".to_string(),
                 )])),
                 ..Default::default()
-            },
-            extended_configurations: vec![],
-            module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-            inline_config: None,
+            }))),
+            inline_configuration: None,
         })
         .unwrap();
 
@@ -8710,6 +8770,9 @@ mod scan_progress {
             force: true,
             scan_kind: ScanKind::Project,
             verbose: false,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: None,
         }
     }
 
@@ -8869,6 +8932,874 @@ mod scan_progress {
     }
 }
 
+/// Applies the safe fixes of `rules`, a `linter.rules` configuration, to
+/// `content`, a Vue component read with full HTML support.
+fn fix_vue_component(content: &str, rules: &str, should_format: bool) -> FixFileResult {
+    fix_component("/project/App.vue", content, rules, should_format)
+}
+
+/// Applies the safe fixes of `rules`, a `linter.rules` configuration, to
+/// `content`, a component stored at `file_path` and read with full HTML
+/// support.
+fn fix_component(
+    file_path: &str,
+    content: &str,
+    rules: &str,
+    should_format: bool,
+) -> FixFileResult {
+    fix_document(
+        file_path,
+        content,
+        &format!(
+            r#"{{ "html": {{ "experimentalFullSupportEnabled": true }}, "linter": {{ "rules": {rules} }} }}"#
+        ),
+        should_format,
+    )
+}
+
+/// Applies the safe fixes that `configuration`, a Biome configuration,
+/// enables to `content`, a document stored at `file_path`.
+fn fix_document(
+    file_path: &str,
+    content: &str,
+    configuration: &str,
+    should_format: bool,
+) -> FixFileResult {
+    let fs = MemoryFileSystem::default();
+    fs.insert(Utf8PathBuf::from(file_path), content);
+    let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+
+    let configuration =
+        biome_deserialize::json::deserialize_from_json_str::<biome_configuration::Configuration>(
+            configuration,
+            biome_json_parser::JsonParserOptions::default(),
+            "",
+        )
+        .into_deserialized()
+        .unwrap();
+    let result = workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration))),
+            inline_configuration: None,
+        })
+        .unwrap();
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    workspace
+        .open_file(OpenFileParams {
+            project_key,
+            path: BiomePath::new(file_path),
+            content: FileContent::FromServer,
+            document_file_source: None,
+            persist_node_cache: false,
+            inline_config: None,
+            editor_features: None,
+        })
+        .unwrap();
+
+    workspace
+        .fix_file(FixFileParams {
+            project_key,
+            path: BiomePath::new(file_path),
+            fix_file_mode: FixFileMode::SafeFixes,
+            should_format,
+            only: vec![],
+            skip: vec![],
+            enabled_rules: vec![],
+            rule_categories: RuleCategories::default(),
+            suppression_reason: None,
+            inline_config: None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn fix_file_writes_back_fixes_in_vue_directive_values() {
+    const CONTENT: &str =
+        "<template>\n  <button @click=\"let a = 1; alert(a)\">x</button>\n</template>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click=\"const a = 1; alert(a)\">x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    let result = fix_vue_component(CONTENT, RULES, true);
+    assert_eq!(
+        result.code,
+        "<template>\n\t<button\n\t\t@click=\"\n\t\t\tconst a = 1;\n\t\t\talert(a);\n\t\t\"\n\t>\n\t\tx\n\t</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_withholds_fixes_that_would_close_their_attribute_value() {
+    const RULES: &str = r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#;
+
+    // The fix writes `"a"`, which would end the double-quoted value early.
+    const DOUBLE_QUOTED: &str =
+        "<template>\n  <button @click=\"alert(`a`)\">x</button>\n</template>\n";
+    let result = fix_vue_component(DOUBLE_QUOTED, RULES, false);
+    assert_eq!(result.code, DOUBLE_QUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 1);
+
+    // The counts describe the code that is kept: both findings remain, and
+    // the fix of `noDebugger` is skipped once.
+    let result = fix_vue_component(
+        "<template>\n  <button @click=\"debugger; alert(`a`)\">x</button>\n</template>\n",
+        r#"{ "style": { "noUnusedTemplateLiteral": "error" }, "suspicious": { "noDebugger": "error" } }"#,
+        false,
+    );
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 2);
+    assert_eq!(result.skipped_suggested_fixes, 1);
+
+    // The fixes of a value are written together, so a fix that can't be
+    // written keeps the other fixes of the value out as well.
+    const TWO_FIXES: &str =
+        "<template>\n  <button @click=\"let a = 1; alert(`x`)\">x</button>\n</template>\n";
+    let result = fix_vue_component(
+        TWO_FIXES,
+        r#"{ "style": { "noUnusedTemplateLiteral": "error", "useConst": "error" } }"#,
+        false,
+    );
+    assert_eq!(result.code, TWO_FIXES);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 2);
+
+    const SINGLE_QUOTED: &str =
+        "<template>\n  <button @click='alert(`a`)'>x</button>\n</template>\n";
+    let result = fix_vue_component(SINGLE_QUOTED, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click='alert(\"a\")'>x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_withholds_fixes_that_remove_the_last_semicolon_of_a_vue_handler() {
+    // Vue runs a handler that contains a `;` as statements, and wraps any
+    // other handler in parentheses as an expression, so `if (ok) {}` would no
+    // longer compile.
+    const CONTENT: &str = "<template>\n  <button @click=\"if (ok);\">x</button>\n</template>\n";
+    let result = fix_vue_component(
+        CONTENT,
+        r#"{ "style": { "useBlockStatements": { "level": "error", "fix": "safe" } } }"#,
+        false,
+    );
+    assert_eq!(result.code, CONTENT);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // The `;` of `&amp;` ends the character reference, so Vue doesn't see it.
+    const REFERENCE: &str =
+        "<template>\n  <button @click=\"if (ok); log('&amp;')\">x</button>\n</template>\n";
+    let result = fix_vue_component(
+        REFERENCE,
+        r#"{ "style": { "useBlockStatements": { "level": "error", "fix": "safe" } } }"#,
+        false,
+    );
+    assert_eq!(result.code, REFERENCE);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+}
+
+#[test]
+fn fix_file_withholds_fixes_that_would_form_a_character_reference() {
+    // Vue decodes character references in attribute values, so the merged
+    // string `"&quot;"` would be read as `"""`.
+    const RULES: &str = r#"{ "complexity": { "noUselessStringConcat": "error" } }"#;
+    const CONTENT: &str =
+        "<template>\n  <button :title='\"&quo\" + \"t;\"'>x</button>\n</template>\n";
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(result.code, CONTENT);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const V_FOR: &str =
+        "<template>\n  <li v-for='c in [\"&quo\" + \"t;\"]'>{{ c }}</li>\n</template>\n";
+    let result = fix_vue_component(V_FOR, RULES, false);
+    assert_eq!(result.code, V_FOR);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+}
+
+#[test]
+fn fix_file_withholds_fixes_that_would_close_a_vue_v_for_value() {
+    const RULES: &str = r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#;
+
+    // The fix writes `"ab"`, which would end the double-quoted value early.
+    const DOUBLE_QUOTED: &str = "<template>\n  <li v-for=\"c in `ab`\">{{ c }}</li>\n</template>\n";
+    let result = fix_vue_component(DOUBLE_QUOTED, RULES, false);
+    assert_eq!(result.code, DOUBLE_QUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const SINGLE_QUOTED: &str = "<template>\n  <li v-for='c in `ab`'>{{ c }}</li>\n</template>\n";
+    let result = fix_vue_component(SINGLE_QUOTED, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <li v-for='c in \"ab\"'>{{ c }}</li>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    // The default of a variable sits in the same value.
+    const DEFAULTS: &str = "<template>\n  <li v-for=\"({ a = `x` }, i) in items\">{{ a }}</li>\n  <li v-for=\"[b = `y`] of pairs\">{{ b }}</li>\n</template>\n";
+    let result = fix_vue_component(DEFAULTS, RULES, false);
+    assert_eq!(result.code, DEFAULTS);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // Formatting doesn't decide whether a fix is written: the quotes of the
+    // code are kept as written.
+    const FORMATTED: &str = "<template>\n\t<li v-for=\"i in list.filter((x) => x !== 'a' && parseInt(x))\">{{ i }}</li>\n</template>\n";
+    let result = fix_vue_component(
+        FORMATTED,
+        r#"{ "style": { "useNumberNamespace": "error" } }"#,
+        true,
+    );
+    assert_eq!(
+        result.code,
+        "<template>\n\t<li v-for=\"i in list.filter((x) => x !== 'a' && Number.parseInt(x))\">\n\t\t{{ i }}\n\t</li>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_writes_fixes_of_svelte_expressions_in_quoted_values() {
+    // Svelte reads a `{...}` expression on its own, so a quote inside it
+    // doesn't end the value.
+    let result = fix_component(
+        "/project/App.svelte",
+        "<p title=\"a {`x`}\">text</p>\n",
+        r#"{ "style": { "noUnusedTemplateLiteral": "error" } }"#,
+        false,
+    );
+    assert_eq!(result.code, "<p title=\"a {\"x\"}\">text</p>\n");
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_writes_fixes_of_style_attributes() {
+    const RULES: &str = r#"{ "nursery": { "useConsistentFontWeightNotation": "error" } }"#;
+
+    let result = fix_component(
+        "/project/page.html",
+        "<p style=\"font-weight: bold\">text</p>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(result.code, "<p style=\"font-weight: 700\">text</p>\n");
+    assert_eq!(result.actions.len(), 1);
+
+    // An unquoted value has no quotes to write the code between.
+    const UNQUOTED: &str = "<p style=font-weight:bold>text</p>\n";
+    let result = fix_component("/project/unquoted.html", UNQUOTED, RULES, false);
+    assert_eq!(result.code, UNQUOTED);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+    assert_eq!(result.errors, 1);
+}
+
+#[test]
+fn fix_file_withholds_a_rename_that_the_template_also_needs() {
+    const RULES: &str = r#"{ "style": { "useNamingConvention": "error" } }"#;
+
+    // The rename can only edit the script, so the template would keep the
+    // old name.
+    const SVELTE: &str = "<script>\nconst user_name = \"x\";\n</script>\n\n<p>{user_name}</p>\n";
+    let result = fix_component("/project/App.svelte", SVELTE, RULES, false);
+    assert_eq!(result.code, SVELTE);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const VUE: &str = "<script setup>\nconst user_name = \"x\";\n</script>\n\n<template>\n  <p>{{ user_name }}</p>\n</template>\n";
+    let result = fix_vue_component(VUE, RULES, false);
+    assert_eq!(result.code, VUE);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    const ASTRO: &str = "---\nconst user_name = \"x\";\n---\n\n<p>{user_name}</p>\n";
+    let result = fix_component("/project/App.astro", ASTRO, RULES, false);
+    assert_eq!(result.code, ASTRO);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // A variable that only the script uses is renamed.
+    let result = fix_component(
+        "/project/Local.svelte",
+        "<script>\nconst local_name = \"x\";\nconsole.log(local_name);\n</script>\n\n<p>text</p>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<script>\nconst localName = \"x\";\nconsole.log(localName);\n</script>\n\n<p>text</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    // The parameter of a Svelte snippet is used by the body of the snippet.
+    const SNIPPET: &str = "{#snippet row(row_arg)}<td>{row_arg}</td>{/snippet}\n{@render row(1)}\n";
+    let result = fix_component("/project/Snippet.svelte", SNIPPET, RULES, false);
+    assert_eq!(result.code, SNIPPET);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+
+    // A variable of a template expression is only visible in that expression.
+    let result = fix_vue_component(
+        "<template>\n  <button @click=\"(click_event) => log(click_event)\">x</button>\n</template>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<template>\n  <button @click=\"(clickEvent) => log(clickEvent)\">x</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+
+    // A document without a template has no other code that reads the script.
+    let result = fix_component(
+        "/project/page.html",
+        "<script>\nconst user_name = \"x\";\nconsole.log(user_name);\n</script>\n",
+        RULES,
+        false,
+    );
+    assert_eq!(
+        result.code,
+        "<script>\nconst userName = \"x\";\nconsole.log(userName);\n</script>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_withholds_fixes_in_vue_style_bindings() {
+    // A `v-bind()` expression sits inside the code of the `<style>` snippet,
+    // which has no token of its own to write it into.
+    const CONTENT: &str =
+        "<template><p>x</p></template>\n<style>\np { color: v-bind('r' + 'ed'); }\n</style>\n";
+    const RULES: &str = r#"{ "complexity": { "noUselessStringConcat": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(result.code, CONTENT);
+    assert!(result.actions.is_empty(), "{:?}", result.actions);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_comment_in_a_svelte_script_ignores() {
+    const CONTENT: &str = "<script>\nlet a = 1;\n// biome-ignore lint/style/useConst: assigned by a preprocessor\nlet b = 2;\nconsole.log(a, b);\n</script>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\n// biome-ignore lint/style/useConst: assigned by a preprocessor\nlet b = 2;\nconsole.log(a, b);\n</script>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_svelte_template_comment_ignores() {
+    const CONTENT: &str = "<script>\nlet a = 1;\n</script>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`a`} {a}</p>\n<p>{`b`}</p>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\n</script>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`a`} {a}</p>\n<p>{\"b\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_counts_each_remaining_error_of_a_snippet_once() {
+    // The fix of `useConst` makes the snippets run again, and `noDebugger`
+    // has no safe fix.
+    const CONTENT: &str = "<script>\nlet a = 1;\ndebugger;\nconsole.log(a);\n</script>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error" }, "suspicious": { "noDebugger": "error" } }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<script>\nconst a = 1;\ndebugger;\nconsole.log(a);\n</script>\n"
+    );
+    assert_eq!(result.errors, 1);
+    assert_eq!(result.skipped_suggested_fixes, 1);
+}
+
+#[test]
+fn fix_file_applies_other_rules_to_code_under_a_svelte_template_comment() {
+    // The comment covers the whole handler, whose other two fixes come from
+    // different rules.
+    const CONTENT: &str = "<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<button onclick={() => { let a = `x`; alert(a + (\"b\" + \"c\")); }}>x</button>\n";
+    const RULES: &str = r#"{
+        "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" },
+        "complexity": { "noUselessStringConcat": "error" }
+    }"#;
+
+    let result = fix_component("/project/App.svelte", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<button onclick={() => { const a = `x`; alert(a + (\"bc\")); }}>x</button>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_svelte_file_and_range_comments_ignore() {
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    const FILE_COMMENT: &str = "<!-- biome-ignore-all lint/style/noUnusedTemplateLiteral: kept as templates -->\n<script>\nlet a = `x`;\nconsole.log(a);\n</script>\n<p>{`a`}</p>\n";
+    let result = fix_component("/project/App.svelte", FILE_COMMENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore-all lint/style/noUnusedTemplateLiteral: kept as templates -->\n<script>\nconst a = `x`;\nconsole.log(a);\n</script>\n<p>{`a`}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+
+    const RANGE_COMMENT: &str = "<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`a`}</p>\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`b`}</p>\n";
+    let result = fix_component("/project/App.svelte", RANGE_COMMENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{`a`}</p>\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: kept as templates -->\n<p>{\"b\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_css_that_a_javascript_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "javascript": { "experimentalEmbeddedSnippetsEnabled": true },
+        "linter": { "rules": { "nursery": { "useConsistentFontWeightNotation": "error" } } }
+    }"#;
+    const CONTENT: &str = "// biome-ignore lint/nursery/useConsistentFontWeightNotation: keep the keyword\nconst kept = styled.div`font-weight: bold;`;\nconst fixed = styled.div`font-weight: bold;`;\n";
+
+    let result = fix_document("/project/file.js", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "// biome-ignore lint/nursery/useConsistentFontWeightNotation: keep the keyword\nconst kept = styled.div`font-weight: bold;`;\nconst fixed = styled.div`font-weight: 700;`;\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_code_that_a_markdown_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "markdown": { "analyzeEmbeds": true },
+        "linter": { "rules": { "style": { "noUnusedTemplateLiteral": "error" } } }
+    }"#;
+    const CONTENT: &str = "# Doc\n\n<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst a = `kept`;\nconsole.log(a);\n```\n\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst b = `fixed`;\nconsole.log(b);\n```\n";
+
+    let result = fix_document("/project/doc.md", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "# Doc\n\n<!-- biome-ignore-start lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst a = `kept`;\nconsole.log(a);\n```\n\n<!-- biome-ignore-end lint/style/noUnusedTemplateLiteral: example -->\n\n```js\nconst b = \"fixed\";\nconsole.log(b);\n```\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_embedded_graphql_that_a_javascript_comment_ignores() {
+    const CONFIGURATION: &str = r#"{
+        "javascript": { "experimentalEmbeddedSnippetsEnabled": true },
+        "assist": { "actions": { "source": { "useSortedEnumMembers": "on" } } }
+    }"#;
+    const CONTENT: &str = "// biome-ignore assist/source/useSortedEnumMembers: keep the order\nconst kept = graphql`enum Role { USER ADMIN }`;\nconst fixed = graphql`enum Role { USER ADMIN }`;\n";
+
+    let result = fix_document("/project/file.js", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "// biome-ignore assist/source/useSortedEnumMembers: keep the order\nconst kept = graphql`enum Role { USER ADMIN }`;\nconst fixed = graphql`enum Role { ADMIN USER }`;\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+}
+
+#[test]
+fn fix_file_keeps_embedded_languages_that_markdown_comments_ignore() {
+    const CONFIGURATION: &str = r#"{
+        "markdown": { "analyzeEmbeds": true },
+        "linter": {
+            "rules": {
+                "nursery": {
+                    "noTailwindLegacyImportant": "error",
+                    "useConsistentFontWeightNotation": "error"
+                }
+            }
+        },
+        "assist": {
+            "actions": { "source": { "useSortedEnumMembers": "on", "useSortedKeys": "on" } }
+        }
+    }"#;
+    const CONTENT: &str = "# Doc\n\n<!-- biome-ignore-start assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Kept { USER ADMIN }\n```\n\n<!-- biome-ignore-end assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Fixed { USER ADMIN }\n```\n\n<!-- biome-ignore-start lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">kept</div>\n\n<!-- biome-ignore-end lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">fixed</div>\n\n<!-- biome-ignore-start lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\na { font-weight: bold; }\n```\n\n<!-- biome-ignore-end lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\nb { font-weight: bold; }\n```\n\n<!-- biome-ignore-start assist/source/useSortedKeys: example -->\n\n```json\n{ \"b\": 1, \"a\": 2 }\n```\n\n<!-- biome-ignore-end assist/source/useSortedKeys: example -->\n\n```json\n{ \"d\": 1, \"c\": 2 }\n```\n";
+
+    let result = fix_document("/project/doc.md", CONTENT, CONFIGURATION, false);
+    assert_eq!(
+        result.code,
+        "# Doc\n\n<!-- biome-ignore-start assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Kept { USER ADMIN }\n```\n\n<!-- biome-ignore-end assist/source/useSortedEnumMembers: example -->\n\n```graphql\nenum Fixed { ADMIN USER }\n```\n\n<!-- biome-ignore-start lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"!flex\">kept</div>\n\n<!-- biome-ignore-end lint/nursery/noTailwindLegacyImportant: example -->\n\n<div class=\"flex!\">fixed</div>\n\n<!-- biome-ignore-start lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\na { font-weight: bold; }\n```\n\n<!-- biome-ignore-end lint/nursery/useConsistentFontWeightNotation: example -->\n\n```css\nb { font-weight: 700; }\n```\n\n<!-- biome-ignore-start assist/source/useSortedKeys: example -->\n\n```json\n{ \"b\": 1, \"a\": 2 }\n```\n\n<!-- biome-ignore-end assist/source/useSortedKeys: example -->\n\n```json\n{ \"c\": 2,\"d\": 1 }\n```\n"
+    );
+    assert_eq!(result.actions.len(), 4);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_a_vue_template_comment_ignores() {
+    const CONTENT: &str = "<template>\n  <!-- biome-ignore lint/style/useConst: kept as let -->\n  <button @click=\"let a = 1; alert(a)\">x</button>\n  <button @click=\"let b = 1; alert(b)\">y</button>\n</template>\n";
+    const RULES: &str = r#"{ "style": { "useConst": "error" } }"#;
+
+    let result = fix_vue_component(CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "<template>\n  <!-- biome-ignore lint/style/useConst: kept as let -->\n  <button @click=\"let a = 1; alert(a)\">x</button>\n  <button @click=\"const b = 1; alert(b)\">y</button>\n</template>\n"
+    );
+    assert_eq!(result.actions.len(), 1);
+    assert_eq!(result.errors, 0);
+}
+
+#[test]
+fn fix_file_keeps_code_that_astro_template_comments_ignore() {
+    const CONTENT: &str = "---\nlet title = \"x\";\n---\n{/* biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template */}\n<p>{`a`} {title}</p>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`b`}</p>\n<p>{`c`}</p>\n";
+    const RULES: &str =
+        r#"{ "style": { "useConst": "error", "noUnusedTemplateLiteral": "error" } }"#;
+
+    let result = fix_component("/project/Page.astro", CONTENT, RULES, false);
+    assert_eq!(
+        result.code,
+        "---\nconst title = \"x\";\n---\n{/* biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template */}\n<p>{`a`} {title}</p>\n<!-- biome-ignore lint/style/noUnusedTemplateLiteral: kept as a template -->\n<p>{`b`}</p>\n<p>{\"c\"}</p>\n"
+    );
+    assert_eq!(result.actions.len(), 2);
+    assert_eq!(result.errors, 0);
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn fixing_an_empty_extended_configuration_reloads_the_project() {
+    let (workspace, project_key, fs) = lsp_workspace(&[
+        ("/project/biome.json", r#"{ "extends": ["./base.json"] }"#),
+        ("/project/base.json", ""),
+    ]);
+    let result = workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(
+                ConfigurationPathHint::FromWorkspace("/project".into()),
+            )),
+            inline_configuration: None,
+        })
+        .unwrap();
+    assert!(!result.configuration_applied);
+
+    fs.insert(
+        "/project/base.json".into(),
+        r#"{ "formatter": { "lineWidth": 120 } }"#,
+    );
+    let result = workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/project/base.json")],
+        })
+        .unwrap();
+
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let settings = workspace
+        .as_workspace()
+        .project_get_root_settings(project_key)
+        .unwrap();
+    assert_eq!(
+        settings.formatter.line_width,
+        Some(LineWidth::try_from(120).unwrap())
+    );
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn reloading_a_configuration_watches_its_new_extends_directory() {
+    use crate::scanner::WatcherInstruction;
+
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(
+        "/project/biome.json".into(),
+        r#"{ "extends": ["../shared-a/base.json"] }"#,
+    );
+    fs.insert("/shared-a/base.json".into(), "{}");
+    fs.insert(
+        "/shared-b/base.json".into(),
+        r#"{ "formatter": { "lineWidth": 120 } }"#,
+    );
+    let (watcher_tx, watcher_rx) = crossbeam::channel::unbounded();
+    let (service_tx, _) = tokio::sync::watch::channel(ServiceNotification::IndexUpdated);
+    let workspace = LocalWorkspace::new(
+        fs.clone(),
+        watcher_tx,
+        service_tx,
+        Arc::new(NoopQueryProvider {}),
+        None,
+    );
+    let project_key = workspace
+        .open_project(OpenProjectParams {
+            path: BiomePath::new("/project"),
+            open_uninitialized: true,
+        })
+        .unwrap()
+        .project_key;
+    let watched_directory = |directory: &str| {
+        watcher_rx.try_iter().any(|instruction| {
+            matches!(instruction, WatcherInstruction::WatchFolders(folders) if folders.contains(Utf8Path::new(directory)))
+        })
+    };
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: true,
+            force: false,
+            scan_kind: ScanKind::KnownFiles,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(
+                ConfigurationPathHint::FromWorkspace("/project".into()),
+            )),
+            inline_configuration: None,
+        })
+        .unwrap();
+    assert!(watched_directory("/shared-a"));
+
+    fs.insert(
+        "/project/biome.json".into(),
+        r#"{ "extends": ["../shared-b/base.json"] }"#,
+    );
+    let result = workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/project/biome.json")],
+        })
+        .unwrap();
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    assert!(watched_directory("/shared-b"));
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn configuration_reload_waits_for_a_pending_write() {
+    const TIMEOUT: Duration = Duration::from_secs(5);
+    const CONFIG: &str = "/project/biome.json";
+
+    let (workspace, project_key, fs) = lsp_workspace(&[(CONFIG, "{}")]);
+    let params = ScanProjectParams {
+        project_key,
+        watch: false,
+        force: false,
+        scan_kind: ScanKind::NoScanner,
+        verbose: false,
+        load_configuration_only: false,
+        configuration: Some(ProjectConfiguration::FileSystem(
+            ConfigurationPathHint::FromWorkspace("/project".into()),
+        )),
+        inline_configuration: None,
+    };
+    workspace.scan_project(params).unwrap();
+    fs.insert(CONFIG.into(), r#"{ "formatter": { "lineWidth": 120 } }"#);
+
+    let retained_db = workspace.get_db();
+    std::thread::scope(|scope| {
+        let setter = scope.spawn(|| {
+            workspace
+                .db_state
+                .insert_root_settings(project_key, Settings::default());
+        });
+        let pending = wait_until(TIMEOUT, || workspace.db_state.pending_setters() == 1);
+        let reload = scope.spawn(|| {
+            workspace
+                .as_workspace()
+                .reload_project_configuration(project_key)
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        drop(retained_db);
+        assert!(pending, "the setter must be waiting for the read");
+        setter.join().unwrap();
+        assert!(reload.join().unwrap().unwrap().is_empty());
+    });
+    let settings = workspace
+        .as_workspace()
+        .project_get_root_settings(project_key)
+        .unwrap();
+    assert_eq!(
+        settings.formatter.line_width,
+        Some(LineWidth::try_from(120).unwrap())
+    );
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn removing_sections_from_the_configuration_restores_their_defaults() {
+    let (workspace, project_key, fs) = lsp_workspace(&[(
+        "/project/biome.json",
+        r#"{
+            "formatter": { "lineWidth": 120 },
+            "linter": { "enabled": false },
+            "assist": { "enabled": false },
+            "files": { "maxSize": 10 },
+            "json": { "formatter": { "lineWidth": 100 } },
+            "overrides": [{ "includes": ["**/*.js"], "linter": { "enabled": true } }]
+        }"#,
+    )]);
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(
+                ConfigurationPathHint::FromWorkspace("/project".into()),
+            )),
+            inline_configuration: None,
+        })
+        .unwrap();
+    let configured_sections = || {
+        let settings = workspace
+            .as_workspace()
+            .project_get_root_settings(project_key)
+            .unwrap();
+        [
+            ("formatter", settings.formatter.line_width.is_some()),
+            ("linter", settings.linter.enabled.is_some()),
+            ("assist", settings.assist.enabled.is_some()),
+            ("files", settings.files.max_size.is_some()),
+            (
+                "json",
+                settings.languages.json.formatter.line_width.is_some(),
+            ),
+            ("overrides", !settings.override_settings.patterns.is_empty()),
+        ]
+        .into_iter()
+        .filter_map(|(section, is_configured)| is_configured.then_some(section))
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        configured_sections(),
+        [
+            "formatter",
+            "linter",
+            "assist",
+            "files",
+            "json",
+            "overrides"
+        ]
+    );
+
+    fs.insert("/project/biome.json".into(), "{}");
+    let result = workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/project/biome.json")],
+        })
+        .unwrap();
+
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    assert_eq!(configured_sections(), Vec::<&str>::new());
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn removing_a_section_from_a_nested_configuration_restores_its_defaults() {
+    let (workspace, project_key, fs) = lsp_workspace(&[
+        ("/project/biome.json", "{}"),
+        (
+            "/project/nested/biome.json",
+            r#"{ "root": false, "formatter": { "lineWidth": 120 } }"#,
+        ),
+    ]);
+    let scan = || {
+        let result = workspace
+            .scan_project(ScanProjectParams {
+                project_key,
+                watch: false,
+                force: true,
+                scan_kind: ScanKind::KnownFiles,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::FileSystem(
+                    ConfigurationPathHint::FromWorkspace("/project".into()),
+                )),
+                inline_configuration: None,
+            })
+            .unwrap();
+        assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    };
+    let line_width = || {
+        workspace
+            .as_workspace()
+            .project_get_settings_for_path(project_key, &BiomePath::new("/project/nested/file.js"))
+            .unwrap()
+            .formatter
+            .line_width
+    };
+    scan();
+    assert_eq!(line_width(), Some(LineWidth::try_from(120).unwrap()));
+
+    fs.insert("/project/nested/biome.json".into(), r#"{ "root": false }"#);
+    let result = workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/project/nested/biome.json")],
+        })
+        .unwrap();
+
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    assert_eq!(line_width(), None);
+}
+
+#[cfg(feature = "module_graph")]
+#[test]
+fn fixing_a_broken_editorconfig_above_the_project_reloads_the_project() {
+    let (workspace, project_key, fs) = lsp_workspace(&[("/.editorconfig", "[*\n")]);
+    let inline_configuration = biome_deserialize::json::deserialize_from_json_str::<Configuration>(
+        r#"{ "formatter": { "useEditorconfig": true } }"#,
+        JsonParserOptions::default(),
+        "",
+    )
+    .into_deserialized();
+    let result = workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::FileSystem(
+                ConfigurationPathHint::FromWorkspace("/project".into()),
+            )),
+            inline_configuration,
+        })
+        .unwrap();
+    assert!(!result.configuration_applied);
+
+    fs.insert("/.editorconfig".into(), "[*]\nindent_size = 8\n");
+    workspace
+        .notify_files_changed(NotifyFilesChangedParams {
+            paths: vec![BiomePath::new("/.editorconfig")],
+        })
+        .unwrap();
+
+    let settings = workspace
+        .as_workspace()
+        .project_get_root_settings(project_key)
+        .unwrap();
+    assert_eq!(
+        settings.formatter.indent_width,
+        Some(IndentWidth::try_from(8).unwrap())
+    );
+}
+
 mod inline_configuration {
     use super::*;
     use biome_diagnostics::PrintDescription;
@@ -8883,23 +9814,29 @@ mod inline_configuration {
         .unwrap()
     }
 
-    fn update_settings(
+    /// Loads the configuration files of `/project` with `inline_configuration`
+    /// on top, like the language server does.
+    fn load_configuration(
         workspace: &LocalWorkspace,
         project_key: ProjectKey,
-        directory: &str,
-        project_configuration: &str,
-        inline_config: Option<&str>,
+        inline_configuration: Option<&str>,
+        scan_kind: ScanKind,
     ) {
-        workspace
-            .update_settings(UpdateSettingsParams {
+        let result = workspace
+            .scan_project(ScanProjectParams {
                 project_key,
-                configuration: configuration(project_configuration),
-                workspace_directory: Some(BiomePath::new(directory)),
-                extended_configurations: Vec::new(),
-                module_graph_resolution_kind: ModuleGraphResolutionKind::None,
-                inline_config: inline_config.map(|source| Box::new(configuration(source))),
+                watch: false,
+                force: false,
+                scan_kind,
+                verbose: false,
+                load_configuration_only: false,
+                configuration: Some(ProjectConfiguration::FileSystem(
+                    ConfigurationPathHint::FromWorkspace("/project".into()),
+                )),
+                inline_configuration: inline_configuration.map(configuration),
             })
             .unwrap();
+        assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
     }
 
     fn open_file(workspace: &LocalWorkspace, project_key: ProjectKey, path: &str, source: &str) {
@@ -8953,13 +9890,13 @@ mod inline_configuration {
         workspace: &LocalWorkspace,
         project_key: ProjectKey,
         path: &str,
-        inline_config: &str,
+        inline_config: Option<&str>,
     ) -> String {
         workspace
             .format_file(FormatFileParams {
                 project_key,
                 path: BiomePath::new(path),
-                inline_config: Some(Box::new(configuration(inline_config))),
+                inline_config: inline_config.map(|source| Box::new(configuration(source))),
             })
             .unwrap()
             .into_code()
@@ -8972,14 +9909,12 @@ mod inline_configuration {
     fn keeps_the_linter_options_of_the_project() {
         const PATH: &str = "/project/file.js";
         let fs = MemoryFileSystem::default();
-        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
-        update_settings(
-            &workspace,
-            project_key,
-            "/project",
-            r#"{ "linter": { "rules": { "suspicious": { "noDebugger": "off" } } } }"#,
-            None,
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "linter": { "rules": { "suspicious": { "noDebugger": "off" } } } }"#.as_bytes(),
         );
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, None, ScanKind::NoScanner);
         open_file(&workspace, project_key, PATH, "debugger;\n");
 
         let messages = lint_messages(
@@ -8996,21 +9931,19 @@ mod inline_configuration {
     fn keeps_the_formatter_options_of_the_project() {
         const PATH: &str = "/project/file.js";
         let fs = MemoryFileSystem::default();
-        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
-        update_settings(
-            &workspace,
-            project_key,
-            "/project",
-            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#,
-            None,
+        fs.insert(
+            Utf8PathBuf::from("/project/biome.json"),
+            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#.as_bytes(),
         );
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, None, ScanKind::NoScanner);
         open_file(&workspace, project_key, PATH, OBJECT);
 
         let code = format(
             &workspace,
             project_key,
             PATH,
-            r#"{ "formatter": { "indentWidth": 4 } }"#,
+            Some(r#"{ "formatter": { "indentWidth": 4 } }"#),
         );
 
         assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
@@ -9038,8 +9971,9 @@ mod inline_configuration {
             }]
         }"#;
         let fs = MemoryFileSystem::default();
+        fs.insert(Utf8PathBuf::from("/project/biome.json"), "{}".as_bytes());
         let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
-        update_settings(&workspace, project_key, "/project", "{}", Some(INLINE));
+        load_configuration(&workspace, project_key, Some(INLINE), ScanKind::NoScanner);
         open_file(&workspace, project_key, PATH, "{}\n");
 
         let messages = lint_messages(&workspace, project_key, PATH, INLINE);
@@ -9057,70 +9991,25 @@ mod inline_configuration {
     fn keeps_the_formatter_options_of_nested_settings() {
         const PATH: &str = "/project/packages/a/file.js";
         let fs = MemoryFileSystem::default();
-        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
-        update_settings(&workspace, project_key, "/project", "{}", None);
-        update_settings(
-            &workspace,
-            project_key,
-            "/project/packages/a",
-            r#"{ "root": false, "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#,
-            None,
+        fs.insert(Utf8PathBuf::from("/project/biome.json"), "{}".as_bytes());
+        fs.insert(
+            Utf8PathBuf::from("/project/packages/a/biome.json"),
+            r#"{ "root": false, "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#
+                .as_bytes(),
         );
+        fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, None, ScanKind::KnownFiles);
         open_file(&workspace, project_key, PATH, OBJECT);
 
         let code = format(
             &workspace,
             project_key,
             PATH,
-            r#"{ "formatter": { "indentWidth": 4 } }"#,
+            Some(r#"{ "formatter": { "indentWidth": 4 } }"#),
         );
 
         assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
-    }
-
-    #[test]
-    fn nested_settings_resolve_the_inline_stylesheet_from_the_root() {
-        const PATH: &str = "/project/packages/a/file.js";
-        const INLINE: &str = r#"{ "tailwind": { "stylesheet": "theme.css" } }"#;
-        let fs = MemoryFileSystem::default();
-        fs.insert(Utf8PathBuf::from("/project/biome.json"), "{}".as_bytes());
-        fs.insert(
-            Utf8PathBuf::from("/project/packages/a/biome.json"),
-            r#"{ "root": false, "extends": "//" }"#.as_bytes(),
-        );
-        fs.insert(Utf8PathBuf::from("/project/theme.css"), "".as_bytes());
-        fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
-        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
-        update_settings(&workspace, project_key, "/project", "{}", Some(INLINE));
-        workspace
-            .scan_project(ScanProjectParams {
-                project_key,
-                watch: false,
-                force: false,
-                scan_kind: ScanKind::KnownFiles,
-                verbose: false,
-            })
-            .unwrap();
-
-        let server = workspace.server.with_db_state(&workspace.db_state);
-        let db = server.get_db();
-        let path = BiomePath::new(PATH);
-        let (_, settings, query) = server
-            .project_get_settings_query(&db, project_key, &path, None)
-            .unwrap();
-        assert_eq!(
-            query.effective_settings(&settings).tailwind.stylesheet(),
-            Some(Utf8Path::new("/project/theme.css"))
-        );
-
-        let inline_config = Some(Box::new(configuration(INLINE)));
-        let (_, settings, query) = server
-            .project_get_settings_query(&db, project_key, &path, inline_config)
-            .unwrap();
-        assert_eq!(
-            query.effective_settings(&settings).tailwind.stylesheet(),
-            Some(Utf8Path::new("/project/theme.css"))
-        );
     }
 
     #[test]
@@ -9138,37 +10027,47 @@ mod inline_configuration {
         );
         fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
         let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
-        update_settings(
-            &workspace,
-            project_key,
-            "/project",
-            r#"{ "formatter": { "lineWidth": 20, "indentStyle": "space" } }"#,
-            Some(INLINE),
-        );
-        workspace
-            .scan_project(ScanProjectParams {
-                project_key,
-                watch: false,
-                force: false,
-                scan_kind: ScanKind::KnownFiles,
-                verbose: false,
-            })
-            .unwrap();
+        load_configuration(&workspace, project_key, Some(INLINE), ScanKind::KnownFiles);
         open_file(&workspace, project_key, PATH, OBJECT);
 
         // The inline configuration takes precedence over the nested one, with
         // and without the request passing it again.
-        let code = workspace
-            .format_file(FormatFileParams {
-                project_key,
-                path: BiomePath::new(PATH),
-                inline_config: None,
-            })
-            .unwrap()
-            .into_code();
-        assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
+        assert_eq!(
+            format(&workspace, project_key, PATH, None),
+            OBJECT_WIDTH_20_INDENT_4
+        );
+        assert_eq!(
+            format(&workspace, project_key, PATH, Some(INLINE)),
+            OBJECT_WIDTH_20_INDENT_4
+        );
+    }
 
-        let code = format(&workspace, project_key, PATH, INLINE);
-        assert_eq!(code, OBJECT_WIDTH_20_INDENT_4);
+    #[test]
+    fn nested_settings_resolve_the_inline_stylesheet_from_the_root() {
+        const PATH: &str = "/project/packages/a/file.js";
+        const INLINE: &str = r#"{ "tailwind": { "stylesheet": "theme.css" } }"#;
+        let fs = MemoryFileSystem::default();
+        fs.insert(Utf8PathBuf::from("/project/biome.json"), "{}".as_bytes());
+        fs.insert(
+            Utf8PathBuf::from("/project/packages/a/biome.json"),
+            r#"{ "root": false, "extends": "//" }"#.as_bytes(),
+        );
+        fs.insert(Utf8PathBuf::from("/project/theme.css"), "".as_bytes());
+        fs.insert(Utf8PathBuf::from(PATH), OBJECT.as_bytes());
+        let (workspace, project_key) = setup_workspace_and_open_project(fs, "/project");
+        load_configuration(&workspace, project_key, Some(INLINE), ScanKind::KnownFiles);
+
+        let server = workspace.server.with_db_state(&workspace.db_state);
+        let db = server.get_db();
+        let path = BiomePath::new(PATH);
+        for inline_config in [None, Some(Box::new(configuration(INLINE)))] {
+            let (_, settings, query) = server
+                .project_get_settings_query(&db, project_key, &path, inline_config)
+                .unwrap();
+            assert_eq!(
+                query.effective_settings(&settings).tailwind.stylesheet(),
+                Some(Utf8Path::new("/project/theme.css"))
+            );
+        }
     }
 }

@@ -1,6 +1,6 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize)]
+use serde::Serialize;
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoExcessiveSelectorComplexityOptions {
@@ -154,7 +154,7 @@ impl NoExcessiveSelectorComplexityOptions {
 }
 
 /// A symbol that joins two compound selectors.
-#[derive(Clone, Copy, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum SelectorCombinator {
     /// A space, as in `nav a`. Selects elements inside another element.
@@ -179,7 +179,7 @@ pub enum SelectorCombinator {
 }
 
 /// An operator that compares an attribute's value in an attribute selector.
-#[derive(Clone, Copy, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum AttributeMatcherOperator {
     /// `=`: the value is exactly the given text.

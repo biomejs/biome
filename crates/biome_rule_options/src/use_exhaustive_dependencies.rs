@@ -6,9 +6,9 @@ use biome_deserialize::{
 use biome_deserialize_macros::Deserializable;
 use biome_diagnostics::Severity;
 use biome_rowan::Text;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseExhaustiveDependenciesOptions {
@@ -70,7 +70,7 @@ impl biome_deserialize::Merge for UseExhaustiveDependenciesOptions {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 #[deserializable(with_validator)]
@@ -128,7 +128,7 @@ impl DeserializableValidator for Hook {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub enum StableHookResult {
     /// Used to indicate the hook does not have a stable result.
     #[default]
@@ -187,6 +187,17 @@ impl schemars::JsonSchema for StableHookResult {
                 }
             ]
         })
+    }
+}
+
+impl Serialize for StableHookResult {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::None => false.serialize(serializer),
+            Self::Identity => true.serialize(serializer),
+            Self::Indices(indices) => indices.serialize(serializer),
+            Self::Keys(keys) => keys.serialize(serializer),
+        }
     }
 }
 

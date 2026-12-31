@@ -1,0 +1,107 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+
+declare const array: unknown;
+
+function f(foo: number[]) {
+	return foo.reverse();
+}
+function h(foo: Array<string>) {
+	return foo.reverse();
+}
+const reversed = (array as number[]).reverse();
+
+```
+
+# Diagnostics
+```
+invalid.ts:6:13 lint/nursery/noArrayReverse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+    5 │ function f(foo: number[]) {
+  > 6 │ 	return foo.reverse();
+      │ 	           ^^^^^^^
+    7 │ }
+    8 │ function h(foo: Array<string>) {
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Use toReversed() instead. It returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toReversed() instead.
+  
+     4  4 │   
+     5  5 │   function f(foo: number[]) {
+     6    │ - → return·foo.reverse();
+        6 │ + → return·foo.toReversed();
+     7  7 │   }
+     8  8 │   function h(foo: Array<string>) {
+  
+
+```
+
+```
+invalid.ts:9:13 lint/nursery/noArrayReverse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+     7 │ }
+     8 │ function h(foo: Array<string>) {
+   > 9 │ 	return foo.reverse();
+       │ 	           ^^^^^^^
+    10 │ }
+    11 │ const reversed = (array as number[]).reverse();
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Use toReversed() instead. It returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toReversed() instead.
+  
+     7  7 │   }
+     8  8 │   function h(foo: Array<string>) {
+     9    │ - → return·foo.reverse();
+        9 │ + → return·foo.toReversed();
+    10 10 │   }
+    11 11 │   const reversed = (array as number[]).reverse();
+  
+
+```
+
+```
+invalid.ts:11:38 lint/nursery/noArrayReverse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i reverse() changes the order of the items in the original array.
+  
+     9 │ 	return foo.reverse();
+    10 │ }
+  > 11 │ const reversed = (array as number[]).reverse();
+       │                                      ^^^^^^^
+    12 │ 
+  
+  i Other code that uses the same array also sees the items in reverse order, which is easy to miss.
+  
+  i Use toReversed() instead. It returns a new array in reverse order and leaves the original array unchanged.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Use toReversed() instead.
+  
+     9  9 │   	return foo.reverse();
+    10 10 │   }
+    11    │ - const·reversed·=·(array·as·number[]).reverse();
+       11 │ + const·reversed·=·(array·as·number[]).toReversed();
+    12 12 │   
+  
+
+```

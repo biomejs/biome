@@ -1,6 +1,6 @@
 use biome_deserialize_macros::{Deserializable, Merge};
 use biome_glob::NormalizedGlob;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::str::FromStr;
 use std::sync::LazyLock;
 
@@ -12,7 +12,7 @@ static DEFAULT_IOS_PATH_PATTERNS: LazyLock<Vec<NormalizedGlob>> = LazyLock::new(
     vec![NormalizedGlob::from_str("**/*.ios.{js,jsx,ts,tsx}").expect("valid glob")]
 });
 
-#[derive(Clone, Default, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize, Merge)]
+#[derive(Clone, Default, Debug, Deserializable, Eq, PartialEq, Serialize, Merge)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseReactNativePlatformComponentsOptions {

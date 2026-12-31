@@ -33,6 +33,7 @@
 
 #![deny(clippy::use_self)]
 
+pub mod adapters;
 mod diagnostics;
 mod impls;
 pub mod json;
@@ -106,6 +107,14 @@ pub trait DeserializationContext {
     fn report(&mut self, diagnostic: DeserializationDiagnostic);
     fn state(&self) -> &Self::State;
     fn state_mut(&mut self) -> &mut Self::State;
+
+    /// Returns whether a program serialized the value, as opposed to a person writing it.
+    ///
+    /// Validators don't run on such a value, and a [Deserializable] implementation can accept
+    /// forms that only programs produce.
+    fn is_transport(&self) -> bool {
+        false
+    }
 
     /// Enters a named property before its value is deserialized.
     fn enter_property(&mut self, _name: &str, _key_range: TextRange, _value_range: TextRange) {}

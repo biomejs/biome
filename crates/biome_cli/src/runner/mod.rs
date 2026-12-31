@@ -21,20 +21,8 @@
 //!   │
 //!   └─→ [if requires_crawling() = true]
 //!        │
-//!        ├─→ Crawler::crawl()
-//!        │    │
-//!        │    ├─→ spawns Collector thread ──→ Collects diagnostics/messages
-//!        │    │
-//!        │    └─→ traverses files via Handler
-//!        │         │
-//!        │         ├─→ Handler::can_handle() ──→ Filter files
-//!        │         │
-//!        │         └─→ Handler::handle_path()
-//!        │              │
-//!        │              └─→ ProcessFile::process_file()
-//!        │                   └─→ Calls workspace APIs
-//!        │                   └─→ Returns FileStatus
-//!        │
+//!        ├─→ Workspace::traverse() ──→ Process the selected files
+//!        ├─→ Collector::collect() ──→ Prepare diagnostics and the summary for reporters
 //!        └─→ Finalizer::finalize() ──→ Print results, exit codes
 //! ```
 //!
@@ -57,30 +45,15 @@
 //! [`impls::commands::custom_execution::CustomExecutionCmdImpl`] to automatically get a
 //! `CommandRunner` implementation that bypasses file crawling. Used for commands like `migrate`.
 //!
-//! ### [`Crawler`]
-//! Orchestrates the file traversal process. Spawns a collector thread, walks the
-//! file system, and produces structured output.
-//!
-//! ### [`Handler`]
-//! Defines per-file processing logic. Filters which files to process and dispatches
-//! to the appropriate file processor. Provides sensible defaults for both filtering
-//! and processing.
-//!
-//! ### [`ProcessFile`]
-//! Defines the actual file processing logic. This is where command-specific workspace
-//! API calls happen (formatting, linting, searching, etc.).
-//!
 //! ### [`Collector`]
-//! Runs in a separate thread to collect diagnostics and messages during traversal.
-//! Filters and prints diagnostics based on severity and verbosity.
+//! Applies the command's reporting policy to messages returned by the workspace.
 //!
 //! ### [`Finalizer`]
 //! Prints final results and determines exit code. Can format output in different
 //! styles (terminal, JSON, GitHub Actions, etc.).
 //!
 //! ### [`Execution`]
-//! Defines what features a command needs from the workspace and checks if files
-//! support those features.
+//! Supplies processing options and command-specific reporting behavior.
 //!
 //! ## Design Principles
 //!
@@ -105,60 +78,49 @@
 //!
 //! ## Module Organization
 //!
-//! - [`collector`]: Diagnostic collection during traversal
-//! - [`crawler`]: File system traversal orchestration
-//! - [`execution`]: Feature requirements and capability checks
+//! - [`collector`]: Diagnostic collection and summary
+//! - [`execution`]: Command options
 //! - [`finalizer`]: Results presentation and reporting
-//! - [`handler`]: Per-file filtering and processing dispatch
-//! - [`process_file`]: File processing trait and status types
+//! - [`stdin`]: Single-document processing
 //! - [`scan_kind`]: Utilities for determining scan strategy
 //! - [`impls`]: Concrete implementations and helper traits
-//!   - [`impls::commands`]: High-level command traits with automatic `CommandRunner` implementations
-//!   - [`impls::collectors`]: Collector implementations
-//!   - [`impls::crawlers`]: Crawler implementations
-//!   - [`impls::finalizers`]: Finalizer implementations
-//!   - [`impls::handlers`]: Handler implementations
-//!   - [`impls::process_file`]: ProcessFile implementations
 
 pub(crate) mod collector;
-pub(crate) mod crawler;
 pub(crate) mod diagnostics;
 pub(crate) mod execution;
 pub(crate) mod finalizer;
-pub(crate) mod handler;
 pub(crate) mod impls;
-pub(crate) mod process_file;
 pub(crate) mod run;
 pub(crate) mod scan_kind;
+mod stdin;
+#[cfg(test)]
+pub(crate) mod test_utils;
 pub(crate) mod watcher;
 
 use crate::cli_options::CliOptions;
-use crate::commands::{
-    print_diagnostics_from_workspace_result, validate_configuration_diagnostics,
-};
+use crate::commands::{print_configuration_diagnostics, print_diagnostics_from_workspace_result};
 use crate::diagnostics::StdinDiagnostic;
 use crate::logging::LogOptions;
 use crate::runner::collector::Collector;
-use crate::runner::crawler::{CrawlPath, Crawler};
 use crate::runner::execution::{Execution, Stdin};
 use crate::runner::finalizer::{FinalizePayload, Finalizer};
-use crate::runner::handler::Handler;
 use crate::runner::impls::watchers::default::DefaultWatcher;
-use crate::runner::process_file::{ProcessFile, ProcessStdinFilePayload};
 use crate::runner::scan_kind::derive_best_scan_kind;
+use crate::runner::stdin::{ProcessStdinFilePayload, process_stdin};
 use crate::runner::watcher::{Watcher, WatcherEvent};
 use crate::{CliDiagnostic, CliSession, setup_cli_subscriber};
-use biome_configuration::Configuration;
+use biome_configuration::{Configuration, ConfigurationPathHint};
 use biome_console::{Console, ConsoleExt, markup};
+use biome_deserialize::Merge;
 use biome_diagnostics::PrintDiagnostic;
 use biome_fs::{BiomePath, FileSystem};
 use biome_resolver::FsWithResolverProxy;
-use biome_service::configuration::{LoadedLocation, ProjectScanComputer, load_configuration};
+use biome_service::configuration::ProjectScanComputer;
 use biome_service::diagnostics::ConfigurationOutsideProject;
 use biome_service::projects::ProjectKey;
-use biome_service::settings::ModuleGraphResolutionKind;
 use biome_service::workspace::{
-    OpenProjectParams, ScanKind, ScanProjectParams, UpdateSettingsParams,
+    OpenProjectParams, ProjectConfiguration, ScanKind, ScanProjectParams,
+    TraversalDiagnosticOptions, TraverseParams,
 };
 use biome_service::{Workspace, WorkspaceError};
 use camino::{Utf8Path, Utf8PathBuf};
@@ -180,17 +142,8 @@ use tracing::info;
 /// - [CommandRunner::check_incompatible_arguments]
 /// - [CommandRunner::execute_without_crawling] (only if requires_crawling() = false)
 pub(crate) trait CommandRunner {
-    type CrawlerOutput;
     type Collector: Collector;
-    type Crawler: Crawler<
-            Self::CrawlerOutput,
-            Handler = Self::Handler,
-            ProcessFile = Self::ProcessFile,
-            Collector = Self::Collector,
-        >;
-    type Finalizer: Finalizer<Input = Self::CrawlerOutput>;
-    type Handler: Handler;
-    type ProcessFile: ProcessFile;
+    type Finalizer: Finalizer<Input = <Self::Collector as Collector>::Result>;
 
     /// The name of the command that will appear in the diagnostics
     fn command_name(&self) -> &'static str;
@@ -198,7 +151,7 @@ pub(crate) trait CommandRunner {
     /// Whether this command requires file crawling.
     ///
     /// If `false`, the command must implement [CommandRunner::execute_without_crawling]
-    /// and will bypass the standard crawler/collector/finalizer flow.
+    /// and will bypass workspace traversal, collection, and finalization.
     ///
     /// This is useful for commands like `migrate` that operate on configuration files
     /// directly rather than traversing source files.
@@ -212,12 +165,7 @@ pub(crate) trait CommandRunner {
     fn minimal_scan_kind(&self) -> Option<ScanKind>;
 
     /// Generates the collector to use for this command.
-    fn collector(
-        &self,
-        fs: &dyn FileSystem,
-        execution: &dyn Execution,
-        cli_options: &CliOptions,
-    ) -> Self::Collector;
+    fn collector(&self, fs: &dyn FileSystem) -> Self::Collector;
 
     fn validated_paths_for_execution(
         &self,
@@ -303,7 +251,7 @@ pub(crate) trait CommandRunner {
                 return Ok(());
             }
 
-            return Self::ProcessFile::process_std_in(ProcessStdinFilePayload {
+            return process_stdin(ProcessStdinFilePayload {
                 biome_path: &biome_path,
                 project_key,
                 workspace,
@@ -311,30 +259,36 @@ pub(crate) trait CommandRunner {
                 content: &content,
                 cli_options,
                 console,
-                skip_ignore_check: Self::ProcessFile::should_skip_ignore_check(
-                    &biome_path,
-                    workspace,
-                ),
+                skip_ignore_check: !fs.path_exists(biome_path.as_path()),
             });
         }
 
-        let collector = self.collector(fs, execution.as_ref(), cli_options);
-        let mut output: Self::CrawlerOutput = Self::Crawler::crawl(
-            execution.as_ref(),
-            workspace,
-            fs,
-            project_key,
-            cli_options.use_server,
+        let traverse = |paths| -> Result<_, CliDiagnostic> {
+            let collector = self.collector(fs);
+            let result = workspace.traverse(TraverseParams {
+                project_key,
+                paths,
+                plan: execution.traversal_plan(),
+                diagnostics: TraversalDiagnosticOptions {
+                    max_diagnostics: execution.get_max_diagnostics(cli_options),
+                    diagnostic_level: cli_options.diagnostic_level,
+                    verbose: cli_options.verbose,
+                },
+                synchronize_workspace: cli_options.use_server,
+            });
+            let cleanup = execution.on_post_crawl(workspace);
+            let result = result?;
+            cleanup?;
+            let mut output = collector.collect(result, execution.as_ref());
+            Self::Finalizer::before_finalize(project_key, fs, workspace, &mut output)?;
+            Ok(output)
+        };
+        let output = traverse(
             paths
                 .iter()
-                .map(|path| CrawlPath::String(path.clone()))
+                .map(|path| fs.biome_path(Utf8Path::new(path)))
                 .collect(),
-            collector,
-            execution.get_max_diagnostics(cli_options),
-            cli_options.diagnostic_level,
         )?;
-
-        Self::Finalizer::before_finalize(project_key, fs, workspace, &mut output)?;
 
         let res = Self::Finalizer::finalize(FinalizePayload {
             cli_options,
@@ -342,7 +296,7 @@ pub(crate) trait CommandRunner {
             fs,
             console,
             scan_duration: duration,
-            crawler_output: output,
+            output,
             paths: paths.clone(),
         });
 
@@ -360,23 +314,8 @@ pub(crate) trait CommandRunner {
             while let Some(event) = watcher.poll() {
                 match event {
                     WatcherEvent::Changed(paths) => {
-                        let collector = self.collector(fs, execution.as_ref(), cli_options);
-                        let mut output: Self::CrawlerOutput = Self::Crawler::crawl(
-                            execution.as_ref(),
-                            workspace,
-                            fs,
-                            project_key,
-                            cli_options.use_server,
-                            paths
-                                .iter()
-                                .map(|path| CrawlPath::Path(path.clone()))
-                                .collect(),
-                            collector,
-                            execution.get_max_diagnostics(cli_options),
-                            cli_options.diagnostic_level,
-                        )?;
-
-                        Self::Finalizer::before_finalize(project_key, fs, workspace, &mut output)?;
+                        let output =
+                            traverse(paths.iter().map(|path| fs.biome_path(path)).collect())?;
 
                         _ = Self::Finalizer::finalize(FinalizePayload {
                             cli_options,
@@ -384,7 +323,7 @@ pub(crate) trait CommandRunner {
                             fs,
                             console,
                             scan_duration: duration,
-                            crawler_output: output,
+                            output,
                             paths: paths.into_iter().map(|path| path.into_string()).collect(),
                         });
                     }
@@ -416,58 +355,95 @@ pub(crate) trait CommandRunner {
         cli_options: &CliOptions,
     ) -> Result<ConfiguredWorkspace, CliDiagnostic> {
         let working_dir = fs.working_directory().unwrap_or_default();
-        // Load configuration
-        let configuration_path_hint = cli_options.as_configuration_path_hint(working_dir.as_path());
-        let loaded_configuration = load_configuration(fs, configuration_path_hint)?;
+        let configuration_path_hint = match cli_options.as_configuration_path_hint(&working_dir) {
+            // The daemon has another working directory.
+            ConfigurationPathHint::None => {
+                ConfigurationPathHint::FromWorkspace(working_dir.clone())
+            }
+            hint => hint,
+        };
+        // Using `--config-path`, users can point to a (root) config file that
+        // is not actually at the root of the project. So between the working
+        // directory and configuration directory, we use whichever one is higher
+        // up in the file system.
+        let project_dir = match &configuration_path_hint {
+            ConfigurationPathHint::FromUser(path) => {
+                let directory = if fs.path_is_file(path) {
+                    path.parent()
+                        .map_or_else(|| path.clone(), Utf8Path::to_path_buf)
+                } else {
+                    path.clone()
+                };
+                if directory.starts_with(&working_dir) {
+                    working_dir.clone()
+                } else {
+                    directory
+                }
+            }
+            _ => working_dir.clone(),
+        };
+
+        let open_project_result = workspace.open_project(OpenProjectParams {
+            path: fs.biome_path(&project_dir),
+            open_uninitialized: true,
+        })?;
+        let project_key = open_project_result.project_key;
+        let configuration = match configuration_path_hint {
+            hint @ ConfigurationPathHint::FromUser(_) => ProjectConfiguration::FileSystemWithBase {
+                hint,
+                project_directory: fs.biome_path(&project_dir),
+            },
+            hint => ProjectConfiguration::FileSystem(hint),
+        };
+
+        // Reads the configuration without applying it, because some CLI
+        // arguments depend on it. The scan below applies the configuration
+        // with the arguments.
+        let loaded = workspace.scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: false,
+            scan_kind: ScanKind::NoScanner,
+            verbose: cli_options.verbose,
+            load_configuration_only: true,
+            configuration: Some(configuration),
+            inline_configuration: Some(Configuration::default()),
+        })?;
         if self.should_validate_configuration_diagnostics() {
-            validate_configuration_diagnostics(
-                &loaded_configuration,
+            print_configuration_diagnostics(
+                loaded.diagnostics.as_slice(),
                 console,
                 cli_options.verbose,
             )?;
         }
         info!(
             "Configuration file loaded: {:?}, diagnostics detected {}",
-            loaded_configuration.file_path(),
-            loaded_configuration.diagnostics.len(),
+            loaded.configuration_path,
+            loaded.diagnostics.len(),
         );
-        let extended_configurations = loaded_configuration.extended_configurations();
-        let configuration = loaded_configuration.resolved_configuration();
-        let directory_path = loaded_configuration
-            .directory_path()
+        let file_path = loaded.configuration_path.map(Utf8PathBuf::from);
+        let directory_path = file_path
+            .as_deref()
+            .and_then(Utf8Path::parent)
             .map(Utf8Path::to_path_buf);
-        let file_path = loaded_configuration.file_path().map(Utf8Path::to_path_buf);
-        let mut loaded_location = loaded_configuration.loaded_location;
 
-        // Save the config file path for diagnostics before merge_configuration consumes it
-        let config_file_path = file_path.clone();
-
-        // Merge the FS configuration with the CLI arguments
-        let configuration = self.merge_configuration(
-            configuration,
+        let overrides = self.configuration_overrides(
+            &loaded.configuration,
             directory_path.clone(),
-            file_path,
-            fs,
-            console,
+            file_path.clone(),
         )?;
+        let mut configuration = loaded.configuration;
+        configuration.merge_with(overrides.clone());
 
         let execution = self.get_execution(cli_options, console, workspace)?;
 
-        let root_configuration_dir = directory_path
-            .clone()
-            .unwrap_or_else(|| working_dir.clone());
-        // Using `--config-path`, users can point to a (root) config file that
-        // is not actually at the root of the project. So between the working
-        // directory and configuration directory, we use whichever one is higher
-        // up in the file system.
-        let project_dir = if root_configuration_dir.starts_with(&working_dir) {
-            &working_dir
-        } else {
-            loaded_location = LoadedLocation::InProject;
-            &root_configuration_dir
-        };
-        if !loaded_location.is_in_project() {
-            let config_file_path = config_file_path
+        let root_configuration_dir = directory_path.unwrap_or_else(|| working_dir.clone());
+        // A configuration above the working directory makes its folder the
+        // project, so only a configuration that is neither is reported.
+        if !loaded.loaded_location.is_in_project()
+            && root_configuration_dir.starts_with(&working_dir)
+        {
+            let config_file_path = file_path
                 .as_ref()
                 .map_or_else(|| "<unknown>".to_string(), |p| p.to_string());
             console.log(markup! {
@@ -481,15 +457,8 @@ pub(crate) trait CommandRunner {
         let paths = self.get_files_to_process(fs, &configuration)?;
         let paths = self.validated_paths_for_execution(paths, &working_dir, execution.as_ref())?;
 
-        // Open the project
-        let open_project_result = workspace.open_project(OpenProjectParams {
-            path: fs.biome_path(project_dir),
-            open_uninitialized: true,
-        })?;
-
         let stdin = execution.get_stdin_file_path().map(Utf8PathBuf::from);
-        let computed_scan_kind =
-            execution.scan_kind_computer(ProjectScanComputer::new(&configuration));
+        let computed_scan_kind = execution.scan_kind(ProjectScanComputer::new(&configuration));
 
         let scan_kind = derive_best_scan_kind(
             computed_scan_kind,
@@ -503,32 +472,15 @@ pub(crate) trait CommandRunner {
         // Scan the project
         let scan_kind = execution.compute_scan_kind(paths.as_slice(), fs, scan_kind);
 
-        // Update the settings of the project
-        let result = workspace.update_settings(UpdateSettingsParams {
-            project_key: open_project_result.project_key,
-            workspace_directory: Some(fs.biome_path(project_dir)),
-            configuration,
-            extended_configurations: extended_configurations
-                .into_iter()
-                .map(|(path, config)| (fs.biome_path(&path), config))
-                .collect(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
-            inline_config: None,
-        })?;
-        if self.should_validate_configuration_diagnostics() {
-            print_diagnostics_from_workspace_result(
-                result.diagnostics.as_slice(),
-                console,
-                cli_options.verbose,
-            )?;
-        }
-
         let result = workspace.scan_project(ScanProjectParams {
-            project_key: open_project_result.project_key,
+            project_key,
             watch: self.is_watch_mode(),
             force: cli_options.use_server && !self.is_watch_mode(),
             scan_kind,
             verbose: cli_options.verbose,
+            load_configuration_only: false,
+            configuration: None,
+            inline_configuration: Some(overrides),
         })?;
 
         if self.should_validate_configuration_diagnostics() {
@@ -544,7 +496,7 @@ pub(crate) trait CommandRunner {
             paths,
             duration: Some(result.duration),
             configuration_files: result.configuration_files,
-            project_key: open_project_result.project_key,
+            project_key,
         })
     }
 
@@ -578,16 +530,19 @@ pub(crate) trait CommandRunner {
 
     // #region Methods that consumers must implement
 
-    /// Implements this method if you need to merge CLI arguments to the loaded configuration.
+    /// Returns the configuration that the CLI arguments set, which the
+    /// workspace merges on top of the loaded configuration, so the arguments
+    /// take precedence over the configuration files.
     ///
-    /// The CLI arguments take precedence over the option configured in the configuration file.
-    fn merge_configuration(
+    /// `loaded_configuration` is the configuration of the files, for arguments
+    /// that apply only depending on it. The workspace merges the returned
+    /// configuration again on top of the files when they change, without
+    /// calling this method again.
+    fn configuration_overrides(
         &mut self,
-        loaded_configuration: Configuration,
+        loaded_configuration: &Configuration,
         loaded_directory: Option<Utf8PathBuf>,
         loaded_file: Option<Utf8PathBuf>,
-        fs: &dyn FileSystem,
-        console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError>;
 
     /// It returns the paths that need to be handled/traversed.
@@ -623,7 +578,7 @@ pub(crate) trait CommandRunner {
     ///
     /// This method is only called when [CommandRunner::requires_crawling] returns `false`.
     /// Commands like `migrate` can implement this to bypass the standard
-    /// crawler/collector/finalizer flow and execute their custom logic directly.
+    /// traversal, collection, and finalization steps.
     ///
     /// The [ConfiguredWorkspace] provides access to:
     /// - `project_key`: The project identifier

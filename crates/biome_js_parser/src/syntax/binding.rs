@@ -40,20 +40,6 @@ pub(crate) fn parse_binding(p: &mut JsParser) -> ParsedSyntax {
     parse_identifier_binding(p)
 }
 
-// test_err js binding_identifier_invalid
-// async () => { let await = 5; }
-// function *foo() {
-//    let yield = 5;
-// }
-// let eval = 5;
-// let let = 5;
-// const let = 5;
-// let a, a;
-//
-// test_err js binding_identifier_invalid_script
-// // SCRIPT
-// let let = 5;
-// const let = 5;
 /// Parses an identifier binding or returns an invalid syntax if the identifier isn't valid in this context.
 /// An identifier may not be valid if:
 /// * it is named "eval" or "arguments" inside of strict mode
@@ -139,6 +125,24 @@ pub(crate) fn parse_identifier_binding(p: &mut JsParser) -> ParsedSyntax {
     })
 }
 
+/// Parses an expression nested in a binding pattern, such as a default value or a computed key.
+///
+/// The bindings that the expression declares, such as function parameters or declarations in a
+/// function body, belong to their own scope. They are excluded from the duplicate-binding check
+/// of the enclosing `let`, `const` or `using` declaration, and the names that declaration has
+/// recorded so far are restored afterwards.
+pub(crate) fn parse_in_binding_pattern_expression<T>(
+    p: &mut JsParser,
+    parse: impl FnOnce(&mut JsParser) -> T,
+) -> T {
+    let name_map = std::mem::take(&mut p.state_mut().name_map);
+    let duplicate_binding_parent = p.state_mut().duplicate_binding_parent.take();
+    let result = parse(p);
+    p.state_mut().name_map = name_map;
+    p.state_mut().duplicate_binding_parent = duplicate_binding_parent;
+    result
+}
+
 struct ArrayBindingPatternWithDefault;
 
 impl ParseWithDefaultPattern for ArrayBindingPatternWithDefault {
@@ -160,29 +164,6 @@ impl ParseWithDefaultPattern for ArrayBindingPatternWithDefault {
 
 struct ArrayBindingPattern;
 
-// test js array_binding
-// let a = "b";
-// let [c, b] = [1, 2];
-// let [d, ...abcd] = [1];
-// let [e = "default", x] = []
-// let [, f, ...rest] = []
-// let [[...rest2], { g }] = []
-//
-// test_err js array_binding_err
-// let [a b] = [1, 2];
-// let [="default"] = [1, 2];
-// let ["default"] = [1, 2];
-// let [[c ] = [];
-//
-// test js array_binding_rest
-// let [ ...abcd ] = a;
-// let [ ...[x, y] ] = b;
-// let [ ...[ ...a ] ] = c;
-//
-// test_err js array_binding_rest_err
-// let [ ... ] = a;
-// let [ ...c = "default" ] = a;
-// let [ ...rest, other_assignment ] = a;
 impl ParseArrayPattern<ArrayBindingPatternWithDefault> for ArrayBindingPattern {
     #[inline]
     fn bogus_pattern_kind() -> JsSyntaxKind {
@@ -223,11 +204,6 @@ impl ParseArrayPattern<ArrayBindingPatternWithDefault> for ArrayBindingPattern {
     }
 }
 
-// test_err js object_binding_pattern
-// let { 5 } } = { eval: "foo" };
-// let { eval } = { eval: "foo" };
-// let { 5, 6 } = { eval: "foo" };
-// let { default , eval: } = {};
 struct ObjectBindingPattern;
 
 impl ParseObjectPattern for ObjectBindingPattern {
@@ -250,23 +226,6 @@ impl ParseObjectPattern for ObjectBindingPattern {
         expected_any(&["identifier", "member name", "rest pattern"], range, p)
     }
 
-    // test js object_property_binding
-    // let { foo: bar  } = {}
-    // let { foo: bar_bar = baz } = {}
-    //
-    // test_err js object_property_binding_err
-    // let { foo: , bar } = {}
-    // let { : lorem = "test" } = {}
-    // let { , ipsum: bazz } = {}
-    //
-    // test js object_shorthand_property
-    // let { a, b } = c
-    // let { d = "default", e = call() } = c
-    //
-    // test_err js object_shorthand_property_err
-    // let { a b } = c
-    // let { = "test" } = c
-    // let { , d } = c
     fn parse_property_pattern(&self, p: &mut JsParser) -> ParsedSyntax {
         if !is_at_object_member_name(p)
             && !is_at_metavariable(p)
@@ -283,7 +242,9 @@ impl ParseObjectPattern for ObjectBindingPattern {
             parse_binding(p).or_add_diagnostic(p, expected_identifier);
             JS_OBJECT_BINDING_PATTERN_SHORTHAND_PROPERTY
         } else {
-            parse_object_member_name(p).or_add_diagnostic(p, expected_object_member_name);
+            parse_in_binding_pattern_expression(p, |p| {
+                parse_object_member_name(p).or_add_diagnostic(p, expected_object_member_name)
+            });
             if p.expect(T![:]) {
                 parse_binding_pattern(p, ExpressionContext::default())
                     .or_add_diagnostic(p, expected_binding);
@@ -291,28 +252,13 @@ impl ParseObjectPattern for ObjectBindingPattern {
             JS_OBJECT_BINDING_PATTERN_PROPERTY
         };
 
-        // test js destructuring_initializer_binding
-        // const { value, f = (value) => value } = item
-        let parent = p.state_mut().duplicate_binding_parent.take();
-        parse_initializer_clause(p, ExpressionContext::default()).ok();
-        p.state_mut().duplicate_binding_parent = parent;
+        parse_in_binding_pattern_expression(p, |p| {
+            parse_initializer_clause(p, ExpressionContext::default()).ok()
+        });
 
         Present(m.complete(p, kind))
     }
 
-    // test js rest_property_binding
-    // let { ...abcd } = a;
-    // let { b: { ...a } } = c;
-    //
-    // test_err js rest_property_binding_err
-    // let { ... } = a;
-    // let { ...c = "default" } = a;
-    // let { ...{a} } = b;
-    // let { ...rest, other_assignment } = a;
-    // let { ...rest2, } = a;
-    // async function test() {
-    //   let { ...await } = a;
-    // }
     fn parse_rest_property_pattern(&self, p: &mut JsParser) -> ParsedSyntax {
         if p.at(T![...]) {
             let m = p.start();

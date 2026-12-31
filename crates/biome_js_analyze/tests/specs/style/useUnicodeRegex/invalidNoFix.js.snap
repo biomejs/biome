@@ -45,6 +45,79 @@ new RegExp("{", "g");
 // Dynamic pattern - should not be fixed
 new RegExp(pattern, "g");
 
+// Patterns that consume a half of a surrogate pair without the u flag - should not be fixed
+/^.$/;
+/[^\]]/;
+/\D/;
+/\S/;
+/[\W]/;
+/[😀]/;
+/[a-\uFFFF]/;
+/[\uD7FF-\uE000]/;
+/😀+/;
+/😀?a/;
+/😀{2}/;
+
+// Patterns that match other characters when ignoring case with the u flag - should not be fixed
+/k/i;
+/S/i;
+/test/gimy;
+/[a-z]/i;
+/[J-L]/i;
+/\w/i;
+/[\w]/i;
+/\ba/i;
+/a\B/i;
+/\x4b/i;
+/\u0073/i;
+/\u212A/i;
+/å/i;
+/ß/i;
+/ω/i;
+/𐐀/i;
+new RegExp("k", "i");
+new RegExp("\\w", "gi");
+
+// Patterns that match the empty string inside a surrogate pair without the u flag - should not be fixed
+/(?:)/;
+/a*/;
+/a?/g;
+/a{0,2}/;
+/\s*/;
+/a|/;
+/|a/;
+/(a|b*)/;
+/(?:a?)+/;
+/\B/;
+/(?!a)/;
+/(?<!a)/;
+/(?=a?)/;
+/(?:a{0})b{00}/;
+/(a)?\1/;
+new RegExp("", "g");
+new RegExp("a*", "g");
+
+// Patterns that can match at the start of a surrogate pair when `lastIndex` is inside it - should not be fixed
+/😀/g;
+/😀/y;
+/a|😀/g;
+/(?=😀)/gy;
+/(?<!b)(?:a|^)/g;
+/a|^/g;
+/^|$/y;
+/\b|a/y;
+new RegExp("😀", "g");
+
+// Escaped flags - should not be fixed
+new RegExp("k", "\x69");
+
+// Patterns that match the same strings, but that the rule doesn't recognize - should not be fixed
+/.+/s;
+/\S+/;
+/(?=a)/gy;
+/^$/g;
+/(?<a>a)\k<\u0061>/;
+
 ```
 
 # Diagnostics
@@ -662,6 +735,1159 @@ invalidNoFix.js:40:1 lint/style/useUnicodeRegex ━━━━━━━━━━�
   > 40 │ new RegExp(pattern, "g");
        │ ^^^^^^^^^^^^^^^^^^^^^^^^
     41 │ 
+    42 │ // Patterns that consume a half of a surrogate pair without the u flag - should not be fixed
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:43:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    42 │ // Patterns that consume a half of a surrogate pair without the u flag - should not be fixed
+  > 43 │ /^.$/;
+       │ ^^^^^
+    44 │ /[^\]]/;
+    45 │ /\D/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:44:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    42 │ // Patterns that consume a half of a surrogate pair without the u flag - should not be fixed
+    43 │ /^.$/;
+  > 44 │ /[^\]]/;
+       │ ^^^^^^^
+    45 │ /\D/;
+    46 │ /\S/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:45:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    43 │ /^.$/;
+    44 │ /[^\]]/;
+  > 45 │ /\D/;
+       │ ^^^^
+    46 │ /\S/;
+    47 │ /[\W]/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:46:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    44 │ /[^\]]/;
+    45 │ /\D/;
+  > 46 │ /\S/;
+       │ ^^^^
+    47 │ /[\W]/;
+    48 │ /[😀]/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:47:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    45 │ /\D/;
+    46 │ /\S/;
+  > 47 │ /[\W]/;
+       │ ^^^^^^
+    48 │ /[😀]/;
+    49 │ /[a-\uFFFF]/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:48:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    46 │ /\S/;
+    47 │ /[\W]/;
+  > 48 │ /[😀]/;
+       │ ^^^^^^
+    49 │ /[a-\uFFFF]/;
+    50 │ /[\uD7FF-\uE000]/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:49:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    47 │ /[\W]/;
+    48 │ /[😀]/;
+  > 49 │ /[a-\uFFFF]/;
+       │ ^^^^^^^^^^^^
+    50 │ /[\uD7FF-\uE000]/;
+    51 │ /😀+/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:50:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    48 │ /[😀]/;
+    49 │ /[a-\uFFFF]/;
+  > 50 │ /[\uD7FF-\uE000]/;
+       │ ^^^^^^^^^^^^^^^^^
+    51 │ /😀+/;
+    52 │ /😀?a/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:51:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    49 │ /[a-\uFFFF]/;
+    50 │ /[\uD7FF-\uE000]/;
+  > 51 │ /😀+/;
+       │ ^^^^^
+    52 │ /😀?a/;
+    53 │ /😀{2}/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:52:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    50 │ /[\uD7FF-\uE000]/;
+    51 │ /😀+/;
+  > 52 │ /😀?a/;
+       │ ^^^^^^
+    53 │ /😀{2}/;
+    54 │ 
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:53:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    51 │ /😀+/;
+    52 │ /😀?a/;
+  > 53 │ /😀{2}/;
+       │ ^^^^^^^
+    54 │ 
+    55 │ // Patterns that match other characters when ignoring case with the u flag - should not be fixed
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:56:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    55 │ // Patterns that match other characters when ignoring case with the u flag - should not be fixed
+  > 56 │ /k/i;
+       │ ^^^^
+    57 │ /S/i;
+    58 │ /test/gimy;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:57:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    55 │ // Patterns that match other characters when ignoring case with the u flag - should not be fixed
+    56 │ /k/i;
+  > 57 │ /S/i;
+       │ ^^^^
+    58 │ /test/gimy;
+    59 │ /[a-z]/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:58:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    56 │ /k/i;
+    57 │ /S/i;
+  > 58 │ /test/gimy;
+       │ ^^^^^^^^^^
+    59 │ /[a-z]/i;
+    60 │ /[J-L]/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:59:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    57 │ /S/i;
+    58 │ /test/gimy;
+  > 59 │ /[a-z]/i;
+       │ ^^^^^^^^
+    60 │ /[J-L]/i;
+    61 │ /\w/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:60:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    58 │ /test/gimy;
+    59 │ /[a-z]/i;
+  > 60 │ /[J-L]/i;
+       │ ^^^^^^^^
+    61 │ /\w/i;
+    62 │ /[\w]/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:61:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    59 │ /[a-z]/i;
+    60 │ /[J-L]/i;
+  > 61 │ /\w/i;
+       │ ^^^^^
+    62 │ /[\w]/i;
+    63 │ /\ba/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:62:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    60 │ /[J-L]/i;
+    61 │ /\w/i;
+  > 62 │ /[\w]/i;
+       │ ^^^^^^^
+    63 │ /\ba/i;
+    64 │ /a\B/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:63:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    61 │ /\w/i;
+    62 │ /[\w]/i;
+  > 63 │ /\ba/i;
+       │ ^^^^^^
+    64 │ /a\B/i;
+    65 │ /\x4b/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:64:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    62 │ /[\w]/i;
+    63 │ /\ba/i;
+  > 64 │ /a\B/i;
+       │ ^^^^^^
+    65 │ /\x4b/i;
+    66 │ /\u0073/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:65:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    63 │ /\ba/i;
+    64 │ /a\B/i;
+  > 65 │ /\x4b/i;
+       │ ^^^^^^^
+    66 │ /\u0073/i;
+    67 │ /\u212A/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:66:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    64 │ /a\B/i;
+    65 │ /\x4b/i;
+  > 66 │ /\u0073/i;
+       │ ^^^^^^^^^
+    67 │ /\u212A/i;
+    68 │ /å/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:67:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    65 │ /\x4b/i;
+    66 │ /\u0073/i;
+  > 67 │ /\u212A/i;
+       │ ^^^^^^^^^
+    68 │ /å/i;
+    69 │ /ß/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:68:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    66 │ /\u0073/i;
+    67 │ /\u212A/i;
+  > 68 │ /å/i;
+       │ ^^^^
+    69 │ /ß/i;
+    70 │ /ω/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:69:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    67 │ /\u212A/i;
+    68 │ /å/i;
+  > 69 │ /ß/i;
+       │ ^^^^
+    70 │ /ω/i;
+    71 │ /𐐀/i;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:70:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    68 │ /å/i;
+    69 │ /ß/i;
+  > 70 │ /ω/i;
+       │ ^^^^
+    71 │ /𐐀/i;
+    72 │ new RegExp("k", "i");
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:71:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    69 │ /ß/i;
+    70 │ /ω/i;
+  > 71 │ /𐐀/i;
+       │ ^^^^
+    72 │ new RegExp("k", "i");
+    73 │ new RegExp("\\w", "gi");
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:72:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    70 │ /ω/i;
+    71 │ /𐐀/i;
+  > 72 │ new RegExp("k", "i");
+       │ ^^^^^^^^^^^^^^^^^^^^
+    73 │ new RegExp("\\w", "gi");
+    74 │ 
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:73:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    71 │ /𐐀/i;
+    72 │ new RegExp("k", "i");
+  > 73 │ new RegExp("\\w", "gi");
+       │ ^^^^^^^^^^^^^^^^^^^^^^^
+    74 │ 
+    75 │ // Patterns that match the empty string inside a surrogate pair without the u flag - should not be fixed
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:76:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    75 │ // Patterns that match the empty string inside a surrogate pair without the u flag - should not be fixed
+  > 76 │ /(?:)/;
+       │ ^^^^^^
+    77 │ /a*/;
+    78 │ /a?/g;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:77:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    75 │ // Patterns that match the empty string inside a surrogate pair without the u flag - should not be fixed
+    76 │ /(?:)/;
+  > 77 │ /a*/;
+       │ ^^^^
+    78 │ /a?/g;
+    79 │ /a{0,2}/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:78:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    76 │ /(?:)/;
+    77 │ /a*/;
+  > 78 │ /a?/g;
+       │ ^^^^^
+    79 │ /a{0,2}/;
+    80 │ /\s*/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:79:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    77 │ /a*/;
+    78 │ /a?/g;
+  > 79 │ /a{0,2}/;
+       │ ^^^^^^^^
+    80 │ /\s*/;
+    81 │ /a|/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:80:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    78 │ /a?/g;
+    79 │ /a{0,2}/;
+  > 80 │ /\s*/;
+       │ ^^^^^
+    81 │ /a|/;
+    82 │ /|a/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:81:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    79 │ /a{0,2}/;
+    80 │ /\s*/;
+  > 81 │ /a|/;
+       │ ^^^^
+    82 │ /|a/;
+    83 │ /(a|b*)/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:82:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    80 │ /\s*/;
+    81 │ /a|/;
+  > 82 │ /|a/;
+       │ ^^^^
+    83 │ /(a|b*)/;
+    84 │ /(?:a?)+/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:83:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    81 │ /a|/;
+    82 │ /|a/;
+  > 83 │ /(a|b*)/;
+       │ ^^^^^^^^
+    84 │ /(?:a?)+/;
+    85 │ /\B/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:84:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    82 │ /|a/;
+    83 │ /(a|b*)/;
+  > 84 │ /(?:a?)+/;
+       │ ^^^^^^^^^
+    85 │ /\B/;
+    86 │ /(?!a)/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:85:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    83 │ /(a|b*)/;
+    84 │ /(?:a?)+/;
+  > 85 │ /\B/;
+       │ ^^^^
+    86 │ /(?!a)/;
+    87 │ /(?<!a)/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:86:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    84 │ /(?:a?)+/;
+    85 │ /\B/;
+  > 86 │ /(?!a)/;
+       │ ^^^^^^^
+    87 │ /(?<!a)/;
+    88 │ /(?=a?)/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:87:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    85 │ /\B/;
+    86 │ /(?!a)/;
+  > 87 │ /(?<!a)/;
+       │ ^^^^^^^^
+    88 │ /(?=a?)/;
+    89 │ /(?:a{0})b{00}/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:88:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    86 │ /(?!a)/;
+    87 │ /(?<!a)/;
+  > 88 │ /(?=a?)/;
+       │ ^^^^^^^^
+    89 │ /(?:a{0})b{00}/;
+    90 │ /(a)?\1/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:89:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    87 │ /(?<!a)/;
+    88 │ /(?=a?)/;
+  > 89 │ /(?:a{0})b{00}/;
+       │ ^^^^^^^^^^^^^^^
+    90 │ /(a)?\1/;
+    91 │ new RegExp("", "g");
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:90:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    88 │ /(?=a?)/;
+    89 │ /(?:a{0})b{00}/;
+  > 90 │ /(a)?\1/;
+       │ ^^^^^^^^
+    91 │ new RegExp("", "g");
+    92 │ new RegExp("a*", "g");
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:91:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    89 │ /(?:a{0})b{00}/;
+    90 │ /(a)?\1/;
+  > 91 │ new RegExp("", "g");
+       │ ^^^^^^^^^^^^^^^^^^^
+    92 │ new RegExp("a*", "g");
+    93 │ 
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:92:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    90 │ /(a)?\1/;
+    91 │ new RegExp("", "g");
+  > 92 │ new RegExp("a*", "g");
+       │ ^^^^^^^^^^^^^^^^^^^^^
+    93 │ 
+    94 │ // Patterns that can match at the start of a surrogate pair when `lastIndex` is inside it - should not be fixed
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:95:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    94 │ // Patterns that can match at the start of a surrogate pair when `lastIndex` is inside it - should not be fixed
+  > 95 │ /😀/g;
+       │ ^^^^^
+    96 │ /😀/y;
+    97 │ /a|😀/g;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:96:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    94 │ // Patterns that can match at the start of a surrogate pair when `lastIndex` is inside it - should not be fixed
+    95 │ /😀/g;
+  > 96 │ /😀/y;
+       │ ^^^^^
+    97 │ /a|😀/g;
+    98 │ /(?=😀)/gy;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:97:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    95 │ /😀/g;
+    96 │ /😀/y;
+  > 97 │ /a|😀/g;
+       │ ^^^^^^^
+    98 │ /(?=😀)/gy;
+    99 │ /(?<!b)(?:a|^)/g;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:98:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+     96 │ /😀/y;
+     97 │ /a|😀/g;
+   > 98 │ /(?=😀)/gy;
+        │ ^^^^^^^^^^
+     99 │ /(?<!b)(?:a|^)/g;
+    100 │ /a|^/g;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:99:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+     97 │ /a|😀/g;
+     98 │ /(?=😀)/gy;
+   > 99 │ /(?<!b)(?:a|^)/g;
+        │ ^^^^^^^^^^^^^^^^
+    100 │ /a|^/g;
+    101 │ /^|$/y;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:100:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+     98 │ /(?=😀)/gy;
+     99 │ /(?<!b)(?:a|^)/g;
+  > 100 │ /a|^/g;
+        │ ^^^^^^
+    101 │ /^|$/y;
+    102 │ /\b|a/y;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:101:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+     99 │ /(?<!b)(?:a|^)/g;
+    100 │ /a|^/g;
+  > 101 │ /^|$/y;
+        │ ^^^^^^
+    102 │ /\b|a/y;
+    103 │ new RegExp("😀", "g");
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:102:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    100 │ /a|^/g;
+    101 │ /^|$/y;
+  > 102 │ /\b|a/y;
+        │ ^^^^^^^
+    103 │ new RegExp("😀", "g");
+    104 │ 
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:103:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    101 │ /^|$/y;
+    102 │ /\b|a/y;
+  > 103 │ new RegExp("😀", "g");
+        │ ^^^^^^^^^^^^^^^^^^^^^
+    104 │ 
+    105 │ // Escaped flags - should not be fixed
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:106:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    105 │ // Escaped flags - should not be fixed
+  > 106 │ new RegExp("k", "\x69");
+        │ ^^^^^^^^^^^^^^^^^^^^^^^
+    107 │ 
+    108 │ // Patterns that match the same strings, but that the rule doesn't recognize - should not be fixed
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:109:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    108 │ // Patterns that match the same strings, but that the rule doesn't recognize - should not be fixed
+  > 109 │ /.+/s;
+        │ ^^^^^
+    110 │ /\S+/;
+    111 │ /(?=a)/gy;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:110:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    108 │ // Patterns that match the same strings, but that the rule doesn't recognize - should not be fixed
+    109 │ /.+/s;
+  > 110 │ /\S+/;
+        │ ^^^^^
+    111 │ /(?=a)/gy;
+    112 │ /^$/g;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:111:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    109 │ /.+/s;
+    110 │ /\S+/;
+  > 111 │ /(?=a)/gy;
+        │ ^^^^^^^^^
+    112 │ /^$/g;
+    113 │ /(?<a>a)\k<\u0061>/;
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:112:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    110 │ /\S+/;
+    111 │ /(?=a)/gy;
+  > 112 │ /^$/g;
+        │ ^^^^^
+    113 │ /(?<a>a)\k<\u0061>/;
+    114 │ 
+  
+  i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
+  
+  i The u flag enables Unicode mode which correctly handles surrogate pairs and Unicode escapes. The v flag (ES2024) enables Unicode Sets mode with additional features like set notation in character classes.
+  
+
+```
+
+```
+invalidNoFix.js:113:1 lint/style/useUnicodeRegex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This regular expression is missing the u or v flag.
+  
+    111 │ /(?=a)/gy;
+    112 │ /^$/g;
+  > 113 │ /(?<a>a)\k<\u0061>/;
+        │ ^^^^^^^^^^^^^^^^^^^
+    114 │ 
   
   i Without the u or v flag, this regular expression may not correctly handle Unicode characters, such as emoji or characters outside the Basic Multilingual Plane.
   

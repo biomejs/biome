@@ -1,0 +1,3 @@
+function lines($string) {
+  return split($string, separator =)
+}

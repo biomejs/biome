@@ -1,5 +1,5 @@
+use biome_bench_utils::BenchCase;
 use biome_formatter::rowan::Printed;
-use biome_test_utils::BenchCase;
 use biome_yaml_formatter::{YamlFormatOptions, format_node};
 use biome_yaml_parser::parse_yaml;
 use criterion::{BenchmarkId, Criterion, Throughput, black_box, criterion_group, criterion_main};

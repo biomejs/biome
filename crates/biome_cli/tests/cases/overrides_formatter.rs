@@ -1,8 +1,8 @@
 use crate::TestArgs as Args;
-use crate::run_cli;
 use crate::snap_test::{SnapshotPayload, assert_cli_snapshot, assert_file_contents};
+use crate::{run_cli, run_cli_with_dyn_fs};
 use biome_console::BufferConsole;
-use biome_fs::MemoryFileSystem;
+use biome_fs::{MemoryFileSystem, TemporaryFs};
 use camino::Utf8Path;
 
 const UNFORMATTED: &str = "  statement(  )  ";
@@ -650,10 +650,14 @@ fn takes_last_formatter_enabled_into_account() {
 #[test]
 fn does_not_override_well_known_special_files_when_config_override_is_present() {
     let mut console = BufferConsole::default();
-    let fs = MemoryFileSystem::default();
+    // `tsconfig.json` is parsed as a manifest, which requires an absolute
+    // path.
+    let mut fs = TemporaryFs::new(
+        "does_not_override_well_known_special_files_when_config_override_is_present",
+    );
     let file_path = Utf8Path::new("biome.json");
-    fs.insert(
-        file_path.into(),
+    fs.create_file(
+        file_path.as_str(),
         r#"{
             "overrides": [
                 {
@@ -663,13 +667,12 @@ fn does_not_override_well_known_special_files_when_config_override_is_present() 
                     "formatter": { "enabled": false }
                 }
             ]
-        }"#
-        .as_bytes(),
+        }"#,
     );
 
     let tsconfig = Utf8Path::new("tsconfig.json");
-    fs.insert(
-        tsconfig.into(),
+    fs.create_file(
+        tsconfig.as_str(),
         r#"{
     // This is a comment
     "compilerOptions": {},
@@ -677,15 +680,15 @@ fn does_not_override_well_known_special_files_when_config_override_is_present() 
     );
 
     let other_json = Utf8Path::new("other.json");
-    fs.insert(
-        other_json.into(),
+    fs.create_file(
+        other_json.as_str(),
         r#"{
     "asta": ["lorem", "ipsum", "first", "second"]
 }"#,
     );
 
-    let (fs, result) = run_cli(
-        fs,
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
         &mut console,
         Args::from(["check", other_json.as_str(), tsconfig.as_str()].as_slice()),
     );
@@ -693,7 +696,7 @@ fn does_not_override_well_known_special_files_when_config_override_is_present() 
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "does_not_override_well_known_special_files_when_config_override_is_present",
-        fs,
+        fs.create_mem(),
         console,
         result,
     ));
@@ -702,10 +705,12 @@ fn does_not_override_well_known_special_files_when_config_override_is_present() 
 #[test]
 fn allow_trailing_commas_on_well_known_files() {
     let mut console = BufferConsole::default();
-    let fs = MemoryFileSystem::default();
+    // `tsconfig.json` is parsed as a manifest, which requires an absolute
+    // path.
+    let mut fs = TemporaryFs::new("allow_trailing_commas_on_well_known_files");
     let file_path = Utf8Path::new("biome.json");
-    fs.insert(
-        file_path.into(),
+    fs.create_file(
+        file_path.as_str(),
         r#"{
             "formatter": {
                 "indentStyle": "space",
@@ -719,13 +724,12 @@ fn allow_trailing_commas_on_well_known_files() {
                     "json": { "parser": { "allowTrailingCommas": true } }
                 }
             ]
-        }"#
-        .as_bytes(),
+        }"#,
     );
 
     let tsconfig = Utf8Path::new("tsconfig.json");
-    fs.insert(
-        tsconfig.into(),
+    fs.create_file(
+        tsconfig.as_str(),
         r#"{
     // This is a comment
     "compilerOptions": {},
@@ -733,8 +737,8 @@ fn allow_trailing_commas_on_well_known_files() {
     );
 
     let vscode_settings = Utf8Path::new(".vscode/settings.json");
-    fs.insert(
-        vscode_settings.into(),
+    fs.create_file(
+        vscode_settings.as_str(),
         r#"{
     // This is a comment
     "editor.rulers": [80, 100],
@@ -742,18 +746,18 @@ fn allow_trailing_commas_on_well_known_files() {
     );
 
     let vscode_text_file = Utf8Path::new(".vscode/any.text");
-    fs.insert(vscode_text_file.into(), "any text");
+    fs.create_file(vscode_text_file.as_str(), "any text");
 
     let other_json = Utf8Path::new("other.json");
-    fs.insert(
-        other_json.into(),
+    fs.create_file(
+        other_json.as_str(),
         r#"{
     "asta": ["lorem", "ipsum", "first", "second"],
 }"#,
     );
 
-    let (fs, result) = run_cli(
-        fs,
+    let result = run_cli_with_dyn_fs(
+        Box::new(fs.create_os()),
         &mut console,
         Args::from(["check", other_json.as_str(), tsconfig.as_str(), ".vscode/"].as_slice()),
     );
@@ -761,7 +765,7 @@ fn allow_trailing_commas_on_well_known_files() {
     assert_cli_snapshot(SnapshotPayload::new(
         module_path!(),
         "allow_trailing_commas_on_well_known_files",
-        fs,
+        fs.create_mem(),
         console,
         result,
     ));

@@ -1,0 +1,21 @@
+[package]
+name                 = "biome_bench_utils"
+version              = "0.0.0"
+authors.workspace    = true
+edition.workspace    = true
+description          = "Benchmark fixture utilities"
+homepage.workspace   = true
+repository.workspace = true
+license.workspace    = true
+keywords.workspace   = true
+categories.workspace = true
+publish              = false
+
+[dependencies]
+camino     = { workspace = true }
+owo-colors = { workspace = true }
+ureq       = { workspace = true }
+url        = { workspace = true }
+
+[lints]
+workspace = true

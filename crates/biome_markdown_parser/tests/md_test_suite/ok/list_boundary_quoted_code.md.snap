@@ -1,0 +1,266 @@
+---
+source: crates/biome_markdown_parser/tests/spec_test.rs
+expression: snapshot
+---
+
+## Input
+
+```
+> -     code
+>
+>   tail
+
+> -     code
+> \
+>   tail
+
+outside
+
+```
+
+
+## AST
+
+```
+MdRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    value: MdBlockList [
+        MdQuote {
+            prefix: MdQuotePrefix {
+                pre_marker_indent: MdQuoteIndentList [],
+                marker_token: R_ANGLE@0..1 ">" [] [],
+                post_marker_space_token: MD_QUOTE_POST_MARKER_SPACE@1..2 " " [] [],
+            },
+            content: MdBlockList [
+                MdBulletListItem {
+                    md_bullet_list: MdBulletList [
+                        MdBullet {
+                            prefix: MdListMarkerPrefix {
+                                pre_marker_indent: MdIndentTokenList [],
+                                marker: MINUS@2..3 "-" [] [],
+                                post_marker_space_token: missing (optional),
+                                content_indent: MdIndentTokenList [],
+                            },
+                            content: MdBlockList [
+                                MdIndentCodeBlock {
+                                    content: MdInlineItemList [
+                                        MdTextual {
+                                            value_token: MD_TEXTUAL_LITERAL@3..12 "     code" [] [],
+                                        },
+                                        MdTextual {
+                                            value_token: MD_TEXTUAL_LITERAL@12..13 "\n" [] [],
+                                        },
+                                    ],
+                                },
+                                MdQuotePrefix {
+                                    pre_marker_indent: MdQuoteIndentList [],
+                                    marker_token: R_ANGLE@13..14 ">" [] [],
+                                    post_marker_space_token: missing (optional),
+                                },
+                                MdNewline {
+                                    value_token: NEWLINE@14..15 "\n" [] [],
+                                },
+                                MdQuotePrefix {
+                                    pre_marker_indent: MdQuoteIndentList [],
+                                    marker_token: R_ANGLE@15..16 ">" [] [],
+                                    post_marker_space_token: MD_QUOTE_POST_MARKER_SPACE@16..17 " " [] [],
+                                },
+                                MdContinuationIndent {
+                                    indent: MdIndentTokenList [
+                                        MdIndentToken {
+                                            md_indent_char_token: MD_INDENT_CHAR@17..19 "  " [] [],
+                                        },
+                                    ],
+                                },
+                                MdParagraph {
+                                    list: MdInlineItemList [
+                                        MdTextual {
+                                            value_token: MD_TEXTUAL_LITERAL@19..23 "tail" [] [],
+                                        },
+                                        MdTextual {
+                                            value_token: MD_TEXTUAL_LITERAL@23..24 "\n" [] [],
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+        MdNewline {
+            value_token: NEWLINE@24..25 "\n" [] [],
+        },
+        MdQuote {
+            prefix: MdQuotePrefix {
+                pre_marker_indent: MdQuoteIndentList [],
+                marker_token: R_ANGLE@25..26 ">" [] [],
+                post_marker_space_token: MD_QUOTE_POST_MARKER_SPACE@26..27 " " [] [],
+            },
+            content: MdBlockList [
+                MdBulletListItem {
+                    md_bullet_list: MdBulletList [
+                        MdBullet {
+                            prefix: MdListMarkerPrefix {
+                                pre_marker_indent: MdIndentTokenList [],
+                                marker: MINUS@27..28 "-" [] [],
+                                post_marker_space_token: missing (optional),
+                                content_indent: MdIndentTokenList [],
+                            },
+                            content: MdBlockList [
+                                MdIndentCodeBlock {
+                                    content: MdInlineItemList [
+                                        MdTextual {
+                                            value_token: MD_TEXTUAL_LITERAL@28..37 "     code" [] [],
+                                        },
+                                        MdTextual {
+                                            value_token: MD_TEXTUAL_LITERAL@37..38 "\n" [] [],
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                MdQuotePrefix {
+                    pre_marker_indent: MdQuoteIndentList [],
+                    marker_token: R_ANGLE@38..39 ">" [] [],
+                    post_marker_space_token: MD_QUOTE_POST_MARKER_SPACE@39..40 " " [] [],
+                },
+                MdParagraph {
+                    list: MdInlineItemList [
+                        MdHardLine {
+                            value_token: MD_HARD_LINE_LITERAL@40..42 "\\\n" [] [],
+                        },
+                        MdQuotePrefix {
+                            pre_marker_indent: MdQuoteIndentList [],
+                            marker_token: R_ANGLE@42..43 ">" [] [],
+                            post_marker_space_token: MD_QUOTE_POST_MARKER_SPACE@43..44 " " [] [],
+                        },
+                        MdTextual {
+                            value_token: MD_TEXTUAL_LITERAL@44..50 "  tail" [] [],
+                        },
+                        MdTextual {
+                            value_token: MD_TEXTUAL_LITERAL@50..51 "\n" [] [],
+                        },
+                    ],
+                },
+            ],
+        },
+        MdNewline {
+            value_token: NEWLINE@51..52 "\n" [] [],
+        },
+        MdParagraph {
+            list: MdInlineItemList [
+                MdTextual {
+                    value_token: MD_TEXTUAL_LITERAL@52..59 "outside" [] [],
+                },
+                MdTextual {
+                    value_token: MD_TEXTUAL_LITERAL@59..60 "\n" [] [],
+                },
+            ],
+        },
+    ],
+    eof_token: EOF@60..60 "" [] [],
+}
+```
+
+## CST
+
+```
+0: MD_ROOT@0..60
+  0: (empty)
+  1: (empty)
+  2: MD_BLOCK_LIST@0..60
+    0: MD_QUOTE@0..24
+      0: MD_QUOTE_PREFIX@0..2
+        0: MD_QUOTE_INDENT_LIST@0..0
+        1: R_ANGLE@0..1 ">" [] []
+        2: MD_QUOTE_POST_MARKER_SPACE@1..2 " " [] []
+      1: MD_BLOCK_LIST@2..24
+        0: MD_BULLET_LIST_ITEM@2..24
+          0: MD_BULLET_LIST@2..24
+            0: MD_BULLET@2..24
+              0: MD_LIST_MARKER_PREFIX@2..3
+                0: MD_INDENT_TOKEN_LIST@2..2
+                1: MINUS@2..3 "-" [] []
+                2: (empty)
+                3: MD_INDENT_TOKEN_LIST@3..3
+              1: MD_BLOCK_LIST@3..24
+                0: MD_INDENT_CODE_BLOCK@3..13
+                  0: MD_INLINE_ITEM_LIST@3..13
+                    0: MD_TEXTUAL@3..12
+                      0: MD_TEXTUAL_LITERAL@3..12 "     code" [] []
+                    1: MD_TEXTUAL@12..13
+                      0: MD_TEXTUAL_LITERAL@12..13 "\n" [] []
+                1: MD_QUOTE_PREFIX@13..14
+                  0: MD_QUOTE_INDENT_LIST@13..13
+                  1: R_ANGLE@13..14 ">" [] []
+                  2: (empty)
+                2: MD_NEWLINE@14..15
+                  0: NEWLINE@14..15 "\n" [] []
+                3: MD_QUOTE_PREFIX@15..17
+                  0: MD_QUOTE_INDENT_LIST@15..15
+                  1: R_ANGLE@15..16 ">" [] []
+                  2: MD_QUOTE_POST_MARKER_SPACE@16..17 " " [] []
+                4: MD_CONTINUATION_INDENT@17..19
+                  0: MD_INDENT_TOKEN_LIST@17..19
+                    0: MD_INDENT_TOKEN@17..19
+                      0: MD_INDENT_CHAR@17..19 "  " [] []
+                5: MD_PARAGRAPH@19..24
+                  0: MD_INLINE_ITEM_LIST@19..24
+                    0: MD_TEXTUAL@19..23
+                      0: MD_TEXTUAL_LITERAL@19..23 "tail" [] []
+                    1: MD_TEXTUAL@23..24
+                      0: MD_TEXTUAL_LITERAL@23..24 "\n" [] []
+    1: MD_NEWLINE@24..25
+      0: NEWLINE@24..25 "\n" [] []
+    2: MD_QUOTE@25..51
+      0: MD_QUOTE_PREFIX@25..27
+        0: MD_QUOTE_INDENT_LIST@25..25
+        1: R_ANGLE@25..26 ">" [] []
+        2: MD_QUOTE_POST_MARKER_SPACE@26..27 " " [] []
+      1: MD_BLOCK_LIST@27..51
+        0: MD_BULLET_LIST_ITEM@27..38
+          0: MD_BULLET_LIST@27..38
+            0: MD_BULLET@27..38
+              0: MD_LIST_MARKER_PREFIX@27..28
+                0: MD_INDENT_TOKEN_LIST@27..27
+                1: MINUS@27..28 "-" [] []
+                2: (empty)
+                3: MD_INDENT_TOKEN_LIST@28..28
+              1: MD_BLOCK_LIST@28..38
+                0: MD_INDENT_CODE_BLOCK@28..38
+                  0: MD_INLINE_ITEM_LIST@28..38
+                    0: MD_TEXTUAL@28..37
+                      0: MD_TEXTUAL_LITERAL@28..37 "     code" [] []
+                    1: MD_TEXTUAL@37..38
+                      0: MD_TEXTUAL_LITERAL@37..38 "\n" [] []
+        1: MD_QUOTE_PREFIX@38..40
+          0: MD_QUOTE_INDENT_LIST@38..38
+          1: R_ANGLE@38..39 ">" [] []
+          2: MD_QUOTE_POST_MARKER_SPACE@39..40 " " [] []
+        2: MD_PARAGRAPH@40..51
+          0: MD_INLINE_ITEM_LIST@40..51
+            0: MD_HARD_LINE@40..42
+              0: MD_HARD_LINE_LITERAL@40..42 "\\\n" [] []
+            1: MD_QUOTE_PREFIX@42..44
+              0: MD_QUOTE_INDENT_LIST@42..42
+              1: R_ANGLE@42..43 ">" [] []
+              2: MD_QUOTE_POST_MARKER_SPACE@43..44 " " [] []
+            2: MD_TEXTUAL@44..50
+              0: MD_TEXTUAL_LITERAL@44..50 "  tail" [] []
+            3: MD_TEXTUAL@50..51
+              0: MD_TEXTUAL_LITERAL@50..51 "\n" [] []
+    3: MD_NEWLINE@51..52
+      0: NEWLINE@51..52 "\n" [] []
+    4: MD_PARAGRAPH@52..60
+      0: MD_INLINE_ITEM_LIST@52..60
+        0: MD_TEXTUAL@52..59
+          0: MD_TEXTUAL_LITERAL@52..59 "outside" [] []
+        1: MD_TEXTUAL@59..60
+          0: MD_TEXTUAL_LITERAL@59..60 "\n" [] []
+  3: EOF@60..60 "" [] []
+
+```

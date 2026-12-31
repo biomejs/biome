@@ -383,6 +383,10 @@ impl Serialize for DiagnosticTags {
             flags.push(DiagnosticTag::DeprecatedCode);
         }
 
+        if self.contains(Self::VERBOSE) {
+            flags.push(DiagnosticTag::Verbose);
+        }
+
         serializer.collect_seq(flags)
     }
 }
@@ -557,6 +561,16 @@ mod tests {
         let expected = super::Diagnostic::new(expected);
 
         assert_eq!(diag, expected);
+    }
+
+    #[test]
+    fn verbose_tag_round_trip() {
+        let tags = crate::DiagnosticTags::VERBOSE | crate::DiagnosticTags::INTERNAL;
+        let serialized = to_value(tags).unwrap();
+        assert_eq!(
+            from_value::<crate::DiagnosticTags>(serialized).unwrap(),
+            tags
+        );
     }
 
     #[test]

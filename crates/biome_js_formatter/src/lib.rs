@@ -375,7 +375,8 @@ where
     fn fmt_node(&self, node: &N, f: &mut JsFormatter) -> FormatResult<()> {
         // The unary rule wraps commented arguments, including their leading comments.
         // That wrapper also satisfies the argument's precedence requirements.
-        let needs_parentheses = self.needs_parentheses(node)
+        let needs_parentheses = (self.needs_parentheses(node)
+            || self.needs_source_parentheses(node, f))
             && !FormatJsUnaryExpression::can_omit_argument_parentheses(node.syntax(), f);
 
         let should_insert_space = needs_parentheses && f.options().delimiter_spacing().value();
@@ -411,6 +412,14 @@ where
     /// Returns whether the node requires parens.
     fn needs_parentheses(&self, item: &N) -> bool {
         let _ = item;
+        false
+    }
+
+    /// Returns whether the node requires parens that [Self::needs_parentheses] can't detect
+    /// because the syntax rewriter removed them from the tree, leaving the same tree as source
+    /// without them.
+    fn needs_source_parentheses(&self, item: &N, f: &JsFormatter) -> bool {
+        let _ = (item, f);
         false
     }
 

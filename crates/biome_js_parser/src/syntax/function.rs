@@ -34,38 +34,6 @@ use super::metavariable::parse_metavariable;
 
 /// A function declaration, this could be async and or a generator. This takes a marker
 /// because you need to first advance over async or start a marker and feed it in.
-// test js function_decl
-// function foo1() {}
-// function *foo2() {}
-// async function *foo3() {}
-// async function foo4() {}
-// function *foo5() {
-//   yield foo;
-// }
-//
-// test js function_declaration_script
-// // SCRIPT
-// function test(await) {}
-//
-// test_err js function_decl_err
-// function() {}
-// function foo {}
-// function {}
-// function *() {}
-// async function() {}
-// async function *() {}
-// function *foo2() {}
-// yield foo3;
-// function test2(): number {}
-// function foo4(await) {}
-// function foo5(yield) {}
-//
-// test_err js function_broken
-// function foo())})}{{{  {}
-//
-// test ts ts_function_statement
-// function test(a: string, b?: number, c="default") {}
-// function test2<A, B extends A, C = A>(a: A, b: B, c: C) {}
 pub(super) fn parse_function_declaration(
     p: &mut JsParser,
     context: StatementContext,
@@ -89,19 +57,9 @@ pub(super) fn parse_function_declaration(
 
     if context != StatementContext::StatementList && !function.kind(p).is_bogus() {
         if JsSyntaxFeature::StrictMode.is_supported(p) {
-            // test_err js function_in_single_statement_context_strict
-            // if (true) function a() {}
-            // label1: function b() {}
-            // while (true) function c() {}
             p.error(p.err_builder("In strict mode code, functions can only be declared at top level or inside a block", function.range(p)).with_hint( "wrap the function in a block statement"));
             function.change_to_bogus(p);
         } else if !matches!(context, StatementContext::If | StatementContext::Label) {
-            // test js function_in_if_or_labelled_stmt_loose_mode
-            // // SCRIPT
-            // label1: function a() {}
-            // if (true) function b() {} else function c() {}
-            // if (true) function d() {}
-            // if (true) "test"; else function e() {}
             p.error(p.err_builder("In non-strict mode code, functions can only be declared at top level, inside a block, or as the body of an if or labelled statement", function.range(p)).with_hint( "wrap the function in a block statement"));
             function.change_to_bogus(p);
         }
@@ -119,16 +77,6 @@ pub(super) fn parse_function_expression(p: &mut JsParser) -> ParsedSyntax {
     Present(parse_function(p, m, FunctionKind::Expression))
 }
 
-// test js export_default_function_clause
-// export default function test(a, b) {}
-//
-// test ts ts_export_default_function_overload
-// export default function test(a: string): string;
-// export default function test(a: string | undefined): string { return "hello" }
-//
-// test ts ts_export_function_overload
-// export function test(a: string): string;
-// export function test(a: string | undefined): string { return "hello" }
 pub(super) fn parse_function_export_default_declaration(p: &mut JsParser) -> ParsedSyntax {
     if !is_at_function(p) {
         return Absent;
@@ -208,8 +156,6 @@ fn parse_function(p: &mut JsParser, m: Marker, kind: FunctionKind) -> CompletedM
 
     let in_async = is_at_async_function(p, LineBreak::DoNotCheck);
     if in_async {
-        // test_err js function_escaped_async
-        // void \u0061sync function f(){}
         p.eat(T![async]);
         flags |= SignatureFlags::ASYNC;
     }
@@ -276,13 +222,6 @@ fn parse_function(p: &mut JsParser, m: Marker, kind: FunctionKind) -> CompletedM
 
     let body = parse_function_body(p, flags);
 
-    // test ts ts_function_overload
-    // function test(a: string): void;
-    // function test(a: string | undefined): void {}
-    // function no_semi(a: string)
-    // function no_semi(a: string) {}
-    // async function async_overload(a: string)
-    // async function async_overload(a: string) {}
     if body.is_absent()
         && TypeScript.is_supported(p)
         && is_semi(p, 0)
@@ -291,9 +230,6 @@ fn parse_function(p: &mut JsParser, m: Marker, kind: FunctionKind) -> CompletedM
     {
         p.eat(T![;]);
 
-        // test_err ts ts_function_overload_generator
-        // function* test(a: string);
-        // function* test(a: string) {}
         if let Some(generator_range) = generator_range {
             p.error(p.err_builder(
                 "An overload signature cannot be declared as a generator.",
@@ -311,9 +247,6 @@ fn parse_function(p: &mut JsParser, m: Marker, kind: FunctionKind) -> CompletedM
 
         let mut function = m.complete(p, kind.into());
 
-        // test_err js async_or_generator_in_single_statement_context
-        // if (true) async function t() {}
-        // if (true) function* t() {}
         if kind.is_in_single_statement_context() && (in_async || generator_range.is_some()) {
             p.error(p.err_builder("`async` and generator functions can only be declared at top level or inside a block", function.range(p) ));
             function.change_to_bogus(p);
@@ -323,12 +256,6 @@ fn parse_function(p: &mut JsParser, m: Marker, kind: FunctionKind) -> CompletedM
     }
 }
 
-// test_err js break_in_nested_function
-// while (true) {
-//   function helper() {
-//     break;
-//   }
-// }
 pub(super) fn parse_function_body(p: &mut JsParser, flags: SignatureFlags) -> ParsedSyntax {
     p.with_state(EnterFunction(flags), |p| {
         parse_block_impl(p, JS_FUNCTION_BODY)
@@ -338,53 +265,12 @@ pub(super) fn parse_function_body(p: &mut JsParser, flags: SignatureFlags) -> Pa
 fn parse_function_id(p: &mut JsParser, kind: FunctionKind, flags: SignatureFlags) -> ParsedSyntax {
     match kind {
         // Takes the async and generator restriction from the expression
-        FunctionKind::Expression => {
-            // test js function_expression_id
-            // // SCRIPT
-            // (function await() {});
-            // (function yield() {});
-            // (async function yield() {});
-            // (function* await() {})
-            //
-            // test_err js function_expression_id_err
-            // (async function await() {});
-            // (function* yield() {});
-            // function* test() { function yield() {} }
-            p.with_state(EnterFunction(flags), parse_binding)
-        }
+        FunctionKind::Expression => p.with_state(EnterFunction(flags), parse_binding),
         // Inherits the async and generator from the parent
-        _ => {
-            // test js function_id
-            // // SCRIPT
-            // function test() {}
-            // function await(test) {}
-            // async function await(test) {}
-            // function yield(test) {}
-            // function* yield(test) {}
-            //
-            //
-            // test_err js function_id_err
-            // function* test() {
-            //   function yield(test) {}
-            // }
-            parse_binding(p)
-        }
+        _ => parse_binding(p),
     }
 }
 
-// test ts ts_declare_function
-// declare function test<A, B, R>(a: A, b: B): R;
-// declare function test2({ a }?: { a: "string" })
-// declare
-// function not_a_declaration() {}
-//
-// test_err ts ts_declare_function_with_body
-// declare function test<A>(a: A): string { return "ambient function with a body"; }
-//
-// test ts ts_ambient_function
-// declare module a {
-//   function test(): string;
-// }
 fn parse_ambient_function(
     p: &mut JsParser,
     m: Marker,
@@ -392,8 +278,6 @@ fn parse_ambient_function(
 ) -> CompletedMarker {
     let stmt_start = p.cur_range().start();
 
-    // test_err ts ts_declare_async_function
-    // declare async function test();
     let is_async = p.at(T![async]);
     if is_async {
         p.error(p.err_builder(
@@ -407,11 +291,6 @@ fn parse_ambient_function(
 
     let is_generator = p.at(T![*]);
     if is_generator {
-        // test_err ts ts_declare_generator_function
-        // declare function* test(): void;
-        // declare module 'x' {
-        //   export default function* test(): void
-        // }
         p.error(p.err_builder(
             "Generators are not allowed in an ambient context.",
             p.cur_range(),
@@ -447,26 +326,11 @@ fn parse_ambient_function(
     if is_async {
         m.complete(p, JS_BOGUS_STATEMENT)
     } else if kind.is_export_default() {
-        // test ts ts_declare_function_export_default_declaration
-        // declare module 'x' {
-        //   export default function(option: any): void
-        // }
-        // declare module 'y' {
-        //   export default function test(option: any): void
-        // }
         m.complete(p, TS_DECLARE_FUNCTION_EXPORT_DEFAULT_DECLARATION)
     } else {
-        // test_err ts ts_declare_function_export_declaration_missing_id
-        // declare module 'x' {
-        //   export function(option: any): void
-        // }
         if binding.is_absent() {
             p.error(expected_binding(p, binding_range));
         }
-        // test ts ts_declare_function_export_declaration
-        // declare module 'x' {
-        //   export function test(option: any): void
-        // }
         m.complete(p, TS_DECLARE_FUNCTION_DECLARATION)
     }
 }
@@ -554,8 +418,6 @@ fn try_parse_parenthesized_arrow_function_head(
 ) -> Result<(Marker, SignatureFlags), Marker> {
     let m = p.start();
 
-    // test_err js arrow_escaped_async
-    // \u0061sync () => {}
     let flags = if p.eat(T![async]) {
         SignatureFlags::ASYNC
     } else {
@@ -574,10 +436,6 @@ fn try_parse_parenthesized_arrow_function_head(
         return Err(m);
     }
 
-    // test_err ts ts_decorator_on_arrow_function { "parse_class_parameter_decorators": true }
-    // const method = (@dec x, second, @dec third = 'default') => {};
-    // const method = (@dec.fn() x, second, @dec.fn() third = 'default') => {};
-    // const method = (@dec() x, second, @dec() third = 'default') => {};
     parse_parameter_list(
         p,
         ParameterContext::Arrow,
@@ -609,9 +467,6 @@ fn try_parse_parenthesized_arrow_function_head(
     Ok((m, flags))
 }
 
-// test ts ts_arrow_function_type_parameters
-// let a = <A, B extends A, C = string>(a: A, b: B, c: C) => "hello";
-// let b = async <A, B>(a: A, b: B): Promise<string> => "hello";
 fn parse_possible_parenthesized_arrow_function_expression(
     p: &mut JsParser,
     context: ExpressionContext,
@@ -680,21 +535,6 @@ enum IsParenthesizedArrowFunctionExpression {
     Unknown,
 }
 
-// test js paren_or_arrow_expr
-// (foo);
-// (foo) => {};
-// (5 + 5);
-// ({foo, bar, b: [f, ...baz]}) => {};
-// (foo, ...bar) => {}
-
-// test_err js paren_or_arrow_expr_invalid_params
-// (5 + 5) => {}
-// (a, ,b) => {}
-// (a, b) =>;
-// (a: string;
-// (a, b)
-//  => {}
-
 fn is_parenthesized_arrow_function_expression(
     p: &mut JsParser,
 ) -> IsParenthesizedArrowFunctionExpression {
@@ -704,10 +544,6 @@ fn is_parenthesized_arrow_function_expression(
             is_parenthesized_arrow_function_expression_impl(p, SignatureFlags::empty())
         }
         T![async] => {
-            // test js async_arrow_expr
-            // let a = async foo => {}
-            // let b = async (bar) => {}
-            // async (foo, bar, ...baz) => foo
             if p.has_nth_preceding_line_break(1) {
                 IsParenthesizedArrowFunctionExpression::False
             } else if matches!(p.nth(1), T!['('] | T![<]) {
@@ -782,24 +618,6 @@ fn is_parenthesized_arrow_function_expression_impl(
         }
         // potential start of type parameters
         T![<] => {
-            // test jsx jsx_type_arguments
-            // // These may look like a valid arrows but are JSX
-            // <A extends>() =</A>;
-            // <A extends="B">() =</A>;
-            // <A extends ok>() =</A>;
-            // <const A>() =</const>;
-            // <const A extends/>;
-            // <A extends/>;
-
-            // test tsx tsx_type_arguments
-            // // These are valid type arguments
-            // <A,>() => {};
-            // <const A,>() => {};
-            // <A extends B>() => {};
-            // <A=string>() => {};
-            // <A, B>() => {};
-            // <A extends B<C>>() => {};
-
             if JsSyntaxFeature::Jsx.is_supported(p) {
                 // Disambiguate between JSX and type parameters
                 // Type parameters of arrow functions accept only the `const` modifier.
@@ -859,13 +677,6 @@ fn arrow_function_parameter_flags(p: &JsParser, mut flags: SignatureFlags) -> Si
     flags
 }
 
-// test js arrow_expr_single_param
-// // SCRIPT
-// foo => {}
-// yield => {}
-// await => {}
-// baz =>
-// {}
 fn parse_arrow_function_with_single_parameter(
     p: &mut JsParser,
     context: ExpressionContext,
@@ -884,10 +695,6 @@ fn parse_arrow_function_with_single_parameter(
         SignatureFlags::empty()
     };
 
-    // test_err js async_arrow_expr_await_parameter
-    // let a = async await => {}
-    // async() => { (a = await) => {} };
-    // async() => { (a = await 10) => {} };
     p.with_state(EnterParameters(arrow_function_parameter_flags(p, flags)), parse_binding)
         .expect("Expected function parameter to be present as guaranteed by is_arrow_function_with_simple_parameter");
 
@@ -900,8 +707,6 @@ fn parse_arrow_function_with_single_parameter(
 fn is_arrow_function_with_single_parameter(p: &mut JsParser) -> bool {
     // a => ...
     if p.nth_at(1, T![=>]) {
-        // test js single_parameter_arrow_function_with_parameter_named_async
-        // let id = async => async;
         is_at_identifier_binding(p) && !p.has_nth_preceding_line_break(1)
     }
     // async ident => ...
@@ -948,13 +753,6 @@ fn parse_arrow_body(
     mut flags: SignatureFlags,
     context: ExpressionContext,
 ) -> ParsedSyntax {
-    // test js arrow_in_constructor
-    // class A {
-    //   constructor() {
-    //     () => { super() };
-    //     () => super();
-    //  }
-    // }
     if p.state().in_constructor() {
         flags |= SignatureFlags::CONSTRUCTOR
     }
@@ -1000,12 +798,6 @@ pub(crate) fn parse_any_parameter(
     let parameter = match p.cur() {
         T![...] => parse_rest_parameter(p, decorator_list, expression_context, type_context),
         T![this] => {
-            // test_err ts ts_decorator_this_parameter_option { "parse_class_parameter_decorators": true }
-            // class A {
-            //   method(@dec this) {}
-            //   method(@dec(val) this) {}
-            //   method(@dec.fn(val) this) {}
-            // }
             decorator_list
                 .add_diagnostic_if_present(p, decorators_not_allowed)
                 .map(|mut decorator_list| {
@@ -1033,8 +825,6 @@ pub(crate) fn parse_any_parameter(
                     parameter.range(p),
                 ));
             } else if parameter_context.is_arrow_function() {
-                // test_err ts ts_arrow_function_this_parameter
-                // let a = (this: string) => {}
                 parameter.change_to_bogus(p);
                 p.error(p.err_builder(
                     "An arrow function cannot have a 'this' parameter.",
@@ -1082,8 +872,6 @@ pub(crate) fn parse_rest_parameter(
         .ok();
 
     if let Present(initializer) = parse_initializer_clause(p, ExpressionContext::default()) {
-        // test_err js arrow_rest_in_expr_in_initializer
-        // for ((...a = "b" in {}) => {};;) {}
         let err = p.err_builder(
             "rest elements may not have default initializers",
             initializer.range(p),
@@ -1112,9 +900,6 @@ pub(crate) fn parse_rest_parameter(
     Present(rest_parameter)
 }
 
-// test ts ts_this_parameter
-// function a(this) {}
-// function b(this: string) {}
 pub(crate) fn parse_ts_this_parameter(p: &mut JsParser, context: TypeContext) -> ParsedSyntax {
     if !p.at(T![this]) {
         return Absent;
@@ -1180,19 +965,6 @@ impl ParameterContext {
     }
 }
 
-// test ts ts_formal_parameter
-// function a(x) {}
-// function b({ x, y } = {}) {}
-// function c(x: string, y?: number, z: string = "test") {}
-//
-// test_err ts ts_formal_parameter_error
-// function a(x?: string = "test") {}
-// function b(...rest: string[] = "init") {}
-// function c(...rest, b: string) {}
-//
-// test_err js js_formal_parameter_error
-// function a(x: string) {}
-// function b(x?) {}
 pub(crate) fn parse_formal_parameter(
     p: &mut JsParser,
     decorator_list: ParsedSyntax,
@@ -1200,21 +972,6 @@ pub(crate) fn parse_formal_parameter(
     expression_context: ExpressionContext,
     type_context: TypeContext,
 ) -> ParsedSyntax {
-    // test ts ts_formal_parameter_decorator { "parse_class_parameter_decorators": true }
-    // class Foo {
-    //    constructor(@dec x) {}
-    //    method(@dec x) {}
-    // }
-
-    // test_err ts ts_formal_parameter_decorator_option
-    // class Foo {
-    //    constructor(@dec x) {}
-    //    method(@dec x) {}
-    // }
-
-    // test_err ts ts_formal_parameter_decorator { "parse_class_parameter_decorators": true }
-    // function a(@dec x) {}
-
     // we use a checkpoint to avoid bogus nodes if the binding pattern fails to parse.
     let checkpoint = p.checkpoint();
 
@@ -1250,12 +1007,6 @@ pub(crate) fn parse_formal_parameter(
             false
         };
 
-        // test ts ts_parameter_option_binding_pattern
-        // declare namespace A {
-        //   export class Ajv {
-        //     errorsText(errors?: string[] | null | undefined, { separator, dataVar }?: ErrorsTextOptions): string;
-        //   }
-        // }
         if valid
             && matches!(
                 binding_kind,
@@ -1326,8 +1077,6 @@ pub(super) fn skip_parameter_start(p: &mut JsParser) -> bool {
     }
 }
 
-// test js parameter_list
-// function evalInComputedPropertyKey({ [computed]: ignored }) {}
 /// parse the whole list of parameters, brackets included
 pub(super) fn parse_parameter_list(
     p: &mut JsParser,
@@ -1346,64 +1095,8 @@ pub(super) fn parse_parameter_list(
             let decorator_list = parse_parameter_decorators(p);
 
             let decorator_list = if parameter_context.is_any_class_method() {
-                // test_err ts ts_decorator_on_class_method
-                // class A {
-                //     method(@dec x, second, @dec third = 'default') {}
-                //     method(@dec.fn() x, second, @dec.fn() third = 'default') {}
-                //     method(@dec() x, second, @dec() third = 'default') {}
-                //     static method(@dec x, second, @dec third = 'default') {}
-                //     static method(@dec.fn() x, second, @dec.fn() third = 'default') {}
-                //     static method(@dec() x, second, @dec() third = 'default') {}
-                // }
-
-                // test ts ts_decorator_on_class_method { "parse_class_parameter_decorators": true }
-                // class A {
-                //     method(@dec x, second, @dec third = 'default') {}
-                //     method(@dec.fn() x, second, @dec.fn() third = 'default') {}
-                //     method(@dec() x, second, @dec() third = 'default') {}
-                //     static method(@dec x, second, @dec third = 'default') {}
-                //     static method(@dec.fn() x, second, @dec.fn() third = 'default') {}
-                //     static method(@dec() x, second, @dec() third = 'default') {}
-                // }
                 decorator_list
             } else {
-                // test_err ts ts_decorator_on_function_declaration { "parse_class_parameter_decorators": true }
-                // function method(@dec x, second, @dec third = 'default') {}
-                // function method(@dec.fn() x, second, @dec.fn() third = 'default') {}
-                // function method(@dec() x, second, @dec() third = 'default') {}
-
-                // test_err ts ts_decorator_on_function_expression { "parse_class_parameter_decorators": true }
-                // const expr = function method(@dec x, second, @dec third = 'default') {}
-                // const expr = function method(@dec.fn() x, second, @dec.fn() third = 'default') {}
-                // const expr = function method(@dec() x, second, @dec() third = 'default') {}
-
-                // test_err ts ts_decorator_on_function_type { "parse_class_parameter_decorators": true }
-                // type I = (@dec x, second, @dec third = 'default') => string;
-                // type I = (@dec.fn() x, second, @dec.fn() third = 'default') => string;
-                // type I = (@dec() x, second, @dec() third = 'default') => string;
-
-                // test_err ts ts_decorator_on_constructor_type { "parse_class_parameter_decorators": true }
-                // type I = new(@dec x, second, @dec third = 'default') => string;
-                // type I = abstract new(@dec.fn() x, second, @dec.fn() third = 'default') => string;
-                // type I = abstract new(@dec() x, second, @dec() third = 'default') => string;
-
-                // test_err ts ts_decorator_on_signature_member { "parse_class_parameter_decorators": true }
-                // type A = {new (@dec x, second, @dec third = 'default'): string; }
-                // type B = {method(@dec.fn() x, second, @dec.fn() third = 'default'): string; }
-                // type C = {
-                //  new(@dec() x, second, @dec() third = 'default'): string;
-                //	method(@dec.fn() x, second, @dec.fn() third = 'default'): string;
-                // }
-
-                // test_err ts ts_decorator_on_ambient_function { "parse_class_parameter_decorators": true }
-                // declare module a {
-                // 		function method(@dec x, second, @dec third = 'default') {}
-                // 		function method(@dec.fn() x, second, @dec.fn() third = 'default') {}
-                // 		function method(@dec() x, second, @dec() third = 'default') {}
-                // }
-                // declare function method(@dec x, second, @dec third = 'default')
-                // declare function method(@dec.fn() x, second, @dec.fn() third = 'default')
-                // declare function method(@dec() x, second, @dec() third = 'default')
                 decorator_list
                     .add_diagnostic_if_present(p, decorators_not_allowed)
                     .map(|mut decorator_list| {
@@ -1518,11 +1211,6 @@ fn parse_parameters_list_items(
                 continue;
             }
 
-            // test_err js formal_params_no_binding_element
-            // function foo(true) {}
-
-            // test_err js formal_params_invalid
-            // function (a++, c) {}
             let recovered_result = parameter.or_recover_with_token_set(
                 p,
                 &ParseRecoveryTokenSet::new(

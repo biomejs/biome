@@ -4,10 +4,9 @@ use biome_diagnostics::Severity;
 use biome_fs::{BiomePath, MemoryFileSystem};
 use biome_service::{
     Workspace,
-    settings::ModuleGraphResolutionKind,
     workspace::{
-        CloseFileParams, FileContent, OpenFileParams, OpenProjectParams, PullDiagnosticsParams,
-        PullDiagnosticsResult, ScanKind, ScanProjectParams, UpdateSettingsParams, server,
+        CloseFileParams, FileContent, OpenFileParams, OpenProjectParams, ProjectConfiguration,
+        PullDiagnosticsParams, PullDiagnosticsResult, ScanKind, ScanProjectParams, server,
     },
 };
 use camino::Utf8PathBuf;
@@ -31,6 +30,8 @@ static GLOBAL: std::alloc::System = std::alloc::System;
 
 const PROJECT_ROOT: &str = "/project";
 const TARGET_PATH: &str = "/project/index.ts";
+#[cfg(feature = "html_embeds")]
+const SVELTE_COMPONENT_PATH: &str = "/project/Inventory.svelte";
 const IMPORTED_PROMISE_CHAIN_LENGTH: usize = 64;
 
 type BenchmarkFiles = Vec<(Utf8PathBuf, Vec<u8>)>;
@@ -124,6 +125,39 @@ const NO_MISUSED_PROMISES_CASES: &[RuleBenchmarkCase] = &[
 ];
 
 fn main() {
+    // Without full Svelte support, only the first `<script>` is linted, and
+    // the benchmark would silently skip the template and the Svelte model.
+    // The module script then reports `formatter`, which only the template
+    // uses, instead of the instance script's `unused`.
+    #[cfg(feature = "html_embeds")]
+    {
+        use biome_diagnostics::Diagnostic as _;
+
+        let benchmark = setup_benchmark(
+            svelte_component_files(),
+            SVELTE_COMPONENT_PATH,
+            "lint/correctness/noUnusedVariables",
+            ScanKind::NoScanner,
+        );
+        let source = include_str!("fixtures/svelte/component.svelte");
+        let unused = source
+            .find("let unused")
+            .expect("the fixture declares `unused`")
+            + 4;
+        let starts: Vec<_> = benchmark
+            .pull_diagnostics()
+            .diagnostics
+            .iter()
+            .filter_map(|diagnostic| diagnostic.location().span)
+            .map(|span| u32::from(span.start()) as usize)
+            .collect();
+        assert_eq!(
+            starts,
+            [unused],
+            "the Svelte component should be linted through its semantic model"
+        );
+    }
+
     divan::main();
 }
 
@@ -132,6 +166,7 @@ fn e2e_no_unused_variables(bencher: Bencher) {
     bench_pull_diagnostics(
         bencher,
         || benchmark_files(NO_UNUSED_VARIABLES_FILES),
+        TARGET_PATH,
         "lint/correctness/noUnusedVariables",
         ScanKind::NoScanner,
     );
@@ -142,6 +177,7 @@ fn e2e_no_unresolved_imports(bencher: Bencher) {
     bench_pull_diagnostics(
         bencher,
         || benchmark_files(NO_UNRESOLVED_IMPORTS_FILES),
+        TARGET_PATH,
         "lint/correctness/noUnresolvedImports",
         ScanKind::Project,
     );
@@ -152,6 +188,7 @@ fn e2e_no_floating_promises(bencher: Bencher, case: &RuleBenchmarkCase) {
     bench_pull_diagnostics(
         bencher,
         case.files,
+        TARGET_PATH,
         "lint/nursery/noFloatingPromises",
         ScanKind::TypeAware,
     );
@@ -162,6 +199,7 @@ fn e2e_no_misused_promises(bencher: Bencher, case: &RuleBenchmarkCase) {
     bench_pull_diagnostics(
         bencher,
         case.files,
+        TARGET_PATH,
         "lint/nursery/noMisusedPromises",
         ScanKind::TypeAware,
     );
@@ -172,8 +210,30 @@ fn e2e_create_env_like_call(bencher: Bencher) {
     bench_pull_diagnostics(
         bencher,
         create_env_like_files,
+        TARGET_PATH,
         "lint/nursery/noFloatingPromises",
         ScanKind::TypeAware,
+    );
+}
+
+/// Rules that resolve the names of a Svelte component through its semantic
+/// model.
+#[cfg(feature = "html_embeds")]
+const SVELTE_COMPONENT_RULES: &[&str] = &[
+    "lint/correctness/noUndeclaredVariables",
+    "lint/correctness/noUnusedVariables",
+    "lint/style/useConst",
+];
+
+#[cfg(feature = "html_embeds")]
+#[divan::bench(args = SVELTE_COMPONENT_RULES)]
+fn e2e_svelte_component(bencher: Bencher, rule: &'static str) {
+    bench_pull_diagnostics(
+        bencher,
+        svelte_component_files,
+        SVELTE_COMPONENT_PATH,
+        rule,
+        ScanKind::NoScanner,
     );
 }
 
@@ -243,12 +303,18 @@ impl PullDiagnosticsBenchmark {
 fn bench_pull_diagnostics(
     bencher: Bencher,
     files: fn() -> BenchmarkFiles,
+    target: &'static str,
     rule: &'static str,
     scan_kind: ScanKind,
 ) {
     bencher
         .with_inputs(move || {
-            setup_benchmark(files(), rule, scan_kind.clone_without_targeting_info())
+            setup_benchmark(
+                files(),
+                target,
+                rule,
+                scan_kind.clone_without_targeting_info(),
+            )
         })
         .bench_local_refs(|benchmark| {
             black_box(benchmark.pull_diagnostics());
@@ -257,6 +323,7 @@ fn bench_pull_diagnostics(
 
 fn setup_benchmark(
     files: BenchmarkFiles,
+    target: &str,
     rule: &str,
     scan_kind: ScanKind,
 ) -> PullDiagnosticsBenchmark {
@@ -275,32 +342,24 @@ fn setup_benchmark(
         .project_key;
 
     workspace
-        .update_settings(UpdateSettingsParams {
+        .scan_project(ScanProjectParams {
             project_key,
-            configuration: Configuration::default(),
-            workspace_directory: Some(BiomePath::new(PROJECT_ROOT)),
-            extended_configurations: Vec::new(),
-            module_graph_resolution_kind: ModuleGraphResolutionKind::from(&scan_kind),
-            inline_config: None,
+            watch: false,
+            force: false,
+            scan_kind,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(configuration_for(
+                target,
+            )))),
+            inline_configuration: None,
         })
-        .expect("settings should be updated");
-
-    if !scan_kind.is_none() {
-        workspace
-            .scan_project(ScanProjectParams {
-                project_key,
-                watch: false,
-                force: false,
-                scan_kind,
-                verbose: false,
-            })
-            .expect("project should be scanned");
-    }
+        .expect("project should be scanned");
 
     workspace
         .open_file(OpenFileParams {
             project_key,
-            path: BiomePath::new(TARGET_PATH),
+            path: BiomePath::new(target),
             content: FileContent::FromServer,
             document_file_source: None,
             persist_node_cache: false,
@@ -314,7 +373,7 @@ fn setup_benchmark(
         workspace,
         params: PullDiagnosticsParams {
             project_key,
-            path: BiomePath::new(TARGET_PATH),
+            path: BiomePath::new(target),
             categories: RuleCategoriesBuilder::default().with_lint().build(),
             only: vec![selector],
             skip: Vec::new(),
@@ -328,11 +387,50 @@ fn setup_benchmark(
     }
 }
 
+fn configuration_for(target: &str) -> Configuration {
+    #[cfg(feature = "html_embeds")]
+    if target.ends_with(".svelte") {
+        return Configuration {
+            html: Some(svelte_html_configuration()),
+            ..Default::default()
+        };
+    }
+    let _ = target;
+    Configuration::default()
+}
+
+/// Turns on full Svelte support, without which `.svelte` files are handled as
+/// their first `<script>` and the template is never analyzed.
+#[cfg(feature = "html_embeds")]
+fn svelte_html_configuration() -> biome_configuration::HtmlConfiguration {
+    use biome_configuration::html::{HtmlFormatterConfiguration, HtmlLinterConfiguration};
+
+    biome_configuration::HtmlConfiguration {
+        experimental_full_support_enabled: Some(true.into()),
+        formatter: Some(HtmlFormatterConfiguration {
+            enabled: Some(true.into()),
+            ..Default::default()
+        }),
+        linter: Some(HtmlLinterConfiguration {
+            enabled: Some(true.into()),
+        }),
+        ..Default::default()
+    }
+}
+
 fn benchmark_files(files: &[(&str, &str)]) -> BenchmarkFiles {
     files
         .iter()
         .map(|(path, content)| (Utf8PathBuf::from(*path), content.as_bytes().to_vec()))
         .collect()
+}
+
+#[cfg(feature = "html_embeds")]
+fn svelte_component_files() -> BenchmarkFiles {
+    benchmark_files(&[(
+        SVELTE_COMPONENT_PATH,
+        include_str!("fixtures/svelte/component.svelte"),
+    )])
 }
 
 fn no_floating_promises_local_files() -> BenchmarkFiles {

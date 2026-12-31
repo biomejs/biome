@@ -1,0 +1,60 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/yield-exprsssion/comment.js
+---
+
+# Input
+
+```js
+function* f() {
+  // Line terminators are not allowed between `yield` and its argument, so the
+  // parentheses must be kept.
+  yield (/*
+  */ a);
+
+  foo(
+  yield (/*
+  */ a)
+  );
+
+  yield (// comment
+  a);
+
+  yield (/*
+  */ a + b);
+
+  yield (/*
+  */ a, b);
+
+  yield (/* comment */
+  a);
+
+  // Safe, the comment is printed on one line.
+  yield (/* comment */ a);
+
+  // `yield*` is not restricted, but it is printed the same way.
+  yield* (/*
+  */ a);
+}
+
+```
+
+
+# Error
+```text
+reformat: formatter output had syntax errors where input had none:
+comment.js:9:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `,` but instead found `a`
+  
+     7 │   foo(
+     8 │     yield/*
+   > 9 │      */ a,
+       │         ^
+    10 │   );
+    11 │ 
+  
+  i Remove a
+  
+
+```

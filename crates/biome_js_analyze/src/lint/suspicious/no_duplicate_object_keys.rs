@@ -3,13 +3,14 @@ use biome_analyze::{Ast, FixKind, Rule, RuleDiagnostic, RuleSource, declare_lint
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_syntax::{AnyJsObjectMember, JsObjectExpression, JsSyntaxKind};
-use biome_rowan::{AstNode, BatchMutationExt, NodeOrToken, TokenText};
+use biome_rowan::{AstNode, BatchMutationExt, NodeOrToken, Text};
 use biome_rule_options::no_duplicate_object_keys::NoDuplicateObjectKeysOptions;
 use rustc_hash::FxHashMap;
 use std::collections::hash_map;
 use std::fmt::Display;
 
 use crate::JsRuleAction;
+use crate::utils::property_key::property_key;
 
 declare_lint_rule! {
     /// Disallow two keys with the same name inside objects.
@@ -70,18 +71,18 @@ impl Rule for NoDuplicateObjectKeys {
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let node = ctx.query();
 
-        let mut defined_properties: FxHashMap<TokenText, DefinedProperties> = FxHashMap::default();
+        let mut defined_properties: FxHashMap<Text, DefinedProperties> = FxHashMap::default();
         let mut signals = Vec::new();
 
-        for (member_name, defined_property) in node
+        for (member_key, defined_property) in node
             .members()
             .into_iter()
             .flatten()
-            .filter_map(|member| Some((member.name()?, DefinedProperty::try_from(&member).ok()?)))
+            .filter_map(|member| Some((property_key(&member.name_token()?), DefinedProperty::try_from(&member).ok()?)))
             // Note that we iterate from last to first property, so that we highlight properties being overwritten as problems and not those that take effect.
             .rev()
         {
-            match defined_properties.entry(member_name) {
+            match defined_properties.entry(member_key) {
                 hash_map::Entry::Occupied(entry) => {
                     if let Some(conflict) = entry.into_mut().extend_with(defined_property) {
                         signals.push(conflict);

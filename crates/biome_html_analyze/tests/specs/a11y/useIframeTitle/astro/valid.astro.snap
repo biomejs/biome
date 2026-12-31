@@ -9,4 +9,8 @@ expression: valid.astro
 <iframe title={titleValue}></iframe>
 <Iframe />
 
+<!-- A spread attribute can provide the attribute -->
+<iframe {...Astro.props}></iframe>
+<iframe title="" {...rest}></iframe>
+
 ```

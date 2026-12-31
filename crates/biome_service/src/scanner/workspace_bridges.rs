@@ -25,6 +25,22 @@ pub(crate) trait WorkspaceScannerBridge: Send + Sync + RefUnwindSafe {
     /// Returns the VCS ignore files that must be watched for the given project.
     fn get_vcs_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath>;
 
+    /// Returns the files that the configuration of the project comes from,
+    /// and the files whose creation would change it.
+    fn get_configuration_watch_paths(&self, project_key: ProjectKey) -> Vec<BiomePath>;
+
+    /// Returns the projects whose configuration comes from `path`.
+    fn projects_configured_from(&self, path: &Utf8Path) -> Vec<ProjectKey>;
+
+    /// Loads the configuration of the project again from its files.
+    ///
+    /// A configuration with errors doesn't change the settings of the
+    /// project. The errors are returned as diagnostics.
+    fn reload_project_configuration(
+        &self,
+        project_key: ProjectKey,
+    ) -> Result<Vec<Diagnostic>, WorkspaceError>;
+
     /// Returns the VCS root whose ignore files apply to the given project.
     fn get_vcs_root(&self, project_key: ProjectKey) -> Option<Utf8PathBuf>;
 
@@ -199,6 +215,17 @@ pub trait WorkspaceWatcherBridge {
 
     /// Reloads ignore matchers, unloads disk-backed entries under `path`, and rescans it.
     fn refresh_ignore_files(&self, path: &Utf8Path) -> Result<Vec<Diagnostic>, WorkspaceError>;
+
+    /// Whether the configuration of a project comes from `path`.
+    fn is_configuration_watch_path(&self, path: &Utf8Path) -> bool;
+
+    /// Reloads projects that read `path` as part of their configuration. The
+    /// owning project also reloads when `path` names a Biome config file.
+    fn reload_configurations_from(
+        &self,
+        path: &Utf8Path,
+        owning_project: Option<ProjectKey>,
+    ) -> Vec<Diagnostic>;
 
     /// Returns whether `path` is an exact VCS ignore file watched by a project.
     fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool;
@@ -417,6 +444,32 @@ where
             return Ok(vec![]);
         };
         self.refresh_project_ignore_files(project_key, path)
+    }
+
+    fn is_configuration_watch_path(&self, path: &Utf8Path) -> bool {
+        !self.workspace.projects_configured_from(path).is_empty()
+    }
+
+    fn reload_configurations_from(
+        &self,
+        path: &Utf8Path,
+        owning_project: Option<ProjectKey>,
+    ) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        let mut projects = self.workspace.projects_configured_from(path);
+        if self.workspace.fs().biome_path(path).is_config()
+            && let Some(project_key) = owning_project
+            && !projects.contains(&project_key)
+        {
+            projects.push(project_key);
+        }
+        for project_key in projects {
+            match self.workspace.reload_project_configuration(project_key) {
+                Ok(reloaded) => diagnostics.extend(reloaded),
+                Err(error) => diagnostics.push(Diagnostic::new(error)),
+            }
+        }
+        diagnostics
     }
 
     fn is_vcs_watch_path(&self, path: &Utf8Path) -> bool {

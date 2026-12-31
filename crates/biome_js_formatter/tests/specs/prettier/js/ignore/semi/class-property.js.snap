@@ -1,0 +1,60 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/ignore/semi/class-property.js
+---
+
+# Input
+
+```js
+class NeedsSemicolon {
+  // prettier-ignore
+  a   =   1  +2   ;
+  [b] = 2;
+  // prettier-ignore
+  c   =   1  +2   ;
+  *d() {}
+  // prettier-ignore
+  #e   =   1  +2   ;
+  [f] = 2;
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,11 +1,11 @@
+ class NeedsSemicolon {
+   // prettier-ignore
+-  a   =   1  +2;
++  a   =   1  +2   ;
+   [b] = 2;
+   // prettier-ignore
+-  c   =   1  +2;
++  c   =   1  +2   ;
+   *d() {}
+   // prettier-ignore
+-  #e   =   1  +2;
++  #e   =   1  +2   ;
+   [f] = 2;
+ }
+```
+
+# Output
+
+```js
+class NeedsSemicolon {
+  // prettier-ignore
+  a   =   1  +2   ;
+  [b] = 2;
+  // prettier-ignore
+  c   =   1  +2   ;
+  *d() {}
+  // prettier-ignore
+  #e   =   1  +2   ;
+  [f] = 2;
+}
+```

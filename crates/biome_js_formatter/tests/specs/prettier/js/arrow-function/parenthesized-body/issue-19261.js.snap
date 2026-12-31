@@ -1,0 +1,57 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/arrow-function/parenthesized-body/issue-19261.js
+---
+
+# Input
+
+```js
+fn = () => (a = b /* abc */);
+fn = () => a = b /* abc */;
+fn = () => a = b; /* abc */
+
+multilineCase = (someParameter) => (
+  someVeryLongIdentifierName = someVeryLongValueExpressionName /* abc */
+);
+
+multilineCase = (someParameter) =>
+  someVeryLongIdentifierName = someVeryLongValueExpressionName /* abc */
+;
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,9 +1,9 @@
+-fn = () => (a = b /* abc */);
+-fn = () => (a = b); /* abc */
++fn = () => (a = b) /* abc */;
++fn = () => (a = b) /* abc */;
+ fn = () => (a = b); /* abc */
+ 
+ multilineCase = (someParameter) =>
+-  (someVeryLongIdentifierName = someVeryLongValueExpressionName /* abc */);
++  (someVeryLongIdentifierName = someVeryLongValueExpressionName) /* abc */;
+ 
+ multilineCase = (someParameter) =>
+-  (someVeryLongIdentifierName = someVeryLongValueExpressionName); /* abc */
++  (someVeryLongIdentifierName = someVeryLongValueExpressionName) /* abc */;
+```
+
+# Output
+
+```js
+fn = () => (a = b) /* abc */;
+fn = () => (a = b) /* abc */;
+fn = () => (a = b); /* abc */
+
+multilineCase = (someParameter) =>
+  (someVeryLongIdentifierName = someVeryLongValueExpressionName) /* abc */;
+
+multilineCase = (someParameter) =>
+  (someVeryLongIdentifierName = someVeryLongValueExpressionName) /* abc */;
+```

@@ -219,15 +219,16 @@ impl AnalyzerOptions {
         self.configuration.jsx_fragment_factory.as_deref()
     }
 
-    pub fn rule_options<R>(&self) -> Option<R::Options>
+    /// Returns the configured options of the rule `R`, or `None` when the
+    /// configuration doesn't set any.
+    pub fn rule_options<R>(&self) -> Option<&R::Options>
     where
-        R: Rule<Options: Clone> + 'static,
+        R: Rule + 'static,
     {
         self.configuration
             .rules
             .0
-            .get_rule_options::<R::Options>(&RuleKey::rule::<R>())
-            .cloned()
+            .get_rule_options(&RuleKey::rule::<R>())
     }
 
     pub fn rule_fix_kind<R>(&self) -> Option<FixKind>

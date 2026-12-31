@@ -1,10 +1,17 @@
 export type BiomePath = string;
 export type ProjectKey = number;
 
-interface UpdateSettingsParams<Configuration> {
-	configuration: Configuration;
+interface ScanProjectParams<Configuration> {
+	configuration?: { inline: Configuration };
+	force: boolean;
 	projectKey: ProjectKey;
-	workspaceDirectory?: BiomePath;
+	scanKind: "noScanner";
+	watch: boolean;
+}
+
+interface ScanProjectResult<Diagnostic> {
+	configurationApplied: boolean;
+	diagnostics: Diagnostic[];
 }
 
 type TextRange = [TextSize, TextSize];
@@ -74,9 +81,7 @@ interface FixFileParams {
 	shouldFormat: boolean;
 }
 export type FixFileMode =
-	| "safeFixes"
-	| "safeAndUnsafeFixes"
-	| "applySuppressions";
+	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
 interface FixFileResult {
 	/**
 	 * New source code for the file with all fixes applied
@@ -146,7 +151,9 @@ export interface DiagnosticPrinter<Diagnostic> {
 }
 export interface Workspace<Configuration, Diagnostic> {
 	free(): void;
-	updateSettings(params: UpdateSettingsParams<Configuration>): void;
+	scanProject(
+		params: ScanProjectParams<Configuration>,
+	): ScanProjectResult<Diagnostic>;
 	openProject(params: OpenProjectParams): OpenProjectResult;
 	openFile(params: OpenFileParams): void;
 	closeFile(params: CloseFileParams): void;
@@ -176,7 +183,7 @@ export interface Module<Configuration, Diagnostic> {
 /**
  * The error generated when communicating with WebAssembly
  */
-class WasmError extends Error {
+export class WasmError extends Error {
 	/**
 	 * The stack trace of the error.
 	 *

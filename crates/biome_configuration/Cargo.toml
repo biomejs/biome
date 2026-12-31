@@ -61,7 +61,7 @@ name    = "biome_json"
 biome_analyze              = { workspace = true, features = ["serde"] }
 biome_configuration_macros = { workspace = true }
 biome_console              = { workspace = true }
-biome_deserialize          = { workspace = true }
+biome_deserialize          = { workspace = true, features = ["serde"] }
 biome_deserialize_macros   = { workspace = true }
 biome_diagnostics          = { workspace = true }
 biome_formatter            = { workspace = true, features = ["serde"] }
@@ -79,7 +79,7 @@ biome_rule_options         = { workspace = true }
 biome_string_case          = { workspace = true }
 biome_yaml_syntax          = { workspace = true, optional = true }
 bpaf                       = { workspace = true, optional = true }
-camino                     = { workspace = true }
+camino                     = { workspace = true, features = ["serde1"] }
 regex                      = { workspace = true }
 rustc-hash                 = { workspace = true }
 schemars                   = { workspace = true, optional = true }

@@ -51,10 +51,6 @@ fn parse_ts_identifier_binding(
         let name = p.text(ident.range(p));
         let is_reserved_word_this_context = ts_identifier_context.is_reserved_word(name);
         if is_reserved_word_this_context {
-            // test_err ts ts_type_alias_cannot_be_reserved_word
-            // type undefined = any;
-            // type any = any;
-            // type string = any;
             let error = p.err_builder(format!("Type alias cannot be {name}"), ident.range(p));
             p.error(error);
             ident.change_to_bogus(p);
@@ -64,10 +60,6 @@ fn parse_ts_identifier_binding(
     })
 }
 
-// test ts ts_type_assertion_expression
-// let x = <const>"hello";
-// let y = <string> x;
-// var d = <Error>({ name: "foo", message: "bar" });
 pub(crate) fn parse_ts_type_assertion_expression(
     p: &mut JsParser,
     context: ExpressionContext,
@@ -89,9 +81,6 @@ pub(crate) fn parse_ts_implements_clause(p: &mut JsParser) -> ParsedSyntax {
         return Absent;
     }
 
-    // test_err js class_implements
-    // class B implements C {}
-
     let m = p.start();
     p.expect(T![implements]);
     expect_ts_type_list(p, "implements");
@@ -112,9 +101,6 @@ fn expect_ts_type_list(p: &mut JsParser, clause_name: &str) -> CompletedMarker {
     while p.at(T![,]) {
         let comma_range = p.cur_range();
         p.bump(T![,]);
-        // test_err ts ts_extends_trailing_comma
-        // interface A {}
-        // interface B extends A, {}
         if parse_ts_reference_type(p, TypeContext::default()).is_absent() {
             p.error(p.err_builder("Trailing comma not allowed.", comma_range));
             break;

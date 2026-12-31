@@ -54,7 +54,10 @@ declare_lint_rule! {
         name: "noUselessTypeConversion",
         language: "js",
         recommended: false,
-        sources: &[RuleSource::EslintTypeScript("no-unnecessary-type-conversion").same()],
+        sources: &[
+            RuleSource::EslintTypeScript("no-unnecessary-type-conversion").same(),
+            RuleSource::EslintUnicorn("no-useless-coercion").inspired(),
+        ],
         domains: &[RuleDomain::Types],
         issue_number: Some("9752"),
     }

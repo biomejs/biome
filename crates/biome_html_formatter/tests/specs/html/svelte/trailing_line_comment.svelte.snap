@@ -1,0 +1,50 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+assertion_line: 249
+info: svelte/trailing_line_comment.svelte
+---
+
+# Input
+
+```svelte
+<p>{a + b // trailing
+}</p>
+{ // leading
+	a + b // trailing
+	/* block */
+}
+<button on:click={() => a // handler
+}>x</button>
+{#if ok // condition
+}x{/if}
+{@html markup // html
+}
+
+```
+
+
+# Formatted
+
+```svelte
+<p>
+	{a + b // trailing
+	}
+</p>
+{// leading
+a + b // trailing
+/* block */
+}
+<button
+	on:click={() => a // handler
+	}
+>
+	x
+</button>
+{#if ok // condition
+}
+	x
+{/if}
+{@html markup // html
+}
+
+```

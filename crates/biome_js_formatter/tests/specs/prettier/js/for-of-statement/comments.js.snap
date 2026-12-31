@@ -1,0 +1,131 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/for-of-statement/comments.js
+---
+
+# Input
+
+```js
+for (x
+/*1a*/
+in //1b
+y) //1c
+;
+
+for (x in /*2a*/ //2b
+y); //2c
+
+for (x /*3a*/ in y); //3b //3c
+
+for (x
+//4a
+in y);
+
+for(x in
+//5a
+y);
+
+for (x
+/*6a*/
+of //6b
+y) //6c
+;
+
+for (x of /*7a*/ //7b
+y); //7c
+
+for (x /*8a*/ of y); //8b //8c
+
+for (x
+//9a
+of y);
+
+for(x of
+//10a
+y);
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,35 +1,25 @@
+-for (x
+ /*1a*/
+-  in //1b
+-y) //1c
+-;
++for (x in y); //1b //1c
+ 
+-for (x in /*2a*/ //2b
+-y); //2c
++for (x /*2a*/ in y); //2b //2c
+ 
+ for (x /*3a*/ in y); //3b //3c
+ 
+-for (x
+ //4a
+-  in y);
++for (x in y);
+ 
+-for (x in //5a
+-y);
++//5a
++for (x in y);
+ 
+-for (x
+ /*6a*/
+-  of //6b
+-y) //6c
+-;
++for (x of y); //6b //6c
+ 
+-for (x of /*7a*/ //7b
+-y); //7c
++for (x /*7a*/ of y); //7b //7c
+ 
+ for (x /*8a*/ of y); //8b //8c
+ 
+-for (x
+ //9a
+-  of y);
++for (x of y);
+ 
+-for (x of //10a
+-y);
++//10a
++for (x of y);
+```
+
+# Output
+
+```js
+/*1a*/
+for (x in y); //1b //1c
+
+for (x /*2a*/ in y); //2b //2c
+
+for (x /*3a*/ in y); //3b //3c
+
+//4a
+for (x in y);
+
+//5a
+for (x in y);
+
+/*6a*/
+for (x of y); //6b //6c
+
+for (x /*7a*/ of y); //7b //7c
+
+for (x /*8a*/ of y); //8b //8c
+
+//9a
+for (x of y);
+
+//10a
+for (x of y);
+```

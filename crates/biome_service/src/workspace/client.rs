@@ -3,11 +3,12 @@ use super::{
     FixFileResult, FormatFileParams, FormatOnTypeParams, FormatRangeParams,
     GetControlFlowGraphParams, GetFormatterIRParams, GetModuleGraphParams, GetModuleGraphResult,
     GetSemanticModelParams, GetSyntaxTreeParams, GetSyntaxTreeResult, GoToDefinitionParams,
-    GoToDefinitionResult, OpenFileParams, OpenFileResult, ProcessFileParams, ProcessFileResult,
-    PullActionsParams, PullActionsResult, PullDiagnosticsAndActionsParams,
-    PullDiagnosticsAndActionsResult, PullDiagnosticsParams, PullDiagnosticsResult, RenameParams,
-    RenameResult, ScanProjectParams, ScanProjectResult, SearchPatternParams, SearchResults,
-    SupportsFeatureParams, UpdateModuleGraphParams, UpdateSettingsParams, UpdateSettingsResult,
+    GoToDefinitionResult, NotifyFilesChangedParams, NotifyFilesChangedResult, OpenFileParams,
+    OpenFileResult, ProcessFileParams, ProcessFileResult, PullActionsParams, PullActionsResult,
+    PullDiagnosticsAndActionsParams, PullDiagnosticsAndActionsResult, PullDiagnosticsParams,
+    PullDiagnosticsResult, RenameParams, RenameResult, ScanProjectParams, ScanProjectResult,
+    SearchPatternParams, SearchResults, SupportsFeatureParams, TraverseParams, TraverseResult,
+    UpdateModuleGraphParams,
 };
 use crate::workspace::{
     CheckFileSizeParams, CheckFileSizeResult, CloseProjectParams, FileFeaturesResult,
@@ -21,7 +22,10 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::json;
 use std::{
     panic::RefUnwindSafe,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
     thread,
     time::Duration,
 };
@@ -31,7 +35,7 @@ pub struct WorkspaceClient<T> {
     transport: T,
     request_id: AtomicU64,
     server_info: Option<ServerInfo>,
-    fs: Box<dyn FsWithResolverProxy>,
+    fs: Arc<dyn FsWithResolverProxy>,
 }
 
 pub trait WorkspaceTransport {
@@ -60,7 +64,7 @@ impl<T> WorkspaceClient<T>
 where
     T: WorkspaceTransport + RefUnwindSafe + Send + Sync,
 {
-    pub fn new(transport: T, fs: Box<dyn FsWithResolverProxy>) -> Result<Self, WorkspaceError> {
+    pub fn new(transport: T, fs: Arc<dyn FsWithResolverProxy>) -> Result<Self, WorkspaceError> {
         let mut client = Self {
             transport,
             request_id: AtomicU64::new(0),
@@ -144,12 +148,16 @@ where
         self.request_once("biome/scan_project", params)
     }
 
+    fn traverse(&self, params: TraverseParams) -> Result<TraverseResult, WorkspaceError> {
+        self.request_once("biome/traverse", params)
+    }
+
     #[instrument(level = "info", skip_all)]
-    fn update_settings(
+    fn notify_files_changed(
         &self,
-        params: UpdateSettingsParams,
-    ) -> Result<UpdateSettingsResult, WorkspaceError> {
-        self.request("biome/update_settings", params)
+        params: NotifyFilesChangedParams,
+    ) -> Result<NotifyFilesChangedResult, WorkspaceError> {
+        self.request("biome/notify_files_changed", params)
     }
 
     fn close_project(&self, params: CloseProjectParams) -> Result<(), WorkspaceError> {

@@ -1,0 +1,228 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidNumeric.js
+---
+# Input
+```js
+/* should generate diagnostics */
+class A { 1() {} "1"() {} }
+class A { 1() {} 0x1() {} }
+class A { 10() {} 1e1() {} }
+class A { 1.0() {} 1() {} }
+class A { 1_000() {} 1000() {} }
+class A { 0b1() {} 0o1() {} }
+class A { 1n() {} 1() {} }
+class A { 0x1n() {} "1"() {} }
+class A { static 0x1() {} static 1() {} }
+class A { get 0x1() {} get 1() {} }
+class A { 0x1; 1; }
+
+```
+
+# Diagnostics
+```
+invalidNumeric.js:2:18 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1.
+  
+    1 │ /* should generate diagnostics */
+  > 2 │ class A { 1() {} "1"() {} }
+      │                  ^^^^^^^^
+    3 │ class A { 1() {} 0x1() {} }
+    4 │ class A { 10() {} 1e1() {} }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:3:18 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 0x1.
+  
+    1 │ /* should generate diagnostics */
+    2 │ class A { 1() {} "1"() {} }
+  > 3 │ class A { 1() {} 0x1() {} }
+      │                  ^^^^^^^^
+    4 │ class A { 10() {} 1e1() {} }
+    5 │ class A { 1.0() {} 1() {} }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:4:19 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1e1.
+  
+    2 │ class A { 1() {} "1"() {} }
+    3 │ class A { 1() {} 0x1() {} }
+  > 4 │ class A { 10() {} 1e1() {} }
+      │                   ^^^^^^^^
+    5 │ class A { 1.0() {} 1() {} }
+    6 │ class A { 1_000() {} 1000() {} }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:5:20 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1.
+  
+    3 │ class A { 1() {} 0x1() {} }
+    4 │ class A { 10() {} 1e1() {} }
+  > 5 │ class A { 1.0() {} 1() {} }
+      │                    ^^^^^^
+    6 │ class A { 1_000() {} 1000() {} }
+    7 │ class A { 0b1() {} 0o1() {} }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:6:22 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1000.
+  
+    4 │ class A { 10() {} 1e1() {} }
+    5 │ class A { 1.0() {} 1() {} }
+  > 6 │ class A { 1_000() {} 1000() {} }
+      │                      ^^^^^^^^^
+    7 │ class A { 0b1() {} 0o1() {} }
+    8 │ class A { 1n() {} 1() {} }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:7:20 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 0o1.
+  
+    5 │ class A { 1.0() {} 1() {} }
+    6 │ class A { 1_000() {} 1000() {} }
+  > 7 │ class A { 0b1() {} 0o1() {} }
+      │                    ^^^^^^^^
+    8 │ class A { 1n() {} 1() {} }
+    9 │ class A { 0x1n() {} "1"() {} }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:8:19 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1.
+  
+     6 │ class A { 1_000() {} 1000() {} }
+     7 │ class A { 0b1() {} 0o1() {} }
+   > 8 │ class A { 1n() {} 1() {} }
+       │                   ^^^^^^
+     9 │ class A { 0x1n() {} "1"() {} }
+    10 │ class A { static 0x1() {} static 1() {} }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:9:21 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1.
+  
+     7 │ class A { 0b1() {} 0o1() {} }
+     8 │ class A { 1n() {} 1() {} }
+   > 9 │ class A { 0x1n() {} "1"() {} }
+       │                     ^^^^^^^^
+    10 │ class A { static 0x1() {} static 1() {} }
+    11 │ class A { get 0x1() {} get 1() {} }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:10:27 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1.
+  
+     8 │ class A { 1n() {} 1() {} }
+     9 │ class A { 0x1n() {} "1"() {} }
+  > 10 │ class A { static 0x1() {} static 1() {} }
+       │                           ^^^^^^^^^^^^^
+    11 │ class A { get 0x1() {} get 1() {} }
+    12 │ class A { 0x1; 1; }
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:11:24 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1.
+  
+     9 │ class A { 0x1n() {} "1"() {} }
+    10 │ class A { static 0x1() {} static 1() {} }
+  > 11 │ class A { get 0x1() {} get 1() {} }
+       │                        ^^^^^^^^^^
+    12 │ class A { 0x1; 1; }
+    13 │ 
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```
+
+```
+invalidNumeric.js:12:16 lint/suspicious/noDuplicateClassMembers ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Duplicate class member name 1.
+  
+    10 │ class A { static 0x1() {} static 1() {} }
+    11 │ class A { get 0x1() {} get 1() {} }
+  > 12 │ class A { 0x1; 1; }
+       │                ^^
+    13 │ 
+  
+  i The last declaration silently overwrites the earlier ones, which can cause unexpected behavior.
+  
+  i Remove the duplicate member, or rename it if you meant a different member.
+  
+
+```

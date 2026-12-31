@@ -10,22 +10,22 @@ use crate::reporter::sarif::{SarifReporter, SarifReporterVisitor};
 use crate::reporter::summary::{SummaryReporter, SummaryReporterVisitor};
 use crate::reporter::terminal::{ConsoleReporter, ConsoleReporterVisitor};
 use crate::reporter::{ConsoleReporterWriter, FileReporterWriter, Reporter, ReporterWriter};
-use crate::runner::crawler::EvaluatedPath;
 use crate::runner::execution::Execution;
 use crate::runner::finalizer::{FinalizePayload, Finalizer};
-use crate::runner::impls::commands::traversal::TraverseResult;
+use crate::runner::impls::commands::traversal::TraversalOutput;
 use crate::{CliDiagnostic, DiagnosticsPayload, TraversalSummary};
 use biome_console::{Console, markup};
 use biome_diagnostics::{PrintDiagnostic, Resource};
 use biome_fs::{FileSystem, OpenOptions};
 use biome_json_formatter::context::JsonFormatOptions;
 use biome_rowan::AstNode;
+use biome_service::workspace::EvaluatedPath;
 use std::cmp::Ordering;
 
 pub(crate) struct DefaultFinalizer;
 
 impl Finalizer for DefaultFinalizer {
-    type Input = TraverseResult;
+    type Input = TraversalOutput;
 
     fn finalize(payload: FinalizePayload<'_, Self::Input>) -> Result<(), CliDiagnostic> {
         let FinalizePayload {
@@ -33,12 +33,12 @@ impl Finalizer for DefaultFinalizer {
             scan_duration,
             console,
             cli_options,
-            crawler_output: result,
+            output: result,
             execution,
             paths,
         } = payload;
 
-        let TraverseResult {
+        let TraversalOutput {
             mut summary,
             evaluated_paths,
             mut diagnostics,

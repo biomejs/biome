@@ -1,0 +1,184 @@
+---
+source: crates/biome_html_analyze/tests/spec_tests.rs
+expression: invalid.html
+---
+# Input
+```html
+<!-- should generate diagnostics -->
+<form></form>
+<form action="/login" method></form>
+<form method=""></form>
+<form method='put'></form>
+<form method=" post "></form>
+<FORM METHOD=delete></FORM>
+<form data-method="post" />
+<form method="'post'"></form>
+
+```
+
+# Diagnostics
+```
+invalid.html:2:2 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This form is missing a method attribute.
+  
+    1 │ <!-- should generate diagnostics -->
+  > 2 │ <form></form>
+      │  ^^^^
+    3 │ <form action="/login" method></form>
+    4 │ <form method=""></form>
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:3:23 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This method attribute has no value.
+  
+    1 │ <!-- should generate diagnostics -->
+    2 │ <form></form>
+  > 3 │ <form action="/login" method></form>
+      │                       ^^^^^^
+    4 │ <form method=""></form>
+    5 │ <form method='put'></form>
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:4:7 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This form has an invalid method value.
+  
+    2 │ <form></form>
+    3 │ <form action="/login" method></form>
+  > 4 │ <form method=""></form>
+      │       ^^^^^^^^^
+    5 │ <form method='put'></form>
+    6 │ <form method=" post "></form>
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:5:7 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This form has an invalid method value.
+  
+    3 │ <form action="/login" method></form>
+    4 │ <form method=""></form>
+  > 5 │ <form method='put'></form>
+      │       ^^^^^^^^^^^^
+    6 │ <form method=" post "></form>
+    7 │ <FORM METHOD=delete></FORM>
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:6:7 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This form has an invalid method value.
+  
+    4 │ <form method=""></form>
+    5 │ <form method='put'></form>
+  > 6 │ <form method=" post "></form>
+      │       ^^^^^^^^^^^^^^^
+    7 │ <FORM METHOD=delete></FORM>
+    8 │ <form data-method="post" />
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:7:7 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This form has an invalid method value.
+  
+    5 │ <form method='put'></form>
+    6 │ <form method=" post "></form>
+  > 7 │ <FORM METHOD=delete></FORM>
+      │       ^^^^^^^^^^^^^
+    8 │ <form data-method="post" />
+    9 │ <form method="'post'"></form>
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:8:2 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This form is missing a method attribute.
+  
+     6 │ <form method=" post "></form>
+     7 │ <FORM METHOD=delete></FORM>
+   > 8 │ <form data-method="post" />
+       │  ^^^^
+     9 │ <form method="'post'"></form>
+    10 │ 
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.html:9:7 lint/nursery/useFormMethod ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This form has an invalid method value.
+  
+     7 │ <FORM METHOD=delete></FORM>
+     8 │ <form data-method="post" />
+   > 9 │ <form method="'post'"></form>
+       │       ^^^^^^^^^^^^^^^
+    10 │ 
+  
+  i Browsers default to get, which can expose form data in the URL.
+  
+  i Set method to get, post, or dialog.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

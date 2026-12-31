@@ -576,6 +576,96 @@ async fn legacy_embedded_range_formatting_maps_ranges_to_the_script() -> Result<
 }
 
 #[tokio::test]
+async fn range_and_on_type_formatting_return_no_edits_without_handler_support() -> Result<()> {
+    let fs = MemoryFileSystem::default();
+    fs.insert(
+        to_utf8_file_path_buf(uri!("biome.json")),
+        r#"{ "html": { "experimentalFullSupportEnabled": true, "formatter": { "enabled": true } } }"#,
+    );
+    let factory = ServerFactory::new_with_fs(Arc::new(fs));
+    let (service, client) = factory.create().into_inner();
+    let (stream, sink) = client.split();
+    let mut server = Server::new(service);
+    let (sender, _) = channel(CHANNEL_BUFFER_SIZE);
+    let reader = tokio::spawn(client_handler(stream, sink, sender));
+
+    server.initialize().await?;
+    server.initialized().await?;
+
+    let documents = [
+        (uri!("document.html"), "html", "<div><p>text</p></div>\n"),
+        (
+            uri!("document.vue"),
+            "vue",
+            "<script>\nstatement()\n</script>\n<template><div></div></template>\n",
+        ),
+        (
+            uri!("document.svelte"),
+            "svelte",
+            "<script>\nstatement()\n</script>\n{#if a}<div></div>{/if}\n",
+        ),
+        (
+            uri!("document.astro"),
+            "astro",
+            "---\nstatement()\n---\n<div>{value}</div>\n",
+        ),
+    ];
+    let options = FormattingOptions {
+        tab_size: 4,
+        insert_spaces: false,
+        properties: HashMap::default(),
+        trim_trailing_whitespace: None,
+        insert_final_newline: None,
+        trim_final_newlines: None,
+    };
+
+    for (uri, language_id, text) in documents {
+        server
+            .open_named_document(text, uri.clone(), language_id)
+            .await?;
+
+        let range_edits: Option<Vec<TextEdit>> = server
+            .request(
+                "textDocument/rangeFormatting",
+                "range_formatting",
+                DocumentRangeFormattingParams {
+                    text_document: TextDocumentIdentifier { uri: uri.clone() },
+                    range: Range::new(Position::new(0, 0), Position::new(1, 0)),
+                    options: options.clone(),
+                    work_done_progress_params: WorkDoneProgressParams::default(),
+                },
+            )
+            .await
+            .with_context(|| format!("range formatting failed for {language_id}"))?
+            .context("range formatting returned no response")?;
+        assert_eq!(range_edits, None, "{language_id}");
+
+        let on_type_edits: Option<Vec<TextEdit>> = server
+            .request(
+                "textDocument/onTypeFormatting",
+                "on_type_formatting",
+                lsp::DocumentOnTypeFormattingParams {
+                    text_document_position: lsp::TextDocumentPositionParams {
+                        text_document: TextDocumentIdentifier { uri: uri.clone() },
+                        position: Position::new(1, 0),
+                    },
+                    ch: "}".to_string(),
+                    options: options.clone(),
+                },
+            )
+            .await
+            .with_context(|| format!("on-type formatting failed for {language_id}"))?
+            .context("on-type formatting returned no response")?;
+        assert_eq!(on_type_edits, None, "{language_id}");
+    }
+
+    server.shutdown().await?;
+    reader.abort();
+
+    Ok(())
+}
+
+#[tokio::test]
 async fn pull_diagnostics() -> Result<()> {
     let factory = ServerFactory::default();
     let (service, client) = factory.create().into_inner();
@@ -1400,6 +1490,9 @@ async fn untitled_document_survives_workspace_folder_remove_and_readd() -> Resul
         force: true,
         scan_kind: ScanKind::KnownFiles,
         verbose: false,
+        load_configuration_only: false,
+        configuration: None,
+        inline_configuration: None,
     })?;
 
     server.shutdown().await?;
@@ -6026,6 +6119,9 @@ export function bar() {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await?
@@ -6223,29 +6319,6 @@ async fn watcher_updates_tailwind_stylesheet() -> Result<()> {
         .await?
         .expect("open_project returned an error");
 
-    // These tests don't load `biome.json`, so the settings are sent directly.
-    let _: biome_service::workspace::UpdateSettingsResult = server
-        .request(
-            "biome/update_settings",
-            "update_settings",
-            biome_service::workspace::UpdateSettingsParams {
-                project_key,
-                configuration: Configuration {
-                    tailwind: Some(biome_configuration::TailwindConfiguration {
-                        stylesheet: Some("./app.css".into()),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                },
-                workspace_directory: Some(fs.working_directory.clone().into()),
-                extended_configurations: Vec::new(),
-                module_graph_resolution_kind: Default::default(),
-                inline_config: None,
-            },
-        )
-        .await?
-        .expect("update_settings returned an error");
-
     let result: ScanProjectResult = server
         .request(
             "biome/scan_project",
@@ -6256,6 +6329,19 @@ async fn watcher_updates_tailwind_stylesheet() -> Result<()> {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                // These tests don't load `biome.json`, so the configuration is
+                // sent directly.
+                configuration: Some(biome_service::workspace::ProjectConfiguration::Inline(
+                    Box::new(Configuration {
+                        tailwind: Some(biome_configuration::TailwindConfiguration {
+                            stylesheet: Some("./app.css".into()),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    }),
+                )),
+                inline_configuration: None,
             },
         )
         .await?
@@ -6458,6 +6544,9 @@ export function bar() {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await?
@@ -6644,6 +6733,9 @@ async fn should_open_and_update_nested_files() -> Result<()> {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await
@@ -6916,6 +7008,9 @@ async fn scan_project_describes_nested_root_configuration() -> Result<()> {
                 force: false,
                 scan_kind: ScanKind::Project,
                 verbose: false,
+                load_configuration_only: false,
+                configuration: None,
+                inline_configuration: None,
             },
         )
         .await?

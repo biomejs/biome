@@ -966,6 +966,7 @@ impl<'src> HtmlLexer<'src> {
             IDT => self
                 .consume_language_identifier(current)
                 .unwrap_or_else(|| self.consume_svelte_identifier(current)),
+            _ if current == b'$' => self.consume_svelte_identifier(current),
             _ => self.consume_single_text_expression(),
         }
     }
@@ -990,13 +991,14 @@ impl<'src> HtmlLexer<'src> {
         HTML_LITERAL
     }
 
-    /// Consumes a Svelte identifier (alphanumeric + underscore only)
+    /// Consumes a Svelte identifier: letters, digits, `_`, and `$`, which
+    /// prefixes store subscriptions such as `$store` in `use:$store.action`.
     fn consume_svelte_identifier(&mut self, first: u8) -> HtmlSyntaxKind {
         self.assert_current_char_boundary();
         self.advance_byte_or_char(first);
 
         while let Some(byte) = self.current_byte() {
-            if is_at_continue_identifier(byte) {
+            if is_at_continue_identifier(byte) || byte == b'$' {
                 self.advance(1);
             } else {
                 break;

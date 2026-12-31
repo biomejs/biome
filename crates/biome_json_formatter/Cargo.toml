@@ -40,19 +40,13 @@ schemars                 = { workspace = true, optional = true }
 serde                    = { workspace = true, features = ["derive"], optional = true }
 
 [dev-dependencies]
-biome_configuration  = { path = "../biome_configuration" }
+biome_bench_utils    = { path = "../biome_bench_utils" }
+biome_configuration  = { path = "../biome_configuration", features = ["lang_json"] }
 biome_formatter      = { path = "../biome_formatter", features = ["countme"] }
-biome_formatter_test = { path = "../biome_formatter_test", features = ["lang_json"] }
-biome_fs             = { path = "../biome_fs" }
+biome_formatter_test = { path = "../biome_formatter_test", features = ["configuration"] }
 biome_json_parser    = { path = "../biome_json_parser" }
-biome_languages      = { path = "../biome_languages", features = ["lang_json"] }
-biome_parser         = { path = "../biome_parser" }
-biome_service        = { path = "../biome_service", features = ["lang_json"] }
-biome_test_utils     = { path = "../biome_test_utils", features = ["lang_json"] }
 countme              = { workspace = true, features = ["enable"] }
 criterion            = { workspace = true }
-serde_json           = { workspace = true }
-similar-asserts      = { workspace = true }
 tests_macros         = { path = "../tests_macros" }
 
 [target.'cfg(all(target_family="unix", not(all(target_arch = "aarch64", target_env = "musl"))))'.dev-dependencies]

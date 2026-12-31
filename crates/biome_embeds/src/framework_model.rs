@@ -2,12 +2,14 @@ use crate::FrameworkSemanticModel;
 use biome_astro_semantic::AstroEmbeddedSemanticModel;
 use biome_rowan::TextSize;
 use biome_semantic::{EmbeddedSemanticModel, PrepareAnalyzedModel};
+use biome_svelte_semantic::SvelteEmbeddedSemanticModel;
 use biome_vue_semantic::{VueModelForTree, VueSemanticModel};
 
 /// The framework that owns a host semantic model.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FrameworkKind {
     Astro,
+    Svelte,
     Vue,
 }
 
@@ -21,6 +23,7 @@ enum HostModel {
 #[derive(Clone)]
 enum EmbeddedModel {
     Astro(AstroEmbeddedSemanticModel),
+    Svelte(SvelteEmbeddedSemanticModel),
     Vue(VueModelForTree),
 }
 
@@ -52,6 +55,9 @@ impl<View> FrameworkModel<View> {
             FrameworkSemanticModel::Astro(model) => EmbeddedModel::Astro(
                 AstroEmbeddedSemanticModel::new(model.clone(), snippet_offset),
             ),
+            FrameworkSemanticModel::Svelte(model) => EmbeddedModel::Svelte(
+                SvelteEmbeddedSemanticModel::new(model.clone(), snippet_offset),
+            ),
             FrameworkSemanticModel::Vue(model) => {
                 EmbeddedModel::Vue(VueModelForTree::new(model.clone(), snippet_offset))
             }
@@ -70,7 +76,7 @@ impl<View> FrameworkModel<View> {
             FrameworkSemanticModel::Vue(model) => Some(EmbeddedModel::Vue(
                 VueModelForTree::standalone(model.clone()),
             )),
-            FrameworkSemanticModel::Astro(_) => None,
+            FrameworkSemanticModel::Astro(_) | FrameworkSemanticModel::Svelte(_) => None,
         };
         Self {
             host: HostModel::Current(model),
@@ -100,7 +106,9 @@ impl<View> FrameworkModel<View> {
     pub fn current_vue_model(&self) -> Option<&VueSemanticModel> {
         match self.current_model() {
             Some(FrameworkSemanticModel::Vue(model)) => Some(model),
-            Some(FrameworkSemanticModel::Astro(_)) | None => None,
+            Some(FrameworkSemanticModel::Astro(_) | FrameworkSemanticModel::Svelte(_)) | None => {
+                None
+            }
         }
     }
 
@@ -108,7 +116,7 @@ impl<View> FrameworkModel<View> {
     pub fn vue_embedded_model(&self) -> Option<&VueModelForTree> {
         match &self.embedded_model {
             Some(EmbeddedModel::Vue(model)) => Some(model),
-            Some(EmbeddedModel::Astro(_)) | None => None,
+            Some(EmbeddedModel::Astro(_) | EmbeddedModel::Svelte(_)) | None => None,
         }
     }
 
@@ -116,6 +124,7 @@ impl<View> FrameworkModel<View> {
     pub fn embedded_model(&self) -> Option<&dyn EmbeddedSemanticModel> {
         match &self.embedded_model {
             Some(EmbeddedModel::Astro(model)) => Some(model),
+            Some(EmbeddedModel::Svelte(model)) => Some(model),
             Some(EmbeddedModel::Vue(model)) => Some(model),
             None => None,
         }
@@ -125,6 +134,7 @@ impl<View> FrameworkModel<View> {
     pub fn embedded_model_describes_tree(&self) -> Option<bool> {
         match &self.embedded_model {
             Some(EmbeddedModel::Astro(model)) => Some(model.describes_tree()),
+            Some(EmbeddedModel::Svelte(model)) => Some(model.describes_tree()),
             Some(EmbeddedModel::Vue(model)) => Some(model.describes_tree()),
             None => None,
         }

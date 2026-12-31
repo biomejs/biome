@@ -2,9 +2,9 @@ use crate::reporter::terminal::ConsoleTraversalSummary;
 use crate::reporter::{
     EvaluatedPathsDiagnostic, FixedPathsDiagnostic, Reporter, ReporterVisitor, ReporterWriter,
 };
-use crate::runner::crawler::EvaluatedPath;
 use crate::runner::execution::Execution;
 use crate::{DiagnosticsPayload, TraversalSummary};
+use biome_service::workspace::EvaluatedPath;
 
 use biome_console::fmt::{Display, Formatter};
 use biome_console::{MarkupBuf, markup};

@@ -1,0 +1,28 @@
+---
+source: crates/biome_cli/tests/snap_test.rs
+expression: redactor(content)
+---
+## Command
+
+```shell
+biome format --write --config-path=config/biome.json src
+```
+
+## `config/biome.json`
+
+```json
+{ "files": { "includes": ["src/**"] } }
+```
+
+## `src/index.js`
+
+```js
+let value = 1;
+
+```
+
+# Emitted Messages
+
+```block
+Formatted 1 file in <TIME>. Fixed 1 file.
+```

@@ -1262,6 +1262,7 @@ export interface RuleDomains {
 	biomePlugin?: RuleDomainValue;
 	convex?: RuleDomainValue;
 	drizzle?: RuleDomainValue;
+	github?: RuleDomainValue;
 	next?: RuleDomainValue;
 	playwright?: RuleDomainValue;
 	project?: RuleDomainValue;
@@ -2961,11 +2962,6 @@ export interface Nursery {
 	 */
 	noArrayDelete?: NoArrayDeleteConfiguration;
 	/**
-	 * Disallow the forEach() method in favor of for...of loops.
-	 * See https://biomejs.dev/linter/rules/no-array-for-each
-	 */
-	noArrayForEach?: NoArrayForEachConfiguration;
-	/**
 	 * Disallow calling array methods on the arguments object.
 	 * See https://biomejs.dev/linter/rules/no-array-methods-on-arguments
 	 */
@@ -2975,6 +2971,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/no-array-reduce
 	 */
 	noArrayReduce?: NoArrayReduceConfiguration;
+	/**
+	 * Prefer toReversed() over reverse().
+	 * See https://biomejs.dev/linter/rules/no-array-reverse
+	 */
+	noArrayReverse?: NoArrayReverseConfiguration;
 	/**
 	 * Disallow sorting an array only to read its smallest or largest value.
 	 * See https://biomejs.dev/linter/rules/no-array-sort-for-min-max
@@ -3106,6 +3107,11 @@ export interface Nursery {
 	 */
 	noDanglingUnderscore?: NoDanglingUnderscoreConfiguration;
 	/**
+	 * Disallow declaring a variable before an early exit when the variable is only used after it.
+	 * See https://biomejs.dev/linter/rules/no-declarations-before-early-exit
+	 */
+	noDeclarationsBeforeEarlyExit?: NoDeclarationsBeforeEarlyExitConfiguration;
+	/**
 	 * Discourages the disabled attribute on form controls and on elements that act as buttons.
 	 * See https://biomejs.dev/linter/rules/no-disabled-attribute
 	 */
@@ -3130,6 +3136,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/no-duplicate-if-branches
 	 */
 	noDuplicateIfBranches?: NoDuplicateIfBranchesConfiguration;
+	/**
+	 * Disallow using the same operand on both sides of && or ||.
+	 * See https://biomejs.dev/linter/rules/no-duplicate-logical-operands
+	 */
+	noDuplicateLogicalOperands?: NoDuplicateLogicalOperandsConfiguration;
 	/**
 	 * Disallow two keys with the same name inside YAML maps.
 	 * See https://biomejs.dev/linter/rules/no-duplicate-map-keys
@@ -3166,6 +3177,11 @@ export interface Nursery {
 	 */
 	noExcessiveNestedBlocks?: NoExcessiveNestedBlocksConfiguration;
 	/**
+	 * Enforce a maximum depth for calls nested inside the arguments of other calls.
+	 * See https://biomejs.dev/linter/rules/no-excessive-nested-calls
+	 */
+	noExcessiveNestedCalls?: NoExcessiveNestedCallsConfiguration;
+	/**
 	 * Limit how complex selectors can be, and disallow chosen parts of selectors.
 	 * See https://biomejs.dev/linter/rules/no-excessive-selector-complexity
 	 */
@@ -3190,6 +3206,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/no-floating-promises
 	 */
 	noFloatingPromises?: NoFloatingPromisesConfiguration;
+	/**
+	 * Disallow wildcard permissions in a GitHub Actions workflow.
+	 * See https://biomejs.dev/linter/rules/no-github-actions-workflow-wildcard-permissions
+	 */
+	noGithubActionsWorkflowWildcardPermissions?: NoGithubActionsWorkflowWildcardPermissionsConfiguration;
 	/**
 	 * Disallow changing a value right after it is created.
 	 * See https://biomejs.dev/linter/rules/no-immediate-mutation
@@ -3266,10 +3287,25 @@ export interface Nursery {
 	 */
 	noMeaninglessVoidOperator?: NoMeaninglessVoidOperatorConfiguration;
 	/**
+	 * Disallow line breaks that look like the end of a statement but aren't.
+	 * See https://biomejs.dev/linter/rules/no-misleading-line-breaks
+	 */
+	noMisleadingLineBreaks?: NoMisleadingLineBreaksConfiguration;
+	/**
 	 * Detect return type annotations that are misleadingly wider than what the implementation actually returns.
 	 * See https://biomejs.dev/linter/rules/no-misleading-return-type
 	 */
 	noMisleadingReturnType?: NoMisleadingReturnTypeConfiguration;
+	/**
+	 * Require a getter's return type to be accepted by the setter of the same property.
+	 * See https://biomejs.dev/linter/rules/no-mismatched-accessor-types
+	 */
+	noMismatchedAccessorTypes?: NoMismatchedAccessorTypesConfiguration;
+	/**
+	 * Use an empty value of the same type as the other branch when spreading a conditional expression into an array.
+	 * See https://biomejs.dev/linter/rules/no-mismatched-array-spread-fallback
+	 */
+	noMismatchedArraySpreadFallback?: NoMismatchedArraySpreadFallbackConfiguration;
 	/**
 	 * Disallow checking a map for one key and then using a different key.
 	 * See https://biomejs.dev/linter/rules/no-mismatched-map-key
@@ -3491,6 +3527,11 @@ export interface Nursery {
 	 */
 	noSinglePromiseInPromiseMethods?: NoSinglePromiseInPromiseMethodsConfiguration;
 	/**
+	 * Disallow early returns in Solid components.
+	 * See https://biomejs.dev/linter/rules/no-solid-early-return
+	 */
+	noSolidEarlyReturn?: NoSolidEarlyReturnConfiguration;
+	/**
 	 * Disallow subtracting two values only to compare the result with 0.
 	 * See https://biomejs.dev/linter/rules/no-subtraction-comparison
 	 */
@@ -3656,6 +3697,16 @@ export interface Nursery {
 	 */
 	noUninvokedArrayCallback?: NoUninvokedArrayCallbackConfiguration;
 	/**
+	 * Disallow unknown descriptors in at-rules.
+	 * See https://biomejs.dev/linter/rules/no-unknown-at-rule-descriptor
+	 */
+	noUnknownAtRuleDescriptor?: NoUnknownAtRuleDescriptorConfiguration;
+	/**
+	 * Disallow unknown values for media features.
+	 * See https://biomejs.dev/linter/rules/no-unknown-media-feature-value
+	 */
+	noUnknownMediaFeatureValue?: NoUnknownMediaFeatureValueConfiguration;
+	/**
 	 * Disallow loop conditions whose variables are never modified in the loop.
 	 * See https://biomejs.dev/linter/rules/no-unmodified-loop-condition
 	 */
@@ -3685,6 +3736,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/no-unsafe-iframe-sandbox
 	 */
 	noUnsafeIframeSandbox?: NoUnsafeIframeSandboxConfiguration;
+	/**
+	 * Disallow accessing members of a value typed as any.
+	 * See https://biomejs.dev/linter/rules/no-unsafe-member-access
+	 */
+	noUnsafeMemberAccess?: NoUnsafeMemberAccessConfiguration;
 	/**
 	 * Disallow + operations with operands that are known to be unsafe.
 	 * See https://biomejs.dev/linter/rules/no-unsafe-plus-operands
@@ -4166,10 +4222,20 @@ export interface Nursery {
 	 */
 	useAstroClientOnlyDirectiveValue?: UseAstroClientOnlyDirectiveValueConfiguration;
 	/**
+	 * Require functions that return a Promise to be async.
+	 * See https://biomejs.dev/linter/rules/use-async-promise-function
+	 */
+	useAsyncPromiseFunction?: UseAsyncPromiseFunctionConfiguration;
+	/**
 	 * Disallow assignments that can be based on outdated values because of await or yield.
 	 * See https://biomejs.dev/linter/rules/use-atomic-updates
 	 */
 	useAtomicUpdates?: UseAtomicUpdatesConfiguration;
+	/**
+	 * Require await instead of .then(), .catch(), and .finally() to read promise results.
+	 * See https://biomejs.dev/linter/rules/use-await-instead-of-then
+	 */
+	useAwaitInsteadOfThen?: UseAwaitInsteadOfThenConfiguration;
 	/**
 	 * Enforce that await is only used on Promise values.
 	 * See https://biomejs.dev/linter/rules/use-await-thenable
@@ -4250,6 +4316,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/use-consistent-function-style
 	 */
 	useConsistentFunctionStyle?: UseConsistentFunctionStyleConfiguration;
+	/**
+	 * Require the type arguments of a constructor call to be written in a consistent place.
+	 * See https://biomejs.dev/linter/rules/use-consistent-generic-constructors
+	 */
+	useConsistentGenericConstructors?: UseConsistentGenericConstructorsConfiguration;
 	/**
 	 * Enforce that all heading levels are consistent and ordered.
 	 * See https://biomejs.dev/linter/rules/use-consistent-heading-level
@@ -4386,6 +4457,26 @@ export interface Nursery {
 	 */
 	useFlatMathMinMax?: UseFlatMathMinMaxConfiguration;
 	/**
+	 * Require an explicit, valid method attribute on every \<form> element.
+	 * See https://biomejs.dev/linter/rules/use-form-method
+	 */
+	useFormMethod?: UseFormMethodConfiguration;
+	/**
+	 * Require a name for the jobs of GitHub Actions workflows.
+	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-job-name
+	 */
+	useGithubActionsWorkflowJobName?: UseGithubActionsWorkflowJobNameConfiguration;
+	/**
+	 * Require a name for GitHub Actions workflows.
+	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-name
+	 */
+	useGithubActionsWorkflowName?: UseGithubActionsWorkflowNameConfiguration;
+	/**
+	 * Require a name for the steps of GitHub Actions workflows.
+	 * See https://biomejs.dev/linter/rules/use-github-actions-workflow-step-name
+	 */
+	useGithubActionsWorkflowStepName?: UseGithubActionsWorkflowStepNameConfiguration;
+	/**
 	 * Require regular expressions passed to matchAll() to have the g flag.
 	 * See https://biomejs.dev/linter/rules/use-global-regex-in-match-all
 	 */
@@ -4496,6 +4587,21 @@ export interface Nursery {
 	 */
 	usePackageJsonValidLicense?: UsePackageJsonValidLicenseConfiguration;
 	/**
+	 * Require the os field in package.json to be a valid list of operating systems.
+	 * See https://biomejs.dev/linter/rules/use-package-json-valid-os
+	 */
+	usePackageJsonValidOs?: UsePackageJsonValidOsConfiguration;
+	/**
+	 * Use retrying Playwright assertions to check locator state.
+	 * See https://biomejs.dev/linter/rules/use-playwright-web-first-assertions
+	 */
+	usePlaywrightWebFirstAssertions?: UsePlaywrightWebFirstAssertionsConfiguration;
+	/**
+	 * Enforce standard names for the parameters of the function passed to new Promise().
+	 * See https://biomejs.dev/linter/rules/use-promise-param-names
+	 */
+	usePromiseParamNames?: UsePromiseParamNamesConfiguration;
+	/**
 	 * Require Error objects as Promise rejection reasons.
 	 * See https://biomejs.dev/linter/rules/use-promise-reject-errors
 	 */
@@ -4521,10 +4627,20 @@ export interface Nursery {
 	 */
 	useReactNativeValidPlatformColors?: UseReactNativeValidPlatformColorsConfiguration;
 	/**
+	 * Require the i flag when it makes a regular expression simpler.
+	 * See https://biomejs.dev/linter/rules/use-regex-ignore-case
+	 */
+	useRegexIgnoreCase?: UseRegexIgnoreCaseConfiguration;
+	/**
 	 * Enforce RegExp#exec over String#match if no global flag is provided.
 	 * See https://biomejs.dev/linter/rules/use-regexp-exec
 	 */
 	useRegexpExec?: UseRegexpExecConfiguration;
+	/**
+	 * Prefer a Set and its has() method over an array and its includes() method when checking whether a value is present.
+	 * See https://biomejs.dev/linter/rules/use-set-has
+	 */
+	useSetHas?: UseSetHasConfiguration;
 	/**
 	 * Prefer the methods of Set for combining and comparing Sets.
 	 * See https://biomejs.dev/linter/rules/use-set-methods
@@ -4595,6 +4711,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/use-svelte-store-initial-value
 	 */
 	useSvelteStoreInitialValue?: UseSvelteStoreInitialValueConfiguration;
+	/**
+	 * Require a non-empty viewBox attribute on \<svg> elements.
+	 * See https://biomejs.dev/linter/rules/use-svg-view-box
+	 */
+	useSvgViewBox?: UseSvgViewBoxConfiguration;
 	/**
 	 * Enforce using fewer Tailwind utilities instead of multiple utilities that are functionally the same.
 	 * See https://biomejs.dev/linter/rules/use-tailwind-shorthand-classes
@@ -4765,6 +4886,11 @@ export interface Nursery {
 	 * See https://biomejs.dev/linter/rules/use-vue-emits-validator-return
 	 */
 	useVueEmitsValidatorReturn?: UseVueEmitsValidatorReturnConfiguration;
+	/**
+	 * Require Vue components to declare which properties parent components can access.
+	 * See https://biomejs.dev/linter/rules/use-vue-expose
+	 */
+	useVueExpose?: UseVueExposeConfiguration;
 	/**
 	 * Require specific variable names for the results of defineProps(), defineEmits(), defineSlots(), useSlots() and useAttrs().
 	 * See https://biomejs.dev/linter/rules/use-vue-macro-variable-name
@@ -6859,12 +6985,12 @@ export type NoArgumentsCallerOrCalleeConfiguration =
 	RulePlainConfiguration | RuleWithNoArgumentsCallerOrCalleeOptions;
 export type NoArrayDeleteConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayDeleteOptions;
-export type NoArrayForEachConfiguration =
-	RulePlainConfiguration | RuleWithNoArrayForEachOptions;
 export type NoArrayMethodsOnArgumentsConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayMethodsOnArgumentsOptions;
 export type NoArrayReduceConfiguration =
 	RulePlainConfiguration | RuleWithNoArrayReduceOptions;
+export type NoArrayReverseConfiguration =
+	RulePlainConfiguration | RuleWithNoArrayReverseOptions;
 export type NoArraySortForMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithNoArraySortForMinMaxOptions;
 export type NoAstroComponentDefaultExportConfiguration =
@@ -6917,6 +7043,8 @@ export type NoConvexWrongRuntimeImportsConfiguration =
 	RulePlainConfiguration | RuleWithNoConvexWrongRuntimeImportsOptions;
 export type NoDanglingUnderscoreConfiguration =
 	RulePlainConfiguration | RuleWithNoDanglingUnderscoreOptions;
+export type NoDeclarationsBeforeEarlyExitConfiguration =
+	RulePlainConfiguration | RuleWithNoDeclarationsBeforeEarlyExitOptions;
 export type NoDisabledAttributeConfiguration =
 	RulePlainConfiguration | RuleWithNoDisabledAttributeOptions;
 export type NoDoubleComparisonConfiguration =
@@ -6927,6 +7055,8 @@ export type NoDuplicateExportsConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateExportsOptions;
 export type NoDuplicateIfBranchesConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateIfBranchesOptions;
+export type NoDuplicateLogicalOperandsConfiguration =
+	RulePlainConfiguration | RuleWithNoDuplicateLogicalOperandsOptions;
 export type NoDuplicateMapKeysConfiguration =
 	RulePlainConfiguration | RuleWithNoDuplicateMapKeysOptions;
 export type NoDuplicateTypeConstituentsConfiguration =
@@ -6941,6 +7071,8 @@ export type NoErasingOperationConfiguration =
 	RulePlainConfiguration | RuleWithNoErasingOperationOptions;
 export type NoExcessiveNestedBlocksConfiguration =
 	RulePlainConfiguration | RuleWithNoExcessiveNestedBlocksOptions;
+export type NoExcessiveNestedCallsConfiguration =
+	RulePlainConfiguration | RuleWithNoExcessiveNestedCallsOptions;
 export type NoExcessiveSelectorComplexityConfiguration =
 	RulePlainConfiguration | RuleWithNoExcessiveSelectorComplexityOptions;
 export type NoExcessiveStatementsPerFunctionConfiguration =
@@ -6951,6 +7083,9 @@ export type NoExtendNativeConfiguration =
 	RulePlainConfiguration | RuleWithNoExtendNativeOptions;
 export type NoFloatingPromisesConfiguration =
 	RulePlainConfiguration | RuleWithNoFloatingPromisesOptions;
+export type NoGithubActionsWorkflowWildcardPermissionsConfiguration =
+	| RulePlainConfiguration
+	| RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions;
 export type NoImmediateMutationConfiguration =
 	RulePlainConfiguration | RuleWithNoImmediateMutationOptions;
 export type NoImpliedEvalConfiguration =
@@ -6981,8 +7116,14 @@ export type NoMapSpreadConfiguration =
 	RulePlainConfiguration | RuleWithNoMapSpreadOptions;
 export type NoMeaninglessVoidOperatorConfiguration =
 	RulePlainConfiguration | RuleWithNoMeaninglessVoidOperatorOptions;
+export type NoMisleadingLineBreaksConfiguration =
+	RulePlainConfiguration | RuleWithNoMisleadingLineBreaksOptions;
 export type NoMisleadingReturnTypeConfiguration =
 	RulePlainConfiguration | RuleWithNoMisleadingReturnTypeOptions;
+export type NoMismatchedAccessorTypesConfiguration =
+	RulePlainConfiguration | RuleWithNoMismatchedAccessorTypesOptions;
+export type NoMismatchedArraySpreadFallbackConfiguration =
+	RulePlainConfiguration | RuleWithNoMismatchedArraySpreadFallbackOptions;
 export type NoMismatchedMapKeyConfiguration =
 	RulePlainConfiguration | RuleWithNoMismatchedMapKeyOptions;
 export type NoMisplacedListElementsConfiguration =
@@ -7072,6 +7213,8 @@ export type NoShortTimeValuesConfiguration =
 	RulePlainConfiguration | RuleWithNoShortTimeValuesOptions;
 export type NoSinglePromiseInPromiseMethodsConfiguration =
 	RulePlainConfiguration | RuleWithNoSinglePromiseInPromiseMethodsOptions;
+export type NoSolidEarlyReturnConfiguration =
+	RulePlainConfiguration | RuleWithNoSolidEarlyReturnOptions;
 export type NoSubtractionComparisonConfiguration =
 	RulePlainConfiguration | RuleWithNoSubtractionComparisonOptions;
 export type NoSvelteAddEventListenerConfiguration =
@@ -7138,6 +7281,10 @@ export type NoUndeclaredCustomPropertiesConfiguration =
 	RulePlainConfiguration | RuleWithNoUndeclaredCustomPropertiesOptions;
 export type NoUninvokedArrayCallbackConfiguration =
 	RulePlainConfiguration | RuleWithNoUninvokedArrayCallbackOptions;
+export type NoUnknownAtRuleDescriptorConfiguration =
+	RulePlainConfiguration | RuleWithNoUnknownAtRuleDescriptorOptions;
+export type NoUnknownMediaFeatureValueConfiguration =
+	RulePlainConfiguration | RuleWithNoUnknownMediaFeatureValueOptions;
 export type NoUnmodifiedLoopConditionConfiguration =
 	RulePlainConfiguration | RuleWithNoUnmodifiedLoopConditionOptions;
 export type NoUnnecessaryStringTrimConfiguration =
@@ -7150,6 +7297,8 @@ export type NoUnresolvedDefaultImportConfiguration =
 	RulePlainConfiguration | RuleWithNoUnresolvedDefaultImportOptions;
 export type NoUnsafeIframeSandboxConfiguration =
 	RulePlainConfiguration | RuleWithNoUnsafeIframeSandboxOptions;
+export type NoUnsafeMemberAccessConfiguration =
+	RulePlainConfiguration | RuleWithNoUnsafeMemberAccessOptions;
 export type NoUnsafePlusOperandsConfiguration =
 	RulePlainConfiguration | RuleWithNoUnsafePlusOperandsOptions;
 export type NoUnsafeReturnConfiguration =
@@ -7342,8 +7491,12 @@ export type UseAccessorPairsConfiguration =
 	RulePlainConfiguration | RuleWithUseAccessorPairsOptions;
 export type UseAstroClientOnlyDirectiveValueConfiguration =
 	RulePlainConfiguration | RuleWithUseAstroClientOnlyDirectiveValueOptions;
+export type UseAsyncPromiseFunctionConfiguration =
+	RulePlainConfiguration | RuleWithUseAsyncPromiseFunctionOptions;
 export type UseAtomicUpdatesConfiguration =
 	RulePlainConfiguration | RuleWithUseAtomicUpdatesOptions;
+export type UseAwaitInsteadOfThenConfiguration =
+	RulePlainConfiguration | RuleWithUseAwaitInsteadOfThenOptions;
 export type UseAwaitThenableConfiguration =
 	RulePlainConfiguration | RuleWithUseAwaitThenableOptions;
 export type UseBetterDomTraversingConfiguration =
@@ -7376,6 +7529,8 @@ export type UseConsistentFontWeightNotationConfiguration =
 	RulePlainConfiguration | RuleWithUseConsistentFontWeightNotationOptions;
 export type UseConsistentFunctionStyleConfiguration =
 	RulePlainConfiguration | RuleWithUseConsistentFunctionStyleOptions;
+export type UseConsistentGenericConstructorsConfiguration =
+	RulePlainConfiguration | RuleWithUseConsistentGenericConstructorsOptions;
 export type UseConsistentHeadingLevelConfiguration =
 	RulePlainConfiguration | RuleWithUseConsistentHeadingLevelOptions;
 export type UseConsistentIndexedObjectStyleConfiguration =
@@ -7430,6 +7585,14 @@ export type UseFencedCodeLanguageConfiguration =
 	RulePlainConfiguration | RuleWithUseFencedCodeLanguageOptions;
 export type UseFlatMathMinMaxConfiguration =
 	RulePlainConfiguration | RuleWithUseFlatMathMinMaxOptions;
+export type UseFormMethodConfiguration =
+	RulePlainConfiguration | RuleWithUseFormMethodOptions;
+export type UseGithubActionsWorkflowJobNameConfiguration =
+	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowJobNameOptions;
+export type UseGithubActionsWorkflowNameConfiguration =
+	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowNameOptions;
+export type UseGithubActionsWorkflowStepNameConfiguration =
+	RulePlainConfiguration | RuleWithUseGithubActionsWorkflowStepNameOptions;
 export type UseGlobalRegexInMatchAllConfiguration =
 	RulePlainConfiguration | RuleWithUseGlobalRegexInMatchAllOptions;
 export type UseGlobalRegexInReplaceAllConfiguration =
@@ -7474,6 +7637,12 @@ export type UsePackageJsonValidEnginesConfiguration =
 	RulePlainConfiguration | RuleWithUsePackageJsonValidEnginesOptions;
 export type UsePackageJsonValidLicenseConfiguration =
 	RulePlainConfiguration | RuleWithUsePackageJsonValidLicenseOptions;
+export type UsePackageJsonValidOsConfiguration =
+	RulePlainConfiguration | RuleWithUsePackageJsonValidOsOptions;
+export type UsePlaywrightWebFirstAssertionsConfiguration =
+	RulePlainConfiguration | RuleWithUsePlaywrightWebFirstAssertionsOptions;
+export type UsePromiseParamNamesConfiguration =
+	RulePlainConfiguration | RuleWithUsePromiseParamNamesOptions;
 export type UsePromiseRejectErrorsConfiguration =
 	RulePlainConfiguration | RuleWithUsePromiseRejectErrorsOptions;
 export type UseReactCompilerConfiguration =
@@ -7484,8 +7653,12 @@ export type UseReactNamingConventionConfiguration =
 	RulePlainConfiguration | RuleWithUseReactNamingConventionOptions;
 export type UseReactNativeValidPlatformColorsConfiguration =
 	RulePlainConfiguration | RuleWithUseReactNativeValidPlatformColorsOptions;
+export type UseRegexIgnoreCaseConfiguration =
+	RulePlainConfiguration | RuleWithUseRegexIgnoreCaseOptions;
 export type UseRegexpExecConfiguration =
 	RulePlainConfiguration | RuleWithUseRegexpExecOptions;
+export type UseSetHasConfiguration =
+	RulePlainConfiguration | RuleWithUseSetHasOptions;
 export type UseSetMethodsConfiguration =
 	RulePlainConfiguration | RuleWithUseSetMethodsOptions;
 export type UseSetSizeConfiguration =
@@ -7514,6 +7687,8 @@ export type UseSvelteShorthandDirectiveConfiguration =
 	RulePlainConfiguration | RuleWithUseSvelteShorthandDirectiveOptions;
 export type UseSvelteStoreInitialValueConfiguration =
 	RulePlainConfiguration | RuleWithUseSvelteStoreInitialValueOptions;
+export type UseSvgViewBoxConfiguration =
+	RulePlainConfiguration | RuleWithUseSvgViewBoxOptions;
 export type UseTailwindShorthandClassesConfiguration =
 	RulePlainConfiguration | RuleWithUseTailwindShorthandClassesOptions;
 export type UseTailwindSortedClassesConfiguration =
@@ -7585,6 +7760,8 @@ export type UseVueEmitValidatorConfiguration =
 	RulePlainConfiguration | RuleWithUseVueEmitValidatorOptions;
 export type UseVueEmitsValidatorReturnConfiguration =
 	RulePlainConfiguration | RuleWithUseVueEmitsValidatorReturnOptions;
+export type UseVueExposeConfiguration =
+	RulePlainConfiguration | RuleWithUseVueExposeOptions;
 export type UseVueMacroVariableNameConfiguration =
 	RulePlainConfiguration | RuleWithUseVueMacroVariableNameOptions;
 export type UseVueMatchingComponentFileNameConfiguration =
@@ -9462,10 +9639,6 @@ export interface RuleWithNoArrayDeleteOptions {
 	level: RulePlainConfiguration;
 	options?: NoArrayDeleteOptions;
 }
-export interface RuleWithNoArrayForEachOptions {
-	level: RulePlainConfiguration;
-	options?: NoArrayForEachOptions;
-}
 export interface RuleWithNoArrayMethodsOnArgumentsOptions {
 	level: RulePlainConfiguration;
 	options?: NoArrayMethodsOnArgumentsOptions;
@@ -9473,6 +9646,14 @@ export interface RuleWithNoArrayMethodsOnArgumentsOptions {
 export interface RuleWithNoArrayReduceOptions {
 	level: RulePlainConfiguration;
 	options?: NoArrayReduceOptions;
+}
+export interface RuleWithNoArrayReverseOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoArrayReverseOptions;
 }
 export interface RuleWithNoArraySortForMinMaxOptions {
 	/**
@@ -9610,6 +9791,14 @@ export interface RuleWithNoDanglingUnderscoreOptions {
 	level: RulePlainConfiguration;
 	options?: NoDanglingUnderscoreOptions;
 }
+export interface RuleWithNoDeclarationsBeforeEarlyExitOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoDeclarationsBeforeEarlyExitOptions;
+}
 export interface RuleWithNoDisabledAttributeOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -9637,6 +9826,14 @@ export interface RuleWithNoDuplicateExportsOptions {
 export interface RuleWithNoDuplicateIfBranchesOptions {
 	level: RulePlainConfiguration;
 	options?: NoDuplicateIfBranchesOptions;
+}
+export interface RuleWithNoDuplicateLogicalOperandsOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoDuplicateLogicalOperandsOptions;
 }
 export interface RuleWithNoDuplicateMapKeysOptions {
 	level: RulePlainConfiguration;
@@ -9670,6 +9867,10 @@ export interface RuleWithNoExcessiveNestedBlocksOptions {
 	level: RulePlainConfiguration;
 	options?: NoExcessiveNestedBlocksOptions;
 }
+export interface RuleWithNoExcessiveNestedCallsOptions {
+	level: RulePlainConfiguration;
+	options?: NoExcessiveNestedCallsOptions;
+}
 export interface RuleWithNoExcessiveSelectorComplexityOptions {
 	level: RulePlainConfiguration;
 	options?: NoExcessiveSelectorComplexityOptions;
@@ -9697,6 +9898,10 @@ export interface RuleWithNoFloatingPromisesOptions {
 	fix?: FixKind;
 	level: RulePlainConfiguration;
 	options?: NoFloatingPromisesOptions;
+}
+export interface RuleWithNoGithubActionsWorkflowWildcardPermissionsOptions {
+	level: RulePlainConfiguration;
+	options?: NoGithubActionsWorkflowWildcardPermissionsOptions;
 }
 export interface RuleWithNoImmediateMutationOptions {
 	/**
@@ -9778,9 +9983,25 @@ export interface RuleWithNoMeaninglessVoidOperatorOptions {
 	level: RulePlainConfiguration;
 	options?: NoMeaninglessVoidOperatorOptions;
 }
+export interface RuleWithNoMisleadingLineBreaksOptions {
+	level: RulePlainConfiguration;
+	options?: NoMisleadingLineBreaksOptions;
+}
 export interface RuleWithNoMisleadingReturnTypeOptions {
 	level: RulePlainConfiguration;
 	options?: NoMisleadingReturnTypeOptions;
+}
+export interface RuleWithNoMismatchedAccessorTypesOptions {
+	level: RulePlainConfiguration;
+	options?: NoMismatchedAccessorTypesOptions;
+}
+export interface RuleWithNoMismatchedArraySpreadFallbackOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoMismatchedArraySpreadFallbackOptions;
 }
 export interface RuleWithNoMismatchedMapKeyOptions {
 	level: RulePlainConfiguration;
@@ -10010,6 +10231,14 @@ export interface RuleWithNoSinglePromiseInPromiseMethodsOptions {
 	level: RulePlainConfiguration;
 	options?: NoSinglePromiseInPromiseMethodsOptions;
 }
+export interface RuleWithNoSolidEarlyReturnOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: NoSolidEarlyReturnOptions;
+}
 export interface RuleWithNoSubtractionComparisonOptions {
 	/**
 	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
@@ -10182,6 +10411,14 @@ export interface RuleWithNoUninvokedArrayCallbackOptions {
 	level: RulePlainConfiguration;
 	options?: NoUninvokedArrayCallbackOptions;
 }
+export interface RuleWithNoUnknownAtRuleDescriptorOptions {
+	level: RulePlainConfiguration;
+	options?: NoUnknownAtRuleDescriptorOptions;
+}
+export interface RuleWithNoUnknownMediaFeatureValueOptions {
+	level: RulePlainConfiguration;
+	options?: NoUnknownMediaFeatureValueOptions;
+}
 export interface RuleWithNoUnmodifiedLoopConditionOptions {
 	level: RulePlainConfiguration;
 	options?: NoUnmodifiedLoopConditionOptions;
@@ -10213,6 +10450,10 @@ export interface RuleWithNoUnresolvedDefaultImportOptions {
 export interface RuleWithNoUnsafeIframeSandboxOptions {
 	level: RulePlainConfiguration;
 	options?: NoUnsafeIframeSandboxOptions;
+}
+export interface RuleWithNoUnsafeMemberAccessOptions {
+	level: RulePlainConfiguration;
+	options?: NoUnsafeMemberAccessOptions;
 }
 export interface RuleWithNoUnsafePlusOperandsOptions {
 	level: RulePlainConfiguration;
@@ -10698,9 +10939,21 @@ export interface RuleWithUseAstroClientOnlyDirectiveValueOptions {
 	level: RulePlainConfiguration;
 	options?: UseAstroClientOnlyDirectiveValueOptions;
 }
+export interface RuleWithUseAsyncPromiseFunctionOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseAsyncPromiseFunctionOptions;
+}
 export interface RuleWithUseAtomicUpdatesOptions {
 	level: RulePlainConfiguration;
 	options?: UseAtomicUpdatesOptions;
+}
+export interface RuleWithUseAwaitInsteadOfThenOptions {
+	level: RulePlainConfiguration;
+	options?: UseAwaitInsteadOfThenOptions;
 }
 export interface RuleWithUseAwaitThenableOptions {
 	level: RulePlainConfiguration;
@@ -10801,6 +11054,14 @@ export interface RuleWithUseConsistentFontWeightNotationOptions {
 export interface RuleWithUseConsistentFunctionStyleOptions {
 	level: RulePlainConfiguration;
 	options?: UseConsistentFunctionStyleOptions;
+}
+export interface RuleWithUseConsistentGenericConstructorsOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseConsistentGenericConstructorsOptions;
 }
 export interface RuleWithUseConsistentHeadingLevelOptions {
 	level: RulePlainConfiguration;
@@ -10982,6 +11243,22 @@ export interface RuleWithUseFlatMathMinMaxOptions {
 	level: RulePlainConfiguration;
 	options?: UseFlatMathMinMaxOptions;
 }
+export interface RuleWithUseFormMethodOptions {
+	level: RulePlainConfiguration;
+	options?: UseFormMethodOptions;
+}
+export interface RuleWithUseGithubActionsWorkflowJobNameOptions {
+	level: RulePlainConfiguration;
+	options?: UseGithubActionsWorkflowJobNameOptions;
+}
+export interface RuleWithUseGithubActionsWorkflowNameOptions {
+	level: RulePlainConfiguration;
+	options?: UseGithubActionsWorkflowNameOptions;
+}
+export interface RuleWithUseGithubActionsWorkflowStepNameOptions {
+	level: RulePlainConfiguration;
+	options?: UseGithubActionsWorkflowStepNameOptions;
+}
 export interface RuleWithUseGlobalRegexInMatchAllOptions {
 	level: RulePlainConfiguration;
 	options?: UseGlobalRegexInMatchAllOptions;
@@ -11106,6 +11383,18 @@ export interface RuleWithUsePackageJsonValidLicenseOptions {
 	level: RulePlainConfiguration;
 	options?: UsePackageJsonValidLicenseOptions;
 }
+export interface RuleWithUsePackageJsonValidOsOptions {
+	level: RulePlainConfiguration;
+	options?: UsePackageJsonValidOsOptions;
+}
+export interface RuleWithUsePlaywrightWebFirstAssertionsOptions {
+	level: RulePlainConfiguration;
+	options?: UsePlaywrightWebFirstAssertionsOptions;
+}
+export interface RuleWithUsePromiseParamNamesOptions {
+	level: RulePlainConfiguration;
+	options?: UsePromiseParamNamesOptions;
+}
 export interface RuleWithUsePromiseRejectErrorsOptions {
 	level: RulePlainConfiguration;
 	options?: UsePromiseRejectErrorsOptions;
@@ -11130,9 +11419,25 @@ export interface RuleWithUseReactNativeValidPlatformColorsOptions {
 	level: RulePlainConfiguration;
 	options?: UseReactNativeValidPlatformColorsOptions;
 }
+export interface RuleWithUseRegexIgnoreCaseOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseRegexIgnoreCaseOptions;
+}
 export interface RuleWithUseRegexpExecOptions {
 	level: RulePlainConfiguration;
 	options?: UseRegexpExecOptions;
+}
+export interface RuleWithUseSetHasOptions {
+	/**
+	 * Controls the applicability of the rule's fix. `none` suppresses the fix, while `safe` and `unsafe` reclassify its applicability. This setting does not change the fix itself.
+	 */
+	fix?: FixKind;
+	level: RulePlainConfiguration;
+	options?: UseSetHasOptions;
 }
 export interface RuleWithUseSetMethodsOptions {
 	/**
@@ -11213,6 +11518,10 @@ export interface RuleWithUseSvelteShorthandDirectiveOptions {
 export interface RuleWithUseSvelteStoreInitialValueOptions {
 	level: RulePlainConfiguration;
 	options?: UseSvelteStoreInitialValueOptions;
+}
+export interface RuleWithUseSvgViewBoxOptions {
+	level: RulePlainConfiguration;
+	options?: UseSvgViewBoxOptions;
 }
 export interface RuleWithUseTailwindShorthandClassesOptions {
 	/**
@@ -11421,6 +11730,10 @@ export interface RuleWithUseVueEmitValidatorOptions {
 export interface RuleWithUseVueEmitsValidatorReturnOptions {
 	level: RulePlainConfiguration;
 	options?: UseVueEmitsValidatorReturnOptions;
+}
+export interface RuleWithUseVueExposeOptions {
+	level: RulePlainConfiguration;
+	options?: UseVueExposeOptions;
 }
 export interface RuleWithUseVueMacroVariableNameOptions {
 	/**
@@ -13529,9 +13842,15 @@ export type NoAccidentalBitwiseOperatorsOptions = {};
 export type NoAmdOptions = {};
 export type NoArgumentsCallerOrCalleeOptions = {};
 export type NoArrayDeleteOptions = {};
-export type NoArrayForEachOptions = {};
 export type NoArrayMethodsOnArgumentsOptions = {};
 export type NoArrayReduceOptions = {};
+export interface NoArrayReverseOptions {
+	/**
+	 * Allow `reverse()` calls whose return value isn't used, such as `array.reverse();`.
+	 * Enabled by default.
+	 */
+	allowExpressionStatement?: boolean;
+}
 export type NoArraySortForMinMaxOptions = {};
 export type NoAstroComponentDefaultExportOptions = {};
 export type NoAstroConflictingSetDirectivesOptions = {};
@@ -13566,6 +13885,7 @@ export type NoConvexTimeOrRandomInQueriesOptions = {};
 export type NoConvexTopOfHourCronsOptions = {};
 export type NoConvexWrongRuntimeImportsOptions = {};
 export type NoDanglingUnderscoreOptions = {};
+export type NoDeclarationsBeforeEarlyExitOptions = {};
 export type NoDisabledAttributeOptions = {};
 export type NoDoubleComparisonOptions = {};
 export interface NoDrizzleDbObjectInsideTransactionOptions {
@@ -13576,6 +13896,7 @@ export interface NoDrizzleDbObjectInsideTransactionOptions {
 }
 export type NoDuplicateExportsOptions = {};
 export type NoDuplicateIfBranchesOptions = {};
+export type NoDuplicateLogicalOperandsOptions = {};
 export type NoDuplicateMapKeysOptions = {};
 export interface NoDuplicateTypeConstituentsOptions {
 	/**
@@ -13606,6 +13927,12 @@ export interface NoExcessiveNestedBlocksOptions {
 	ignoreAtRules?: string[];
 	/**
 	 * Maximum block nesting depth allowed (default: 4)
+	 */
+	max?: number;
+}
+export interface NoExcessiveNestedCallsOptions {
+	/**
+	 * The maximum number of calls that can be nested inside each other's arguments (default: 3).
 	 */
 	max?: number;
 }
@@ -13713,6 +14040,7 @@ export interface NoExtendNativeOptions {
 	ignore?: string[];
 }
 export type NoFloatingPromisesOptions = {};
+export type NoGithubActionsWorkflowWildcardPermissionsOptions = {};
 export type NoImmediateMutationOptions = {};
 export type NoImpliedEvalOptions = {};
 export type NoInvalidFetchOptionsOptions = {};
@@ -13755,7 +14083,10 @@ export interface NoMapSpreadOptions {
 	ignoreRereads?: boolean;
 }
 export type NoMeaninglessVoidOperatorOptions = {};
+export type NoMisleadingLineBreaksOptions = {};
 export type NoMisleadingReturnTypeOptions = {};
+export type NoMismatchedAccessorTypesOptions = {};
+export type NoMismatchedArraySpreadFallbackOptions = {};
 export type NoMismatchedMapKeyOptions = {};
 export type NoMisplacedListElementsOptions = {};
 export type NoMissingScssInterpolationOptions = {};
@@ -13807,6 +14138,7 @@ export interface NoShortTimeValuesOptions {
 	minimum?: number;
 }
 export type NoSinglePromiseInPromiseMethodsOptions = {};
+export type NoSolidEarlyReturnOptions = {};
 export type NoSubtractionComparisonOptions = {};
 export type NoSvelteAddEventListenerOptions = {};
 export type NoSvelteAsyncStoreOptions = {};
@@ -13929,12 +14261,27 @@ export interface NoTripleSlashReferenceOptions {
 export type NoUndeclaredClassesOptions = {};
 export type NoUndeclaredCustomPropertiesOptions = {};
 export type NoUninvokedArrayCallbackOptions = {};
+export interface NoUnknownAtRuleDescriptorOptions {
+	/**
+	 * Descriptor names to allow in any at-rule (case-insensitive).
+	 */
+	allow?: string[];
+}
+export interface NoUnknownMediaFeatureValueOptions {
+	/**
+	 * Additional values to allow for each media feature (case-insensitive).
+	 * Each key is the name of a media feature, without a `min-`, `max-`, or vendor prefix.
+	 * The value `*` allows any value.
+	 */
+	allow?: Record<string, string[]>;
+}
 export type NoUnmodifiedLoopConditionOptions = {};
 export type NoUnnecessaryStringTrimOptions = {};
 export type NoUnreadableForOfExpressionOptions = {};
 export type NoUnreadableIifeOptions = {};
 export type NoUnresolvedDefaultImportOptions = {};
 export type NoUnsafeIframeSandboxOptions = {};
+export type NoUnsafeMemberAccessOptions = {};
 export type NoUnsafePlusOperandsOptions = {};
 export type NoUnsafeReturnOptions = {};
 export type NoUnsafeSqliteInterpolationOptions = {};
@@ -14120,7 +14467,16 @@ export type NoZeroFractionsOptions = {};
 export type NoZeroLengthUnitOptions = {};
 export type UseAccessorPairsOptions = {};
 export type UseAstroClientOnlyDirectiveValueOptions = {};
+export interface UseAsyncPromiseFunctionOptions {
+	/**
+	 * Allows functions whose return type is `any` or `unknown` to not be
+	 * `async`. When set to `false`, these functions are reported, because
+	 * they might return a Promise. Enabled by default.
+	 */
+	allowAny?: boolean;
+}
 export type UseAtomicUpdatesOptions = {};
+export type UseAwaitInsteadOfThenOptions = {};
 export type UseAwaitThenableOptions = {};
 export type UseBetterDomTraversingOptions = {};
 export type UseBigintLiteralsOptions = {};
@@ -14213,6 +14569,12 @@ export interface UseConsistentFunctionStyleOptions {
 	 * The function style to enforce. Default: `"expression"`.
 	 */
 	style?: FunctionStyle;
+}
+export interface UseConsistentGenericConstructorsOptions {
+	/**
+	 * Where the type arguments of a constructor call must be written.
+	 */
+	style?: GenericConstructorStyle;
 }
 export type UseConsistentHeadingLevelOptions = {};
 export interface UseConsistentIndexedObjectStyleOptions {
@@ -14337,6 +14699,10 @@ export interface UseFencedCodeLanguageOptions {
 	languageOnly?: boolean;
 }
 export type UseFlatMathMinMaxOptions = {};
+export type UseFormMethodOptions = {};
+export type UseGithubActionsWorkflowJobNameOptions = {};
+export type UseGithubActionsWorkflowNameOptions = {};
+export type UseGithubActionsWorkflowStepNameOptions = {};
 export type UseGlobalRegexInMatchAllOptions = {};
 export type UseGlobalRegexInReplaceAllOptions = {};
 /**
@@ -14375,11 +14741,11 @@ export type UseNextScriptForGoogleAnalyticsOptions = {};
  */
 export interface UseNullishCoalescingOptions {
 	/**
-	 * Whether to ignore `||` and `||=` binary operations used inside a `Boolean()` call (default: `false`).
+	 * Whether to ignore `||` and `||=` whose value is passed to the global `Boolean()` function (default: `false`).
 	 */
 	ignoreBooleanCoercion?: boolean;
 	/**
-	 * Ignore `||` expressions in conditional test positions (default: `true`).
+	 * Ignore `||` and `||=` whose value decides the test of an `if`, `while`, `do-while`, `for`, or ternary expression (default: `true`).
 	 */
 	ignoreConditionalTests?: boolean;
 	/**
@@ -14411,6 +14777,24 @@ export type UsePackageJsonEnginesOptions = {};
 export type UsePackageJsonValidCpuOptions = {};
 export type UsePackageJsonValidEnginesOptions = {};
 export type UsePackageJsonValidLicenseOptions = {};
+export type UsePackageJsonValidOsOptions = {};
+export type UsePlaywrightWebFirstAssertionsOptions = {};
+export interface UsePromiseParamNamesOptions {
+	/**
+	 * Names allowed for the second parameter of the function passed to `new Promise()`.
+	 * Each name is also allowed with a leading underscore.
+	 *
+	 * Default: `["reject"]`
+	 */
+	rejectNames?: string[];
+	/**
+	 * Names allowed for the first parameter of the function passed to `new Promise()`.
+	 * Each name is also allowed with a leading underscore.
+	 *
+	 * Default: `["resolve"]`
+	 */
+	resolveNames?: string[];
+}
 export type UsePromiseRejectErrorsOptions = {};
 export interface UseReactCompilerOptions {
 	/**
@@ -14426,7 +14810,17 @@ export interface UseReactFunctionComponentDefinitionOptions {
 }
 export type UseReactNamingConventionOptions = {};
 export type UseReactNativeValidPlatformColorsOptions = {};
+export type UseRegexIgnoreCaseOptions = {};
 export type UseRegexpExecOptions = {};
+export interface UseSetHasOptions {
+	/**
+	 * The smallest number of items an array must have before the rule reports it (default: 0).
+	 *
+	 * When this is greater than `0`, the rule only reports arrays whose number of items is
+	 * written directly in the code, such as `[1, 2, 3]`, `Array.of(1, 2, 3)`, or `new Array(3)`.
+	 */
+	minimumItems?: number;
+}
 export type UseSetMethodsOptions = {};
 export type UseSetSizeOptions = {};
 export type UseSimplifiedBooleanReturnOptions = {};
@@ -14463,6 +14857,7 @@ export type UseSvelteReactiveClassesOptions = {};
 export type UseSvelteRequireEachKeyOptions = {};
 export type UseSvelteShorthandDirectiveOptions = {};
 export type UseSvelteStoreInitialValueOptions = {};
+export type UseSvgViewBoxOptions = {};
 export type UseTailwindShorthandClassesOptions = {};
 export type UseTailwindSortedClassesOptions = {};
 export type UseTailwindStaticClassStringsOptions = {};
@@ -14602,6 +14997,7 @@ export type UseVueDefineOptionsOptions = {};
 export type UseVueDefinePropsDestructuringOptions = {};
 export type UseVueEmitValidatorOptions = {};
 export type UseVueEmitsValidatorReturnOptions = {};
+export type UseVueExposeOptions = {};
 export interface UseVueMacroVariableNameOptions {
 	/**
 	 * The required name of the variable that stores the result of `defineEmits()`.
@@ -15638,6 +16034,7 @@ export type FontWeightNotation = "numeric" | "namedWherePossible";
  * The required form for function definitions: `"expression"` or `"declaration"`.
  */
 export type FunctionStyle = "expression" | "declaration";
+export type GenericConstructorStyle = "constructor" | "typeAnnotation";
 export type IndexedObjectStyle = "record" | "indexSignature";
 export type JsonFileReadAs = "string" | "buffer";
 export type LightnessNotation = "percentage" | "number";
@@ -15932,21 +16329,17 @@ export type SupportKind =
 	| "featureNotEnabled"
 	| "fileNotSupported"
 	| "notRequested";
-export interface UpdateSettingsParams {
-	configuration: Configuration;
-	extendedConfigurations?: [BiomePath, Configuration][];
+export interface NotifyFilesChangedParams {
 	/**
-	 * A configuration that overrides the options of `configuration`, such as
-	 * the one an editor provides. Requests that pass the same inline
-	 * configuration apply it once.
+	 * The files that were created, changed or removed.
 	 */
-	inlineConfig?: Configuration;
-	moduleGraphResolutionKind?: ModuleGraphResolutionKind;
-	projectKey: ProjectKey;
-	workspaceDirectory?: BiomePath;
+	paths: BiomePath[];
 }
-export type ModuleGraphResolutionKind = "none" | "modules" | "modulesAndTypes";
-export interface UpdateSettingsResult {
+export interface NotifyFilesChangedResult {
+	/**
+	 * Diagnostics reported while the workspace processed the changes, such
+	 * as the errors of a configuration that it loaded again.
+	 */
 	diagnostics: Diagnostic[];
 }
 /**
@@ -16181,9 +16574,9 @@ export type Category =
 	| "lint/nursery/noAmd"
 	| "lint/nursery/noArgumentsCallerOrCallee"
 	| "lint/nursery/noArrayDelete"
-	| "lint/nursery/noArrayForEach"
 	| "lint/nursery/noArrayMethodsOnArguments"
 	| "lint/nursery/noArrayReduce"
+	| "lint/nursery/noArrayReverse"
 	| "lint/nursery/noArraySortForMinMax"
 	| "lint/nursery/noAstroComponentDefaultExport"
 	| "lint/nursery/noAstroConflictingSetDirectives"
@@ -16213,6 +16606,7 @@ export type Category =
 	| "lint/nursery/noConvexTopOfHourCrons"
 	| "lint/nursery/noConvexWrongRuntimeImports"
 	| "lint/nursery/noDanglingUnderscore"
+	| "lint/nursery/noDeclarationsBeforeEarlyExit"
 	| "lint/nursery/noDisabledAttribute"
 	| "lint/nursery/noDoubleComparison"
 	| "lint/nursery/noDrizzleDbObjectInsideTransaction"
@@ -16221,6 +16615,7 @@ export type Category =
 	| "lint/nursery/noDuplicateExports"
 	| "lint/nursery/noDuplicateFieldDefinitionNames"
 	| "lint/nursery/noDuplicateIfBranches"
+	| "lint/nursery/noDuplicateLogicalOperands"
 	| "lint/nursery/noDuplicateMapKeys"
 	| "lint/nursery/noDuplicateSelectors"
 	| "lint/nursery/noDuplicateTypeConstituents"
@@ -16231,12 +16626,14 @@ export type Category =
 	| "lint/nursery/noErasingOperation"
 	| "lint/nursery/noExcessiveNestedBlocks"
 	| "lint/nursery/noExcessiveNestedCallbacks"
+	| "lint/nursery/noExcessiveNestedCalls"
 	| "lint/nursery/noExcessiveSelectorClasses"
 	| "lint/nursery/noExcessiveSelectorComplexity"
 	| "lint/nursery/noExcessiveStatementsPerFunction"
 	| "lint/nursery/noExpectToHaveBeenCalledOnce"
 	| "lint/nursery/noExtendNative"
 	| "lint/nursery/noFloatingPromises"
+	| "lint/nursery/noGithubActionsWorkflowWildcardPermissions"
 	| "lint/nursery/noImmediateMutation"
 	| "lint/nursery/noImplicitCoercion"
 	| "lint/nursery/noImpliedEval"
@@ -16254,7 +16651,10 @@ export type Category =
 	| "lint/nursery/noMagicArrayFlatDepth"
 	| "lint/nursery/noMapSpread"
 	| "lint/nursery/noMeaninglessVoidOperator"
+	| "lint/nursery/noMisleadingLineBreaks"
 	| "lint/nursery/noMisleadingReturnType"
+	| "lint/nursery/noMismatchedAccessorTypes"
+	| "lint/nursery/noMismatchedArraySpreadFallback"
 	| "lint/nursery/noMismatchedMapKey"
 	| "lint/nursery/noMisplacedListElements"
 	| "lint/nursery/noMissingGenericFamilyKeyword"
@@ -16313,6 +16713,7 @@ export type Category =
 	| "lint/nursery/noSharedBranchCode"
 	| "lint/nursery/noShortTimeValues"
 	| "lint/nursery/noSinglePromiseInPromiseMethods"
+	| "lint/nursery/noSolidEarlyReturn"
 	| "lint/nursery/noSubtractionComparison"
 	| "lint/nursery/noSvelteAddEventListener"
 	| "lint/nursery/noSvelteAsyncStore"
@@ -16346,12 +16747,15 @@ export type Category =
 	| "lint/nursery/noUndeclaredClasses"
 	| "lint/nursery/noUndeclaredCustomProperties"
 	| "lint/nursery/noUninvokedArrayCallback"
+	| "lint/nursery/noUnknownAtRuleDescriptor"
+	| "lint/nursery/noUnknownMediaFeatureValue"
 	| "lint/nursery/noUnmodifiedLoopCondition"
 	| "lint/nursery/noUnnecessaryStringTrim"
 	| "lint/nursery/noUnreadableForOfExpression"
 	| "lint/nursery/noUnreadableIife"
 	| "lint/nursery/noUnresolvedDefaultImport"
 	| "lint/nursery/noUnsafeIframeSandbox"
+	| "lint/nursery/noUnsafeMemberAccess"
 	| "lint/nursery/noUnsafePlusOperands"
 	| "lint/nursery/noUnsafeReturn"
 	| "lint/nursery/noUnsafeSqliteInterpolation"
@@ -16453,7 +16857,9 @@ export type Category =
 	| "lint/nursery/noZeroLengthUnit"
 	| "lint/nursery/useAccessorPairs"
 	| "lint/nursery/useAstroClientOnlyDirectiveValue"
+	| "lint/nursery/useAsyncPromiseFunction"
 	| "lint/nursery/useAtomicUpdates"
+	| "lint/nursery/useAwaitInsteadOfThen"
 	| "lint/nursery/useAwaitThenable"
 	| "lint/nursery/useBetterDomTraversing"
 	| "lint/nursery/useBigintLiterals"
@@ -16471,6 +16877,7 @@ export type Category =
 	| "lint/nursery/useConsistentExistenceIndexCheck"
 	| "lint/nursery/useConsistentFontWeightNotation"
 	| "lint/nursery/useConsistentFunctionStyle"
+	| "lint/nursery/useConsistentGenericConstructors"
 	| "lint/nursery/useConsistentHeadingLevel"
 	| "lint/nursery/useConsistentIndexedObjectStyle"
 	| "lint/nursery/useConsistentJsonFileRead"
@@ -16501,6 +16908,10 @@ export type Category =
 	| "lint/nursery/useFencedCodeLanguage"
 	| "lint/nursery/useFind"
 	| "lint/nursery/useFlatMathMinMax"
+	| "lint/nursery/useFormMethod"
+	| "lint/nursery/useGithubActionsWorkflowJobName"
+	| "lint/nursery/useGithubActionsWorkflowName"
+	| "lint/nursery/useGithubActionsWorkflowStepName"
 	| "lint/nursery/useGlobalRegexInMatchAll"
 	| "lint/nursery/useGlobalRegexInReplaceAll"
 	| "lint/nursery/useImportRestrictions"
@@ -16528,14 +16939,19 @@ export type Category =
 	| "lint/nursery/usePackageJsonValidCpu"
 	| "lint/nursery/usePackageJsonValidEngines"
 	| "lint/nursery/usePackageJsonValidLicense"
+	| "lint/nursery/usePackageJsonValidOs"
+	| "lint/nursery/usePlaywrightWebFirstAssertions"
+	| "lint/nursery/usePromiseParamNames"
 	| "lint/nursery/usePromiseRejectErrors"
 	| "lint/nursery/useReactCompiler"
 	| "lint/nursery/useReactFunctionComponentDefinition"
 	| "lint/nursery/useReactNamingConvention"
 	| "lint/nursery/useReactNativeValidPlatformColors"
+	| "lint/nursery/useRegexIgnoreCase"
 	| "lint/nursery/useRegexpExec"
 	| "lint/nursery/useRegexpTest"
 	| "lint/nursery/useScopedStyles"
+	| "lint/nursery/useSetHas"
 	| "lint/nursery/useSetMethods"
 	| "lint/nursery/useSetSize"
 	| "lint/nursery/useSimplifiedBooleanReturn"
@@ -16550,6 +16966,7 @@ export type Category =
 	| "lint/nursery/useSvelteRequireEachKey"
 	| "lint/nursery/useSvelteShorthandDirective"
 	| "lint/nursery/useSvelteStoreInitialValue"
+	| "lint/nursery/useSvgViewBox"
 	| "lint/nursery/useTailwindShorthandClasses"
 	| "lint/nursery/useTailwindSortedClasses"
 	| "lint/nursery/useTailwindStaticClassStrings"
@@ -16590,6 +17007,7 @@ export type Category =
 	| "lint/nursery/useVueDefinePropsDestructuring"
 	| "lint/nursery/useVueEmitValidator"
 	| "lint/nursery/useVueEmitsValidatorReturn"
+	| "lint/nursery/useVueExpose"
 	| "lint/nursery/useVueMacroVariableName"
 	| "lint/nursery/useVueMatchingComponentFileName"
 	| "lint/nursery/useVueNextTickPromise"
@@ -17078,10 +17496,43 @@ export interface OpenProjectResult {
 }
 export interface ScanProjectParams {
 	/**
+	 * Where the workspace loads the configuration of the project from before
+	 * the scan: the configuration files on disk, or a configuration that the
+	 * client sends.
+	 *
+	 * When omitted, the project keeps its current configuration. The
+	 * workspace loads the configuration again when one of its files changes.
+	 */
+	configuration?: ProjectConfiguration;
+	/**
 	 * Forces scanning of the folder, even if it is already being watched.
 	 */
 	force: boolean;
+	/**
+	 * Settings that take precedence over the configuration files of the
+	 * project, such as the options of a CLI command or the settings of an
+	 * editor.
+	 *
+	 * The project keeps these settings, and they also apply when the
+	 * workspace loads the configuration again after one of its files
+	 * changes. A later call that includes this field replaces them. When
+	 * omitted, the project keeps the settings it has.
+	 */
+	inlineConfiguration?: Configuration;
+	/**
+	 * Reads the configuration and returns it with its diagnostics, without
+	 * applying it to the project and without scanning. The next call that
+	 * doesn't set this field applies it, unless the diagnostics contain an
+	 * error. Defaults to `false`.
+	 *
+	 * A client uses this when the other fields of its next call depend on
+	 * the configuration, such as the scan kind.
+	 */
+	loadConfigurationOnly?: boolean;
 	projectKey: ProjectKey;
+	/**
+	 * How to scan the project
+	 */
 	scanKind: ScanKind;
 	verbose?: boolean;
 	/**
@@ -17092,6 +17543,24 @@ export interface ScanProjectParams {
 	 */
 	watch: boolean;
 }
+/**
+ * Where the workspace loads the configuration of a project from: either the
+ * configuration files that it finds on its file system from a hint, or a
+ * configuration that the client sends.
+ *
+ * The workspace loads configuration files again when they change. It uses a
+ * configuration that the client sends as is, for clients that don't have a
+ * file system.
+ */
+export type ProjectConfiguration =
+	| { fileSystem: ConfigurationPathHint }
+	| {
+			fileSystemWithBase: {
+				hint: ConfigurationPathHint;
+				projectDirectory: BiomePath;
+			};
+	  }
+	| { inline: Configuration };
 export type ScanKind =
 	| "noScanner"
 	| "knownFiles"
@@ -17132,11 +17601,35 @@ export type ScanKind =
 	  }
 	| "project"
 	| "typeAware";
+export type ConfigurationPathHint =
+	| "none"
+	| { fromWorkspace: string }
+	| { fromLsp: string }
+	| { fromUser: string }
+	| { fromUserExternal: string };
 export interface ScanProjectResult {
+	/**
+	 * The configuration of the project after this call, overrides included.
+	 *
+	 * If the configuration that this call loaded has errors, this is the
+	 * configuration that was in effect before the call.
+	 */
+	configuration?: Configuration;
+	/**
+	 * Whether the configuration that the project loaded last is in effect.
+	 * When it isn't, an error in `diagnostics` blocked it, and the project
+	 * kept its previous settings. One of the diagnostics can be an error even
+	 * when the configuration is in effect.
+	 */
+	configurationApplied: boolean;
 	/**
 	 * A list of child configuration files found inside the project
 	 */
 	configurationFiles: BiomePath[];
+	/**
+	 * The path of the configuration file that the project loaded, if any.
+	 */
+	configurationPath?: BiomePath;
 	/**
 	 * Diagnostics reported while scanning the project.
 	 */
@@ -17145,10 +17638,127 @@ export interface ScanProjectResult {
 	 * Duration of the scan.
 	 */
 	duration: Duration;
+	/**
+	 * Where the configuration file was found.
+	 */
+	loadedLocation?: LoadedLocation;
 }
 export interface Duration {
 	nanos: number;
 	secs: number;
+}
+export type LoadedLocation = "inProject" | "parentFolder" | "userConfigFolder";
+/**
+ * Processes the selected paths in an open, configured project. Diagnostic
+ * filters and limits apply to per-file failures. Writes take effect immediately
+ * and are not rolled back on failure. Do not retry the entire request.
+ */
+export interface TraverseParams {
+	diagnostics: TraversalDiagnosticOptions;
+	/**
+	 * Files and directories resolved against the caller's working directory.
+	 */
+	paths: BiomePath[];
+	plan: TraversalPlan;
+	projectKey: ProjectKey;
+	/**
+	 * Refresh the documents of a persistent workspace after all workers finish.
+	 */
+	synchronizeWorkspace: boolean;
+}
+export interface TraversalDiagnosticOptions {
+	diagnosticLevel: Severity;
+	/**
+	 * Limits diagnostic details across files without reducing the totals.
+	 * CI passes the limit to each file but keeps all diagnostics returned
+	 * for that file. They still count toward the limit for diffs and errors
+	 * reported separately.
+	 */
+	maxDiagnostics: number;
+	verbose: boolean;
+}
+export type TraversalPlan =
+	| { process: TraversalOptions }
+	| { search: { language: SearchLanguage; pattern: PatternId } };
+export interface TraversalOptions {
+	enforceAssist: boolean;
+	fixFileMode?: FixFileMode;
+	mode: TraversalMode;
+	only: AnalyzerSelector[];
+	skip: AnalyzerSelector[];
+	skipParseErrors: boolean;
+	suppressionReason?: string;
+	write: boolean;
+}
+export type SearchLanguage = "css" | "js" | "json";
+export type PatternId = string;
+/**
+ * Which fixes should be applied during the analyzing phase
+ */
+export type FixFileMode =
+	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
+export type TraversalMode = "check" | "ci" | "lint" | "format";
+export type AnalyzerSelector = string;
+export interface TraverseResult {
+	duration: Duration;
+	evaluatedPaths: EvaluatedPath[];
+	/**
+	 * Diagnostic details in arrival order after filtering and limiting.
+	 */
+	messages: TraversalMessage[];
+	/**
+	 * Totals for all processed files, including diagnostics omitted by the limit.
+	 */
+	stats: TraversalStats;
+}
+/**
+ * Records a processed path and whether the command wrote new content to it.
+ */
+export interface EvaluatedPath {
+	/**
+	 * The logical filesystem path that was processed.
+	 */
+	path: BiomePath;
+	/**
+	 * Whether processing wrote new content to the path.
+	 */
+	wasWritten: boolean;
+}
+export type TraversalMessage =
+	| { error: { diagnostic: Diagnostic; useRelativePath: boolean } }
+	| {
+			diagnostics: {
+				diagnostics: Diagnostic[];
+				filePath: string;
+				sourceCode: string;
+			};
+	  }
+	| { diff: { fileName: string; new: string; old: string; severity: Severity } }
+	| {
+			searchMatches: {
+				filePath: string;
+				matches: TextRange[];
+				sourceCode: string;
+			};
+	  };
+export interface TraversalStats {
+	changed: number;
+	/**
+	 * Counts diagnostics skipped during file processing plus those over the
+	 * shared limit, including file diagnostics that CI keeps.
+	 */
+	diagnosticsNotPrinted: number;
+	errors: number;
+	infos: number;
+	matches: number;
+	skipped: number;
+	suggestedFixesSkipped: number;
+	/**
+	 * Errors encountered while traversing paths, also included in `errors`.
+	 */
+	traversalErrors: number;
+	unchanged: number;
+	warnings: number;
 }
 export interface OpenFileParams {
 	content: FileContent;
@@ -17375,6 +17985,7 @@ export type SvelteEmbeddingKind =
 	| "TextInterpolation"
 	| "SnippetSignature"
 	| "EachBinding"
+	| "AwaitBinding"
 	| "LegacyConst"
 	| "Declaration"
 	| "Generics";
@@ -17597,7 +18208,6 @@ export interface PullDiagnosticsParams {
 	skip?: AnalyzerSelector[];
 }
 export type RuleCategories = RuleCategory[];
-export type AnalyzerSelector = string;
 export type RuleCategory = "syntax" | "lint" | "action" | "transformation";
 export interface PullDiagnosticsResult {
 	diagnostics: Diagnostic[];
@@ -17629,11 +18239,6 @@ export interface ProcessFileParams {
 	suppressionReason?: string;
 	write: boolean;
 }
-/**
- * Which fixes should be applied during the analyzing phase
- */
-export type FixFileMode =
-	"safeFixes" | "safeAndUnsafeFixes" | "applySuppressions";
 export interface ProcessFileResult {
 	appliedFixes: number;
 	diagnostics: Diagnostic[];
@@ -17834,11 +18439,9 @@ export interface ParsePatternParams {
 	defaultLanguage: SearchLanguage;
 	pattern: string;
 }
-export type SearchLanguage = "css" | "js" | "json";
 export interface ParsePatternResult {
 	patternId: PatternId;
 }
-export type PatternId = string;
 export interface SearchPatternParams {
 	path: BiomePath;
 	pattern: PatternId;
@@ -17853,9 +18456,12 @@ export interface DropPatternParams {
 }
 export interface Workspace {
 	fileFeatures(params: SupportsFeatureParams): Promise<FileFeaturesResult>;
-	updateSettings(params: UpdateSettingsParams): Promise<UpdateSettingsResult>;
+	notifyFilesChanged(
+		params: NotifyFilesChangedParams,
+	): Promise<NotifyFilesChangedResult>;
 	openProject(params: OpenProjectParams): Promise<OpenProjectResult>;
 	scanProject(params: ScanProjectParams): Promise<ScanProjectResult>;
+	traverse(params: TraverseParams): Promise<TraverseResult>;
 	openFile(params: OpenFileParams): Promise<OpenFileResult>;
 	changeFile(params: ChangeFileParams): Promise<ChangeFileResult>;
 	closeFile(params: CloseFileParams): Promise<null>;
@@ -17894,14 +18500,17 @@ export function createWorkspace(transport: Transport): Workspace {
 		fileFeatures(params) {
 			return transport.request("biome/file_features", params);
 		},
-		updateSettings(params) {
-			return transport.request("biome/update_settings", params);
+		notifyFilesChanged(params) {
+			return transport.request("biome/notify_files_changed", params);
 		},
 		openProject(params) {
 			return transport.request("biome/open_project", params);
 		},
 		scanProject(params) {
 			return transport.request("biome/scan_project", params);
+		},
+		traverse(params) {
+			return transport.request("biome/traverse", params);
 		},
 		openFile(params) {
 			return transport.request("biome/open_file", params);

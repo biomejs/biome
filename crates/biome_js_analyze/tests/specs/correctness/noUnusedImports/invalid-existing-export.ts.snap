@@ -1,0 +1,35 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid-existing-export.ts
+---
+# Input
+```ts
+// should generate diagnostics
+export const ready = true;
+import type { Unused } from "./types";
+
+```
+
+# Diagnostics
+```
+invalid-existing-export.ts:3:13 lint/correctness/noUnusedImports  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This import is unused.
+  
+    1 │ // should generate diagnostics
+    2 │ export const ready = true;
+  > 3 │ import type { Unused } from "./types";
+      │             ^^^^^^^^^^
+    4 │ 
+  
+  i Unused imports might be the result of an incomplete refactoring.
+  
+  i Unsafe fix: Remove the unused imports.
+  
+    1 1 │   // should generate diagnostics
+    2 2 │   export const ready = true;
+    3   │ - import·type·{·Unused·}·from·"./types";
+    4 3 │   
+  
+
+```

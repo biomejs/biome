@@ -1,0 +1,59 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidTopLevel.js
+---
+# Input
+```js
+/* should generate diagnostics */
+setup();
+const result = 1;
+if (!bar) {
+	throw new Error();
+}
+console.log(result);
+
+```
+
+# Diagnostics
+```
+invalidTopLevel.js:3:7 lint/nursery/noDeclarationsBeforeEarlyExit  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The variable result is declared before an early exit, but it's only used after it.
+  
+    1 │ /* should generate diagnostics */
+    2 │ setup();
+  > 3 │ const result = 1;
+      │       ^^^^^^
+    4 │ if (!bar) {
+    5 │ 	throw new Error();
+  
+  i This if statement can exit early.
+  
+    2 │ setup();
+    3 │ const result = 1;
+  > 4 │ if (!bar) {
+      │ ^^
+    5 │ 	throw new Error();
+    6 │ }
+  
+  i When the code exits early, the variable is created for nothing. Declare it after the early exit to keep it close to where it's used.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Move the declaration below the early exit.
+  
+    1 1 │   /* should generate diagnostics */
+    2 2 │   setup();
+    3   │ - const·result·=·1;
+    4   │ - if·(!bar)·{
+    5   │ - → throw·new·Error();
+    6   │ - }
+      3 │ + if·(!bar)·{
+      4 │ + → throw·new·Error();
+      5 │ + }
+      6 │ + const·result·=·1;
+    7 7 │   console.log(result);
+    8 8 │   
+  
+
+```

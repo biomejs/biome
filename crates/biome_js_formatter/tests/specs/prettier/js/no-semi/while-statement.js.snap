@@ -1,0 +1,191 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/no-semi/while-statement.js
+---
+
+# Input
+
+```js
+while(1) foo
+
+// 11
+;[]
+
+while(1) foo
+
+// 21
+;foo
+
+// prettier-ignore
+while   (   1)   foo (   )
+
+;[]
+
+while(1) foo /* comment */ ;
+
+```
+
+
+# Error
+```text
+reformat: output mismatch
+--- re-formatted
++++ formatted
+@@ -1,11 +1,13 @@
+-while (1) foo;
++while (1)
++  foo;
+ 
+-// 11
++  // 11
+ [];
+ 
+-while (1) foo;
++while (1)
++  foo;
+ 
+-// 21
++  // 21
+ foo;
+ 
+ // biome-ignore format: prettier ignore
+
+IR differences:
+--- re-formatted IR
++++ formatted IR
+@@ -1,98 +1,90 @@
+ [
+-  group([
++  group(expand: propagated, [
+     source_position(0),
+     "while ",
+-    source_position(6),
++    source_position(5),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(7), "1"]),
++      indent([soft_line_break, source_position(6), "1"]),
+       soft_line_break
+     ]),
+-    source_position(8),
++    source_position(7),
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(12),
++      source_position(9),
+       "foo",
+-      source_position(15),
++      line_suffix([empty_line, source_position(14), "// 11"]),
++      expand_parent,
++      source_position(20),
+       ";"
+     ])
+   ]),
+-  empty_line,
+-  source_position(20),
+-  "// 11",
+   hard_line_break,
+-  source_position(26),
++  source_position(21),
+   "[",
+-  source_position(27),
+-  "]",
+-  source_position(28),
+-  ";",
++  source_position(22),
++  "];",
+   empty_line,
+-  group([
+-    source_position(31),
++  group(expand: propagated, [
++    source_position(25),
+     "while ",
+-    source_position(37),
++    source_position(30),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(38), "1"]),
++      indent([soft_line_break, source_position(31), "1"]),
+       soft_line_break
+     ]),
+-    source_position(39),
++    source_position(32),
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(43),
++      source_position(34),
+       "foo",
+-      source_position(46),
++      line_suffix([empty_line, source_position(39), "// 21"]),
++      expand_parent,
++      source_position(45),
+       ";"
+     ])
+   ]),
+-  empty_line,
+-  source_position(51),
+-  "// 21",
+   hard_line_break,
+-  source_position(57),
+-  "foo",
+-  source_position(60),
+-  ";",
++  source_position(46),
++  "foo;",
+   empty_line,
+   verbatim([
+-    source_position(63),
++    source_position(51),
+     "// biome-ignore format: prettier ignore",
+     hard_line_break,
+-    source_position(103),
++    source_position(91),
+     "while   (   1)   foo (   )
+ 
+ ;"
+   ]),
++  hard_line_break,
+   empty_line,
+-  empty_line,
+-  source_position(134),
++  source_position(120),
+   "[",
+-  source_position(135),
+-  "]",
+-  source_position(136),
+-  ";",
++  source_position(121),
++  "];",
+   empty_line,
+   group([
+-    source_position(139),
++    source_position(124),
+     "while ",
+-    source_position(145),
++    source_position(129),
+     "(",
+     group([
+-      indent([soft_line_break, source_position(146), "1"]),
++      indent([soft_line_break, source_position(130), "1"]),
+       soft_line_break
+     ]),
+-    source_position(147),
++    source_position(131),
+     ")",
+     indent([
+       soft_line_break_or_space,
+-      source_position(149),
++      source_position(133),
+       "foo ",
+-      source_position(153),
++      source_position(137),
+       "/* comment */",
+-      source_position(166),
++      source_position(151),
+       ";"
+     ])
+   ]),
+
+```

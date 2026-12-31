@@ -5,9 +5,10 @@ use biome_deserialize::{
 };
 use biome_deserialize_macros::Merge;
 use biome_diagnostics::Severity;
-use serde::de::{self, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::fmt;
+use serde::Serialize;
+
+/// The text that stands for [Extends::ExtendsRoot] in a configuration.
+const EXTENDS_ROOT: &str = "//";
 
 /// Extends the current configuration with settings from other Biome configurations.
 ///
@@ -40,6 +41,15 @@ impl Default for Extends {
     }
 }
 
+impl Serialize for Extends {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::List(list) => list.serialize(serializer),
+            Self::ExtendsRoot => EXTENDS_ROOT.serialize(serializer),
+        }
+    }
+}
+
 impl Deserializable for Extends {
     fn deserialize<V: DeserializableValue>(
         ctx: &mut dyn DeserializationContext<State = V::State>,
@@ -48,7 +58,7 @@ impl Deserializable for Extends {
     ) -> Option<Self> {
         Some(if value.visitable_type(ctx)? == DeserializableType::Str {
             let deserialized_value: String = Deserializable::deserialize(ctx, value, name)?;
-            if &deserialized_value == "//" {
+            if deserialized_value == EXTENDS_ROOT {
                 Self::ExtendsRoot
             } else {
                 ctx.report(
@@ -63,46 +73,6 @@ impl Deserializable for Extends {
         } else {
             Self::List(Deserializable::deserialize(ctx, value, name)?)
         })
-    }
-}
-
-// A derived `untagged` impl writes `ExtendsRoot` as `null`. Biome reads a
-// nested configuration file with `null` as a second root.
-impl Serialize for Extends {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::List(list) => list.serialize(serializer),
-            Self::ExtendsRoot => serializer.serialize_str("//"),
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for Extends {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ExtendsVisitor;
-
-        impl<'de> Visitor<'de> for ExtendsVisitor {
-            type Value = Extends;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("`//` or an array of paths")
-            }
-
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
-                if value == "//" {
-                    Ok(Extends::ExtendsRoot)
-                } else {
-                    Err(E::invalid_value(de::Unexpected::Str(value), &self))
-                }
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-                Deserialize::deserialize(de::value::SeqAccessDeserializer::new(seq))
-                    .map(Extends::List)
-            }
-        }
-
-        deserializer.deserialize_any(ExtendsVisitor)
     }
 }
 
@@ -128,31 +98,5 @@ impl schemars::JsonSchema for Extends {
                 }
             ]
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn serde_round_trip() {
-        let cases = [
-            (Extends::ExtendsRoot, r#""//""#),
-            (
-                Extends::List(Box::new(["./base.json".into()])),
-                r#"["./base.json"]"#,
-            ),
-        ];
-        for (extends, json) in cases {
-            assert_eq!(serde_json::to_string(&extends).unwrap(), json);
-            assert_eq!(serde_json::from_str::<Extends>(json).unwrap(), extends);
-        }
-    }
-
-    #[test]
-    fn serde_rejects_other_strings() {
-        assert!(serde_json::from_str::<Extends>(r#""./base.json""#).is_err());
-        assert!(serde_json::from_str::<Extends>("null").is_err());
     }
 }

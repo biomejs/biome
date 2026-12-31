@@ -122,7 +122,7 @@ invalidAdjacentTokens.js:5:1 lint/style/useExponentiationOperator  FIXABLE  ━�
      3  3 │   (a)+(Math).pow((++b), c);
      4  4 │   Math.pow(a, b)in c
      5    │ - Math.pow(a,·(b))in·(c)
-        5 │ + (a·**·(b))in·(c)
+        5 │ + ;(a·**·(b))in·(c)
      6  6 │   a+Math.pow(++b, c)in d
      7  7 │   a+Math.pow( ++b, c )in d
   
@@ -276,7 +276,7 @@ invalidAdjacentTokens.js:16:1 lint/style/useExponentiationOperator  FIXABLE  ━
     14 14 │   // tokens that cannot be adjacent, but the autofix inserts parens required for precedence
     15 15 │   +Math.pow(++a, b)
     16    │ - Math.pow(a,·b·+·c)in·d
-       16 │ + (a·**·(b·+·c))in·d
+       16 │ + ;(a·**·(b·+·c))in·d
     17 17 │   Math.pow(a, b) + Math.pow(c, d)
     18 18 │   Math.pow(Math.pow(a, b), Math.pow(c, d))
   
@@ -431,7 +431,7 @@ invalidAdjacentTokens.js:19:1 lint/style/useExponentiationOperator  FIXABLE  ━
     17 17 │   Math.pow(a, b) + Math.pow(c, d)
     18 18 │   Math.pow(Math.pow(a, b), Math.pow(c, d))
     19    │ - Math.pow(a,·b)**Math.pow(c,·d)
-       19 │ + (a·**·b)**Math.pow(c,·d)
+       19 │ + ;(a·**·b)**Math.pow(c,·d)
     20 20 │   
   
 

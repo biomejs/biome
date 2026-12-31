@@ -3412,6 +3412,38 @@ pub fn js_super_expression(super_token: SyntaxToken) -> JsSuperExpression {
         [Some(SyntaxElement::Token(super_token))],
     ))
 }
+pub fn js_svelte_await_binding_root(
+    binding: AnyJsBindingPattern,
+    eof_token: SyntaxToken,
+) -> JsSvelteAwaitBindingRootBuilder {
+    JsSvelteAwaitBindingRootBuilder {
+        binding,
+        eof_token,
+        type_annotation: None,
+    }
+}
+pub struct JsSvelteAwaitBindingRootBuilder {
+    binding: AnyJsBindingPattern,
+    eof_token: SyntaxToken,
+    type_annotation: Option<TsTypeAnnotation>,
+}
+impl JsSvelteAwaitBindingRootBuilder {
+    pub fn with_type_annotation(mut self, type_annotation: TsTypeAnnotation) -> Self {
+        self.type_annotation = Some(type_annotation);
+        self
+    }
+    pub fn build(self) -> JsSvelteAwaitBindingRoot {
+        JsSvelteAwaitBindingRoot::unwrap_cast(SyntaxNode::new_detached(
+            JsSyntaxKind::JS_SVELTE_AWAIT_BINDING_ROOT,
+            [
+                Some(SyntaxElement::Node(self.binding.into_syntax())),
+                self.type_annotation
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
+                Some(SyntaxElement::Token(self.eof_token)),
+            ],
+        ))
+    }
+}
 pub fn js_svelte_declaration_root(
     declaration: AnyJsSvelteDeclaration,
     eof_token: SyntaxToken,

@@ -10,7 +10,6 @@ pub(crate) mod summary;
 pub(crate) mod terminal;
 
 use crate::cli_options::MaxDiagnostics;
-use crate::runner::crawler::EvaluatedPath;
 use crate::runner::execution::Execution;
 use biome_console::{Console, ConsoleExt, FileBufferConsole, Markup};
 use biome_diagnostics::advice::ListAdvice;
@@ -20,6 +19,7 @@ use biome_json_factory::make::{
     json_object_value, json_string_literal, token,
 };
 use biome_json_syntax::{AnyJsonMemberName, AnyJsonValue, JsonMember, T};
+use biome_service::workspace::EvaluatedPath;
 use camino::Utf8Path;
 use serde::Serialize;
 use std::io;

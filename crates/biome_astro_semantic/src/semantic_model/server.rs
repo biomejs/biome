@@ -106,7 +106,7 @@ fn collect_component_references(builder: &mut ModelBuilder, host: &HtmlRoot, sco
         };
         builder.add_reference(ReferenceData {
             range: token.text_trimmed_range(),
-            name,
+            name: name.into(),
             snippet: None,
             site: RefSite::TagName,
             namespace: Namespace::Value,

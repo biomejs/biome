@@ -934,6 +934,40 @@ pub(crate) fn validate_configuration_diagnostics(
     Ok(())
 }
 
+/// Prints the diagnostics of loading a configuration. Verbose diagnostics and
+/// verbose advice are printed only when `verbose` is `true`.
+///
+/// ## Errors
+///
+/// One of the diagnostics is an error.
+pub(crate) fn print_configuration_diagnostics(
+    diagnostics: &[biome_diagnostics::serde::Diagnostic],
+    console: &mut dyn Console,
+    verbose: bool,
+) -> Result<(), CliDiagnostic> {
+    for diagnostic in diagnostics {
+        if verbose {
+            console.error(markup! {{PrintDiagnostic::verbose(diagnostic)}})
+        } else if !diagnostic.tags().is_verbose() {
+            console.error(markup! {{PrintDiagnostic::simple(diagnostic)}})
+        }
+    }
+
+    if diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.severity() >= Severity::Error)
+    {
+        return Err(CliDiagnostic::workspace_error(
+            BiomeDiagnostic::invalid_configuration(
+                "Biome exited because the configuration resulted in errors. Please fix them.",
+            )
+            .into(),
+        ));
+    }
+
+    Ok(())
+}
+
 pub(crate) fn print_diagnostics_from_workspace_result(
     diagnostics: &[biome_diagnostics::serde::Diagnostic],
     console: &mut dyn Console,

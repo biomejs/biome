@@ -110,8 +110,7 @@ build-wasm-bundler *args='':
     --typescript
   wasm-opt packages/@biomejs/wasm-bundler/biome_wasm_bg.wasm \
     -o packages/@biomejs/wasm-bundler/biome_wasm_bg.wasm \
-    -Os \
-    -g
+    -Os
 
 # Build WASM for Node.js target (development)
 build-wasm-node-dev:
@@ -131,8 +130,7 @@ build-wasm-node *args='':
     --typescript
   wasm-opt packages/@biomejs/wasm-nodejs/biome_wasm_bg.wasm \
     -o packages/@biomejs/wasm-nodejs/biome_wasm_bg.wasm \
-    -Os \
-    -g
+    -Os
 
 # Build WASM for web target (development)
 build-wasm-web-dev:
@@ -152,8 +150,7 @@ build-wasm-web *args='':
     --typescript
   wasm-opt packages/@biomejs/wasm-web/biome_wasm_bg.wasm \
     -o packages/@biomejs/wasm-web/biome_wasm_bg.wasm \
-    -Os \
-    -g
+    -Os
 
 # Generates the code of the grammars available in Biome
 gen-grammar *args='':

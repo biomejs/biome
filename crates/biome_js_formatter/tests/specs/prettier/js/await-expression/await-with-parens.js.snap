@@ -1,0 +1,146 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/await-expression/await-with-parens.js
+---
+
+# Input
+
+```js
+function foo(promise) { await (promise); }
+
+function a() {
+  return await (1)
+}
+
+() => { await (x) };
+
+function foo2() {
+  await
+  (foo);
+}
+
+export class C {
+  p = await (0);
+}
+
+await (0);
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,21 +1,22 @@
+ function foo(promise) {
+-  (await)(promise);
++  await (promise);
+ }
+ 
+ function a() {
+-  return await(1);
++  return await (1)
+ }
+ 
+ () => {
+-  (await)(x);
++  await (x)
+ };
+ 
+ function foo2() {
+-  (await)(foo);
++  await
++  (foo);
+ }
+ 
+ export class C {
+-  p = await(0);
++  p = await (0);
+ }
+ 
+ await 0;
+```
+
+# Output
+
+```js
+function foo(promise) {
+  await (promise);
+}
+
+function a() {
+  return await (1)
+}
+
+() => {
+  await (x)
+};
+
+function foo2() {
+  await
+  (foo);
+}
+
+export class C {
+  p = await (0);
+}
+
+await 0;
+```
+
+# Errors
+```
+await-with-parens.js:1:25 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+  > 1 │ function foo(promise) { await (promise); }
+      │                         ^^^^^
+    2 │ 
+    3 │ function a() {
+  
+await-with-parens.js:4:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    3 │ function a() {
+  > 4 │   return await (1)
+      │          ^^^^^
+    5 │ }
+    6 │ 
+  
+await-with-parens.js:7:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    5 │ }
+    6 │ 
+  > 7 │ () => { await (x) };
+      │         ^^^^^
+    8 │ 
+    9 │ function foo2() {
+  
+await-with-parens.js:10:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+     9 │ function foo2() {
+  > 10 │   await
+       │   ^^^^^
+    11 │   (foo);
+    12 │ }
+  
+await-with-parens.js:15:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × `await` is only allowed within async functions and at the top levels of modules.
+  
+    14 │ export class C {
+  > 15 │   p = await (0);
+       │       ^^^^^
+    16 │ }
+    17 │ 
+  
+
+```

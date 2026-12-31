@@ -1,0 +1,213 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/namespace-import-filter.js
+---
+
+# Input
+
+```js
+import { a, b } as ns from "x";
+import { a, } as ns2 from "x";
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,2 +1,10 @@
+-import { a, b } as ns from "x";
+-import { a } as ns2 from "x";
++import { a, b }
++as;
++ns;
++from;
++("x");
++import { a, }
++as;
++ns2;
++from;
++("x");
+```
+
+# Output
+
+```js
+import { a, b }
+as;
+ns;
+from;
+("x");
+import { a, }
+as;
+ns2;
+from;
+("x");
+```
+
+# Errors
+```
+namespace-import-filter.js:1:17 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                 ^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+  i Remove as
+  
+namespace-import-filter.js:1:20 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                    ^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                    ^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                 ^^^^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+namespace-import-filter.js:1:23 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                       ^^^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                       ^^^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                    ^^^^^^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+namespace-import-filter.js:1:28 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                            ^^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                            ^^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+  > 1 │ import { a, b } as ns from "x";
+      │                       ^^^^^^^^
+    2 │ import { a, } as ns2 from "x";
+    3 │ 
+  
+namespace-import-filter.js:2:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │               ^^
+    3 │ 
+  
+  i Remove as
+  
+namespace-import-filter.js:2:18 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │                  ^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │                  ^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │               ^^^^^^
+    3 │ 
+  
+namespace-import-filter.js:2:22 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │                      ^^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │                      ^^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │                  ^^^^^^^^
+    3 │ 
+  
+namespace-import-filter.js:2:27 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │                           ^^^
+    3 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │                           ^^^
+    3 │ 
+  
+  i ...Which is required to end this statement
+  
+    1 │ import { a, b } as ns from "x";
+  > 2 │ import { a, } as ns2 from "x";
+      │                      ^^^^^^^^
+    3 │ 
+  
+
+```

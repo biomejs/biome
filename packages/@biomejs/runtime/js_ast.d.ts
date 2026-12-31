@@ -1974,6 +1974,19 @@ export interface JsSuperExpression extends JsAstNode {
 	token(field: "superToken"): JsAstToken | undefined;
 	token(field: string): JsAstToken | undefined;
 }
+export interface JsSvelteAwaitBindingRoot extends JsAstNode {
+	readonly kind: "JS_SVELTE_AWAIT_BINDING_ROOT";
+	readonly binding: AnyJsBindingPattern | undefined;
+	withBinding(value: AnyJsBindingPattern): JsSvelteAwaitBindingRoot;
+	readonly typeAnnotation: TsTypeAnnotation | undefined;
+	withTypeAnnotation(
+		value: TsTypeAnnotation | undefined,
+	): JsSvelteAwaitBindingRoot;
+	readonly eofToken: string | undefined;
+	withEofToken(value: JsAstToken): JsSvelteAwaitBindingRoot;
+	token(field: "eofToken"): JsAstToken | undefined;
+	token(field: string): JsAstToken | undefined;
+}
 export interface JsSvelteDeclarationRoot extends JsAstNode {
 	readonly kind: "JS_SVELTE_DECLARATION_ROOT";
 	readonly declaration: AnyJsSvelteDeclaration | undefined;
@@ -4227,6 +4240,7 @@ export type AnyJsRoot =
 	| JsExpressionTemplateRoot
 	| JsModule
 	| JsScript
+	| JsSvelteAwaitBindingRoot
 	| JsSvelteDeclarationRoot
 	| JsSvelteEachBindingRoot
 	| JsSvelteLegacyConstRoot
@@ -4539,6 +4553,7 @@ export interface JsNodeByKind {
 	readonly JS_STATIC_MODIFIER: JsStaticModifier;
 	readonly JS_STRING_LITERAL_EXPRESSION: JsStringLiteralExpression;
 	readonly JS_SUPER_EXPRESSION: JsSuperExpression;
+	readonly JS_SVELTE_AWAIT_BINDING_ROOT: JsSvelteAwaitBindingRoot;
 	readonly JS_SVELTE_DECLARATION_ROOT: JsSvelteDeclarationRoot;
 	readonly JS_SVELTE_EACH_BINDING_ROOT: JsSvelteEachBindingRoot;
 	readonly JS_SVELTE_EACH_INDEX: JsSvelteEachIndex;

@@ -399,6 +399,20 @@ where
         });
     }
 
+    /// Yields the original range and replacement text of each pending token
+    /// replacement, including trivia. Skips removals and node replacements.
+    /// The order is unspecified and overlapping changes are not resolved.
+    pub fn token_replacements(&self) -> impl Iterator<Item = (TextRange, &str)> {
+        self.changes.iter().filter_map(|change| {
+            let replacement = change.new_node.as_ref()?.as_token()?;
+            let SyntaxSlot::Token(original) = change.parent.as_ref()?.slot(change.new_node_slot)?
+            else {
+                return None;
+            };
+            Some((original.text_range(), replacement.text()))
+        })
+    }
+
     /// Returns the range of the document modified by this mutation along with
     /// a list of individual text edits to be performed on the source code, or
     /// [None] if the mutation is empty
@@ -816,6 +830,25 @@ pub mod test {
             .detach()
             .cast::<LiteralExpression>()
             .unwrap()
+    }
+
+    #[test]
+    fn token_replacements_include_trivia_and_skip_node_changes() {
+        let (before, _) = tree_list(&["a", "b", "c"]);
+        let replacement = tree_with_trivia(" x", &[TriviaPiece::whitespace(1)], &[]);
+        let mut batch = before.clone().begin();
+        batch.remove_node(find(&before, "a"));
+        batch.replace_token_discard_trivia(
+            find(&before, "b").syntax().first_token().unwrap(),
+            replacement.syntax().first_token().unwrap(),
+        );
+        batch.replace_node(find(&before, "c"), clone_detach(&before, "a"));
+        let mut edits = batch.token_replacements();
+        assert_eq!(
+            edits.next(),
+            Some((crate::TextRange::new(1.into(), 2.into()), " x"))
+        );
+        assert_eq!(edits.next(), None);
     }
 
     #[test]

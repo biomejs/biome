@@ -44,7 +44,7 @@ impl AnyCssValue {
             .is_some_and(|token| {
                 let name = decode_css_identifier(token.text_trimmed());
                 names
-                    .binary_search(&name.to_ascii_lowercase_cow().as_ref())
+                    .binary_search_by(|item| item.cmp_ignore_ascii_case(&name))
                     .is_ok()
             })
     }

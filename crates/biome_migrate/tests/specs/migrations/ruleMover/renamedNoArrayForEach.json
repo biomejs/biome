@@ -1,0 +1,13 @@
+{
+  "linter": {
+    "rules": {
+      "complexity": {
+        "noUselessTernary": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "warn",
+        "noArrayForEach": { "level": "error" }
+      }
+    }
+  }
+}

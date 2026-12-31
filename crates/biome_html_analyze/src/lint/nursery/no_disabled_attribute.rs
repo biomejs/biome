@@ -142,7 +142,7 @@ impl Rule for NoDisabledAttribute {
 
         let attribute = element.find_attribute_or_vue_binding("disabled")?;
         if is_inactive_disabled_attribute(&attribute, ctx.model())?
-            || has_trailing_dynamic_spread(element, &attribute)
+            || element.has_trailing_dynamic_spread(&attribute)
         {
             return None;
         }
@@ -520,7 +520,7 @@ impl ControlKind {
             T![optgroup] | T![option] => None,
             _ => {
                 let role_attribute = element.find_attribute_or_vue_binding("role")?;
-                if has_trailing_dynamic_spread(element, &role_attribute) {
+                if element.has_trailing_dynamic_spread(&role_attribute) {
                     return None;
                 }
                 let role = AriaRole::from_roles(&static_attribute_text(&role_attribute, model)?)?;
@@ -536,13 +536,9 @@ impl ControlKind {
     ) -> Option<Self> {
         let Some(type_attribute) = element.find_attribute_or_vue_binding("type") else {
             // An `input` without a `type` is a text field, unless a spread attribute sets one.
-            let has_dynamic_spread = element
-                .attributes()
-                .into_iter()
-                .any(|attribute| is_dynamic_spread(&attribute));
-            return (!has_dynamic_spread).then_some(Self::EditableField);
+            return (!element.has_dynamic_spread()).then_some(Self::EditableField);
         };
-        if has_trailing_dynamic_spread(element, &type_attribute) {
+        if element.has_trailing_dynamic_spread(&type_attribute) {
             return None;
         }
         let input_type = static_attribute_text(&type_attribute, model)?;
@@ -610,30 +606,4 @@ fn is_global_undefined(snippet: &Snippet) -> bool {
             && reference.base() == RefBase::Bare
             && reference.resolution() == Resolution::Global
     }) && references.next().is_none()
-}
-
-fn has_trailing_dynamic_spread(
-    element: &AnyHtmlTagElement,
-    current_attribute: &AnyHtmlAttribute,
-) -> bool {
-    element.attributes().into_iter().any(|attribute| {
-        attribute.range().start() >= current_attribute.range().end()
-            && is_dynamic_spread(&attribute)
-    })
-}
-
-/// Returns `true` for an attribute that can set any attribute of its element: a spread
-/// attribute, or a Vue `v-bind` without a static argument.
-fn is_dynamic_spread(attribute: &AnyHtmlAttribute) -> bool {
-    let has_static_name = attribute.name().is_some();
-    match attribute {
-        AnyHtmlAttribute::HtmlSpreadAttribute(_) => true,
-        AnyHtmlAttribute::AnyVueDirective(AnyVueDirective::VueVBindShorthandDirective(_)) => {
-            !has_static_name
-        }
-        AnyHtmlAttribute::AnyVueDirective(AnyVueDirective::VueDirective(directive)) => {
-            directive.is_binding() && !has_static_name
-        }
-        _ => false,
-    }
 }

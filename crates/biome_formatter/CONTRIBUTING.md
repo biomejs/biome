@@ -360,63 +360,61 @@ Formatter tests are snapshot tests. Each test formats an input file and saves th
 
 ### Set up the tests
 
-Create `tests/spec_tests.rs`. It generates one test for each file that matches the pattern:
+In the Grit formatter crate, create `tests/spec_tests.rs`. It generates one test per Grit fixture:
 
 ```rust
 mod spec_test;
 
 mod formatter {
-    mod html {
-        tests_macros::gen_tests! {"tests/specs/html/**/*.html", crate::spec_test::run, ""}
+    mod grit_module {
+        tests_macros::gen_tests! {"tests/specs/grit/**/*.grit", crate::spec_test::run, ""}
     }
 }
 ```
 
-Then create `tests/spec_test.rs`. The test formats the file through Biome's workspace, with the configuration that you pass:
+Then create `tests/spec_test.rs`. A standalone spec supplies a parser and typed formatter options to the shared snapshot runner. For example, the Grit formatter can use its defaults:
 
 ```rust
-use biome_configuration::Configuration;
-use biome_formatter_test::spec::{SpecSnapshot, SpecTestFile};
+use biome_formatter_test::spec::SpecTestFile;
+use biome_grit_formatter::GritFormatLanguage;
+use biome_grit_parser::parse_grit;
 use camino::Utf8Path;
 
-pub fn run(spec_input_file: &str, _expected_file: &str, test_directory: &str, _file_type: &str) {
-    let root_path = Utf8Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/specs/html"));
+pub fn run(spec_input_file: &str, _expected_file: &str, _test_directory: &str, _file_type: &str) {
+    let root_path = Utf8Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/specs"));
+    let test_file = SpecTestFile::try_from_file(spec_input_file, root_path).unwrap();
 
-    let Some(test_file) = SpecTestFile::try_from_file(spec_input_file, root_path) else {
-        panic!("Failed to set up snapshot test");
-    };
-
-    let snapshot = SpecSnapshot::new(test_file, test_directory, Configuration::default());
-    snapshot.test()
+    test_file.test_formatter(GritFormatLanguage::default(), |source| parse_grit(source).into());
 }
 ```
 
-Because the tests run through the workspace, your language must be registered in `biome_service` first. The tests of an existing formatter, such as `crates/biome_html_formatter/tests/`, show a complete setup.
+Use `SpecTestFile::test_formatter_with_config` to read fixture options from `options.json` and map them to the language's parser and formatter options. The GraphQL specs in `crates/biome_graphql_formatter/tests/` show this setup.
+
+Fixtures that need workspace behavior, such as formatting embedded languages, run in `crates/biome_cli/tests/formatter_workspace.rs`. The HTML and Markdown fixture selections live in each formatter's `tests/support/fixtures.rs`. Run those integration tests with `cargo test -p biome_cli --test formatter_workspace`.
 
 ### Write and run tests
 
-Add an input file to `tests/specs/html/`:
+Create `tests/specs/grit/simple_function.grit`:
 
-```html
-<!-- tests/specs/html/simple_element.html -->
-<div>
-  <p>Hello</p>
-</div>
+```grit
+function lines($string) {
+    return split($string, separator=`\n`)
+}
 ```
 
 Run the tests of the crate:
 
 ```shell
-cargo test -p biome_html_formatter
+cargo test -p biome_grit_formatter
 ```
 
-The first run creates `simple_element.html.snap`, which contains the formatted output. Read it, and accept it when the output is correct:
+The first run creates `simple_function.grit.snap`, which contains the formatted output. Read it, and accept it when the output is correct:
 
 ```shell
 cargo insta accept
 ```
 
-To test different options, add an `options.json` file to the folder of the input files. It uses the format of the Biome configuration file and applies to every input file in that folder:
+For specs using `test_formatter_with_config`, add an `options.json` file next to the inputs. It uses the Biome configuration format and applies to fixtures in that folder:
 
 ```json
 {

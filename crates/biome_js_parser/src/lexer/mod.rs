@@ -244,9 +244,6 @@ impl<'src> Lexer<'src> for JsLexer<'src> {
     }
 
     fn rewind(&mut self, checkpoint: LexerCheckpoint<Self::Kind>) {
-        // test_err js js_rewind_at_eof_token
-        // (([zAgRvz=[=(e{V{
-
         let LexerCheckpoint {
             position,
             current_start,

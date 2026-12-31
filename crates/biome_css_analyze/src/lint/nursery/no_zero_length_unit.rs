@@ -1,4 +1,7 @@
-use crate::{CssRuleAction, utils::vender_prefix};
+use crate::{
+    CssRuleAction,
+    utils::{strip_vendor_prefix_ignore_ascii_case, vender_prefix},
+};
 use biome_analyze::{
     Ast, FixKind, Rule, RuleDiagnostic, RuleSource, context::RuleContext, declare_lint_rule,
 };
@@ -269,9 +272,9 @@ fn function_kind(function: &AnyCssNamedFunction) -> Option<FunctionKind> {
         return Some(FunctionKind::Custom);
     }
 
-    let name = name.to_ascii_lowercase_cow();
+    let name = strip_vendor_prefix_ignore_ascii_case(&name);
     MATH_FUNCTIONS
-        .binary_search(&&name[vender_prefix(&name).len()..])
+        .binary_search_by(|item| item.cmp_ignore_ascii_case(name))
         .is_ok()
         .then_some(FunctionKind::Math)
 }

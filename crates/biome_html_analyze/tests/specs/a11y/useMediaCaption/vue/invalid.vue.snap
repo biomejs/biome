@@ -25,6 +25,8 @@ expression: invalid.vue
 	<!-- static Vue bindings with non-captions kind should also be flagged -->
 	<video><track :kind="'subtitles'" /></video>
 	<audio><track v-bind:kind="'metadata'" /></audio>
+	<!-- `v-bind` with an object cannot provide a caption track -->
+	<audio v-bind="attrs"></audio>
 </template>
 
 ```
@@ -182,7 +184,7 @@ invalid.vue:20:2 lint/a11y/useMediaCaption ━━━━━━━━━━━━�
   > 20 │ 	<video><track :kind="'subtitles'" /></video>
        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     21 │ 	<audio><track v-bind:kind="'metadata'" /></audio>
-    22 │ </template>
+    22 │ 	<!-- `v-bind` with an object cannot provide a caption track -->
   
   i Captions support users with hearing-impairments. They should be a transcription or translation of the dialogue, sound effects, musical cues, and other relevant audio information.
   
@@ -198,8 +200,25 @@ invalid.vue:21:2 lint/a11y/useMediaCaption ━━━━━━━━━━━━�
     20 │ 	<video><track :kind="'subtitles'" /></video>
   > 21 │ 	<audio><track v-bind:kind="'metadata'" /></audio>
        │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    22 │ </template>
-    23 │ 
+    22 │ 	<!-- `v-bind` with an object cannot provide a caption track -->
+    23 │ 	<audio v-bind="attrs"></audio>
+  
+  i Captions support users with hearing-impairments. They should be a transcription or translation of the dialogue, sound effects, musical cues, and other relevant audio information.
+  
+
+```
+
+```
+invalid.vue:23:2 lint/a11y/useMediaCaption ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide a track for captions when using audio or video elements.
+  
+    21 │ 	<audio><track v-bind:kind="'metadata'" /></audio>
+    22 │ 	<!-- `v-bind` with an object cannot provide a caption track -->
+  > 23 │ 	<audio v-bind="attrs"></audio>
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    24 │ </template>
+    25 │ 
   
   i Captions support users with hearing-impairments. They should be a transcription or translation of the dialogue, sound effects, musical cues, and other relevant audio information.
   

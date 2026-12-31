@@ -1,0 +1,55 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/function/issue-12967.js
+---
+
+# Input
+
+```js
+a = (
+/**
+ * @param {number} a
+ * @param {number} b
+ */
+(a, b) => { // <-- in editor hints apply the types to a and b
+  console.log(a + b);
+}
+)()
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,10 +1,9 @@
+-a = (
++a =
+   /**
+    * @param {number} a
+    * @param {number} b
+    */
+-  (a, b) => {
++  ((a, b) => {
+     // <-- in editor hints apply the types to a and b
+     console.log(a + b);
+-  }
+-)();
++  })();
+```
+
+# Output
+
+```js
+a =
+  /**
+   * @param {number} a
+   * @param {number} b
+   */
+  ((a, b) => {
+    // <-- in editor hints apply the types to a and b
+    console.log(a + b);
+  })();
+```

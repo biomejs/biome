@@ -43,6 +43,31 @@ pub struct MatchQueryParams<'phase, 'query, L: Language> {
     pub options: &'phase AnalyzerOptions,
 }
 
+impl<'phase, L: Language> MatchQueryParams<'phase, '_, L> {
+    /// Queues a signal that `rule` emitted for the current query match. Without
+    /// a `text_range`, the signal covers the range of the query match.
+    // Every rule calls this, so inlining it would copy the queue insertion into
+    // the code of each of them.
+    #[inline(never)]
+    pub(crate) fn push_rule_signal(
+        &mut self,
+        rule: RuleKey,
+        category: RuleCategory,
+        signal: Box<dyn AnalyzerSignal<L> + 'phase>,
+        instances: Box<[Box<str>]>,
+        text_range: Option<TextRange>,
+    ) {
+        let text_range = text_range.unwrap_or_else(|| self.query.text_range());
+        self.signal_queue.push(SignalEntry {
+            signal,
+            rule: rule.into(),
+            instances,
+            text_range,
+            category,
+        });
+    }
+}
+
 /// Wrapper type for a [QueryMatch]
 ///
 /// This type is functionally equivalent to `Box<dyn QueryMatch + Any>`, it

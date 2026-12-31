@@ -2,6 +2,31 @@ mod generated;
 
 pub use self::generated::*;
 
+/// A media feature, such as `width` or `hover`, and the values it accepts.
+#[derive(Debug, Eq, PartialEq)]
+pub struct MediaFeature {
+    /// The lowercase name, without a `min-` or `max-` prefix.
+    pub name: &'static str,
+    /// Whether the feature also accepts the `min-` and `max-` prefixes.
+    pub is_range: bool,
+    /// The sorted, lowercase keywords that the feature accepts.
+    pub keywords: &'static [&'static str],
+    /// The type of the other values that the feature accepts.
+    pub value_type: Option<MediaFeatureValueType>,
+}
+
+/// The type of the values that a media feature accepts besides keywords.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MediaFeatureValueType {
+    /// The `<mq-boolean>` type, which is the integer `0` or `1`.
+    Boolean,
+    Integer,
+    Length,
+    /// The `<ratio>` type, such as `16 / 9` or `1.5`.
+    Ratio,
+    Resolution,
+}
+
 pub const BASIC_KEYWORDS: [&str; 5] = ["inherit", "initial", "revert", "revert-layer", "unset"];
 
 // https://drafts.csswg.org/css-fonts/#system-family-name-value
@@ -176,9 +201,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-moz-rgba",
     "-moz-rotate",
     "-moz-rotate3d",
-    "-moz-rotateX",
-    "-moz-rotateY",
-    "-moz-rotateZ",
     "-moz-rotatex",
     "-moz-rotatey",
     "-moz-rotatez",
@@ -186,9 +208,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-moz-saturate",
     "-moz-scale",
     "-moz-scale3d",
-    "-moz-scaleX",
-    "-moz-scaleY",
-    "-moz-scaleZ",
     "-moz-scalex",
     "-moz-scaley",
     "-moz-scalez",
@@ -199,8 +218,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-moz-sign",
     "-moz-sin",
     "-moz-skew",
-    "-moz-skewX",
-    "-moz-skewY",
     "-moz-skewx",
     "-moz-skewy",
     "-moz-sqrt",
@@ -216,9 +233,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-moz-to",
     "-moz-translate",
     "-moz-translate3d",
-    "-moz-translateX",
-    "-moz-translateY",
-    "-moz-translateZ",
     "-moz-translatex",
     "-moz-translatey",
     "-moz-translatez",
@@ -313,9 +327,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-ms-rgba",
     "-ms-rotate",
     "-ms-rotate3d",
-    "-ms-rotateX",
-    "-ms-rotateY",
-    "-ms-rotateZ",
     "-ms-rotatex",
     "-ms-rotatey",
     "-ms-rotatez",
@@ -323,9 +334,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-ms-saturate",
     "-ms-scale",
     "-ms-scale3d",
-    "-ms-scaleX",
-    "-ms-scaleY",
-    "-ms-scaleZ",
     "-ms-scalex",
     "-ms-scaley",
     "-ms-scalez",
@@ -336,8 +344,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-ms-sign",
     "-ms-sin",
     "-ms-skew",
-    "-ms-skewX",
-    "-ms-skewY",
     "-ms-skewx",
     "-ms-skewy",
     "-ms-sqrt",
@@ -353,9 +359,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-ms-to",
     "-ms-translate",
     "-ms-translate3d",
-    "-ms-translateX",
-    "-ms-translateY",
-    "-ms-translateZ",
     "-ms-translatex",
     "-ms-translatey",
     "-ms-translatez",
@@ -450,9 +453,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-o-rgba",
     "-o-rotate",
     "-o-rotate3d",
-    "-o-rotateX",
-    "-o-rotateY",
-    "-o-rotateZ",
     "-o-rotatex",
     "-o-rotatey",
     "-o-rotatez",
@@ -460,9 +460,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-o-saturate",
     "-o-scale",
     "-o-scale3d",
-    "-o-scaleX",
-    "-o-scaleY",
-    "-o-scaleZ",
     "-o-scalex",
     "-o-scaley",
     "-o-scalez",
@@ -473,8 +470,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-o-sign",
     "-o-sin",
     "-o-skew",
-    "-o-skewX",
-    "-o-skewY",
     "-o-skewx",
     "-o-skewy",
     "-o-sqrt",
@@ -490,9 +485,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-o-to",
     "-o-translate",
     "-o-translate3d",
-    "-o-translateX",
-    "-o-translateY",
-    "-o-translateZ",
     "-o-translatex",
     "-o-translatey",
     "-o-translatez",
@@ -587,9 +579,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-webkit-rgba",
     "-webkit-rotate",
     "-webkit-rotate3d",
-    "-webkit-rotateX",
-    "-webkit-rotateY",
-    "-webkit-rotateZ",
     "-webkit-rotatex",
     "-webkit-rotatey",
     "-webkit-rotatez",
@@ -597,9 +586,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-webkit-saturate",
     "-webkit-scale",
     "-webkit-scale3d",
-    "-webkit-scaleX",
-    "-webkit-scaleY",
-    "-webkit-scaleZ",
     "-webkit-scalex",
     "-webkit-scaley",
     "-webkit-scalez",
@@ -610,8 +596,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-webkit-sign",
     "-webkit-sin",
     "-webkit-skew",
-    "-webkit-skewX",
-    "-webkit-skewY",
     "-webkit-skewx",
     "-webkit-skewy",
     "-webkit-sqrt",
@@ -627,9 +611,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "-webkit-to",
     "-webkit-translate",
     "-webkit-translate3d",
-    "-webkit-translateX",
-    "-webkit-translateY",
-    "-webkit-translateZ",
     "-webkit-translatex",
     "-webkit-translatey",
     "-webkit-translatez",
@@ -725,9 +706,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "rgba",
     "rotate",
     "rotate3d",
-    "rotateX",
-    "rotateY",
-    "rotateZ",
     "rotatex",
     "rotatey",
     "rotatez",
@@ -735,9 +713,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "saturate",
     "scale",
     "scale3d",
-    "scaleX",
-    "scaleY",
-    "scaleZ",
     "scalex",
     "scaley",
     "scalez",
@@ -750,8 +725,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "sign",
     "sin",
     "skew",
-    "skewX",
-    "skewY",
     "skewx",
     "skewy",
     "sqrt",
@@ -770,9 +743,6 @@ pub const FUNCTION_KEYWORDS: &[&str] = &[
     "to",
     "translate",
     "translate3d",
-    "translateX",
-    "translateY",
-    "translateZ",
     "translatex",
     "translatey",
     "translatez",
@@ -5958,6 +5928,54 @@ pub const TYPED_MATH_FUNCTIONS: &[&str] = &[
     "abs", "calc", "clamp", "hypot", "max", "min", "mod", "random", "rem", "round",
 ];
 
+/// Properties accepted by the CSS `@position-try` at-rule: the inset, margin, sizing, and
+/// self-alignment properties, `position-anchor`, and `position-area`.
+///
+/// Webref lists no descriptors for `@position-try`, so this list is maintained by hand.
+///
+/// See <https://drafts.csswg.org/css-anchor-position-1/#accepted-position-try-properties>.
+pub const POSITION_TRY_PROPERTIES: &[&str] = &[
+    "align-self",
+    "block-size",
+    "bottom",
+    "height",
+    "inline-size",
+    "inset",
+    "inset-block",
+    "inset-block-end",
+    "inset-block-start",
+    "inset-inline",
+    "inset-inline-end",
+    "inset-inline-start",
+    "justify-self",
+    "left",
+    "margin",
+    "margin-block",
+    "margin-block-end",
+    "margin-block-start",
+    "margin-bottom",
+    "margin-inline",
+    "margin-inline-end",
+    "margin-inline-start",
+    "margin-left",
+    "margin-right",
+    "margin-top",
+    "max-block-size",
+    "max-height",
+    "max-inline-size",
+    "max-width",
+    "min-block-size",
+    "min-height",
+    "min-inline-size",
+    "min-width",
+    "place-self",
+    "position-anchor",
+    "position-area",
+    "right",
+    "top",
+    "width",
+];
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
@@ -6036,6 +6054,11 @@ mod tests {
     }
 
     #[test]
+    fn test_position_try_properties_order() {
+        assert_strictly_ordered(POSITION_TRY_PROPERTIES);
+    }
+
+    #[test]
     fn test_basic_keywords_sorted() {
         let sorted = BASIC_KEYWORDS.to_vec();
         let _ = sorted.is_sorted();
@@ -6107,9 +6130,15 @@ mod tests {
 
     #[test]
     fn test_function_keywords_sorted() {
-        let sorted = FUNCTION_KEYWORDS.to_vec();
-        let _ = sorted.is_sorted();
-        assert_eq!(FUNCTION_KEYWORDS, sorted.as_slice());
+        for items in FUNCTION_KEYWORDS.windows(2) {
+            assert!(items[0] < items[1], "{} < {}", items[0], items[1]);
+        }
+        assert!(
+            FUNCTION_KEYWORDS
+                .iter()
+                .all(|keyword| !keyword.bytes().any(|byte| byte.is_ascii_uppercase())),
+            "FUNCTION_KEYWORDS must be lowercase to be searched case-insensitively"
+        );
     }
 
     #[test]
@@ -6277,6 +6306,21 @@ mod tests {
     fn test_media_feature_names_order() {
         for items in MEDIA_FEATURE_NAMES.windows(2) {
             assert!(items[0] < items[1], "{} < {}", items[0], items[1]);
+        }
+    }
+
+    #[test]
+    fn test_media_features_order() {
+        for items in MEDIA_FEATURES.windows(2) {
+            assert!(
+                items[0].name < items[1].name,
+                "{} < {}",
+                items[0].name,
+                items[1].name
+            );
+        }
+        for feature in MEDIA_FEATURES {
+            assert_strictly_ordered(feature.keywords);
         }
     }
 

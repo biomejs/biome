@@ -7,9 +7,11 @@ use biome_js_syntax::{
     JsPropertyClassMember, JsSetterClassMember, JsStaticModifier, JsSyntaxList, TextRange,
 };
 use biome_rowan::{AstNode, declare_node_union};
-use biome_rowan::{AstNodeList, TokenText};
+use biome_rowan::{AstNodeList, Text, TokenText};
 use biome_rule_options::no_duplicate_class_members::NoDuplicateClassMembersOptions;
 use rustc_hash::{FxHashMap, FxHashSet};
+
+use crate::utils::property_key::property_key;
 
 declare_lint_rule! {
     /// Disallow duplicate class members.
@@ -120,7 +122,7 @@ impl Rule for NoDuplicateClassMembers {
                 let member = AnyClassMemberDefinition::cast(member.into_syntax())?;
                 let member_name_node = member.name()?;
                 let member_state = MemberState {
-                    name: get_member_name(&member_name_node)?.text().into(),
+                    key: property_key(&member_name_node.as_js_literal_member_name()?.value().ok()?),
                     is_static: is_static_member(member.modifiers_list()),
                 };
 
@@ -229,6 +231,6 @@ impl AnyClassMemberDefinition {
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct MemberState {
-    name: Box<str>,
+    key: Text,
     is_static: bool,
 }

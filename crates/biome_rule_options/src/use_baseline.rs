@@ -2,7 +2,7 @@ use biome_deserialize::{
     Deserializable, DeserializableType, DeserializableValue, DeserializationContext,
 };
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::HashMap;
 
 /// The Baseline availability level to target.
@@ -11,7 +11,7 @@ use std::collections::HashMap;
 /// - `"newly"` – warn on anything not at least Baseline newly available.
 /// - A year (e.g. `2023`) – warn on anything whose `baseline_low_date` is after
 ///   that year (i.e. became newly available after that year).
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum AvailabilityTarget {
@@ -50,7 +50,7 @@ impl Deserializable for AvailabilityTarget {
 }
 
 /// Named Baseline availability tiers.
-#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Deserializable, Merge)]
+#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserializable, Merge)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum AvailabilityNamed {
@@ -62,7 +62,7 @@ pub enum AvailabilityNamed {
 }
 
 /// Options for the `useBaseline` rule.
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseBaselineOptions {

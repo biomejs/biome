@@ -351,7 +351,7 @@ pub struct PluginWithOptions {
     /// Configuration loading may resolve the package before `UpdateSettingsParams`
     /// crosses the workspace transport. Retaining the original specifier lets the
     /// server namespace package rules after `path` has become absolute.
-    #[deserializable(skip)]
+    #[deserializable(transport_only)]
     #[serde(
         rename = "__resolvedPackageSpecifier",
         default,

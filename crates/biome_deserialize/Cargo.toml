@@ -43,7 +43,7 @@ smallvec            = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Enables the optional data formats, so that their tests run
-biome_deserialize        = { path = ".", features = ["yaml"] }
+biome_deserialize        = { path = ".", features = ["serde", "yaml"] }
 biome_deserialize_macros = { path = "../biome_deserialize_macros" }
 trybuild                 = { workspace = true }
 

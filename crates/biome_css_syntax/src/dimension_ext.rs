@@ -7,7 +7,7 @@ impl CssRegularDimension {
         self.unit_token().is_ok_and(|token| {
             let unit = decode_css_identifier(token.text_trimmed());
             units
-                .binary_search(&unit.to_ascii_lowercase_cow().as_ref())
+                .binary_search_by(|item| item.cmp_ignore_ascii_case(&unit))
                 .is_ok()
         })
     }

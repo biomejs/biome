@@ -1,5 +1,6 @@
-use biome_configuration::Configuration;
-use biome_formatter_test::spec::{SpecSnapshot, SpecTestFile};
+use biome_formatter_test::spec::SpecTestFile;
+use biome_grit_formatter::GritFormatLanguage;
+use biome_grit_parser::parse_grit;
 use camino::Utf8Path;
 
 pub fn run(spec_input_file: &str, _expected_file: &str, test_directory: &str, _file_type: &str) {
@@ -9,7 +10,13 @@ pub fn run(spec_input_file: &str, _expected_file: &str, test_directory: &str, _f
         return;
     };
 
-    let snapshot = SpecSnapshot::new(test_file, test_directory, Configuration::default());
+    let options_file = Utf8Path::new(test_directory).join("options.json");
+    assert!(
+        !options_file.exists(),
+        "Grit formatter specs use typed options and do not read {options_file}"
+    );
 
-    snapshot.test()
+    test_file.test_formatter(GritFormatLanguage::default(), |source| {
+        parse_grit(source).into()
+    });
 }

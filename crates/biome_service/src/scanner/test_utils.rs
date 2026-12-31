@@ -134,6 +134,18 @@ impl WorkspaceWatcherBridge for MockWorkspaceWatcherBridge<'_> {
         self.index_folder(path)
     }
 
+    fn is_configuration_watch_path(&self, _path: &Utf8Path) -> bool {
+        false
+    }
+
+    fn reload_configurations_from(
+        &self,
+        _path: &Utf8Path,
+        _owning_project: Option<ProjectKey>,
+    ) -> Vec<Diagnostic> {
+        Vec::new()
+    }
+
     fn is_vcs_watch_path(&self, _path: &Utf8Path) -> bool {
         false
     }

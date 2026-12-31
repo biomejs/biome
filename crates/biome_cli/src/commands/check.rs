@@ -2,9 +2,8 @@ use super::{FixFileModeOptions, determine_fix_file_mode, get_files_to_process_wi
 use crate::CliDiagnostic;
 use crate::cli_options::CliOptions;
 use crate::runner::execution::{AnalyzerSelectors, Execution, VcsTargeted};
-use crate::runner::impls::commands::traversal::{LoadEditorConfig, TraversalCommand};
+use crate::runner::impls::commands::traversal::TraversalCommand;
 use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
-use crate::runner::impls::process_file::check::CheckProcessFile;
 use biome_configuration::analyzer::AnalyzerSelector;
 use biome_configuration::analyzer::LinterEnabled;
 use biome_configuration::analyzer::assist::{AssistConfiguration, AssistEnabled};
@@ -18,10 +17,8 @@ use biome_deserialize::Merge;
 use biome_diagnostics::{Category, category};
 use biome_fs::FileSystem;
 use biome_module_graph::type_inference::profiling::TypeInferenceProfilerGuard;
-use biome_service::workspace::{
-    FeatureKind, FeatureName, FeaturesBuilder, FeaturesSupported, FixFileMode, ScanKind,
-    SupportKind,
-};
+use biome_service::configuration::ProjectScanComputer;
+use biome_service::workspace::{FixFileMode, ScanKind};
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
 use std::ffi::OsString;
@@ -83,27 +80,14 @@ struct CheckExecution {
 }
 
 impl Execution for CheckExecution {
-    fn wanted_features(&self) -> FeatureName {
-        FeaturesBuilder::new().with_all().without_search().build()
-    }
-
-    fn not_requested_features(&self) -> FeatureName {
-        FeaturesBuilder::new().with_search().build()
-    }
-
-    fn can_handle(&self, features: FeaturesSupported) -> bool {
-        features.supports_lint() || features.supports_assist() || features.supports_format()
+    fn scan_kind(&self, computer: ProjectScanComputer) -> ScanKind {
+        computer
+            .with_rule_selectors(self.skip.as_ref(), self.only.as_ref())
+            .compute()
     }
 
     fn is_vcs_targeted(&self) -> bool {
         self.vcs_targeted.changed || self.vcs_targeted.staged
-    }
-
-    fn supports_kind(&self, file_features: &FeaturesSupported) -> Option<SupportKind> {
-        file_features
-            .support_kind_if_not_enabled(FeatureKind::Lint)
-            .and(file_features.support_kind_if_not_enabled(FeatureKind::Format))
-            .and(file_features.support_kind_if_not_enabled(FeatureKind::Assist))
     }
 
     fn get_stdin_file_path(&self) -> Option<&str> {
@@ -167,18 +151,7 @@ impl Execution for CheckExecution {
     }
 }
 
-impl LoadEditorConfig for CheckCommandPayload {
-    fn should_load_editor_config(&self, fs_configuration: &Configuration) -> bool {
-        self.configuration
-            .as_ref()
-            .is_some_and(|c| c.use_editorconfig())
-            || fs_configuration.use_editorconfig()
-    }
-}
-
 impl TraversalCommand for CheckCommandPayload {
-    type ProcessFile = CheckProcessFile;
-
     fn command_name(&self) -> &'static str {
         "check"
     }
@@ -241,17 +214,13 @@ impl TraversalCommand for CheckCommandPayload {
         }))
     }
 
-    fn merge_configuration(
+    fn configuration_overrides(
         &mut self,
-        loaded_configuration: Configuration,
-        loaded_directory: Option<Utf8PathBuf>,
+        _loaded_configuration: &Configuration,
+        _loaded_directory: Option<Utf8PathBuf>,
         _loaded_file: Option<Utf8PathBuf>,
-
-        fs: &dyn FileSystem,
-        _console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError> {
-        let mut configuration =
-            self.combine_configuration(loaded_directory, loaded_configuration, fs)?;
+        let mut configuration = Configuration::default();
 
         let formatter = configuration
             .formatter

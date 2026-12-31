@@ -1,0 +1,74 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+{#if foo}bar{/if}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        SvelteIfBlock {
+            opening_block: SvelteIfOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@0..2 "{#" [] [],
+                if_token: IF_KW@2..5 "if" [] [Whitespace(" ")],
+                expression: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@5..8 "foo" [] [],
+                },
+                r_curly_token: R_CURLY@8..9 "}" [] [],
+                children: HtmlElementList [
+                    HtmlContent {
+                        value_token: HTML_LITERAL@9..12 "bar" [] [],
+                    },
+                ],
+            },
+            else_if_clauses: SvelteElseIfClauseList [],
+            else_clause: missing (optional),
+            closing_block: SvelteIfClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@12..14 "{/" [] [],
+                if_token: IF_KW@14..16 "if" [] [],
+                r_curly_token: R_CURLY@16..17 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@17..18 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..18
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..17
+    0: SVELTE_IF_BLOCK@0..17
+      0: SVELTE_IF_OPENING_BLOCK@0..12
+        0: SV_CURLY_HASH@0..2 "{#" [] []
+        1: IF_KW@2..5 "if" [] [Whitespace(" ")]
+        2: HTML_TEXT_EXPRESSION@5..8
+          0: HTML_LITERAL@5..8 "foo" [] []
+        3: R_CURLY@8..9 "}" [] []
+        4: HTML_ELEMENT_LIST@9..12
+          0: HTML_CONTENT@9..12
+            0: HTML_LITERAL@9..12 "bar" [] []
+      1: SVELTE_ELSE_IF_CLAUSE_LIST@12..12
+      2: (empty)
+      3: SVELTE_IF_CLOSING_BLOCK@12..17
+        0: SV_CURLY_SLASH@12..14 "{/" [] []
+        1: IF_KW@14..16 "if" [] []
+        2: R_CURLY@16..17 "}" [] []
+  3: EOF@17..18 "" [Newline("\n")] []
+
+```

@@ -5,7 +5,6 @@ use crate::commands::get_files_to_process_with_cli_options;
 use crate::runner::execution::{AnalyzerSelectors, Execution, VcsTargeted};
 use crate::runner::impls::commands::traversal::TraversalCommand;
 use crate::runner::impls::executions::summary_verb::SummaryVerbExecution;
-use crate::runner::impls::process_file::lint_and_assist::LintAssistProcessFile;
 use biome_configuration::analyzer::AnalyzerSelector;
 use biome_configuration::css::{CssLinterConfiguration, CssParserConfiguration};
 use biome_configuration::graphql::GraphqlLinterConfiguration;
@@ -24,10 +23,7 @@ use biome_module_graph::type_inference::profiling::{
     TypeInferenceProfileSnapshot, TypeInferenceProfilerGuard,
 };
 use biome_service::configuration::ProjectScanComputer;
-use biome_service::workspace::{
-    FeatureKind, FeatureName, FeaturesBuilder, FeaturesSupported, FixFileMode, ScanKind,
-    SupportKind,
-};
+use biome_service::workspace::{FixFileMode, ScanKind};
 use biome_service::{Workspace, WorkspaceError};
 use camino::Utf8PathBuf;
 use std::ffi::OsString;
@@ -96,26 +92,6 @@ struct LintExecution {
 }
 
 impl Execution for LintExecution {
-    fn wanted_features(&self) -> FeatureName {
-        FeaturesBuilder::new().with_linter().build()
-    }
-
-    fn not_requested_features(&self) -> FeatureName {
-        FeaturesBuilder::new()
-            .with_formatter()
-            .with_assist()
-            .with_search()
-            .build()
-    }
-
-    fn can_handle(&self, features: FeaturesSupported) -> bool {
-        features.supports_lint()
-    }
-
-    fn supports_kind(&self, file_features: &FeaturesSupported) -> Option<SupportKind> {
-        Some(file_features.support_kind_for(FeatureKind::Lint))
-    }
-
     fn is_vcs_targeted(&self) -> bool {
         self.vcs_targeted.changed || self.vcs_targeted.staged
     }
@@ -124,7 +100,7 @@ impl Execution for LintExecution {
         self.stdin_file_path.as_deref()
     }
 
-    fn scan_kind_computer(&self, computer: ProjectScanComputer) -> ScanKind {
+    fn scan_kind(&self, computer: ProjectScanComputer) -> ScanKind {
         computer
             .with_rule_selectors(self.skip.as_ref(), self.only.as_ref())
             .compute()
@@ -185,8 +161,6 @@ impl Execution for LintExecution {
 }
 
 impl TraversalCommand for LintCommandPayload {
-    type ProcessFile = LintAssistProcessFile;
-
     fn command_name(&self) -> &'static str {
         "lint"
     }
@@ -251,15 +225,13 @@ impl TraversalCommand for LintCommandPayload {
         }))
     }
 
-    fn merge_configuration(
+    fn configuration_overrides(
         &mut self,
-        mut loaded_configuration: Configuration,
+        loaded_configuration: &Configuration,
         _loaded_directory: Option<Utf8PathBuf>,
         _loaded_file: Option<Utf8PathBuf>,
-        _fs: &dyn FileSystem,
-        _console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError> {
-        loaded_configuration.merge_with(Configuration {
+        let mut configuration = Configuration {
             linter: if loaded_configuration
                 .linter
                 .as_ref()
@@ -276,11 +248,9 @@ impl TraversalCommand for LintCommandPayload {
             files: self.files_configuration.clone(),
             vcs: self.vcs_configuration.clone(),
             ..Default::default()
-        });
+        };
 
-        let css = loaded_configuration
-            .css
-            .get_or_insert_with(Default::default);
+        let css = configuration.css.get_or_insert_with(Default::default);
         if self.css_linter.is_some() {
             css.linter.merge_with(self.css_linter.clone());
         }
@@ -289,20 +259,16 @@ impl TraversalCommand for LintCommandPayload {
         }
 
         if self.graphql_linter.is_some() {
-            let graphql = loaded_configuration
-                .graphql
-                .get_or_insert_with(Default::default);
+            let graphql = configuration.graphql.get_or_insert_with(Default::default);
             graphql.linter.merge_with(self.graphql_linter.clone());
         }
         if self.javascript_linter.is_some() {
-            let javascript = loaded_configuration
+            let javascript = configuration
                 .javascript
                 .get_or_insert_with(Default::default);
             javascript.linter.merge_with(self.javascript_linter.clone());
         }
-        let json = loaded_configuration
-            .json
-            .get_or_insert_with(Default::default);
+        let json = configuration.json.get_or_insert_with(Default::default);
         if self.json_linter.is_some() {
             json.linter.merge_with(self.json_linter.clone());
         }
@@ -310,9 +276,7 @@ impl TraversalCommand for LintCommandPayload {
             json.parser.merge_with(self.json_parser.clone());
         }
 
-        let markdown = loaded_configuration
-            .markdown
-            .get_or_insert_with(Default::default);
+        let markdown = configuration.markdown.get_or_insert_with(Default::default);
         if self.markdown_linter.is_some() {
             markdown.linter.merge_with(self.markdown_linter.clone());
         }
@@ -323,7 +287,7 @@ impl TraversalCommand for LintCommandPayload {
             markdown.parser.merge_with(self.markdown_parser.clone());
         }
 
-        Ok(loaded_configuration)
+        Ok(configuration)
     }
 
     fn get_files_to_process(

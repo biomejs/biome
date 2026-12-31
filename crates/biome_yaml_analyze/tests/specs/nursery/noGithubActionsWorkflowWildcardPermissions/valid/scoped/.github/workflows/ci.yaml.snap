@@ -1,0 +1,28 @@
+---
+source: crates/biome_yaml_analyze/tests/spec_tests.rs
+expression: ci.yaml
+---
+# Input
+```yaml
+# should not generate diagnostics
+name: CI
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - run: echo "Hello"
+  empty:
+    name: Empty
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo "Hello"
+
+```

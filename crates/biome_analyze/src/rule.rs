@@ -780,6 +780,8 @@ pub enum RuleDomain {
     Playwright,
     /// Rules that require type inference
     Types,
+    /// GitHub actions rules
+    Github,
 }
 
 impl Display for RuleDomain {
@@ -804,6 +806,7 @@ impl Display for RuleDomain {
             Self::Turborepo => fmt.write_str("turborepo"),
             Self::Playwright => fmt.write_str("playwright"),
             Self::Types => fmt.write_str("types"),
+            Self::Github => fmt.write_str("github"),
         }
     }
 }
@@ -859,6 +862,7 @@ impl RuleDomain {
             Self::Playwright => &[&("@playwright/test", ">=1.0.0")],
             Self::Types => &[],
             Self::Drizzle => &[&("drizzle-orm", ">=0.9.0")],
+            Self::Github => &[],
         }
     }
 
@@ -906,6 +910,7 @@ impl RuleDomain {
             Self::Playwright => &["test", "expect"],
             Self::Types => &[],
             Self::Drizzle => &[],
+            Self::Github => &[],
         }
     }
 
@@ -929,6 +934,7 @@ impl RuleDomain {
             Self::Playwright => "playwright",
             Self::Types => "types",
             Self::Drizzle => "drizzle",
+            Self::Github => "github",
         }
     }
 
@@ -984,6 +990,7 @@ impl RuleDomain {
                 "This domain contains rules that perform project-level analysis. This includes our module graph for dependency resolution. When enabling rules that belong to this domain, Biome will scan the entire project, *and it will enable the inference engine to resolve and flat types*. The scanning phase will have a performance impact on the linting process. See the documentation on our [scanner](/internals/architecture/#scanner) to learn more about the scanner."
             }
             Self::Drizzle => "Use this domain with projects using Drizzle.",
+            Self::Github => "Use this domain with GitHub actions.",
         }
     }
 }
@@ -1011,6 +1018,7 @@ impl FromStr for RuleDomain {
             "playwright" => Ok(Self::Playwright),
             "types" => Ok(Self::Types),
             "drizzle" => Ok(Self::Drizzle),
+            "github" => Ok(Self::Github),
             _ => Err("Invalid rule domain"),
         }
     }
@@ -1580,45 +1588,10 @@ pub trait Rule: RuleMeta + Sized {
         None
     }
 
-    fn top_level_suppression(
-        ctx: &RuleContext<Self>,
-        suppression_action: &dyn SuppressionAction<Language = RuleLanguage<Self>>,
-    ) -> Option<SuppressAction<RuleLanguage<Self>>>
-    where
-        Self: 'static,
-    {
-        build_top_level_suppression(
-            ctx.root(),
-            <Self::Group as RuleGroup>::Category::CATEGORY,
-            <Self::Group as RuleGroup>::NAME,
-            Self::METADATA.name,
-            suppression_action,
-        )
-    }
-
-    /// Create a code action that allows you to suppress the rule. The function
-    /// returns the node to which the suppression comment is applied.
-    fn inline_suppression(
-        ctx: &RuleContext<Self>,
-        text_range: &TextRange,
-        suppression_action: &dyn SuppressionAction<Language = RuleLanguage<Self>>,
-        suppression_reason: Option<&str>,
-    ) -> Option<SuppressAction<RuleLanguage<Self>>>
-    where
-        Self: 'static,
-    {
-        build_inline_suppression(
-            ctx.root(),
-            text_range,
-            <Self::Group as RuleGroup>::Category::CATEGORY,
-            <Self::Group as RuleGroup>::NAME,
-            Self::METADATA.name,
-            suppression_action,
-            suppression_reason,
-        )
-    }
-
-    /// Returns a mutation to apply to the code
+    /// Returns a mutation to apply to the code.
+    ///
+    /// The analyzer only calls this for rules whose category is
+    /// [RuleCategory::Transformation].
     fn transform(
         _ctx: &RuleContext<Self>,
         _state: &Self::State,
@@ -1626,6 +1599,9 @@ pub trait Rule: RuleMeta + Sized {
         None
     }
 }
+
+/// Builds the action that suppresses a rule for the whole file. Returns `None`
+/// when the category of the rule can't be suppressed.
 pub(crate) fn build_top_level_suppression<L: Language>(
     root: L::Root,
     category: RuleCategory,
@@ -1670,8 +1646,9 @@ pub(crate) fn build_top_level_suppression<L: Language>(
     None
 }
 
-/// Shared by [Rule::inline_suppression] and plugin signals, and kept outside
-/// the trait so it is monomorphized once per language instead of once per rule.
+/// Builds the action that suppresses a rule on the line where `text_range`
+/// starts. Returns `None` when the category of the rule can't be suppressed, or
+/// when the language has no place for the comment.
 pub(crate) fn build_inline_suppression<L: Language>(
     root: L::Root,
     text_range: &TextRange,

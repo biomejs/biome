@@ -63,6 +63,7 @@ static PLAYWRIGHT_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(||
         RuleFilter::Rule("correctness", "usePlaywrightValidDescribeCallback"),
         RuleFilter::Rule("nursery", "noPlaywrightNthMethods"),
         RuleFilter::Rule("nursery", "noPlaywrightUnsafeReferences"),
+        RuleFilter::Rule("nursery", "usePlaywrightWebFirstAssertions"),
         RuleFilter::Rule("style", "noPlaywrightElementHandle"),
         RuleFilter::Rule("style", "noPlaywrightEval"),
         RuleFilter::Rule("style", "noPlaywrightWaitForSelector"),
@@ -150,6 +151,7 @@ static REACTNATIVE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|
 static SOLID_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
     vec![
         RuleFilter::Rule("correctness", "noSolidDestructuredProps"),
+        RuleFilter::Rule("nursery", "noSolidEarlyReturn"),
         RuleFilter::Rule("performance", "useSolidForComponent"),
         RuleFilter::Rule("suspicious", "noDuplicatedSpreadProps"),
         RuleFilter::Rule("suspicious", "noReactSpecificProps"),
@@ -245,6 +247,7 @@ static TYPES_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
     vec![
         RuleFilter::Rule("complexity", "useArrayFind"),
         RuleFilter::Rule("nursery", "noArrayDelete"),
+        RuleFilter::Rule("nursery", "noArrayReverse"),
         RuleFilter::Rule("nursery", "noBaseToString"),
         RuleFilter::Rule("nursery", "noFloatingPromises"),
         RuleFilter::Rule("nursery", "noMeaninglessVoidOperator"),
@@ -252,12 +255,14 @@ static TYPES_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "noMisusedPromises"),
         RuleFilter::Rule("nursery", "noMisusedSpread"),
         RuleFilter::Rule("nursery", "noTanstackQueryVoidQueryFn"),
+        RuleFilter::Rule("nursery", "noUnsafeMemberAccess"),
         RuleFilter::Rule("nursery", "noUnsafePlusOperands"),
         RuleFilter::Rule("nursery", "noUnsafeReturn"),
         RuleFilter::Rule("nursery", "noUnsafeUnaryMinus"),
         RuleFilter::Rule("nursery", "noUselessDefaultAssignment"),
         RuleFilter::Rule("nursery", "noUselessTypeAssertion"),
         RuleFilter::Rule("nursery", "noUselessTypeConversion"),
+        RuleFilter::Rule("nursery", "useAsyncPromiseFunction"),
         RuleFilter::Rule("nursery", "useAwaitThenable"),
         RuleFilter::Rule("nursery", "useDisposables"),
         RuleFilter::Rule("nursery", "useExhaustiveSwitchCases"),
@@ -377,6 +382,7 @@ static VUE_FILTERS: LazyLock<Vec<RuleFilter<'static>>> = LazyLock::new(|| {
         RuleFilter::Rule("nursery", "useVueDefinePropsDestructuring"),
         RuleFilter::Rule("nursery", "useVueEmitValidator"),
         RuleFilter::Rule("nursery", "useVueEmitsValidatorReturn"),
+        RuleFilter::Rule("nursery", "useVueExpose"),
         RuleFilter::Rule("nursery", "useVueMacroVariableName"),
         RuleFilter::Rule("nursery", "useVueMatchingComponentFileName"),
         RuleFilter::Rule("nursery", "useVueOneComponentPerFile"),
@@ -439,7 +445,7 @@ impl DomainSelector {
             "turborepo" => TURBOREPO_FILTERS.clone(),
             "types" => TYPES_FILTERS.clone(),
             "vue" => VUE_FILTERS.clone(),
-            _ => unreachable!("DomainFilter::as_rule_filters: domain {} not found", self.0),
+            _ => Vec::new(),
         }
     }
     pub fn match_rule<R>(&self) -> bool

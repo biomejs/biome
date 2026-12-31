@@ -1,13 +1,18 @@
 //! Helpers for inspecting the code that runs while a Vue component is being set up: its
 //! `setup()` function, or all the code in `<script setup>`.
 
+use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{
-    AnyFunctionLike, AnyJsFunctionBody, JsAwaitExpression, JsCallExpression, JsForOfStatement,
-    JsLanguage, JsModule, JsParameters, JsSyntaxNode, WalkEvent,
+    AnyFunctionLike, AnyJsBinding, AnyJsBindingPattern, AnyJsExpression, AnyJsFormalParameter,
+    AnyJsFunctionBody, AnyJsMemberExpression, AnyJsObjectBindingPatternMember, AnyJsParameter,
+    JsAwaitExpression, JsCallExpression, JsExpressionStatement, JsForOfStatement,
+    JsIdentifierBinding, JsLanguage, JsModule, JsModuleItemList, JsParameters, JsSyntaxNode,
+    WalkEvent,
 };
-use biome_rowan::{AstNode, SyntaxKindSet, TextRange, declare_node_union};
+use biome_rowan::{AstNode, AstSeparatedList, SyntaxKindSet, TextRange, declare_node_union};
 use biome_vue_semantic::{AnalyzedVueModel, Component};
 
+use crate::frameworks::vue::vue_call::is_vue_compiler_macro_call;
 use crate::services::control_flow::AnyJsControlFlowRoot;
 
 declare_node_union! {
@@ -121,3 +126,112 @@ const VISITED_KINDS: SyntaxKindSet<JsLanguage> = AnyJsControlFlowRoot::KIND_SET
     .union(JsForOfStatement::KIND_SET)
     .union(JsAwaitExpression::KIND_SET)
     .union(JsCallExpression::KIND_SET);
+
+/// The function that exposes properties of the component being set up.
+pub(crate) enum ExposeFunction {
+    /// `expose` taken out of the setup context, as in `setup(props, { expose })`.
+    Destructured(JsIdentifierBinding),
+    /// The setup context itself, as in `setup(props, context)`, called as `context.expose()`.
+    Context(JsIdentifierBinding),
+    /// The `defineExpose()` compiler macro in `<script setup>`.
+    DefineExpose,
+}
+
+impl ExposeFunction {
+    /// Returns how `expose` can be called, based on the second parameter of `setup()`.
+    ///
+    /// Returns `None` when `setup()` has no second parameter, or when its second parameter is
+    /// destructured without taking out `expose`.
+    pub(crate) fn from_setup_parameters(parameters: &JsParameters) -> Option<Self> {
+        let AnyJsParameter::AnyJsFormalParameter(AnyJsFormalParameter::JsFormalParameter(context)) =
+            parameters.items().iter().nth(1)?.ok()?
+        else {
+            return None;
+        };
+        match context.binding().ok()? {
+            AnyJsBindingPattern::AnyJsBinding(AnyJsBinding::JsIdentifierBinding(context)) => {
+                Some(Self::Context(context))
+            }
+            AnyJsBindingPattern::JsObjectBindingPattern(pattern) => pattern
+                .properties()
+                .iter()
+                .flatten()
+                .find_map(|property| match property {
+                    // `{ expose }`
+                    AnyJsObjectBindingPatternMember::JsObjectBindingPatternShorthandProperty(
+                        property,
+                    ) => {
+                        let binding = property.identifier().ok()?;
+                        let binding = binding.as_js_identifier_binding()?;
+                        (binding.name_token().ok()?.text_trimmed() == "expose")
+                            .then(|| binding.clone())
+                    }
+                    // `{ expose: exposeProperties }`
+                    AnyJsObjectBindingPatternMember::JsObjectBindingPatternProperty(property) => {
+                        if property.member().ok()?.name()?.text() != "expose" {
+                            return None;
+                        }
+                        property
+                            .pattern()
+                            .ok()?
+                            .as_any_js_binding()?
+                            .as_js_identifier_binding()
+                            .cloned()
+                    }
+                    _ => None,
+                })
+                .map(Self::Destructured),
+            _ => None,
+        }
+    }
+
+    /// Returns `true` if `call` exposes properties of the component through this function.
+    pub(crate) fn is_called_by(&self, call: &JsCallExpression, model: &SemanticModel) -> bool {
+        match self {
+            Self::Destructured(expose) => call
+                .callee()
+                .ok()
+                .and_then(|callee| callee.inner_expression())
+                .is_some_and(|callee| reads_binding(&callee, expose, model)),
+            Self::Context(context) => {
+                let Some(callee) = call
+                    .callee()
+                    .ok()
+                    .and_then(|callee| callee.inner_expression())
+                    .and_then(|callee| AnyJsMemberExpression::cast(callee.into_syntax()))
+                else {
+                    return false;
+                };
+                callee
+                    .member_name()
+                    .is_some_and(|name| name.text() == "expose")
+                    && callee
+                        .object()
+                        .ok()
+                        .and_then(|object| object.inner_expression())
+                        .is_some_and(|object| reads_binding(&object, context, model))
+            }
+            // Vue only compiles `defineExpose()` when it is a statement of its own at the top
+            // level of `<script setup>`.
+            Self::DefineExpose => {
+                is_vue_compiler_macro_call(call, model, "defineExpose")
+                    && call
+                        .parent::<JsExpressionStatement>()
+                        .is_some_and(|statement| statement.parent::<JsModuleItemList>().is_some())
+            }
+        }
+    }
+}
+
+/// Returns `true` if `expression` is a read of `binding`.
+fn reads_binding(
+    expression: &AnyJsExpression,
+    binding: &JsIdentifierBinding,
+    model: &SemanticModel,
+) -> bool {
+    expression
+        .as_js_identifier_expression()
+        .and_then(|expression| expression.name().ok())
+        .and_then(|reference| model.binding(&reference))
+        .is_some_and(|declaration| &declaration.syntax() == binding.syntax())
+}

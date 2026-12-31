@@ -1,0 +1,62 @@
+---
+source: crates/biome_js_parser/tests/spec_test.rs
+assertion_line: 281
+expression: snapshot
+---
+
+## Input
+
+```js
+value: Response
+
+```
+
+
+## AST
+
+```
+JsSvelteAwaitBindingRoot {
+    binding: JsIdentifierBinding {
+        name_token: IDENT@0..5 "value" [] [],
+    },
+    type_annotation: TsTypeAnnotation {
+        colon_token: COLON@5..7 ":" [] [Whitespace(" ")],
+        ty: TsReferenceType {
+            name: JsReferenceIdentifier {
+                value_token: IDENT@7..15 "Response" [] [],
+            },
+            type_arguments: missing (optional),
+        },
+    },
+    eof_token: EOF@15..16 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: JS_SVELTE_AWAIT_BINDING_ROOT@0..16
+  0: JS_IDENTIFIER_BINDING@0..5
+    0: IDENT@0..5 "value" [] []
+  1: TS_TYPE_ANNOTATION@5..15
+    0: COLON@5..7 ":" [] [Whitespace(" ")]
+    1: TS_REFERENCE_TYPE@7..15
+      0: JS_REFERENCE_IDENTIFIER@7..15
+        0: IDENT@7..15 "Response" [] []
+      1: (empty)
+  2: EOF@15..16 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+type_annotation.svelte_await_binding.js:1:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × type annotations can only be used in TypeScript files
+  
+  > 1 │ value: Response
+      │      ^^^^^^^^^^
+    2 │ 
+  
+```

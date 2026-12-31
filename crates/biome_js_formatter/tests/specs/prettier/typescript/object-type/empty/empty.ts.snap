@@ -1,0 +1,176 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/object-type/empty/empty.ts
+---
+
+# Input
+
+```ts
+a = [];
+a = [/*c*/];
+a = [//c
+];
+a= [
+//c
+];
+a = [/* 1 */ /* 2 */];
+a = [
+/*
+1
+2
+*/
+];
+type A11 = [];
+type A12 = [/*c*/];
+type A13 = [//c
+];
+type A14 = [
+//c
+];
+type A15 = [/* 1 */ /* 2 */];
+type A16 = [
+/*
+1
+2
+*/
+];
+
+o = {};
+o = {/*c*/};
+type O21 = {};
+type O22 = {/*c*/};
+type O23 = {//c
+};
+type O24 = {
+//c
+};
+type O25 = {/* 1 */ /* 2 */};
+type O26 = {
+/*
+1
+2
+*/
+};
+interface I21 {}
+interface I22 {/*c*/}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,8 @@
+ a = [];
+-a = [/*c*/];
+ a = [
++  /*c*/
++];
++a = [
+   //c
+ ];
+ a = [
+@@ -17,7 +19,9 @@
+ */
+ ];
+ type A11 = [];
+-type A12 = [/*c*/];
++type A12 = [
++  /*c*/
++];
+ type A13 = [
+   //c
+ ];
+@@ -36,9 +40,13 @@
+ ];
+ 
+ o = {};
+-o = {/*c*/};
++o = {
++  /*c*/
++};
+ type O21 = {};
+-type O22 = {/*c*/};
++type O22 = {
++  /*c*/
++};
+ type O23 = {
+   //c
+ };
+```
+
+# Output
+
+```ts
+a = [];
+a = [
+  /*c*/
+];
+a = [
+  //c
+];
+a = [
+  //c
+];
+a = [
+  /* 1 */
+  /* 2 */
+];
+a = [
+  /*
+1
+2
+*/
+];
+type A11 = [];
+type A12 = [
+  /*c*/
+];
+type A13 = [
+  //c
+];
+type A14 = [
+  //c
+];
+type A15 = [
+  /* 1 */
+  /* 2 */
+];
+type A16 = [
+  /*
+1
+2
+*/
+];
+
+o = {};
+o = {
+  /*c*/
+};
+type O21 = {};
+type O22 = {
+  /*c*/
+};
+type O23 = {
+  //c
+};
+type O24 = {
+  //c
+};
+type O25 = {
+  /* 1 */
+  /* 2 */
+};
+type O26 = {
+  /*
+1
+2
+*/
+};
+interface I21 {}
+interface I22 {
+  /*c*/
+}
+```

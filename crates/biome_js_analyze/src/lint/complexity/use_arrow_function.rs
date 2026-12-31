@@ -5,18 +5,20 @@ use biome_analyze::{
 use biome_console::markup;
 use biome_diagnostics::Severity;
 use biome_js_factory::make;
-use biome_js_semantic::BindingExtensions;
+use biome_js_semantic::{BindingExtensions, SemanticModel};
 use biome_js_syntax::{
-    AnyJsExpression, AnyJsFunctionBody, AnyJsStatement, JsConstructorClassMember, JsFunctionBody,
-    JsFunctionDeclaration, JsFunctionExportDefaultDeclaration, JsFunctionExpression,
-    JsGetterClassMember, JsGetterObjectMember, JsMethodClassMember, JsMethodObjectMember, JsModule,
-    JsNewTargetExpression, JsReferenceIdentifier, JsScript, JsSetterClassMember,
-    JsSetterObjectMember, JsStaticInitializationBlockClassMember, JsSyntaxKind, JsThisExpression,
-    T,
+    AnyJsExpression, AnyJsFunctionBody, AnyJsMemberExpression, AnyJsStatement,
+    JsAssignmentExpression, JsComputedMemberAssignment, JsConstructorClassMember, JsExtendsClause,
+    JsFunctionBody, JsFunctionDeclaration, JsFunctionExportDefaultDeclaration,
+    JsFunctionExpression, JsGetterClassMember, JsGetterObjectMember, JsInitializerClause,
+    JsInstanceofExpression, JsLogicalOperator, JsMethodClassMember, JsMethodObjectMember, JsModule,
+    JsNewExpression, JsNewTargetExpression, JsReferenceIdentifier, JsScript, JsSetterClassMember,
+    JsSetterObjectMember, JsStaticInitializationBlockClassMember, JsStaticMemberAssignment,
+    JsSyntaxKind, JsThisExpression, JsVariableDeclarator, T,
 };
 use biome_languages::JsFileSource;
 use biome_rowan::{
-    AstNode, AstNodeList, AstSeparatedList, BatchMutationExt, TextRange, WalkEvent,
+    AstNode, AstNodeList, AstSeparatedList, BatchMutationExt, SyntaxResult, TextRange, WalkEvent,
     declare_node_union,
 };
 use biome_rule_options::use_arrow_function::UseArrowFunctionOptions;
@@ -73,6 +75,14 @@ declare_lint_rule! {
     /// const q = function () {
     ///     return arguments[0];
     /// }
+    /// ```
+    ///
+    /// Function expressions whose `prototype` is used are ignored,
+    /// because arrow functions don't have a `prototype`:
+    ///
+    /// ```js
+    /// const f = function () {};
+    /// console.log(f.prototype.toString());
     /// ```
     ///
     /// Function expressions that declare the type of `this` are  also ignored:
@@ -134,17 +144,11 @@ impl Rule for UseArrowFunction {
             // Ignore functions that explicitly declare a `this` type.
             return None;
         }
-        let requires_prototype = function_expression
-            .syntax()
-            .ancestors()
-            .skip(1)
-            .find(|ancestor| ancestor.kind() != JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION)
-            .is_some_and(|ancestor| {
-                matches!(
-                    ancestor.kind(),
-                    JsSyntaxKind::JS_NEW_EXPRESSION | JsSyntaxKind::JS_EXTENDS_CLAUSE
-                )
-            });
+        let value = outermost_value(function_expression.clone().into());
+        let requires_prototype = value.parent::<JsNewExpression>().is_some()
+            || value.parent::<JsExtendsClause>().is_some()
+            || (function_expression.async_token().is_none()
+                && is_prototype_of_binding_used(&value, model));
         if requires_prototype {
             // Ignore cases where a prototype is required
             return None;
@@ -265,6 +269,128 @@ impl Rule for UseArrowFunction {
             markup! { "Use an "<Emphasis>"arrow function"</Emphasis>" instead." }.to_owned(),
             mutation,
         ))
+    }
+}
+
+/// Returns the outermost expression that evaluates to the value of `expression`, looking through
+/// the expressions that pass it on unchanged: parentheses, TypeScript type-only wrappers, the
+/// branches of a conditional expression, the operands of a logical expression (except the left one
+/// of `&&`), and the last operand of a sequence expression.
+///
+/// e.g. `cond ? function() {} : g` for the function in `const f = cond ? function() {} : g;`
+fn outermost_value(mut expression: AnyJsExpression) -> AnyJsExpression {
+    while let Some(parent) = expression.parent::<AnyJsExpression>() {
+        let passes_value = match &parent {
+            AnyJsExpression::JsParenthesizedExpression(_)
+            | AnyJsExpression::TsAsExpression(_)
+            | AnyJsExpression::TsSatisfiesExpression(_)
+            | AnyJsExpression::TsNonNullAssertionExpression(_)
+            | AnyJsExpression::TsTypeAssertionExpression(_)
+            | AnyJsExpression::TsInstantiationExpression(_) => true,
+            // A function is truthy, so the left operand of `&&` is never the resulting value.
+            AnyJsExpression::JsLogicalExpression(logical) => {
+                logical.operator() != Ok(JsLogicalOperator::LogicalAnd)
+                    || logical.right().is_ok_and(|right| right == expression)
+            }
+            AnyJsExpression::JsConditionalExpression(conditional) => {
+                conditional.test().is_ok_and(|test| test != expression)
+            }
+            AnyJsExpression::JsSequenceExpression(sequence) => {
+                sequence.right().is_ok_and(|right| right == expression)
+            }
+            _ => false,
+        };
+        if !passes_value {
+            break;
+        }
+        expression = parent;
+    }
+    expression
+}
+
+/// Returns `true` if `value` is bound to a variable that is used
+/// in a way that requires a `prototype`.
+///
+/// e.g. `const f = function() {}; f.prototype.x = 0;`
+fn is_prototype_of_binding_used(value: &AnyJsExpression, model: &SemanticModel) -> bool {
+    let binding = if let Some(initializer) = value.parent::<JsInitializerClause>() {
+        let Some(declarator) = initializer.parent::<JsVariableDeclarator>() else {
+            return false;
+        };
+        let Some(id) = declarator
+            .id()
+            .ok()
+            .and_then(|id| id.as_any_js_binding()?.as_js_identifier_binding().cloned())
+        else {
+            return false;
+        };
+        model.as_binding(&id)
+    } else if let Some(assignment) = value.parent::<JsAssignmentExpression>() {
+        let Some(binding) = assignment.left().ok().and_then(|left| {
+            left.as_any_js_assignment()?
+                .as_js_identifier_assignment()?
+                .binding(model)
+        }) else {
+            return false;
+        };
+        binding
+    } else {
+        return false;
+    };
+    binding
+        .all_reads()
+        .filter_map(|reference| {
+            JsReferenceIdentifier::cast(reference.syntax())?.parent::<AnyJsExpression>()
+        })
+        .any(is_prototype_required_by)
+}
+
+/// Returns `true` if the value of `expression` is used in a way that requires a `prototype`:
+/// `f.prototype`, `f["prototype"]`, `new f()`, `class extends f {}`, or `x instanceof f`.
+///
+/// Expressions that pass the value on are looked through,
+/// e.g. `new (f as any)()` or `new (f || g)()`.
+fn is_prototype_required_by(expression: AnyJsExpression) -> bool {
+    let expression = outermost_value(expression);
+    let Some(parent) = expression.syntax().parent() else {
+        return false;
+    };
+    let is_expression =
+        |node: SyntaxResult<AnyJsExpression>| node.is_ok_and(|node| node == expression);
+    match parent.kind() {
+        JsSyntaxKind::JS_EXTENDS_CLAUSE => true,
+        JsSyntaxKind::JS_NEW_EXPRESSION => {
+            JsNewExpression::cast(parent).is_some_and(|new| is_expression(new.callee()))
+        }
+        JsSyntaxKind::JS_INSTANCEOF_EXPRESSION => JsInstanceofExpression::cast(parent)
+            .is_some_and(|instanceof| is_expression(instanceof.right())),
+        JsSyntaxKind::JS_STATIC_MEMBER_EXPRESSION | JsSyntaxKind::JS_COMPUTED_MEMBER_EXPRESSION => {
+            AnyJsMemberExpression::cast(parent).is_some_and(|member| {
+                is_expression(member.object())
+                    && member
+                        .member_name()
+                        .is_some_and(|name| name.text() == "prototype")
+            })
+        }
+        JsSyntaxKind::JS_STATIC_MEMBER_ASSIGNMENT => JsStaticMemberAssignment::cast(parent)
+            .is_some_and(|member| {
+                is_expression(member.object())
+                    && member.member().is_ok_and(|name| {
+                        name.as_js_name()
+                            .and_then(|name| name.value_token().ok())
+                            .is_some_and(|token| token.text_trimmed() == "prototype")
+                    })
+            }),
+        JsSyntaxKind::JS_COMPUTED_MEMBER_ASSIGNMENT => JsComputedMemberAssignment::cast(parent)
+            .is_some_and(|member| {
+                is_expression(member.object())
+                    && member.member().is_ok_and(|name| {
+                        name.omit_parentheses()
+                            .as_static_value()
+                            .is_some_and(|name| name.text() == "prototype")
+                    })
+            }),
+        _ => false,
     }
 }
 

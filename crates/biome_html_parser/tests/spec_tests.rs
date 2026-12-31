@@ -14,6 +14,12 @@ mod error {
     tests_macros::gen_tests! {"tests/html_specs/error/**/*.{html,svg,astro,vue,svelte}", crate::spec_test::run, "error"}
 }
 
+/// Inputs imported from the Svelte compiler's test suite. Their snapshots
+/// record the current output, diagnostics included.
+mod svelte_corpus {
+    tests_macros::gen_tests! {"tests/html_specs/svelte/**/*.svelte", crate::spec_test::run, "undefined"}
+}
+
 #[test]
 fn svelte_runes_mode_parser_baseline() {
     // Each component compiles with svelte@5.59.1 and runes: true, including the scriptless one.

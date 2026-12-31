@@ -1,0 +1,246 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<svelte:options customElement="my-custom-element" runes={true} />
+
+<script module lang="ts">
+</script>
+
+<script lang="ts" generics="T extends { foo: number }">
+</script>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@0..1 "<" [] [],
+            name: HtmlTagName {
+                value_token: HTML_UNKNOWN_TAG@1..16 "svelte:options" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                HtmlAttribute {
+                    name: HtmlAttributeName {
+                        value_token: HTML_LITERAL@16..29 "customElement" [] [],
+                    },
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@29..30 "=" [] [],
+                        value: HtmlString {
+                            value_token: HTML_STRING_LITERAL@30..50 "\"my-custom-element\"" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+                HtmlAttribute {
+                    name: HtmlAttributeName {
+                        value_token: HTML_LITERAL@50..55 "runes" [] [],
+                    },
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@55..56 "=" [] [],
+                        value: HtmlAttributeSingleTextExpression {
+                            l_curly_token: L_CURLY@56..57 "{" [] [],
+                            expression: HtmlTextExpression {
+                                html_literal_token: HTML_LITERAL@57..61 "true" [] [],
+                            },
+                            r_curly_token: R_CURLY@61..63 "}" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@63..64 "/" [] [],
+            r_angle_token: R_ANGLE@64..65 ">" [] [],
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@65..68 "<" [Newline("\n"), Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@68..75 "script" [] [Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@75..82 "module" [] [Whitespace(" ")],
+                        },
+                        initializer: missing (optional),
+                    },
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@82..86 "lang" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@86..87 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@87..91 "\"ts\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@91..92 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@92..93 "\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@93..94 "<" [] [],
+                slash_token: SLASH@94..95 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@95..101 "script" [] [],
+                },
+                r_angle_token: R_ANGLE@101..102 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@102..105 "<" [Newline("\n"), Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@105..112 "script" [] [Whitespace(" ")],
+                },
+                attributes: HtmlAttributeList [
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@112..116 "lang" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@116..117 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@117..122 "\"ts\"" [] [Whitespace(" ")],
+                            },
+                        },
+                    },
+                    HtmlAttribute {
+                        name: HtmlAttributeName {
+                            value_token: HTML_LITERAL@122..130 "generics" [] [],
+                        },
+                        initializer: HtmlAttributeInitializerClause {
+                            eq_token: EQ@130..131 "=" [] [],
+                            value: HtmlString {
+                                value_token: HTML_STRING_LITERAL@131..158 "\"T extends { foo: number }\"" [] [],
+                            },
+                        },
+                    },
+                ],
+                r_angle_token: R_ANGLE@158..159 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@159..160 "\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@160..161 "<" [] [],
+                slash_token: SLASH@161..162 "/" [] [],
+                name: HtmlTagName {
+                    value_token: SCRIPT_KW@162..168 "script" [] [],
+                },
+                r_angle_token: R_ANGLE@168..169 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@169..170 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..170
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..169
+    0: HTML_SELF_CLOSING_ELEMENT@0..65
+      0: L_ANGLE@0..1 "<" [] []
+      1: HTML_TAG_NAME@1..16
+        0: HTML_UNKNOWN_TAG@1..16 "svelte:options" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@16..63
+        0: HTML_ATTRIBUTE@16..50
+          0: HTML_ATTRIBUTE_NAME@16..29
+            0: HTML_LITERAL@16..29 "customElement" [] []
+          1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@29..50
+            0: EQ@29..30 "=" [] []
+            1: HTML_STRING@30..50
+              0: HTML_STRING_LITERAL@30..50 "\"my-custom-element\"" [] [Whitespace(" ")]
+        1: HTML_ATTRIBUTE@50..63
+          0: HTML_ATTRIBUTE_NAME@50..55
+            0: HTML_LITERAL@50..55 "runes" [] []
+          1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@55..63
+            0: EQ@55..56 "=" [] []
+            1: HTML_ATTRIBUTE_SINGLE_TEXT_EXPRESSION@56..63
+              0: L_CURLY@56..57 "{" [] []
+              1: HTML_TEXT_EXPRESSION@57..61
+                0: HTML_LITERAL@57..61 "true" [] []
+              2: R_CURLY@61..63 "}" [] [Whitespace(" ")]
+      3: SLASH@63..64 "/" [] []
+      4: R_ANGLE@64..65 ">" [] []
+    1: HTML_ELEMENT@65..102
+      0: HTML_OPENING_ELEMENT@65..92
+        0: L_ANGLE@65..68 "<" [Newline("\n"), Newline("\n")] []
+        1: HTML_TAG_NAME@68..75
+          0: SCRIPT_KW@68..75 "script" [] [Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@75..91
+          0: HTML_ATTRIBUTE@75..82
+            0: HTML_ATTRIBUTE_NAME@75..82
+              0: HTML_LITERAL@75..82 "module" [] [Whitespace(" ")]
+            1: (empty)
+          1: HTML_ATTRIBUTE@82..91
+            0: HTML_ATTRIBUTE_NAME@82..86
+              0: HTML_LITERAL@82..86 "lang" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@86..91
+              0: EQ@86..87 "=" [] []
+              1: HTML_STRING@87..91
+                0: HTML_STRING_LITERAL@87..91 "\"ts\"" [] []
+        3: R_ANGLE@91..92 ">" [] []
+      1: HTML_ELEMENT_LIST@92..93
+        0: HTML_EMBEDDED_CONTENT@92..93
+          0: HTML_LITERAL@92..93 "\n" [] []
+      2: HTML_CLOSING_ELEMENT@93..102
+        0: L_ANGLE@93..94 "<" [] []
+        1: SLASH@94..95 "/" [] []
+        2: HTML_TAG_NAME@95..101
+          0: SCRIPT_KW@95..101 "script" [] []
+        3: R_ANGLE@101..102 ">" [] []
+    2: HTML_ELEMENT@102..169
+      0: HTML_OPENING_ELEMENT@102..159
+        0: L_ANGLE@102..105 "<" [Newline("\n"), Newline("\n")] []
+        1: HTML_TAG_NAME@105..112
+          0: SCRIPT_KW@105..112 "script" [] [Whitespace(" ")]
+        2: HTML_ATTRIBUTE_LIST@112..158
+          0: HTML_ATTRIBUTE@112..122
+            0: HTML_ATTRIBUTE_NAME@112..116
+              0: HTML_LITERAL@112..116 "lang" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@116..122
+              0: EQ@116..117 "=" [] []
+              1: HTML_STRING@117..122
+                0: HTML_STRING_LITERAL@117..122 "\"ts\"" [] [Whitespace(" ")]
+          1: HTML_ATTRIBUTE@122..158
+            0: HTML_ATTRIBUTE_NAME@122..130
+              0: HTML_LITERAL@122..130 "generics" [] []
+            1: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@130..158
+              0: EQ@130..131 "=" [] []
+              1: HTML_STRING@131..158
+                0: HTML_STRING_LITERAL@131..158 "\"T extends { foo: number }\"" [] []
+        3: R_ANGLE@158..159 ">" [] []
+      1: HTML_ELEMENT_LIST@159..160
+        0: HTML_EMBEDDED_CONTENT@159..160
+          0: HTML_LITERAL@159..160 "\n" [] []
+      2: HTML_CLOSING_ELEMENT@160..169
+        0: L_ANGLE@160..161 "<" [] []
+        1: SLASH@161..162 "/" [] []
+        2: HTML_TAG_NAME@162..168
+          0: SCRIPT_KW@162..168 "script" [] []
+        3: R_ANGLE@168..169 ">" [] []
+  3: EOF@169..170 "" [Newline("\n")] []
+
+```

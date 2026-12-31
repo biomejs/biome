@@ -26,4 +26,7 @@
   <a aria-labelledby="dashboard-label"></a>
   <a :aria-label="label" />
   <a :title="label">    </a>
+
+  <!-- A hidden component cannot provide accessible content -->
+  <a><CustomIcon aria-hidden="true"></CustomIcon></a>
 </template>

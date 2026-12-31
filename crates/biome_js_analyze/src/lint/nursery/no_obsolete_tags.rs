@@ -97,7 +97,7 @@ impl Rule for NoObsoleteTags {
     fn run(ctx: &RuleContext<Self>) -> Self::Signals {
         let name = ctx.query().name().ok()?.as_jsx_name()?.value_token().ok()?;
         let is_obsolete = OBSOLETE_ELEMENTS
-            .binary_search(&name.text_trimmed().to_ascii_lowercase_cow().as_ref())
+            .binary_search_by(|item| item.cmp_ignore_ascii_case(name.text_trimmed()))
             .is_ok();
         is_obsolete.then_some(name)
     }

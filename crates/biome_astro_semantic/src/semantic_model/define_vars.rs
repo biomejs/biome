@@ -1,4 +1,3 @@
-use super::builder::synthetic_name;
 use super::javascript::identifier_semantic_name;
 use super::model::{OpenReason, OpenReasons};
 use super::snippets::AstroSnippet;
@@ -9,11 +8,11 @@ use biome_js_syntax::{
 };
 use biome_rowan::{
     AstNode, AstNodeList, AstSeparatedList, RawSyntaxKind, SyntaxKind, SyntaxKindSet, Text,
-    TextRange, TokenText, WalkEvent,
+    TextRange, WalkEvent,
 };
 
 pub(crate) struct DefineVarCandidate {
-    pub(crate) name: TokenText,
+    pub(crate) name: Text,
     pub(crate) semantic_name: Text,
     pub(crate) range: TextRange,
     pub(crate) declaration: TextRange,
@@ -179,7 +178,7 @@ fn static_member(member: &AnyJsObjectMember) -> Result<Option<DefineVarCandidate
         let name = token.token_text_trimmed();
         let semantic_name = identifier_semantic_name(name.clone());
         return Ok(Some(DefineVarCandidate {
-            name,
+            name: name.into(),
             semantic_name,
             range: token.text_trimmed_range(),
             declaration: member.syntax().text_trimmed_range(),
@@ -221,7 +220,7 @@ fn object_member_name(
                         .text_trimmed_range()
                         .end();
                     return Ok(Some(DefineVarCandidate {
-                        name: synthetic_name(""),
+                        name: Text::new_static(""),
                         semantic_name: Text::new_static(""),
                         range: TextRange::empty(start),
                         declaration,
@@ -282,7 +281,7 @@ fn object_member_name(
         (text, semantic_name)
     };
     Ok(Some(DefineVarCandidate {
-        name,
+        name: name.into(),
         semantic_name,
         range,
         declaration,
@@ -314,7 +313,7 @@ fn signed_numeric_member(
     }
     .ok_or(OpenReason::ParseError)?;
     Ok(Some(DefineVarCandidate {
-        name: synthetic_name(&source),
+        name: Text::new_owned(source.into()),
         semantic_name: semantic_name.into(),
         range: expression.syntax().text_trimmed_range(),
         declaration,

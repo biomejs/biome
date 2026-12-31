@@ -13,6 +13,7 @@ expression: invalid.vue
 <!-- static Vue href bindings with invalid values should also be flagged -->
 <a :href="'javascript:void(0)'">invalid</a>
 <a v-bind:href="'javascript:'">invalid</a>
+<a @click="something" v-bind="attrs">invalid</a>
 </template>
 
 ```
@@ -104,7 +105,7 @@ invalid.vue:8:4 lint/a11y/useValidAnchor ━━━━━━━━━━━━━
    > 8 │ <a :href="'javascript:void(0)'">invalid</a>
        │    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      9 │ <a v-bind:href="'javascript:'">invalid</a>
-    10 │ </template>
+    10 │ <a @click="something" v-bind="attrs">invalid</a>
   
   i The href attribute should be a valid URL
   
@@ -122,10 +123,29 @@ invalid.vue:9:4 lint/a11y/useValidAnchor ━━━━━━━━━━━━━
      8 │ <a :href="'javascript:void(0)'">invalid</a>
    > 9 │ <a v-bind:href="'javascript:'">invalid</a>
        │    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    10 │ </template>
-    11 │ 
+    10 │ <a @click="something" v-bind="attrs">invalid</a>
+    11 │ </template>
   
   i The href attribute should be a valid URL
+  
+  i Check this thorough explanation to better understand the context.
+  
+
+```
+
+```
+invalid.vue:10:4 lint/a11y/useValidAnchor ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Use a button element instead of an a element.
+  
+     8 │ <a :href="'javascript:void(0)'">invalid</a>
+     9 │ <a v-bind:href="'javascript:'">invalid</a>
+  > 10 │ <a @click="something" v-bind="attrs">invalid</a>
+       │    ^^^^^^^^^^^^^^^^^^
+    11 │ </template>
+    12 │ 
+  
+  i Anchor elements should only be used for default sections or page navigation
   
   i Check this thorough explanation to better understand the context.
   

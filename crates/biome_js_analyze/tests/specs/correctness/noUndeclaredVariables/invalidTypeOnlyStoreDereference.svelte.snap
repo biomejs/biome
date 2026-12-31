@@ -1,0 +1,37 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+assertion_line: 211
+expression: invalidTypeOnlyStoreDereference.svelte
+---
+# Input
+```svelte
+<!-- should generate diagnostics -->
+<script lang="ts">
+type store = number;
+$store;
+</script>
+
+```
+
+# Diagnostics
+```
+invalidTypeOnlyStoreDereference.svelte:4:1 lint/correctness/noUndeclaredVariables ━━━━━━━━━━━━━━━━━━
+
+  × The $store variable is undeclared.
+  
+    2 │ <script lang="ts">
+    3 │ type store = number;
+  > 4 │ $store;
+      │ ^^^^^^
+    5 │ </script>
+    6 │ 
+  
+  i Using an undeclared variable at runtime can throw a ReferenceError. It often points to a typo or a missing import.
+  
+  i Declare or import the variable, or fix its name.
+  
+  i By default, Biome recognizes browser and Node.js globals.
+    You can ignore more globals using the javascript.globals configuration.
+  
+
+```

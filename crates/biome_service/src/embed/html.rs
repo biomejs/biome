@@ -99,6 +99,7 @@ pub(crate) enum SvelteBlockKind {
     Render,
     Snippet,
     EachBinding,
+    AwaitBinding,
     Const,
     Declaration,
 }

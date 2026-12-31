@@ -5,7 +5,7 @@ use biome_tailwind_logic::tailwind_v4::TailwindDesignSystem;
 use biome_tailwind_logic::use_tailwind_sorted_classes::sort_class_list;
 use biome_tailwind_parser::parse_tailwind_with_options;
 
-use crate::tailwind::AnyTailwindClassString;
+use crate::tailwind::{AnyTailwindClassString, concatenated_edges};
 
 /// Sorts the classes of the queried class string. Returns `None` when the
 /// classes can't be parsed.
@@ -15,14 +15,14 @@ pub(crate) fn sort_classes(
     template_literal_space_context: Option<&TemplateLiteralSpaceContext>,
     design: &TailwindDesignSystem,
 ) -> Option<String> {
-    let (ignore_prefix, ignore_postfix) =
-        template_literal_space_context.map_or((false, false), |ctx| ctx.get_ignore_flags());
+    let template = template_literal_space_context.copied().unwrap_or_default();
+    let (ignore_prefix, ignore_postfix) = template.get_ignore_flags();
 
     let mut result = if ignore_prefix || ignore_postfix {
         // A class glued to an interpolation can be a fragment, such as `bg-` in
         // `` `bg-${color}` ``, so it stays in place and only the classes between
         // the glued ones are parsed and sorted.
-        let mut classes = class_name.split_whitespace();
+        let mut classes = class_name.split_ascii_whitespace();
         let prefix = if ignore_prefix { classes.next() } else { None };
         let postfix = if ignore_postfix {
             classes.next_back()
@@ -52,17 +52,27 @@ pub(crate) fn sort_classes(
         sort_class_list(&query.tailwind_root(), design)
     };
 
-    // Edge space handling for template literals only
-    if let Some(ctx) = template_literal_space_context {
-        if ctx.keep_leading() {
+    // A space next to another operand or interpolation can separate two classes.
+    let (leading_space, trailing_space) = edge_whitespace(class_name);
+    if !result.is_empty() && (leading_space || trailing_space) {
+        let (leading, trailing) = concatenated_edges(query.node());
+        if leading_space && (leading || template.prefix_is_var) {
             result.insert(0, ' ');
         }
-        if ctx.keep_trailing() {
+        if trailing_space && (trailing || template.postfix_is_var) {
             result.push(' ');
         }
     }
 
     Some(result)
+}
+
+fn edge_whitespace(value: &str) -> (bool, bool) {
+    let bytes = value.as_bytes();
+    (
+        bytes.first().is_some_and(u8::is_ascii_whitespace),
+        bytes.last().is_some_and(u8::is_ascii_whitespace),
+    )
 }
 
 // Get the range of the class name to be sorted.
@@ -71,7 +81,7 @@ pub fn get_sort_class_name_range(
     range: &TextRange,
     template_literal_space_context: &Option<TemplateLiteralSpaceContext>,
 ) -> Option<TextRange> {
-    let mut class_iter = class_name.split_whitespace();
+    let mut class_iter = class_name.split_ascii_whitespace();
     let first_class_len = class_iter.next().map_or(0, |s| s.len()) as u32;
     let last_class_len = class_iter.next_back().map_or(0, |s| s.len()) as u32;
 
@@ -103,7 +113,7 @@ impl TemplateLiteralSpaceContext {
     pub(crate) fn from_chunk(chunk: &JsTemplateChunkElement) -> Option<Self> {
         let token = chunk.template_chunk_token().ok()?;
         let value = token.text_trimmed();
-        if value.trim().is_empty() {
+        if value.trim_ascii().is_empty() {
             return None;
         }
 
@@ -115,11 +125,12 @@ impl TemplateLiteralSpaceContext {
             .next_sibling()
             .is_some_and(|s| JsTemplateElement::can_cast(s.kind()));
 
+        let (leading_space, trailing_space) = edge_whitespace(value);
         Some(Self {
             prefix_is_var,
             postfix_is_var,
-            leading_space: value.starts_with(' '),
-            trailing_space: value.ends_with(' '),
+            leading_space,
+            trailing_space,
         })
     }
 
@@ -132,16 +143,6 @@ impl TemplateLiteralSpaceContext {
     #[inline]
     pub(crate) fn ignore_postfix(&self) -> bool {
         self.postfix_is_var && !self.trailing_space
-    }
-    /// Preserve leading space to maintain variable boundary: `${var} p-2 m-4`
-    #[inline]
-    pub(crate) fn keep_leading(&self) -> bool {
-        self.prefix_is_var && self.leading_space
-    }
-    /// Preserve trailing space to maintain variable boundary: `p-2 m-4 ${var}`
-    #[inline]
-    pub(crate) fn keep_trailing(&self) -> bool {
-        self.postfix_is_var && self.trailing_space
     }
 
     /// Returns (ignore_prefix, ignore_postfix) for sorting

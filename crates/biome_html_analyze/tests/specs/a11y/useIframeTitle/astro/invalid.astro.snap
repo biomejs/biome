@@ -8,6 +8,7 @@ expression: invalid.astro
 <iframe />
 <iframe></iframe>
 <iframe title=""></iframe>
+<iframe {...rest} title=""></iframe>
 
 ```
 
@@ -38,7 +39,7 @@ invalid.astro:3:1 lint/a11y/useIframeTitle ━━━━━━━━━━━━�
   > 3 │ <iframe></iframe>
       │ ^^^^^^^^
     4 │ <iframe title=""></iframe>
-    5 │ 
+    5 │ <iframe {...rest} title=""></iframe>
   
   i Screen readers rely on the title set on an iframe to describe the content being displayed.
   
@@ -54,7 +55,24 @@ invalid.astro:4:1 lint/a11y/useIframeTitle ━━━━━━━━━━━━�
     3 │ <iframe></iframe>
   > 4 │ <iframe title=""></iframe>
       │ ^^^^^^^^^^^^^^^^^
-    5 │ 
+    5 │ <iframe {...rest} title=""></iframe>
+    6 │ 
+  
+  i Screen readers rely on the title set on an iframe to describe the content being displayed.
+  
+
+```
+
+```
+invalid.astro:5:1 lint/a11y/useIframeTitle ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Provide a title attribute when using iframe elements.
+  
+    3 │ <iframe></iframe>
+    4 │ <iframe title=""></iframe>
+  > 5 │ <iframe {...rest} title=""></iframe>
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ 
   
   i Screen readers rely on the title set on an iframe to describe the content being displayed.
   

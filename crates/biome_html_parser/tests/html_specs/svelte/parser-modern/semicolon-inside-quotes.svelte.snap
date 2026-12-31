@@ -1,0 +1,123 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+<h1>
+	Semicolon inside quotes
+</h1>
+<style>
+	@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap");
+	h1 {
+		font-weight: bold;
+		background: url("whatever");
+	}
+</style>
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@0..1 "<" [] [],
+                name: HtmlTagName {
+                    value_token: H1_KW@1..3 "h1" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@3..4 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlContent {
+                    value_token: HTML_LITERAL@4..29 "Semicolon inside quotes" [Newline("\n"), Whitespace("\t")] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@29..31 "<" [Newline("\n")] [],
+                slash_token: SLASH@31..32 "/" [] [],
+                name: HtmlTagName {
+                    value_token: H1_KW@32..34 "h1" [] [],
+                },
+                r_angle_token: R_ANGLE@34..35 ">" [] [],
+            },
+        },
+        HtmlElement {
+            opening_element: HtmlOpeningElement {
+                l_angle_token: L_ANGLE@35..37 "<" [Newline("\n")] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@37..42 "style" [] [],
+                },
+                attributes: HtmlAttributeList [],
+                r_angle_token: R_ANGLE@42..43 ">" [] [],
+            },
+            children: HtmlElementList [
+                HtmlEmbeddedContent {
+                    value_token: HTML_LITERAL@43..197 "\n\t@import url(\"https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap\");\n\th1 {\n\t\tfont-weight: bold;\n\t\tbackground: url(\"whatever\");\n\t}\n" [] [],
+                },
+            ],
+            closing_element: HtmlClosingElement {
+                l_angle_token: L_ANGLE@197..198 "<" [] [],
+                slash_token: SLASH@198..199 "/" [] [],
+                name: HtmlTagName {
+                    value_token: STYLE_KW@199..204 "style" [] [],
+                },
+                r_angle_token: R_ANGLE@204..205 ">" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@205..206 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..206
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..205
+    0: HTML_ELEMENT@0..35
+      0: HTML_OPENING_ELEMENT@0..4
+        0: L_ANGLE@0..1 "<" [] []
+        1: HTML_TAG_NAME@1..3
+          0: H1_KW@1..3 "h1" [] []
+        2: HTML_ATTRIBUTE_LIST@3..3
+        3: R_ANGLE@3..4 ">" [] []
+      1: HTML_ELEMENT_LIST@4..29
+        0: HTML_CONTENT@4..29
+          0: HTML_LITERAL@4..29 "Semicolon inside quotes" [Newline("\n"), Whitespace("\t")] []
+      2: HTML_CLOSING_ELEMENT@29..35
+        0: L_ANGLE@29..31 "<" [Newline("\n")] []
+        1: SLASH@31..32 "/" [] []
+        2: HTML_TAG_NAME@32..34
+          0: H1_KW@32..34 "h1" [] []
+        3: R_ANGLE@34..35 ">" [] []
+    1: HTML_ELEMENT@35..205
+      0: HTML_OPENING_ELEMENT@35..43
+        0: L_ANGLE@35..37 "<" [Newline("\n")] []
+        1: HTML_TAG_NAME@37..42
+          0: STYLE_KW@37..42 "style" [] []
+        2: HTML_ATTRIBUTE_LIST@42..42
+        3: R_ANGLE@42..43 ">" [] []
+      1: HTML_ELEMENT_LIST@43..197
+        0: HTML_EMBEDDED_CONTENT@43..197
+          0: HTML_LITERAL@43..197 "\n\t@import url(\"https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap\");\n\th1 {\n\t\tfont-weight: bold;\n\t\tbackground: url(\"whatever\");\n\t}\n" [] []
+      2: HTML_CLOSING_ELEMENT@197..205
+        0: L_ANGLE@197..198 "<" [] []
+        1: SLASH@198..199 "/" [] []
+        2: HTML_TAG_NAME@199..204
+          0: STYLE_KW@199..204 "style" [] []
+        3: R_ANGLE@204..205 ">" [] []
+  3: EOF@205..206 "" [Newline("\n")] []
+
+```

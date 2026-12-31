@@ -1,0 +1,3 @@
+# should generate diagnostics
+name: true
+on: push

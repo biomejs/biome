@@ -6,17 +6,18 @@
 //! compared without their trees.
 
 use super::builder::ModelBuilder;
+use super::component::static_string_text;
 use super::layout::{Layout, split_classes};
 use super::model::*;
 use biome_js_semantic::SemanticModel as JsSemanticModel;
 use biome_js_syntax::{
     AnyJsArrayElement, AnyJsArrowFunctionParameters, AnyJsExpression, AnyJsFunctionBody,
     AnyJsLiteralExpression, AnyJsMemberExpression, AnyJsObjectMember, AnyJsRoot, AnyJsStatement,
-    JsAssignmentOperator, JsLogicalOperator, JsSyntaxKind, JsSyntaxNode, JsUnaryOperator,
-    inner_string_text,
+    JsAssignmentOperator, JsExpressionStatement, JsLogicalOperator, JsSyntaxKind, JsSyntaxNode,
+    JsUnaryOperator, inner_string_text,
 };
 use biome_languages::JsFileSource;
-use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, TextRange, TextSize};
+use biome_rowan::{AstNode, AstNodeList, AstSeparatedList, Text, TextRange, TextSize};
 use rustc_hash::FxHasher;
 use std::hash::{Hash, Hasher};
 
@@ -216,6 +217,21 @@ fn root_shape(builder: &mut ModelBuilder, snippet: &SfcSnippet, host: SnippetHos
             }
         }
     }
+}
+
+/// Returns the text of the string that makes up the whole of `snippet`, a
+/// snippet whose root shape is [`RootShape::String`].
+pub(crate) fn root_string_text(snippet: &SfcSnippet) -> Option<Text> {
+    let expression = match snippet.root {
+        AnyJsRoot::JsExpressionTemplateRoot(root) => root.expression(),
+        // The root shape guarantees that the only statement is the string.
+        root => root
+            .syntax()
+            .descendants()
+            .find_map(JsExpressionStatement::cast)
+            .and_then(|statement| statement.expression().ok()),
+    }?;
+    static_string_text(&expression.omit_parentheses())
 }
 
 fn expression_shape(

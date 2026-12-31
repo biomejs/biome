@@ -55,7 +55,9 @@ impl EmbeddedService {
             Some(model @ FrameworkSemanticModel::Vue(_)) => {
                 FrameworkModel::current_document(model.clone())
             }
-            Some(FrameworkSemanticModel::Astro(_)) | None => FrameworkModel::default(),
+            Some(FrameworkSemanticModel::Astro(_) | FrameworkSemanticModel::Svelte(_)) | None => {
+                FrameworkModel::default()
+            }
         };
         Self { framework_model }
     }

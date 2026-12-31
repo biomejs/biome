@@ -143,7 +143,7 @@ pub const VERSION: &str = match option_env!("BIOME_VERSION") {
 pub type RootEnabled = Bool<true>;
 
 /// The configuration contained in `biome.json` or `biome.jsonc`.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, Deserializable, Merge)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserializable, Merge)]
 #[cfg_attr(feature = "cli", derive(Bpaf))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "schema", schemars(extend("allowTrailingCommas" = true)))] // mute VSCode warning
@@ -278,6 +278,13 @@ pub struct Configuration {
     #[cfg_attr(feature = "cli", bpaf(external(assist_configuration), optional))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assist: Option<AssistConfiguration>,
+}
+
+// Instead of using the serde deserialisation, we forward it to our own deserialization.
+impl<'de> Deserialize<'de> for Configuration {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        biome_deserialize::adapters::serde::deserialize(deserializer)
+    }
 }
 
 impl DeserializableValidator for Configuration {
@@ -797,7 +804,9 @@ impl biome_deserialize::Deserializable for FilesConfiguration {
     }
 }
 
-#[derive(Debug, Default, PartialEq, Clone, Eq, Hash)]
+#[derive(Debug, Default, PartialEq, Clone, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub enum ConfigurationPathHint {
     /// The default mode, not having a configuration file is not an error.
     /// The path will be filled with the working directory if it is not filled at the time of usage.
@@ -807,20 +816,20 @@ pub enum ConfigurationPathHint {
     /// Very similar to [ConfigurationPathHint::None]. However, the path provided by this variant
     /// will be used as **working directory**, which means that all globs defined in the configuration
     /// will use **this path** as base path.
-    FromWorkspace(Utf8PathBuf),
+    FromWorkspace(#[cfg_attr(feature = "schema", schemars(with = "String"))] Utf8PathBuf),
 
     /// The configuration path provided by the LSP, not having a configuration file is not an error.
     /// The path will always be a directory path.
-    FromLsp(Utf8PathBuf),
+    FromLsp(#[cfg_attr(feature = "schema", schemars(with = "String"))] Utf8PathBuf),
 
     /// The configuration path provided by the user, not having a configuration file is an error.
     /// The path can either be a directory path or a file path.
     /// Throws any kind of I/O errors.
-    FromUser(Utf8PathBuf),
+    FromUser(#[cfg_attr(feature = "schema", schemars(with = "String"))] Utf8PathBuf),
 
     /// Very similar to [ConfigurationPathHint::FromUser]. However, this variant is used to indicate
     /// that the configuration is outside of the current workspace.
-    FromUserExternal(Utf8PathBuf),
+    FromUserExternal(#[cfg_attr(feature = "schema", schemars(with = "String"))] Utf8PathBuf),
 }
 
 impl Display for ConfigurationPathHint {

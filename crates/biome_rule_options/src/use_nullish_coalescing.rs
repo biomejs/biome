@@ -2,14 +2,14 @@ use biome_deserialize::{
     Deserializable, DeserializableType, DeserializableValue, DeserializationContext,
 };
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// Options for the `useNullishCoalescing` rule.
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseNullishCoalescingOptions {
-    /// Ignore `||` expressions in conditional test positions (default: `true`).
+    /// Ignore `||` and `||=` whose value decides the test of an `if`, `while`, `do-while`, `for`, or ternary expression (default: `true`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ignore_conditional_tests: Option<bool>,
 
@@ -21,7 +21,7 @@ pub struct UseNullishCoalescingOptions {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ignore_mixed_logical_expressions: Option<bool>,
 
-    /// Whether to ignore `||` and `||=` binary operations used inside a `Boolean()` call (default: `false`).
+    /// Whether to ignore `||` and `||=` whose value is passed to the global `Boolean()` function (default: `false`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ignore_boolean_coercion: Option<bool>,
 
@@ -88,7 +88,7 @@ impl UseNullishCoalescingOptions {
 /// Selects which primitive types suppress `useNullishCoalescing` diagnostics.
 ///
 /// `true` ignores every primitive; the object form selects individual kinds.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum IgnorePrimitives {
     /// When `true`, ignore all primitive types (string, number, boolean, bigint).
@@ -185,7 +185,7 @@ impl schemars::JsonSchema for IgnorePrimitives {
 }
 
 /// Options for ignoring specific primitive types in `||` expressions.
-#[derive(Clone, Debug, Default, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct IgnorePrimitivesOptions {

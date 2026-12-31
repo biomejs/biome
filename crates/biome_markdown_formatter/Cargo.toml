@@ -37,13 +37,9 @@ smallvec                     = { workspace = true }
 unicode-width                = { workspace = true }
 
 [dev-dependencies]
-biome_configuration   = { path = "../biome_configuration" }
-biome_formatter_test  = { path = "../biome_formatter_test", features = ["lang_md"] }
-biome_fs              = { path = "../biome_fs" }
-biome_languages       = { path = "../biome_languages", features = ["lang_md"] }
+biome_configuration   = { path = "../biome_configuration", features = ["lang_md"] }
+biome_formatter_test  = { path = "../biome_formatter_test", features = ["configuration"] }
 biome_markdown_parser = { path = "../biome_markdown_parser" }
-biome_parser          = { path = "../biome_parser" }
-biome_service         = { path = "../biome_service", features = ["lang_md", "lang_mdx", "md_embeds"] }
 camino                = { workspace = true }
 countme               = { workspace = true, features = ["enable"] }
 criterion             = { workspace = true }

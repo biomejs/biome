@@ -8,6 +8,8 @@ use biome_js_syntax::{
 };
 use biome_rowan::{AstNode, AstSeparatedList};
 
+pub mod unicode_mode;
+
 /// Describes whether a regular expression has the `g` flag.
 #[derive(Clone, Debug)]
 pub(crate) enum GlobalFlag {

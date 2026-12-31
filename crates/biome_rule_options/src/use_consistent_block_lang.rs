@@ -3,12 +3,12 @@ use biome_deserialize_macros::Deserializable;
 use biome_rowan::TextRange;
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// The configured blocks, keyed by tag name.
 pub type BlockLangMap = IndexMap<Box<str>, BlockLangOptions, FxBuildHasher>;
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseConsistentBlockLangOptions {
@@ -31,7 +31,7 @@ impl biome_deserialize::Merge for UseConsistentBlockLangOptions {
 }
 
 /// The checks for one top-level block.
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BlockLangOptions {

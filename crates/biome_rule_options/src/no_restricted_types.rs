@@ -3,9 +3,9 @@ use biome_deserialize::{
 };
 use biome_deserialize_macros::Deserializable;
 use rustc_hash::FxHashMap;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoRestrictedTypesOptions {
@@ -21,7 +21,7 @@ impl biome_deserialize::Merge for NoRestrictedTypesOptions {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum CustomRestrictedType {
@@ -56,14 +56,7 @@ impl Deserializable for CustomRestrictedType {
 }
 
 #[derive(
-    Debug,
-    Clone,
-    Default,
-    biome_deserialize_macros::Deserializable,
-    Deserialize,
-    Serialize,
-    Eq,
-    PartialEq,
+    Debug, Clone, Default, biome_deserialize_macros::Deserializable, Serialize, Eq, PartialEq,
 )]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]

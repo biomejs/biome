@@ -1,4 +1,4 @@
-use crate::html::auxiliary::text_expression::FormatHtmlTextExpressionOptions;
+use crate::html::auxiliary::text_expression::{FormatHtmlTextExpressionOptions, embedded_range};
 use crate::prelude::*;
 use biome_formatter::write;
 use biome_html_syntax::{HtmlTextExpression, VueVForValue, VueVForValueFields};
@@ -67,7 +67,8 @@ pub(crate) fn keeps_source_quotes(node: &VueVForValue, f: &HtmlFormatter) -> boo
         .filter_map(HtmlTextExpression::cast)
         .any(|expression| {
             let is_embedded = f.context().should_delegate_fmt_embedded_nodes()
-                && f.context().is_embedded_node_range(expression.range());
+                && f.context()
+                    .is_embedded_node_range(embedded_range(&expression));
             !is_embedded && expression.syntax().text_trimmed().contains_char('"')
         })
 }

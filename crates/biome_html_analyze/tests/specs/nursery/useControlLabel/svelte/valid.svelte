@@ -10,3 +10,7 @@
 <button aria-label={labelValue}></button>
 <button aria-labelledby={labelId}></button>
 <button title={titleValue}></button>
+
+<!-- A slot renders the content that the parent passes -->
+<button type="button"><slot /></button>
+<button type="button"><slot name="label"></slot></button>

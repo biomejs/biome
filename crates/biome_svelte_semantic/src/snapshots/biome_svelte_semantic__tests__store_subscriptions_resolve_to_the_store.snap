@@ -1,0 +1,36 @@
+---
+source: crates/biome_svelte_semantic/src/tests.rs
+assertion_line: 276
+expression: "snapshot(r#\"<script>\n\timport { writable } from \"svelte/store\";\n\tconst count = writable(0);\n</script>\n\n<button onclick={() => $count = 1}>{$count} {$missing}</button>\n\"#)"
+---
+## Input
+
+```svelte
+<script>
+	import { writable } from "svelte/store";
+	const count = writable(0);
+</script>
+
+<button onclick={() => $count = 1}>{$count} {$missing}</button>
+```
+
+## Semantic model
+
+```text
+mode Undetermined
+script Instance 0..88 scope#1 snippet#0
+snippet#0 8..79 Script(ScriptId(0)) source=Source scope#1
+snippet#1 107..123 Expression source=Expression scope#2
+snippet#2 126..132 Expression source=Expression scope#3
+snippet#3 135..143 Expression source=Expression scope#3
+scope#0 Module
+scope#1 Instance parent=scope#0
+  Import writable 19..27 type+value namespace
+  Local count 58..63
+scope#2 Template parent=scope#1
+scope#3 Element parent=scope#2
+ref writable 66..74 Value Identifier Read -> Import writable 19..27
+ref $count 113..119 Value Identifier Read store -> Local count 58..63
+ref $count 126..132 Value Identifier Read store -> Local count 58..63
+ref $missing 135..143 Value Identifier Read store -> Unresolved
+```

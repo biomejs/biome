@@ -68,11 +68,6 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::no_array_delete::NoArrayDeleteOptions>(),
     ));
     result.push((
-        "nursery",
-        "noArrayForEach",
-        TypeId::of::<biome_rule_options::no_array_for_each::NoArrayForEachOptions>(),
-    ));
-    result.push((
         "suspicious",
         "noArrayIndexKey",
         TypeId::of::<biome_rule_options::no_array_index_key::NoArrayIndexKeyOptions>(),
@@ -88,6 +83,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "nursery",
         "noArrayReduce",
         TypeId::of::<biome_rule_options::no_array_reduce::NoArrayReduceOptions>(),
+    ));
+    result.push((
+        "nursery",
+        "noArrayReverse",
+        TypeId::of::<biome_rule_options::no_array_reverse::NoArrayReverseOptions>(),
     ));
     result.push((
         "nursery",
@@ -363,6 +363,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "noDebugger",
         TypeId::of::<biome_rule_options::no_debugger::NoDebuggerOptions>(),
     ));
+    result.push(("nursery", "noDeclarationsBeforeEarlyExit", TypeId::of::<biome_rule_options::no_declarations_before_early_exit::NoDeclarationsBeforeEarlyExitOptions>()));
     result.push((
         "style",
         "noDefaultExport",
@@ -536,6 +537,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     ));
     result.push((
         "nursery",
+        "noDuplicateLogicalOperands",
+        TypeId::of::<
+            biome_rule_options::no_duplicate_logical_operands::NoDuplicateLogicalOperandsOptions,
+        >(),
+    ));
+    result.push((
+        "nursery",
         "noDuplicateMapKeys",
         TypeId::of::<biome_rule_options::no_duplicate_map_keys::NoDuplicateMapKeysOptions>(),
     ));
@@ -680,6 +688,12 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "noExcessiveNestedCalls",
+        TypeId::of::<biome_rule_options::no_excessive_nested_calls::NoExcessiveNestedCallsOptions>(
+        ),
+    ));
+    result.push((
         "complexity",
         "noExcessiveNestedTestSuites",
         TypeId::of::<
@@ -759,6 +773,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "noFunctionAssign",
         TypeId::of::<biome_rule_options::no_function_assign::NoFunctionAssignOptions>(),
     ));
+    result.push(("nursery", "noGithubActionsWorkflowWildcardPermissions", TypeId::of::<biome_rule_options::no_github_actions_workflow_wildcard_permissions::NoGithubActionsWorkflowWildcardPermissionsOptions>()));
     result.push((
         "suspicious",
         "noGlobalAssign",
@@ -1029,10 +1044,24 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
     result.push(("suspicious", "noMisleadingInstantiator", TypeId::of::<biome_rule_options::no_misleading_instantiator::NoMisleadingInstantiatorOptions>()));
     result.push((
         "nursery",
+        "noMisleadingLineBreaks",
+        TypeId::of::<biome_rule_options::no_misleading_line_breaks::NoMisleadingLineBreaksOptions>(
+        ),
+    ));
+    result.push((
+        "nursery",
         "noMisleadingReturnType",
         TypeId::of::<biome_rule_options::no_misleading_return_type::NoMisleadingReturnTypeOptions>(
         ),
     ));
+    result.push((
+        "nursery",
+        "noMismatchedAccessorTypes",
+        TypeId::of::<
+            biome_rule_options::no_mismatched_accessor_types::NoMismatchedAccessorTypesOptions,
+        >(),
+    ));
+    result.push(("nursery", "noMismatchedArraySpreadFallback", TypeId::of::<biome_rule_options::no_mismatched_array_spread_fallback::NoMismatchedArraySpreadFallbackOptions>()));
     result.push((
         "nursery",
         "noMismatchedMapKey",
@@ -1568,6 +1597,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "noSolidEarlyReturn",
+        TypeId::of::<biome_rule_options::no_solid_early_return::NoSolidEarlyReturnOptions>(),
+    ));
+    result.push((
         "suspicious",
         "noSparseArray",
         TypeId::of::<biome_rule_options::no_sparse_array::NoSparseArrayOptions>(),
@@ -1819,6 +1853,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "noUnknownAtRuleDescriptor",
+        TypeId::of::<
+            biome_rule_options::no_unknown_at_rule_descriptor::NoUnknownAtRuleDescriptorOptions,
+        >(),
+    ));
+    result.push((
         "suspicious",
         "noUnknownAtRules",
         TypeId::of::<biome_rule_options::no_unknown_at_rules::NoUnknownAtRulesOptions>(),
@@ -1838,6 +1879,13 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "noUnknownMediaFeatureName",
         TypeId::of::<
             biome_rule_options::no_unknown_media_feature_name::NoUnknownMediaFeatureNameOptions,
+        >(),
+    ));
+    result.push((
+        "nursery",
+        "noUnknownMediaFeatureValue",
+        TypeId::of::<
+            biome_rule_options::no_unknown_media_feature_value::NoUnknownMediaFeatureValueOptions,
         >(),
     ));
     result.push((
@@ -1938,6 +1986,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "nursery",
         "noUnsafeIframeSandbox",
         TypeId::of::<biome_rule_options::no_unsafe_iframe_sandbox::NoUnsafeIframeSandboxOptions>(),
+    ));
+    result.push((
+        "nursery",
+        "noUnsafeMemberAccess",
+        TypeId::of::<biome_rule_options::no_unsafe_member_access::NoUnsafeMemberAccessOptions>(),
     ));
     result.push((
         "suspicious",
@@ -2655,6 +2708,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::use_as_const_assertion::UseAsConstAssertionOptions>(),
     ));
     result.push(("nursery", "useAstroClientOnlyDirectiveValue", TypeId::of::<biome_rule_options::use_astro_client_only_directive_value::UseAstroClientOnlyDirectiveValueOptions>()));
+    result.push(("nursery", "useAsyncPromiseFunction", TypeId::of::<biome_rule_options::use_async_promise_function::UseAsyncPromiseFunctionOptions>()));
     result.push((
         "style",
         "useAtIndex",
@@ -2669,6 +2723,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "suspicious",
         "useAwait",
         TypeId::of::<biome_rule_options::use_await::UseAwaitOptions>(),
+    ));
+    result.push((
+        "nursery",
+        "useAwaitInsteadOfThen",
+        TypeId::of::<biome_rule_options::use_await_instead_of_then::UseAwaitInsteadOfThenOptions>(),
     ));
     result.push((
         "nursery",
@@ -2809,6 +2868,7 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
             biome_rule_options::use_consistent_function_style::UseConsistentFunctionStyleOptions,
         >(),
     ));
+    result.push(("nursery", "useConsistentGenericConstructors", TypeId::of::<biome_rule_options::use_consistent_generic_constructors::UseConsistentGenericConstructorsOptions>()));
     result.push(("style", "useConsistentGraphqlDescriptions", TypeId::of::<biome_rule_options::use_consistent_graphql_descriptions::UseConsistentGraphqlDescriptionsOptions>()));
     result.push((
         "nursery",
@@ -3077,6 +3137,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<biome_rule_options::use_for_of::UseForOfOptions>(),
     ));
     result.push((
+        "nursery",
+        "useFormMethod",
+        TypeId::of::<biome_rule_options::use_form_method::UseFormMethodOptions>(),
+    ));
+    result.push((
         "style",
         "useFragmentSyntax",
         TypeId::of::<biome_rule_options::use_fragment_syntax::UseFragmentSyntaxOptions>(),
@@ -3091,6 +3156,9 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "useGetterReturn",
         TypeId::of::<biome_rule_options::use_getter_return::UseGetterReturnOptions>(),
     ));
+    result.push(("nursery", "useGithubActionsWorkflowJobName", TypeId::of::<biome_rule_options::use_github_actions_workflow_job_name::UseGithubActionsWorkflowJobNameOptions>()));
+    result.push(("nursery", "useGithubActionsWorkflowName", TypeId::of::<biome_rule_options::use_github_actions_workflow_name::UseGithubActionsWorkflowNameOptions>()));
+    result.push(("nursery", "useGithubActionsWorkflowStepName", TypeId::of::<biome_rule_options::use_github_actions_workflow_step_name::UseGithubActionsWorkflowStepNameOptions>()));
     result.push((
         "nursery",
         "useGlobalRegexInMatchAll",
@@ -3413,11 +3481,22 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         >(),
     ));
     result.push((
+        "nursery",
+        "usePackageJsonValidOs",
+        TypeId::of::<biome_rule_options::use_package_json_valid_os::UsePackageJsonValidOsOptions>(),
+    ));
+    result.push((
         "correctness",
         "useParseIntRadix",
         TypeId::of::<biome_rule_options::use_parse_int_radix::UseParseIntRadixOptions>(),
     ));
     result.push(("correctness", "usePlaywrightValidDescribeCallback", TypeId::of::<biome_rule_options::use_playwright_valid_describe_callback::UsePlaywrightValidDescribeCallbackOptions>()));
+    result.push(("nursery", "usePlaywrightWebFirstAssertions", TypeId::of::<biome_rule_options::use_playwright_web_first_assertions::UsePlaywrightWebFirstAssertionsOptions>()));
+    result.push((
+        "nursery",
+        "usePromiseParamNames",
+        TypeId::of::<biome_rule_options::use_promise_param_names::UsePromiseParamNamesOptions>(),
+    ));
     result.push((
         "nursery",
         "usePromiseRejectErrors",
@@ -3489,6 +3568,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         ),
     ));
     result.push((
+        "nursery",
+        "useRegexIgnoreCase",
+        TypeId::of::<biome_rule_options::use_regex_ignore_case::UseRegexIgnoreCaseOptions>(),
+    ));
+    result.push((
         "complexity",
         "useRegexLiterals",
         TypeId::of::<biome_rule_options::use_regex_literals::UseRegexLiteralsOptions>(),
@@ -3523,6 +3607,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         "a11y",
         "useSemanticElements",
         TypeId::of::<biome_rule_options::use_semantic_elements::UseSemanticElementsOptions>(),
+    ));
+    result.push((
+        "nursery",
+        "useSetHas",
+        TypeId::of::<biome_rule_options::use_set_has::UseSetHasOptions>(),
     ));
     result.push((
         "nursery",
@@ -3641,6 +3730,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<
             biome_rule_options::use_svelte_store_initial_value::UseSvelteStoreInitialValueOptions,
         >(),
+    ));
+    result.push((
+        "nursery",
+        "useSvgViewBox",
+        TypeId::of::<biome_rule_options::use_svg_view_box::UseSvgViewBoxOptions>(),
     ));
     result.push((
         "style",
@@ -3888,6 +3982,11 @@ pub fn config_side_rule_options_types() -> Vec<(&'static str, &'static str, Type
         TypeId::of::<
             biome_rule_options::use_vue_emits_validator_return::UseVueEmitsValidatorReturnOptions,
         >(),
+    ));
+    result.push((
+        "nursery",
+        "useVueExpose",
+        TypeId::of::<biome_rule_options::use_vue_expose::UseVueExposeOptions>(),
     ));
     result.push((
         "style",

@@ -1,0 +1,203 @@
+---
+source: crates/biome_css_analyze/tests/spec_tests.rs
+expression: invalidAllow.css
+---
+# Input
+```css
+/* should generate diagnostics */
+/* The value is allowed for another feature. */
+@media (hover: sepia) {}
+@media (device-height: 768) {}
+/* The value is not in the list. */
+@media (prefers-color-scheme: sepia-dark) {}
+@media (width: 7680) {}
+@media (resolution: 100px) {}
+/* Only one of the two values is allowed. */
+@media (768 <= width <= 1024) {}
+/* The list contains only the prefixed value. */
+@media (hover: pointer) {}
+/* Only the wildcard allows functions. */
+@media (width: var(--breakpoint)) {}
+
+```
+
+# Diagnostics
+```
+invalidAllow.css:3:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown value for the media feature hover.
+  
+    1 │ /* should generate diagnostics */
+    2 │ /* The value is allowed for another feature. */
+  > 3 │ @media (hover: sepia) {}
+      │                ^^^^^
+    4 │ @media (device-height: 768) {}
+    5 │ /* The value is not in the list. */
+  
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i The feature accepts these keywords:
+  
+  - hover
+  - none
+  
+
+```
+
+```
+invalidAllow.css:4:24 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown value for the media feature device-height.
+  
+    2 │ /* The value is allowed for another feature. */
+    3 │ @media (hover: sepia) {}
+  > 4 │ @media (device-height: 768) {}
+      │                        ^^^
+    5 │ /* The value is not in the list. */
+    6 │ @media (prefers-color-scheme: sepia-dark) {}
+  
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
+  
+  i Use a length with a unit instead, such as 40rem.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllow.css:6:31 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown value for the media feature prefers-color-scheme.
+  
+    4 │ @media (device-height: 768) {}
+    5 │ /* The value is not in the list. */
+  > 6 │ @media (prefers-color-scheme: sepia-dark) {}
+      │                               ^^^^^^^^^^
+    7 │ @media (width: 7680) {}
+    8 │ @media (resolution: 100px) {}
+  
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i The feature accepts these keywords:
+  
+  - dark
+  - light
+  
+
+```
+
+```
+invalidAllow.css:7:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown value for the media feature width.
+  
+    5 │ /* The value is not in the list. */
+    6 │ @media (prefers-color-scheme: sepia-dark) {}
+  > 7 │ @media (width: 7680) {}
+      │                ^^^^
+    8 │ @media (resolution: 100px) {}
+    9 │ /* Only one of the two values is allowed. */
+  
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
+  
+  i Use a length with a unit instead, such as 40rem.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllow.css:8:21 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown value for the media feature resolution.
+  
+     6 │ @media (prefers-color-scheme: sepia-dark) {}
+     7 │ @media (width: 7680) {}
+   > 8 │ @media (resolution: 100px) {}
+       │                     ^^^^^
+     9 │ /* Only one of the two values is allowed. */
+    10 │ @media (768 <= width <= 1024) {}
+  
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
+  
+  i Use a resolution with a unit instead, such as 2dppx.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i The feature accepts these keywords:
+  
+  - infinite
+  
+
+```
+
+```
+invalidAllow.css:10:25 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown value for the media feature width.
+  
+     8 │ @media (resolution: 100px) {}
+     9 │ /* Only one of the two values is allowed. */
+  > 10 │ @media (768 <= width <= 1024) {}
+       │                         ^^^^
+    11 │ /* The list contains only the prefixed value. */
+    12 │ @media (hover: pointer) {}
+  
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
+  
+  i Use a length with a unit instead, such as 40rem.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidAllow.css:12:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown value for the media feature hover.
+  
+    10 │ @media (768 <= width <= 1024) {}
+    11 │ /* The list contains only the prefixed value. */
+  > 12 │ @media (hover: pointer) {}
+       │                ^^^^^^^
+    13 │ /* Only the wildcard allows functions. */
+    14 │ @media (width: var(--breakpoint)) {}
+  
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i The feature accepts these keywords:
+  
+  - hover
+  - none
+  
+
+```
+
+```
+invalidAllow.css:14:16 lint/nursery/noUnknownMediaFeatureValue ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unknown value for the media feature width.
+  
+    12 │ @media (hover: pointer) {}
+    13 │ /* Only the wildcard allows functions. */
+  > 14 │ @media (width: var(--breakpoint)) {}
+       │                ^^^^^^^^^^^^^^^^^
+    15 │ 
+  
+  i A media feature with an unknown value never matches, which can prevent the styles that depend on it from being applied.
+  
+  i Use a length with a unit instead, such as 40rem.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

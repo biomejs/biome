@@ -1,0 +1,83 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/interface2/comments-ts-and-flow/18216-type-parameters.ts
+---
+
+# Input
+
+```ts
+interface TSAbstractMethodDefinitionNonComputedName1<Foo>
+  // Comment
+  extends MethodDefinitionNonComputedNameBase {
+}
+
+class TSAbstractMethodDefinitionNonComputedName2<Foo>
+  // Comment
+  extends MethodDefinitionNonComputedNameBase {
+}
+
+interface TSAbstractMethodDefinitionNonComputedName3<Foo> // Comment
+  extends MethodDefinitionNonComputedNameBase {
+}
+
+class TSAbstractMethodDefinitionNonComputedName4<Foo> // Comment
+  extends MethodDefinitionNonComputedNameBase {
+}
+
+interface TSAbstractMethodDefinitionNonComputedName5<Foo>
+  /* Comment */
+  extends MethodDefinitionNonComputedNameBase {
+}
+
+class TSAbstractMethodDefinitionNonComputedName6<Foo>
+  /* Comment */
+  extends MethodDefinitionNonComputedNameBase {
+}
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -13,9 +13,9 @@
+   extends MethodDefinitionNonComputedNameBase {}
+ 
+ interface TSAbstractMethodDefinitionNonComputedName5<Foo>
+-  /* Comment */
++/* Comment */
+   extends MethodDefinitionNonComputedNameBase {}
+ 
+ class TSAbstractMethodDefinitionNonComputedName6<Foo>
+-  /* Comment */
++/* Comment */
+   extends MethodDefinitionNonComputedNameBase {}
+```
+
+# Output
+
+```ts
+interface TSAbstractMethodDefinitionNonComputedName1<Foo>
+  // Comment
+  extends MethodDefinitionNonComputedNameBase {}
+
+class TSAbstractMethodDefinitionNonComputedName2<Foo>
+  // Comment
+  extends MethodDefinitionNonComputedNameBase {}
+
+interface TSAbstractMethodDefinitionNonComputedName3<Foo> // Comment
+  extends MethodDefinitionNonComputedNameBase {}
+
+class TSAbstractMethodDefinitionNonComputedName4<Foo> // Comment
+  extends MethodDefinitionNonComputedNameBase {}
+
+interface TSAbstractMethodDefinitionNonComputedName5<Foo>
+/* Comment */
+  extends MethodDefinitionNonComputedNameBase {}
+
+class TSAbstractMethodDefinitionNonComputedName6<Foo>
+/* Comment */
+  extends MethodDefinitionNonComputedNameBase {}
+```

@@ -727,6 +727,10 @@ impl DbState {
         }
     }
 
+    pub(crate) fn is_owned(&self) -> bool {
+        matches!(self.storage, DbStorage::Owned(_))
+    }
+
     /// Starts a project scan. See [ScanSession].
     ///
     /// With Owned storage, this waits for the setter gate. It doesn't announce

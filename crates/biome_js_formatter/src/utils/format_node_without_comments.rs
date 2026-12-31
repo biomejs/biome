@@ -91,7 +91,7 @@ impl FormatRule<AnyJsExpression> for FormatAnyJsExpressionWithoutComments {
                 FormatJsArrowFunctionExpression::default().fmt_node(node, f)
             }
             AnyJsExpression::JsAssignmentExpression(node) => {
-                FormatJsAssignmentExpression.fmt_node(node, f)
+                FormatJsAssignmentExpression::default().fmt_node(node, f)
             }
             AnyJsExpression::JsAwaitExpression(node) => FormatJsAwaitExpression.fmt_node(node, f),
             AnyJsExpression::JsBinaryExpression(node) => FormatJsBinaryExpression.fmt_node(node, f),
@@ -139,7 +139,7 @@ impl FormatRule<AnyJsExpression> for FormatAnyJsExpressionWithoutComments {
                 FormatJsPreUpdateExpression.fmt_node(node, f)
             }
             AnyJsExpression::JsSequenceExpression(node) => {
-                FormatJsSequenceExpression.fmt_node(node, f)
+                FormatJsSequenceExpression::default().fmt_node(node, f)
             }
             AnyJsExpression::JsStaticMemberExpression(node) => {
                 FormatJsStaticMemberExpression.fmt_node(node, f)

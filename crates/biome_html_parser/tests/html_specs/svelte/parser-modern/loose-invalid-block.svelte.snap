@@ -1,0 +1,239 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```svelte
+{#if }
+{:else if }
+{:else }
+{/if}
+
+{#each }
+{/each}
+
+{#snippet }
+{/snippet}
+
+{#snippet foo}
+{/snippet}
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        SvelteIfBlock {
+            opening_block: SvelteIfOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@0..2 "{#" [] [],
+                if_token: IF_KW@2..5 "if" [] [Whitespace(" ")],
+                expression: missing (required),
+                r_curly_token: R_CURLY@5..6 "}" [] [],
+                children: HtmlElementList [],
+            },
+            else_if_clauses: SvelteElseIfClauseList [
+                SvelteElseIfClause {
+                    sv_curly_colon_token: SV_CURLY_COLON@6..9 "{:" [Newline("\n")] [],
+                    else_token: ELSE_KW@9..14 "else" [] [Whitespace(" ")],
+                    if_token: IF_KW@14..17 "if" [] [Whitespace(" ")],
+                    expression: missing (required),
+                    r_curly_token: R_CURLY@17..18 "}" [] [],
+                    children: HtmlElementList [],
+                },
+            ],
+            else_clause: SvelteElseClause {
+                sv_curly_colon_token: SV_CURLY_COLON@18..21 "{:" [Newline("\n")] [],
+                else_token: ELSE_KW@21..26 "else" [] [Whitespace(" ")],
+                r_curly_token: R_CURLY@26..27 "}" [] [],
+                children: HtmlElementList [],
+            },
+            closing_block: SvelteIfClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@27..30 "{/" [Newline("\n")] [],
+                if_token: IF_KW@30..32 "if" [] [],
+                r_curly_token: R_CURLY@32..33 "}" [] [],
+            },
+        },
+        SvelteBogusBlock {
+            items: [
+                HtmlBogus {
+                    items: [
+                        SV_CURLY_HASH@33..37 "{#" [Newline("\n"), Newline("\n")] [],
+                        EACH_KW@37..41 "each" [] [],
+                        HTML_LITERAL@41..42 " " [] [],
+                        R_CURLY@42..43 "}" [] [],
+                    ],
+                },
+                HtmlElementList [],
+                SvelteEachClosingBlock {
+                    sv_curly_slash_token: SV_CURLY_SLASH@43..46 "{/" [Newline("\n")] [],
+                    each_token: EACH_KW@46..50 "each" [] [],
+                    r_curly_token: R_CURLY@50..51 "}" [] [],
+                },
+            ],
+        },
+        SvelteSnippetBlock {
+            opening_block: SvelteSnippetOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@51..55 "{#" [Newline("\n"), Newline("\n")] [],
+                snippet_token: SNIPPET_KW@55..63 "snippet" [] [Whitespace(" ")],
+                expression: missing (required),
+                r_curly_token: R_CURLY@63..64 "}" [] [],
+                children: HtmlElementList [],
+            },
+            closing_block: SvelteSnippetClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@64..67 "{/" [Newline("\n")] [],
+                snippet_token: SNIPPET_KW@67..74 "snippet" [] [],
+                r_curly_token: R_CURLY@74..75 "}" [] [],
+            },
+        },
+        SvelteSnippetBlock {
+            opening_block: SvelteSnippetOpeningBlock {
+                sv_curly_hash_token: SV_CURLY_HASH@75..79 "{#" [Newline("\n"), Newline("\n")] [],
+                snippet_token: SNIPPET_KW@79..87 "snippet" [] [Whitespace(" ")],
+                expression: HtmlTextExpression {
+                    html_literal_token: HTML_LITERAL@87..90 "foo" [] [],
+                },
+                r_curly_token: R_CURLY@90..91 "}" [] [],
+                children: HtmlElementList [],
+            },
+            closing_block: SvelteSnippetClosingBlock {
+                sv_curly_slash_token: SV_CURLY_SLASH@91..94 "{/" [Newline("\n")] [],
+                snippet_token: SNIPPET_KW@94..101 "snippet" [] [],
+                r_curly_token: R_CURLY@101..102 "}" [] [],
+            },
+        },
+    ],
+    eof_token: EOF@102..103 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..103
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..102
+    0: SVELTE_IF_BLOCK@0..33
+      0: SVELTE_IF_OPENING_BLOCK@0..6
+        0: SV_CURLY_HASH@0..2 "{#" [] []
+        1: IF_KW@2..5 "if" [] [Whitespace(" ")]
+        2: (empty)
+        3: R_CURLY@5..6 "}" [] []
+        4: HTML_ELEMENT_LIST@6..6
+      1: SVELTE_ELSE_IF_CLAUSE_LIST@6..18
+        0: SVELTE_ELSE_IF_CLAUSE@6..18
+          0: SV_CURLY_COLON@6..9 "{:" [Newline("\n")] []
+          1: ELSE_KW@9..14 "else" [] [Whitespace(" ")]
+          2: IF_KW@14..17 "if" [] [Whitespace(" ")]
+          3: (empty)
+          4: R_CURLY@17..18 "}" [] []
+          5: HTML_ELEMENT_LIST@18..18
+      2: SVELTE_ELSE_CLAUSE@18..27
+        0: SV_CURLY_COLON@18..21 "{:" [Newline("\n")] []
+        1: ELSE_KW@21..26 "else" [] [Whitespace(" ")]
+        2: R_CURLY@26..27 "}" [] []
+        3: HTML_ELEMENT_LIST@27..27
+      3: SVELTE_IF_CLOSING_BLOCK@27..33
+        0: SV_CURLY_SLASH@27..30 "{/" [Newline("\n")] []
+        1: IF_KW@30..32 "if" [] []
+        2: R_CURLY@32..33 "}" [] []
+    1: SVELTE_BOGUS_BLOCK@33..51
+      0: HTML_BOGUS@33..43
+        0: SV_CURLY_HASH@33..37 "{#" [Newline("\n"), Newline("\n")] []
+        1: EACH_KW@37..41 "each" [] []
+        2: HTML_LITERAL@41..42 " " [] []
+        3: R_CURLY@42..43 "}" [] []
+      1: HTML_ELEMENT_LIST@43..43
+      2: SVELTE_EACH_CLOSING_BLOCK@43..51
+        0: SV_CURLY_SLASH@43..46 "{/" [Newline("\n")] []
+        1: EACH_KW@46..50 "each" [] []
+        2: R_CURLY@50..51 "}" [] []
+    2: SVELTE_SNIPPET_BLOCK@51..75
+      0: SVELTE_SNIPPET_OPENING_BLOCK@51..64
+        0: SV_CURLY_HASH@51..55 "{#" [Newline("\n"), Newline("\n")] []
+        1: SNIPPET_KW@55..63 "snippet" [] [Whitespace(" ")]
+        2: (empty)
+        3: R_CURLY@63..64 "}" [] []
+        4: HTML_ELEMENT_LIST@64..64
+      1: SVELTE_SNIPPET_CLOSING_BLOCK@64..75
+        0: SV_CURLY_SLASH@64..67 "{/" [Newline("\n")] []
+        1: SNIPPET_KW@67..74 "snippet" [] []
+        2: R_CURLY@74..75 "}" [] []
+    3: SVELTE_SNIPPET_BLOCK@75..102
+      0: SVELTE_SNIPPET_OPENING_BLOCK@75..91
+        0: SV_CURLY_HASH@75..79 "{#" [Newline("\n"), Newline("\n")] []
+        1: SNIPPET_KW@79..87 "snippet" [] [Whitespace(" ")]
+        2: HTML_TEXT_EXPRESSION@87..90
+          0: HTML_LITERAL@87..90 "foo" [] []
+        3: R_CURLY@90..91 "}" [] []
+        4: HTML_ELEMENT_LIST@91..91
+      1: SVELTE_SNIPPET_CLOSING_BLOCK@91..102
+        0: SV_CURLY_SLASH@91..94 "{/" [Newline("\n")] []
+        1: SNIPPET_KW@94..101 "snippet" [] []
+        2: R_CURLY@101..102 "}" [] []
+  3: EOF@102..103 "" [Newline("\n")] []
+
+```
+
+## Diagnostics
+
+```
+loose-invalid-block.svelte:1:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression, instead none was found.
+  
+  > 1 │ {#if }
+      │      ^
+    2 │ {:else if }
+    3 │ {:else }
+  
+loose-invalid-block.svelte:2:4 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression, instead none was found.
+  
+    1 │ {#if }
+  > 2 │ {:else if }
+      │    ^^^^^^^^
+    3 │ {:else }
+    4 │ {/if}
+  
+loose-invalid-block.svelte:1:7 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression after 'each'
+  
+  > 1 │ {#if }
+      │       
+  > 2 │ {:else if }
+  > 3 │ {:else }
+  > 4 │ {/if}
+  > 5 │ 
+  > 6 │ {#each }
+      │ ^^^^^^^
+    7 │ {/each}
+    8 │ 
+  
+loose-invalid-block.svelte:2:4 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression, instead none was found.
+  
+     1 │ {#if }
+   > 2 │ {:else if }
+       │    ^^^^^^^^
+   > 3 │ {:else }
+   > 4 │ {/if}
+        ...
+   > 8 │ 
+   > 9 │ {#snippet }
+       │ ^^^^^^^^^^^
+    10 │ {/snippet}
+    11 │ 
+  
+```

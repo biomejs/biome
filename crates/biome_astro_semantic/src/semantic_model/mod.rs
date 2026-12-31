@@ -19,8 +19,8 @@ use biome_html_syntax::{
     AstroEmbeddedContent, HtmlAttributeList, HtmlElement, HtmlEmbeddedContent, HtmlRoot,
     HtmlSelfClosingElement, ScriptType,
 };
-use biome_rowan::{AstNode, AstNodeList, TextRange, WalkEvent};
-use builder::{ModelBuilder, NewBlock, NewSymbol, synthetic_name};
+use biome_rowan::{AstNode, AstNodeList, Text, TextRange, WalkEvent};
+use builder::{ModelBuilder, NewBlock, NewSymbol};
 
 /// Additional inputs used to build an Astro semantic model.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -44,7 +44,7 @@ pub fn astro_model_with_options(
     let builtins = builder.add_scope(ScopeKind::Builtins, None);
     let host_start = host.range().start();
     builder.add_symbol(NewSymbol {
-        name: synthetic_name("Astro"),
+        name: Text::new_static("Astro"),
         semantic_name: "Astro".into(),
         range: TextRange::empty(host_start),
         declaration: TextRange::empty(host_start),

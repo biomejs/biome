@@ -1,12 +1,10 @@
+#[path = "support/fixtures.rs"]
+mod fixtures;
 mod quick_test;
 mod spec_test;
 
 mod formatter {
     mod markdown_module {
-        tests_macros::gen_tests! {
-            "tests/specs/markdown/**/*.{md,mdx}",
-            crate::spec_test::run,
-            ""
-        }
+        crate::fixtures::markdown_spec_tests!(crate::spec_test::run, ".", except);
     }
 }

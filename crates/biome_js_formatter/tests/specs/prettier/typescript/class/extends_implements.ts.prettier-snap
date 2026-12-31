@@ -56,14 +56,24 @@ class ImplementsInterfaceAndExtendsAbstractClass1<Foo>
   extends FOOOOOOOOOOOOOOOOO
   implements FOOOOOOOOOOOOOOOOO, BARRRRRRRRRR {}
 
-class Foo<FOOOOOOOOOOOOOOOOOOOOOOOOOOO, FOOOOOOOOOOOOOOOOOOOOOOOOOOO>
-  implements Foo {}
+class Foo<
+  FOOOOOOOOOOOOOOOOOOOOOOOOOOO,
+  FOOOOOOOOOOOOOOOOOOOOOOOOOOO,
+> implements Foo {}
+class Foo___<
+  FOOOOOOOOOOOOOOOOOOOOOOOOOOO,
+  FOOOOOOOOOOOOOOOOOOOOOOOOOOO,
+> extends Foo {}
+interface Foo<
+  FOOOOOOOOOOOOOOOOOOOOOOOOOOO,
+  FOOOOOOOOOOOOOOOOOOOOOOOOOO,
+> extends Foo {}
 
 class ImplementsInterfaceAndExtendsAbstractClass2<
-    TypeArgumentNumberOne,
-    TypeArgumentNumberTwo,
-    TypeArgumentNumberThree,
-  >
+  TypeArgumentNumberOne,
+  TypeArgumentNumberTwo,
+  TypeArgumentNumberThree,
+>
   extends FOOOOOOOOOOOOOOOOOO
   implements BaseInterface {}
 
@@ -74,8 +84,8 @@ class ImplementsInterfaceClass1<
 > implements BaseInterface {}
 
 class ImplementsInterfaceClassWithComments1<
-    TypeArgumentNumberOne,
-    TypeArgumentNumberTwo,
-    TypeArgumentNumberThree,
-  > // comments
+  TypeArgumentNumberOne,
+  TypeArgumentNumberTwo,
+  TypeArgumentNumberThree,
+> // comments
   implements BaseInterface {}

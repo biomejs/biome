@@ -3,7 +3,7 @@ const path = require('path');
 const prettier = require("prettier");
 
 if (process.argv.length < 3) {
-	console.error('Usage: node prepare_tests.js <prettier root>');
+	console.error('Usage: node %s <prettier root>', path.basename(process.argv[1]));
 	process.exit(2);
 }
 
@@ -23,6 +23,21 @@ async function extractPrettierTests(type, config) {
 	const root = path.resolve(PRETTIER_ROOT, type);
 	console.log('Extracting tests from %s ...', root);
 	await traverseDir(root, config);
+}
+
+// Prettier writes snapshots of tests with range options with a fixed-width
+// gutter before every line (`    : ` before options and output lines). The
+// gutter is stripped so the sections parse like unprefixed snapshots.
+function stripSnapshotGutter(content) {
+	const header = content.match(/^( *): =+options=+$/m);
+	if (!header) {
+		return content;
+	}
+	const width = header[1].length + 2;
+	return content
+		.split('\n')
+		.map((line) => line.slice(width))
+		.join('\n');
 }
 
 // Recursively traverse the test directory to search for snapshots files
@@ -65,7 +80,7 @@ async function traverseDir(dir, input_config) {
 			const key = `${file} format 1`;
 
 			if (key in snapshot) {
-				let snapshotContent = String(snapshot[key]);
+				let snapshotContent = stripSnapshotGutter(String(snapshot[key]));
 				// Extract the expected output from the snapshot text
 				const INPUT =
 					"=====================================input======================================";

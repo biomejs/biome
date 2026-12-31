@@ -604,7 +604,7 @@ fn generate_for_groups(
             use biome_deserialize_macros::{Deserializable, Merge};
             use biome_diagnostics::{Category, Severity};
             use rustc_hash::FxHashSet;
-            use serde::{Deserialize, Serialize};
+            use serde::Serialize;
             use crate::analyzer::presets::PresetConfig;
             use biome_analyze::RulePreset;
             #[cfg(feature = "schema")]
@@ -671,7 +671,7 @@ fn generate_for_groups(
                 }
             }
 
-            #[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", deny_unknown_fields)]
             pub struct Actions {
@@ -760,7 +760,7 @@ fn generate_for_groups(
             use biome_deserialize_macros::{Deserializable, Merge};
             use biome_diagnostics::{Category, Severity};
             use rustc_hash::FxHashSet;
-            use serde::{Deserialize, Serialize};
+            use serde::Serialize;
             use crate::analyzer::presets::PresetConfig;
             use biome_analyze::RulePreset;
             #[cfg(feature = "schema")]
@@ -827,7 +827,7 @@ fn generate_for_groups(
                 }
             }
 
-            #[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", deny_unknown_fields)]
             pub struct Rules {
@@ -1088,6 +1088,8 @@ fn generate_for_domains(
         });
     }
 
+    // `domains` only contains domains that at least one rule declares, so a
+    // valid `RuleDomain` without rules falls through to the `_` arms.
     let stream = quote! {
         use std::sync::LazyLock;
         use crate::analyzer::DomainSelector;
@@ -1099,10 +1101,7 @@ fn generate_for_domains(
             pub fn as_rule_filters(&self) -> Vec<RuleFilter<'static>> {
                 match self.0 {
                     #( #as_rule_filters_arms ),*,
-                    _ => unreachable!(
-                        "DomainFilter::as_rule_filters: domain {} not found",
-                        self.0
-                    )
+                    _ => Vec::new(),
                 }
             }
 

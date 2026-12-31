@@ -1,0 +1,198 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: js/filtered-namespaces/quote/quote.js
+---
+
+# Input
+
+```js
+import {
+  'foo11',
+  "foo12",
+  "fo\u{6f}21",
+  'fo\u{6f}22'
+} as ns from 'foo'
+
+```
+
+
+# Prettier differences
+
+```diff
+--- Prettier
++++ Biome
+@@ -1,6 +1,10 @@
+ import {
+-  "foo11",
++  'foo11',
+   "foo12",
+   "fo\u{6f}21",
+-  "fo\u{6f}22",
+-} as ns from "foo";
++  'fo\u{6f}22'
++}
++as;
++ns;
++from;
++("foo");
+```
+
+# Output
+
+```js
+import {
+  'foo11',
+  "foo12",
+  "fo\u{6f}21",
+  'fo\u{6f}22'
+}
+as;
+ns;
+from;
+("foo");
+```
+
+# Errors
+```
+quote.js:2:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `as` but instead found `,`
+  
+    1 │ import {
+  > 2 │   'foo11',
+      │          ^
+    3 │   "foo12",
+    4 │   "fo\u{6f}21",
+  
+  i Remove ,
+  
+quote.js:3:10 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `as` but instead found `,`
+  
+    1 │ import {
+    2 │   'foo11',
+  > 3 │   "foo12",
+      │          ^
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  
+  i Remove ,
+  
+quote.js:4:15 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `as` but instead found `,`
+  
+    2 │   'foo11',
+    3 │   "foo12",
+  > 4 │   "fo\u{6f}21",
+      │               ^
+    5 │   'fo\u{6f}22'
+    6 │ } as ns from 'foo'
+  
+  i Remove ,
+  
+quote.js:6:1 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `as` but instead found `}`
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │ ^
+    7 │ 
+  
+  i Remove }
+  
+quote.js:6:3 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × expected `from` but instead found `as`
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │   ^^
+    7 │ 
+  
+  i Remove as
+  
+quote.js:6:6 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │      ^^
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │      ^^
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │   ^^^^^
+    7 │ 
+  
+quote.js:6:9 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │         ^^^^
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │         ^^^^
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │      ^^^^^^^
+    7 │ 
+  
+quote.js:6:14 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected a semicolon or an implicit semicolon after a statement, but found none
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │              ^^^^^
+    7 │ 
+  
+  i An explicit or implicit semicolon is expected here...
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │              ^^^^^
+    7 │ 
+  
+  i ...Which is required to end this statement
+  
+    4 │   "fo\u{6f}21",
+    5 │   'fo\u{6f}22'
+  > 6 │ } as ns from 'foo'
+      │         ^^^^^^^^^^
+    7 │ 
+  
+
+```

@@ -11,18 +11,20 @@ use biome_embeds::components::{ComponentNameSegments, component_at};
 #[cfg(test)]
 use biome_embeds::references::is_reference_used;
 use biome_embeds::references::{
-    InternedReference, is_svelte_store_reference_used, is_type_reference_used,
-    is_value_reference_used, is_vue_directive_reference_used,
+    InternedReference, is_type_reference_used, is_value_reference_used,
+    is_vue_directive_reference_used,
 };
 use biome_embeds::{EmbeddedData, FrameworkKind, FrameworkModel, FrameworkSemanticModel};
 use biome_js_semantic::SemanticModel;
 use biome_js_syntax::{JsLanguage, JsSyntaxToken};
 use biome_languages::{
-    DocumentFileSource, JsFileSource, LanguageDb, has_embedded_content, javascript::JsEmbeddingKind,
+    DocumentFileSource, JsFileSource, LanguageDb, has_embedded_content,
+    javascript::{JsEmbeddingKind, SvelteEmbeddingKind, SvelteFileKind},
 };
 use biome_parser::db::SourceExt;
 use biome_rowan::{TextRange, TextSize, TokenText};
 use biome_semantic::{Binding, BindingUsage, BindingUsageKind};
+use biome_svelte_semantic::{SvelteSemanticModelOptions, svelte_model_from_source_with_options};
 use biome_vue_semantic::{
     AnalyzedVueModel, Snippet as VueSnippet, VueModelForTree, VueSemanticModel, component_model,
     vue_model_from_source,
@@ -81,20 +83,18 @@ impl EmbeddedService {
                 return None;
             };
             if html.is_astro() {
-                Some((document, true))
+                Some((document, FrameworkKind::Astro))
+            } else if html.is_svelte() {
+                Some((document, FrameworkKind::Svelte))
             } else if html.is_vue() {
-                Some((document, false))
+                Some((document, FrameworkKind::Vue))
             } else {
                 None
             }
         });
         let framework_model = match framework_document {
-            Some((_, is_astro)) if tree_is_edited => FrameworkModel::outdated(if is_astro {
-                FrameworkKind::Astro
-            } else {
-                FrameworkKind::Vue
-            }),
-            Some((document, true)) => FrameworkModel::current(
+            Some((_, kind)) if tree_is_edited => FrameworkModel::outdated(kind),
+            Some((document, FrameworkKind::Astro)) => FrameworkModel::current(
                 FrameworkSemanticModel::Astro(astro_model_from_source_with_options(
                     db.as_ref(),
                     document,
@@ -104,7 +104,17 @@ impl EmbeddedService {
                 )),
                 snippet_offset,
             ),
-            Some((document, false)) => FrameworkModel::current(
+            Some((document, FrameworkKind::Svelte)) => FrameworkModel::current(
+                FrameworkSemanticModel::Svelte(svelte_model_from_source_with_options(
+                    db.as_ref(),
+                    document,
+                    SvelteSemanticModelOptions {
+                        globals: globals.to_vec(),
+                    },
+                )),
+                snippet_offset,
+            ),
+            Some((document, FrameworkKind::Vue)) => FrameworkModel::current(
                 FrameworkSemanticModel::Vue(vue_model_from_source(db.as_ref(), document).clone()),
                 snippet_offset,
             ),
@@ -141,6 +151,9 @@ impl EmbeddedService {
         let framework_model = match data.framework_model() {
             Some(FrameworkSemanticModel::Astro(_)) if tree_is_edited => {
                 FrameworkModel::outdated(FrameworkKind::Astro)
+            }
+            Some(FrameworkSemanticModel::Svelte(_)) if tree_is_edited => {
+                FrameworkModel::outdated(FrameworkKind::Svelte)
             }
             Some(FrameworkSemanticModel::Vue(_)) if tree_is_edited => {
                 FrameworkModel::outdated(FrameworkKind::Vue)
@@ -267,17 +280,6 @@ impl EmbeddedService {
         BindingUsage::from_name_uses(value, ty)
     }
 
-    fn source_is_svelte_store_used(&self, identifier: TokenText) -> bool {
-        match &self.source {
-            EmbeddedSource::Empty => false,
-            EmbeddedSource::Workspace { db, document } => is_svelte_store_reference_used(
-                db.as_ref(),
-                InternedReference::new(db.as_ref(), *document, identifier),
-            ),
-            EmbeddedSource::Interned(data) => data.is_svelte_store_used(identifier.text()),
-        }
-    }
-
     fn source_is_vue_directive_used(&self, identifier: TokenText) -> bool {
         match &self.source {
             EmbeddedSource::Empty => false,
@@ -385,6 +387,10 @@ impl EmbeddedService {
             source_type.as_embedding_kind(),
             JsEmbeddingKind::Astro {
                 frontmatter: true,
+                ..
+            } | JsEmbeddingKind::Svelte {
+                file_kind: SvelteFileKind::Component,
+                embedding_kind: SvelteEmbeddingKind::Source,
                 ..
             }
         ) {
@@ -499,20 +505,6 @@ impl EmbeddedService {
         }
     }
 
-    /// Svelte stores are a special case. The `$` prefix is used to "dereference" the store and get its value.
-    ///
-    /// See also: https://svelte.dev/docs/svelte/stores
-    pub(crate) fn is_svelte_store_used(&self, identifier: TokenText) -> bool {
-        if self.framework_model.is_current() {
-            false
-        } else if self.framework_model.is_outdated() {
-            !self.framework_model.uses_source_supplement()
-                || self.source_is_svelte_store_used(identifier)
-        } else {
-            self.source_is_svelte_store_used(identifier)
-        }
-    }
-
     /// Vue custom directives are a special case. The template spells them in
     /// kebab-case (e.g. `v-highlight`), while the JS binding they refer to is
     /// spelled in camelCase (e.g. `vHighlight`).
@@ -598,7 +590,7 @@ mod tests {
     use biome_html_parser::{HtmlParserOptions, parse_html};
     use biome_js_parser::{JsParserOptions, parse, parse_js_with_offset};
     use biome_js_syntax::AnyJsRoot;
-    use biome_languages::javascript::JsEmbeddingKind;
+    use biome_languages::javascript::{JsEmbeddingKind, SvelteEmbeddingKind, SvelteFileKind};
     use biome_languages::{DocumentFileSource, HtmlFileSource, JsFileSource};
     use biome_parser::AnyParse;
     use biome_parser::db::{ParseDb, SnippetOutput, SourceOutput};
@@ -781,7 +773,6 @@ mod tests {
         assert!(!service.is_used(token_text("used")));
         assert!(!service.is_used_as_value(token_text("used")));
         assert!(!service.is_used_as_type(token_text("used")));
-        assert!(!service.is_svelte_store_used(token_text("used")));
         assert!(!service.is_vue_directive_used(token_text("vUsed")));
         assert!(
             service
@@ -921,6 +912,100 @@ interface Props {}"#;
         assert!(expression.contains_binding(token_text("title")));
         assert!(expression.contains_binding(token_text("Astro")));
         assert!(!expression.contains_binding(token_text("missing")));
+    }
+
+    #[test]
+    fn interned_svelte_data_resolves_template_reads_writes_and_missing_names() {
+        const SCRIPT: &str = "const used = 1;\nconst unused = 2;\nlet count = 0;";
+        const USED: &str = "used";
+        const MISSING: &str = "missing";
+        const HANDLER: &str = "() => (count = 1)";
+        let source = format!(
+            "<script>\n{SCRIPT}\n</script>\n<p>{{{USED}}}</p>\n<p>{{{MISSING}}}</p>\n<button onclick={{{HANDLER}}}>add</button>\n"
+        );
+        let svelte = |embedding_kind| {
+            JsFileSource::js_module().with_embedding_kind(JsEmbeddingKind::Svelte {
+                embedding_kind,
+                is_module_script: false,
+                is_class_attribute: false,
+                file_kind: SvelteFileKind::Component,
+            })
+        };
+        let script_source = svelte(SvelteEmbeddingKind::Source);
+        let text_source = svelte(SvelteEmbeddingKind::TextInterpolation);
+        let handler_source = svelte(SvelteEmbeddingKind::Expression);
+        let snippet = |text: &str, offset: usize, file_source: JsFileSource| {
+            let offset = TextSize::from(offset as u32);
+            let parse: AnyParse =
+                parse_js_with_offset(text, offset, file_source, JsParserOptions::default()).into();
+            (
+                parse,
+                TextRange::at(offset, TextSize::of(text)),
+                file_source,
+            )
+        };
+        let script = snippet(SCRIPT, source.find(SCRIPT).unwrap(), script_source);
+        let used = snippet(USED, source.rfind(USED).unwrap(), text_source);
+        let missing = snippet(MISSING, source.rfind(MISSING).unwrap(), text_source);
+        let handler = snippet(HANDLER, source.find(HANDLER).unwrap(), handler_source);
+
+        let host: AnyParse =
+            parse_html(&source, HtmlParserOptions::from(&HtmlFileSource::svelte())).into();
+        let data = Arc::new(collect_embedded_data(
+            DocumentFileSource::Html(HtmlFileSource::svelte()),
+            &host,
+            [&script, &used, &missing, &handler]
+                .into_iter()
+                .map(|(parse, range, file_source)| {
+                    EmbeddedSnippet::new(
+                        parse,
+                        *range,
+                        range.start(),
+                        DocumentFileSource::Js(*file_source),
+                    )
+                })
+                .collect(),
+        ));
+        let script_offset = script.1.start();
+        let missing_offset = missing.1.start();
+        let service = EmbeddedService::from_data(data.clone(), script_offset, false);
+
+        let root: AnyJsRoot = parse(SCRIPT, script_source, JsParserOptions::default()).tree();
+        let binding = |name| {
+            root.syntax()
+                .descendants_tokens(Direction::Next)
+                .find(|token| token.text_trimmed() == name)
+                .unwrap()
+        };
+        let used_usage = service.binding_usage(&binding("used")).unwrap();
+        assert!(used_usage.is_read());
+        assert!(!used_usage.is_written());
+        assert!(!service.is_binding_read(&binding("unused")));
+        let count_usage = service.binding_usage(&binding("count")).unwrap();
+        assert!(count_usage.writes_are_known());
+        assert!(count_usage.is_written());
+
+        let missing_root: AnyJsRoot =
+            parse(MISSING, text_source, JsParserOptions::default()).tree();
+        let missing_range = missing_root
+            .syntax()
+            .first_token()
+            .unwrap()
+            .text_trimmed_range();
+        let missing_service = EmbeddedService::from_data(data.clone(), missing_offset, false);
+        assert_eq!(
+            missing_service.is_known_unresolved_reference(missing_range),
+            Some(true)
+        );
+
+        let stale_service = EmbeddedService::from_data(data.clone(), script_offset, true);
+        assert!(stale_service.binding_usage(&binding("used")).is_none());
+        assert!(stale_service.is_binding_read(&binding("unused")));
+        let stale_missing_service = EmbeddedService::from_data(data, missing_offset, true);
+        assert_eq!(
+            stale_missing_service.is_known_unresolved_reference(missing_range),
+            None
+        );
     }
 
     #[test]

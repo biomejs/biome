@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../../../packages/@biomejs/biome/configuration_schema.json",
+  "linter": {
+    "rules": {
+      "nursery": {
+        "noUnknownAtRuleDescriptor": {
+          "level": "error",
+          "options": {
+            "allow": ["font-loading-hint", "custom-descriptor"]
+          }
+        }
+      }
+    }
+  }
+}

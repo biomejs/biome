@@ -3,12 +3,12 @@ use biome_deserialize::{
     DeserializationDiagnostic, DeserializationVisitor, MapMembers, TextRange,
 };
 use biome_rowan::Text;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// Options for the `noDuplicateClasses` assist action.
 ///
 /// Controls which JSX attributes and utility functions are checked for duplicate classes.
-#[derive(Default, Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct NoDuplicateClassesOptions {

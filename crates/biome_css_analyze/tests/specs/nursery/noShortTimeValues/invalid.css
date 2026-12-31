@@ -50,3 +50,4 @@ a { animation: foo max(10ms, var(--duration)); }
 			transform 0.3s;
 	}
 }
+a { -WEBKIT-Transition-Delay: 0.006s; }

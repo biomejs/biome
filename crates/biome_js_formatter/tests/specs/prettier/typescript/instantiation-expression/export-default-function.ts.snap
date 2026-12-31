@@ -1,0 +1,32 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: typescript/instantiation-expression/export-default-function.ts
+---
+
+# Input
+
+```ts
+export default (function () {})<string>;
+
+```
+
+
+# Error
+```text
+reformat: formatter output had syntax errors where input had none:
+export-default-function.ts:1:38 parse ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Expected an expression but instead found ';'.
+  
+  > 1 │ export default function () {}<string>;
+      │                                      ^
+    2 │ 
+  
+  i Expected an expression here.
+  
+  > 1 │ export default function () {}<string>;
+      │                                      ^
+    2 │ 
+  
+
+```

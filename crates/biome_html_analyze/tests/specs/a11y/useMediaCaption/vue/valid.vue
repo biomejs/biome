@@ -17,4 +17,7 @@
 	<!-- static Vue bindings with kind="captions" are valid -->
 	<video><track :kind="'captions'" /></video>
 	<audio><track v-bind:kind="'captions'" /></audio>
+
+<!-- `v-bind` with an object can provide the `muted` of a video -->
+<video v-bind="attrs"></video>
 </template>

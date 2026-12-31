@@ -1,0 +1,248 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalid.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+// Decorators inside a function.
+function decoratedMember() {
+  class Decorated {
+    @register(promise.then(callback)) method() {}
+  }
+}
+function decoratedClass() {
+  @register(promise.then(callback))
+  class Decorated {}
+}
+class Outer {
+  method() {
+    class Inner {
+      @register(promise.then(callback)) method() {}
+    }
+  }
+}
+
+// The decorated member's body is still checked.
+class DecoratedBody {
+  @register(value) method() { return promise.then(callback) }
+}
+
+// Promises with TypeScript type syntax.
+function promiseAs() { (promise as Promise<void>).then(callback) }
+function promiseSatisfies() { (promise satisfies Promise<void>).then(callback) }
+function promiseNonNull() { promise!.then(callback) }
+function promiseTypeAssertion() { (<Promise<void>>promise).then(callback) }
+function callAs() { (getPromise() as Promise<void>).then(callback) }
+function notCypressAs() { (cypress.get() as Promise<void>).then(callback) }
+
+```
+
+# Diagnostics
+```
+invalid.ts:5:23 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    3 │ function decoratedMember() {
+    4 │   class Decorated {
+  > 5 │     @register(promise.then(callback)) method() {}
+      │                       ^^^^
+    6 │   }
+    7 │ }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:9:21 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+     7 │ }
+     8 │ function decoratedClass() {
+   > 9 │   @register(promise.then(callback))
+       │                     ^^^^
+    10 │   class Decorated {}
+    11 │ }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:15:25 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    13 │   method() {
+    14 │     class Inner {
+  > 15 │       @register(promise.then(callback)) method() {}
+       │                         ^^^^
+    16 │     }
+    17 │   }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:22:46 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    20 │ // The decorated member's body is still checked.
+    21 │ class DecoratedBody {
+  > 22 │   @register(value) method() { return promise.then(callback) }
+       │                                              ^^^^
+    23 │ }
+    24 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:26:51 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    25 │ // Promises with TypeScript type syntax.
+  > 26 │ function promiseAs() { (promise as Promise<void>).then(callback) }
+       │                                                   ^^^^
+    27 │ function promiseSatisfies() { (promise satisfies Promise<void>).then(callback) }
+    28 │ function promiseNonNull() { promise!.then(callback) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:27:65 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    25 │ // Promises with TypeScript type syntax.
+    26 │ function promiseAs() { (promise as Promise<void>).then(callback) }
+  > 27 │ function promiseSatisfies() { (promise satisfies Promise<void>).then(callback) }
+       │                                                                 ^^^^
+    28 │ function promiseNonNull() { promise!.then(callback) }
+    29 │ function promiseTypeAssertion() { (<Promise<void>>promise).then(callback) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:28:38 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    26 │ function promiseAs() { (promise as Promise<void>).then(callback) }
+    27 │ function promiseSatisfies() { (promise satisfies Promise<void>).then(callback) }
+  > 28 │ function promiseNonNull() { promise!.then(callback) }
+       │                                      ^^^^
+    29 │ function promiseTypeAssertion() { (<Promise<void>>promise).then(callback) }
+    30 │ function callAs() { (getPromise() as Promise<void>).then(callback) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:29:60 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    27 │ function promiseSatisfies() { (promise satisfies Promise<void>).then(callback) }
+    28 │ function promiseNonNull() { promise!.then(callback) }
+  > 29 │ function promiseTypeAssertion() { (<Promise<void>>promise).then(callback) }
+       │                                                            ^^^^
+    30 │ function callAs() { (getPromise() as Promise<void>).then(callback) }
+    31 │ function notCypressAs() { (cypress.get() as Promise<void>).then(callback) }
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:30:53 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    28 │ function promiseNonNull() { promise!.then(callback) }
+    29 │ function promiseTypeAssertion() { (<Promise<void>>promise).then(callback) }
+  > 30 │ function callAs() { (getPromise() as Promise<void>).then(callback) }
+       │                                                     ^^^^
+    31 │ function notCypressAs() { (cypress.get() as Promise<void>).then(callback) }
+    32 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.ts:31:60 lint/nursery/useAwaitInsteadOfThen ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This promise is handled with .then() instead of await.
+  
+    29 │ function promiseTypeAssertion() { (<Promise<void>>promise).then(callback) }
+    30 │ function callAs() { (getPromise() as Promise<void>).then(callback) }
+  > 31 │ function notCypressAs() { (cypress.get() as Promise<void>).then(callback) }
+       │                                                            ^^^^
+    32 │ 
+  
+  i Callbacks split the logic across several functions, which makes the code harder to follow than code that uses await.
+  
+  i Use await in an async function, and try/catch/finally to handle errors and cleanup.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

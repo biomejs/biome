@@ -1,7 +1,7 @@
 use biome_deserialize_macros::{Deserializable, Merge};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Default, Clone, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize)]
+#[derive(Default, Clone, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct UseVueSlotNameCasingOptions {
@@ -10,9 +10,7 @@ pub struct UseVueSlotNameCasingOptions {
     pub casing: Option<SlotNameCasing>,
 }
 
-#[derive(
-    Clone, Copy, Default, Debug, Deserialize, Deserializable, Merge, Eq, PartialEq, Serialize,
-)]
+#[derive(Clone, Copy, Default, Debug, Deserializable, Merge, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum SlotNameCasing {
     /// Slot names must be in camelCase, e.g. `fooBar`.

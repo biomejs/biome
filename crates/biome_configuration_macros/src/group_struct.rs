@@ -225,7 +225,7 @@ pub fn generate_group_struct(
                 #( #options_names )*
             }
 
-            #[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
             /// Configures one group of assist actions.
@@ -333,7 +333,7 @@ pub fn generate_group_struct(
                 #( #options_names )*
             }
 
-            #[derive(Clone, Debug, Default, Deserialize, Deserializable, Eq, Merge, PartialEq, Serialize)]
+            #[derive(Clone, Debug, Default, Deserializable, Eq, Merge, PartialEq, Serialize)]
             #[cfg_attr(feature = "schema", derive(JsonSchema))]
             #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
             /// Configures all rules in one lint group.

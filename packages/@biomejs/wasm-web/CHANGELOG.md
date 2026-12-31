@@ -1,5 +1,13 @@
 # @biomejs/wasm-web
 
+## 2.6.12
+
+No changes in this release.
+
+## 2.6.11
+
+No changes in this release.
+
 ## 2.6.10
 
 No changes in this release.

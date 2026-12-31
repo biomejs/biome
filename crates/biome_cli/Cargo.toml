@@ -65,7 +65,6 @@ biome_yaml_analyze       = { workspace = true }
 biome_yaml_syntax        = { workspace = true }
 bpaf                     = { workspace = true, features = ["bright-color", "docgen"] }
 camino                   = { workspace = true }
-crossbeam                = { workspace = true }
 indexmap                 = { workspace = true }
 notify                   = { workspace = true }
 papaya                   = { workspace = true }
@@ -98,6 +97,9 @@ ureq                     = { workspace = true }
 [dev-dependencies]
 biome_css_formatter  = { path = "../biome_css_formatter" }
 biome_css_parser     = { path = "../biome_css_parser" }
+biome_formatter_test = { path = "../biome_formatter_test", features = ["workspace"] }
+biome_html_formatter = { path = "../biome_html_formatter" }
+biome_html_parser    = { path = "../biome_html_parser" }
 biome_js_formatter   = { path = "../biome_js_formatter" }
 biome_json_formatter = { path = "../biome_json_formatter" }
 biome_json_parser    = { path = "../biome_json_parser" }
@@ -120,6 +122,7 @@ tokio = { workspace = true, features = ["process"] }
 # Not used directly; pins the allocator version pulled in by mimalloc.
 libmimalloc-sys = { workspace = true }
 mimalloc        = { workspace = true }
+tokio           = { workspace = true, features = ["process"] }
 
 [lints]
 workspace = true

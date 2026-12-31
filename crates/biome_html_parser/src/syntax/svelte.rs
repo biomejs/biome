@@ -272,14 +272,6 @@ fn parse_each_opening_block(p: &mut HtmlParser, parent_marker: Marker) -> (Parse
         )
     });
 
-    if p.at(T!['}']) {
-        has_errors |= true;
-        p.error(p.err_builder(
-            "Expected 'as' keyword for item binding or ',' for index-only syntax",
-            p.cur_range(),
-        ));
-    }
-
     // In case there's nothing parsed, it's possible we have whitespaces or noice.
     // We consume any possible token, so we can recover and resume normal parsing.
     if result.is_none() {

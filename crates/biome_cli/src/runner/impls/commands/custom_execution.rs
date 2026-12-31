@@ -66,14 +66,12 @@ pub(crate) trait CustomExecutionCmd {
         configured_workspace: ConfiguredWorkspace,
     ) -> Result<(), CliDiagnostic>;
 
-    /// Alias for [CommandRunner::merge_configuration]
-    fn merge_configuration(
+    /// Alias for [CommandRunner::configuration_overrides]
+    fn configuration_overrides(
         &mut self,
-        _: Configuration,
-        _: Option<Utf8PathBuf>,
-        _: Option<Utf8PathBuf>,
-        _: &dyn FileSystem,
-        _: &mut dyn Console,
+        loaded_configuration: &Configuration,
+        loaded_directory: Option<Utf8PathBuf>,
+        loaded_file: Option<Utf8PathBuf>,
     ) -> Result<Configuration, WorkspaceError>;
 }
 
@@ -81,12 +79,8 @@ impl<SC> CommandRunner for CustomExecutionCmdImpl<SC>
 where
     SC: CustomExecutionCmd,
 {
-    type CrawlerOutput = ();
     type Collector = ();
-    type Crawler = ();
     type Finalizer = ();
-    type Handler = ();
-    type ProcessFile = ();
 
     fn command_name(&self) -> &'static str {
         self.deref().command_name()
@@ -104,22 +98,18 @@ where
         self.deref().minimal_scan_kind()
     }
 
-    fn collector(&self, _: &dyn FileSystem, _: &dyn Execution, _: &CliOptions) -> Self::Collector {}
+    fn collector(&self, _: &dyn FileSystem) -> Self::Collector {}
 
-    fn merge_configuration(
+    fn configuration_overrides(
         &mut self,
-        loaded_configuration: Configuration,
+        loaded_configuration: &Configuration,
         loaded_directory: Option<Utf8PathBuf>,
         loaded_file: Option<Utf8PathBuf>,
-        fs: &dyn FileSystem,
-        console: &mut dyn Console,
     ) -> Result<Configuration, WorkspaceError> {
-        self.deref_mut().merge_configuration(
+        self.deref_mut().configuration_overrides(
             loaded_configuration,
             loaded_directory,
             loaded_file,
-            fs,
-            console,
         )
     }
 
