@@ -1,0 +1,42 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: invalidAmbient.ts
+---
+# Input
+```ts
+/* should generate diagnostics */
+declare const URL: URLConstructor;
+
+function test(input: string) {
+    try { new URL(input); return true; } catch { return false; }
+}
+
+```
+
+# Diagnostics
+```
+invalidAmbient.ts:5:11 lint/nursery/useUrlCanParse  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This try/catch block creates a URL only to check whether it is valid.
+  
+    4 │ function test(input: string) {
+  > 5 │     try { new URL(input); return true; } catch { return false; }
+      │           ^^^^^^^^^^^^^^
+    6 │ }
+    7 │ 
+  
+  i Use URL.canParse() to get a boolean without creating a URL object or catching a parse error.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Unsafe fix: Replace the block with a call to URL.canParse().
+  
+    3 3 │   
+    4 4 │   function test(input: string) {
+    5   │ - ····try·{·new·URL(input);·return·true;·}·catch·{·return·false;·}
+      5 │ + ····return·URL.canParse(input);
+    6 6 │   }
+    7 7 │   
+  
+
+```
