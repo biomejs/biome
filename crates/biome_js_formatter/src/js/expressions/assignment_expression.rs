@@ -87,5 +87,15 @@ mod tests {
 
         assert_not_needs_parentheses!("a = 3", JsAssignmentExpression);
         assert_needs_parentheses!("({ a } = { a: 3 })", JsAssignmentExpression);
+
+        // The rewriter keeps parentheses that contain a suppression comment.
+        assert_not_needs_parentheses!(
+            "await (\n// biome-ignore lint/suspicious/noAssignInExpressions: test\na ??= b\n)",
+            JsAssignmentExpression
+        );
+        assert_not_needs_parentheses!(
+            "(\n// biome-ignore lint/suspicious/noAssignInExpressions: test\n{ a } = b\n)",
+            JsAssignmentExpression
+        );
     }
 }

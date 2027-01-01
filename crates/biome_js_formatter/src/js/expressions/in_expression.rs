@@ -88,5 +88,10 @@ mod tests {
         "#,
             JsInExpression
         );
+        // The rewriter keeps parentheses that contain a suppression comment.
+        assert_not_needs_parentheses!(
+            "for (let a = (\n// biome-ignore lint/suspicious/noAssignInExpressions: test\nb in c\n);;);",
+            JsInExpression
+        );
     }
 }

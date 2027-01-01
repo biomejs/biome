@@ -1,4 +1,5 @@
-use crate::comments::is_type_comment;
+use crate::comments::{has_classic_suppression, is_type_comment};
+use biome_diagnostics_categories::category;
 use biome_formatter::{TransformSourceMap, TransformSourceMapBuilder};
 use biome_js_syntax::{
     AnyJsAssignment, AnyJsExpression, AnyJsOptionalChainExpression, AnyTsType,
@@ -190,6 +191,7 @@ impl JsFormatSyntaxRewriter {
                     || has_type_cast_comment_or_skipped(&l_paren.leading_trivia())
                     || prev_token.is_some_and(|prev_token| has_type_cast_comment_or_skipped(&prev_token.trailing_trivia()))
                     || r_paren.leading_trivia().has_skipped()
+                    || is_suppression_after_l_paren(&l_paren, &inner)
                     || optional_chain_needs_parens(&parenthesized, &inner)
                 {
                     return RewriteSignal::Descend;
@@ -566,6 +568,32 @@ fn has_type_cast_comment_or_skipped(trivia: &JsSyntaxTrivia) -> bool {
     })
 }
 
+/// Returns `true` if a non-format suppression comment follows `l_paren`, either in its trailing
+/// trivia or before the first token of `inner`.
+///
+/// The rewriter keeps such parentheses. Removing them would attach the comment to the enclosing
+/// node, which moves it in front of the `(` and away from the node that it suppresses.
+fn is_suppression_after_l_paren(l_paren: &JsSyntaxToken, inner: &JsSyntaxNode) -> bool {
+    has_suppression_comment(&l_paren.trailing_trivia())
+        || inner
+            .first_token()
+            .is_some_and(|token| has_suppression_comment(&token.leading_trivia()))
+}
+
+/// Returns `true` if `trivia` contains a `biome-ignore` comment with a category other than
+/// `format`, such as a lint rule.
+///
+/// Format suppressions are excluded because the formatter resolves them after placing comments,
+/// so it applies them to the same node that their placement implies.
+fn has_suppression_comment(trivia: &JsSyntaxTrivia) -> bool {
+    trivia
+        .pieces()
+        .filter_map(|piece| piece.as_comments())
+        .any(|comment| {
+            has_classic_suppression(comment.text(), |category| category != category!("format"))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::JsFormatSyntaxRewriter;
@@ -576,8 +604,8 @@ mod tests {
     use biome_js_parser::{JsParserOptions, parse, parse_module};
     use biome_js_syntax::{
         JsArrayExpression, JsBinaryExpression, JsExpressionStatement, JsIdentifierExpression,
-        JsLogicalExpression, JsSequenceExpression, JsStringLiteralExpression, JsSyntaxNode,
-        JsUnaryExpression, JsxTagExpression,
+        JsLogicalExpression, JsParenthesizedExpression, JsSequenceExpression,
+        JsStringLiteralExpression, JsSyntaxNode, JsUnaryExpression, JsxTagExpression,
     };
     use biome_languages::JsFileSource;
     use biome_rowan::{AstNode, TextSize};
@@ -969,6 +997,58 @@ mod tests {
 		)
 	)"#
         );
+    }
+
+    #[test]
+    fn keeps_parentheses_with_suppression_comment() {
+        let source = "(\n  // biome-ignore lint/suspicious/noAssignInExpressions: test\n  await (a ??= b)\n).map(c);";
+        let (transformed, source_map) = source_map_test(source);
+
+        // Only the inner parentheses are removed.
+        assert_eq!(
+            &transformed.text_with_trivia(),
+            "(\n  // biome-ignore lint/suspicious/noAssignInExpressions: test\n  await a ??= b\n).map(c);"
+        );
+
+        let parenthesized = transformed
+            .descendants()
+            .find_map(JsParenthesizedExpression::cast)
+            .unwrap();
+        assert_eq!(
+            source_map.trimmed_source_text(parenthesized.syntax()),
+            "(\n  // biome-ignore lint/suspicious/noAssignInExpressions: test\n  await (a ??= b)\n)"
+        );
+    }
+
+    #[test]
+    fn keeps_parentheses_with_suppression_comment_after_l_paren() {
+        let (transformed, _) =
+            source_map_test("( // biome-ignore lint/style/noNonNullAssertion: test\n  a!\n).b;");
+
+        assert!(
+            transformed
+                .descendants()
+                .any(|node| JsParenthesizedExpression::can_cast(node.kind()))
+        );
+    }
+
+    #[test]
+    fn removes_parentheses_with_other_comments() {
+        for source in [
+            "(\n  // not a suppression comment\n  a\n).b;",
+            "(\n  // biome-ignore format: test\n  a\n).b;",
+            "(\n  // biome-ignore-start lint/style/noNonNullAssertion: test\n  a\n).b;",
+            "(\n  // biome-ignore-all lint/style/noNonNullAssertion: test\n  a\n).b;",
+        ] {
+            let (transformed, _) = source_map_test(source);
+
+            assert!(
+                !transformed
+                    .descendants()
+                    .any(|node| JsParenthesizedExpression::can_cast(node.kind())),
+                "{source}"
+            );
+        }
     }
 
     fn source_map_test(input: &str) -> (JsSyntaxNode, TransformSourceMap) {
