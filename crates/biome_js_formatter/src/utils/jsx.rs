@@ -122,7 +122,8 @@ pub(crate) fn get_wrap_state(node: &JsxTagExpression) -> WrapState {
         | JsSyntaxKind::JS_EXPRESSION_STATEMENT
         | JsSyntaxKind::JS_CALL_ARGUMENT_LIST
         | JsSyntaxKind::JS_EXPRESSION_SNIPPET
-        | JsSyntaxKind::JS_CONDITIONAL_EXPRESSION => WrapState::NoWrap,
+        | JsSyntaxKind::JS_CONDITIONAL_EXPRESSION
+        | JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION => WrapState::NoWrap,
         JsSyntaxKind::JS_STATIC_MEMBER_EXPRESSION => {
             let member = JsStaticMemberExpression::unwrap_cast(parent);
 
