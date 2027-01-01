@@ -8,7 +8,7 @@ use biome_css_syntax::{
     CssCustomPropertyParenthesizedBlock, CssDeclarationWithSemicolon, CssFunction, CssIfFunction,
     CssLanguage, CssParenthesizedExpression, CssSyntaxKind, CssSyntaxToken,
     ScssInterpolatedString, ScssLegacyIfFunction, ScssMapExpression, ScssNestingDeclaration,
-    ScssParenthesizedExpression, ScssVariableDeclaration, T,
+    ScssParenthesizedExpression, ScssReturnAtRule, ScssVariableDeclaration, T,
 };
 use biome_languages::CssFileSource;
 use biome_parser::{TokenSet, token_set};
@@ -23,8 +23,8 @@ declare_lint_rule! {
     /// which isn't deprecated but fails for colors outside the `rgb`, `hsl` and `hwb` color
     /// spaces, and `blackness()`, which isn't a Sass function.
     ///
-    /// The rule checks the values of properties and Sass variables. It doesn't check the `filter`
-    /// property, where `opacity()` is the CSS filter function.
+    /// The rule checks the values of properties, Sass variables, and `@return` statements. It
+    /// doesn't check the `filter` property, where `opacity()` is the CSS filter function.
     ///
     /// :::note
     /// Module functions are only recognized through the `color` namespace, as in `color.hue()`.
@@ -76,7 +76,10 @@ declare_lint_rule! {
 
 declare_node_union! {
     pub AnyScssValueDeclaration =
-        CssDeclarationWithSemicolon | ScssVariableDeclaration | ScssNestingDeclaration
+        CssDeclarationWithSemicolon
+        | ScssVariableDeclaration
+        | ScssNestingDeclaration
+        | ScssReturnAtRule
 }
 
 impl Rule for NoScssDeprecatedColorFunctions {
@@ -115,6 +118,12 @@ impl Rule for NoScssDeprecatedColorFunctions {
                     return Box::default();
                 };
                 (declaration.name().ok(), value.into_syntax())
+            }
+            AnyScssValueDeclaration::ScssReturnAtRule(rule) => {
+                let Ok(value) = rule.value() else {
+                    return Box::default();
+                };
+                (None, value.into_syntax())
             }
         };
         if name.is_some_and(|name| is_filter_property(&name)) {

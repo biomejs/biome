@@ -51,3 +51,38 @@ a {
     family: hue($brand);
   }
 }
+
+@function get-red($color) {
+  @return red($color);
+}
+
+@function get-hue($color) {
+  @return color.hue($color);
+}
+
+@function half-alpha($color) {
+  @return color.alpha($color) * 0.5;
+}
+
+@function nested-return($color) {
+  @return rgba(red($color), 0.5);
+}
+
+@function binary-return($color) {
+  @return red($color) + 1;
+}
+
+@function paren-return($color) {
+  @return(red($color));
+}
+
+@function spaced-interpolation-return($color) {
+  @return #{ red($color) };
+}
+
+@function conditional-return($color, $flag) {
+  @if $flag {
+    @return opacity($color);
+  }
+  @return color.blue($color)
+}
