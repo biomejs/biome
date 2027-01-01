@@ -20,6 +20,14 @@ let baz = 4;
 
 <Foo>{/*comment*/}Hello world{/*comment*/}</Foo>
 
+<Foo>{''}</Foo>
+
+<Foo>
+	left
+	{''}
+	right
+</Foo>
+
 <Foo>{' '}</Foo>
 
 <Foo>{'  '}</Foo>

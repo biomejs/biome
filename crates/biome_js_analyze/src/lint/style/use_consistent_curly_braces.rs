@@ -370,9 +370,11 @@ fn handle_jsx_child(child: &AnyJsxChild, has_curly_braces: bool) -> Option<Curly
                 AnyJsLiteralExpression::JsStringLiteralExpression(literal),
             )) = child.expression().as_ref()
             {
-                // Don't suggest removing braces when leading/trailing whitespace would be lost
-                // in JSX text or if forbidden chars are found
-                if has_leading_or_trailing_whitespace(literal) || contains_forbidden_chars(literal) {
+                // Don't suggest removing braces for empty strings, when leading/trailing whitespace
+                // would be lost in JSX text, or if forbidden chars are found
+                if is_empty_or_has_leading_or_trailing_whitespace(literal)
+                    || contains_forbidden_chars(literal)
+                {
                     return None;
                 }
 
@@ -417,11 +419,13 @@ fn contains_jsx_tag(node: &JsxExpressionAttributeValue) -> bool {
         .is_ok_and(|expr| matches!(expr, AnyJsExpression::JsxTagExpression(_)))
 }
 
-fn has_leading_or_trailing_whitespace(literal: &JsStringLiteralExpression) -> bool {
+fn is_empty_or_has_leading_or_trailing_whitespace(literal: &JsStringLiteralExpression) -> bool {
     literal.inner_string_text().is_ok_and(|text| {
         let mut chars = text.text().chars();
-        chars.next().is_some_and(char::is_whitespace)
-            || chars.next_back().is_some_and(char::is_whitespace)
+        let Some(first) = chars.next() else {
+            return true;
+        };
+        first.is_whitespace() || chars.next_back().is_some_and(char::is_whitespace)
     })
 }
 
