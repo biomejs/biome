@@ -127,8 +127,14 @@ impl Format<JsFormatContext> for AnyJsBinaryLikeExpression {
             parent.kind() == JsSyntaxKind::JS_EXPRESSION_TEMPLATE_ROOT
                 && f.options().source_type().as_embedding_kind().is_vue()
         });
-        let should_not_indent =
-            is_vue_template_expression || self.should_not_indent_if_parent_indents(parent);
+        // Parentheses that the syntax rewriter keeps block-indent their content. Indenting the
+        // chain again would indent it twice.
+        let is_in_parentheses = parent
+            .as_ref()
+            .is_some_and(|parent| parent.kind() == JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION);
+        let should_not_indent = is_vue_template_expression
+            || is_in_parentheses
+            || self.should_not_indent_if_parent_indents(parent);
 
         let flattened = parts.len() > 2;
 

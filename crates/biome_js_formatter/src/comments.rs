@@ -1,6 +1,6 @@
 use crate::prelude::*;
 use crate::utils::AnyJsConditional;
-use biome_diagnostics_categories::category;
+use biome_diagnostics_categories::{Category, category};
 use biome_formatter::comments::is_alignable_comment;
 use biome_formatter::{
     comments::{
@@ -77,12 +77,22 @@ pub struct JsCommentStyle;
 
 impl JsCommentStyle {
     pub(crate) fn is_suppression(text: &str) -> bool {
-        parse_suppression_comment(text)
-            .filter_map(Result::ok)
-            .filter(|suppression| suppression.kind == SuppressionKind::Classic)
-            .flat_map(|suppression| suppression.categories)
-            .any(|(key, ..)| key == category!("format"))
+        has_classic_suppression(text, |category| category == category!("format"))
     }
+}
+
+/// Returns `true` if `text` contains a classic `biome-ignore` suppression with a category that
+/// satisfies `predicate`. `biome-ignore-start`, `biome-ignore-end`, and `biome-ignore-all`
+/// suppressions never match.
+pub(crate) fn has_classic_suppression(
+    text: &str,
+    mut predicate: impl FnMut(&Category) -> bool,
+) -> bool {
+    parse_suppression_comment(text)
+        .filter_map(Result::ok)
+        .filter(|suppression| suppression.kind.is_classic())
+        .flat_map(|suppression| suppression.categories)
+        .any(|(category, ..)| predicate(category))
 }
 
 impl CommentStyle for JsCommentStyle {

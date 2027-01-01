@@ -50,7 +50,7 @@ reformat: output mismatch
 IR differences:
 --- re-formatted IR
 +++ formatted IR
-@@ -13,240 +13,237 @@
+@@ -13,234 +13,237 @@
          "a",
          indent([
            soft_line_break_or_space,
@@ -73,20 +73,17 @@ IR differences:
 -              "(",
 -              indent([
 -                soft_line_break,
--                group("#logicalChain-2", [
--                  group([source_position(35), "c"]),
--                  indent([
--                    group([
--                      " ",
--                      source_position(37),
--                      "??",
--                      soft_line_break_or_space,
--                      source_position(40),
--                      "d"
--                    ])
--                  ])
 +              group([
-+                group([
+                 group([
+-                  group([source_position(35), "c"]),
+-                  group([
+-                    " ",
+-                    source_position(37),
+-                    "??",
+-                    soft_line_break_or_space,
+-                    source_position(40),
+-                    "d"
+-                  ])
 +                  source_position(43),
 +                  "(",
 +                  indent([soft_line_break, source_position(44), "c"]),
@@ -124,11 +121,9 @@ IR differences:
 -    source_position(52),
 +    source_position(67),
      "=",
--    group("#assignment_like-3", [indent([soft_line_break_or_space])]),
-+    group("#assignment_like-2", [indent([soft_line_break_or_space])]),
+     group("#assignment_like-2", [indent([soft_line_break_or_space])]),
      line_suffix_boundary,
--    indent_if_group_breaks("#assignment_like-3", [
-+    indent_if_group_breaks("#assignment_like-2", [
+     indent_if_group_breaks("#assignment_like-2", [
        " ",
        group([
 -        source_position(54),
@@ -155,13 +150,12 @@ IR differences:
 -              "(",
 -              indent([
 -                soft_line_break,
--                group("#logicalChain-4", [
++              group([
+                 group([
 -                  group([
 -                    source_position(80),
 -                    "root",
 -                    source_position(84),
-+              group([
-+                group([
 +                  source_position(100),
 +                  "(",
 +                  indent([soft_line_break, source_position(101), "root"]),
@@ -178,31 +172,29 @@ IR differences:
 +                    source_position(107),
                      "head"
 -                  ]),
--                  indent([
+-                  group([
+-                    " ",
+-                    source_position(90),
+-                    "??",
+-                    soft_line_break_or_space,
+-                    source_position(93),
+-                    "root",
 -                    group([
--                      " ",
--                      source_position(90),
--                      "??",
--                      soft_line_break_or_space,
--                      source_position(93),
--                      "root",
--                      group([
--                        indent([
--                          soft_line_break,
--                          source_position(97),
--                          ".",
--                          source_position(98),
--                          "ownerDocument"
--                        ])
--                      ]),
--                      group([
--                        indent([
--                          soft_line_break,
--                          source_position(111),
--                          ".",
--                          source_position(112),
--                          "head"
--                        ])
+-                      indent([
+-                        soft_line_break,
+-                        source_position(97),
+-                        ".",
+-                        source_position(98),
+-                        "ownerDocument"
+-                      ])
+-                    ]),
+-                    group([
+-                      indent([
+-                        soft_line_break,
+-                        source_position(111),
+-                        ".",
+-                        source_position(112),
+-                        "head"
 -                      ])
 -                    ])
                    ])
@@ -260,11 +252,9 @@ IR differences:
 -    source_position(266),
 +    source_position(287),
      "=",
--    group("#assignment_like-5", [indent([soft_line_break_or_space])]),
-+    group("#assignment_like-3", [indent([soft_line_break_or_space])]),
+     group("#assignment_like-3", [indent([soft_line_break_or_space])]),
      line_suffix_boundary,
--    indent_if_group_breaks("#assignment_like-5", [
-+    indent_if_group_breaks("#assignment_like-3", [
+     indent_if_group_breaks("#assignment_like-3", [
        " ",
 -      source_position(268),
 +      source_position(289),
@@ -327,11 +317,6 @@ IR differences:
 -              "(",
 -              indent([
 -                soft_line_break,
--                group("#logicalChain-6", [
--                  group([
--                    source_position(372),
--                    "root",
--                    source_position(376),
 +              group([
 +                group([
 +                  source_position(392),
@@ -345,10 +330,9 @@ IR differences:
 +                  indent([
 +                    soft_line_break,
 +                    source_position(398),
-                     ".",
--                    source_position(377),
++                    ".",
 +                    source_position(399),
-                     "head"
++                    "head"
 +                  ])
 +                ])
 +              ]),
@@ -359,62 +343,66 @@ IR differences:
 +                soft_line_break_or_space,
 +                source_position(407),
 +                "/** @type {Document} */ ",
-+                group([
+                 group([
+-                  group([
+-                    source_position(372),
 +                  source_position(431),
 +                  "(",
 +                  indent([
 +                    soft_line_break,
 +                    source_position(432),
-+                    "root",
+                     "root",
+-                    source_position(376),
 +                    source_position(436),
 +                    ".",
 +                    source_position(437),
 +                    "ownerDocument"
-                   ]),
++                  ]),
 +                  soft_line_break,
 +                  source_position(450),
 +                  ")"
 +                ]),
 +                group([
-                   indent([
--                    group([
--                      " ",
--                      source_position(382),
--                      "??",
--                      soft_line_break_or_space,
--                      source_position(389),
--                      "/** @type {Document} */ ",
--                      group([
--                        source_position(413),
--                        "(",
--                        indent([
--                          soft_line_break,
--                          source_position(414),
--                          "root",
--                          source_position(418),
--                          ".",
--                          source_position(419),
--                          "ownerDocument"
--                        ]),
--                        soft_line_break,
--                        source_position(432),
--                        ")"
--                      ]),
--                      group([
--                        indent([
--                          soft_line_break,
--                          source_position(433),
--                          ".",
--                          source_position(434),
--                          "head"
--                        ])
--                      ])
--                    ])
++                  indent([
 +                    soft_line_break,
 +                    source_position(451),
-+                    ".",
+                     ".",
+-                    source_position(377),
 +                    source_position(452),
-+                    "head"
+                     "head"
+-                  ]),
+-                  group([
+-                    " ",
+-                    source_position(382),
+-                    "??",
+-                    soft_line_break_or_space,
+-                    source_position(389),
+-                    "/** @type {Document} */ ",
+-                    group([
+-                      source_position(413),
+-                      "(",
+-                      indent([
+-                        soft_line_break,
+-                        source_position(414),
+-                        "root",
+-                        source_position(418),
+-                        ".",
+-                        source_position(419),
+-                        "ownerDocument"
+-                      ]),
+-                      soft_line_break,
+-                      source_position(432),
+-                      ")"
+-                    ]),
+-                    group([
+-                      indent([
+-                        soft_line_break,
+-                        source_position(433),
+-                        ".",
+-                        source_position(434),
+-                        "head"
+-                      ])
+-                    ])
                    ])
                  ])
 -              ]),

@@ -140,6 +140,7 @@ impl NeedsParentheses for JsAssignmentExpression {
             match &parent {
                 JsAssignmentExpression(_) => false,
                 JsExpressionTemplateRoot(_) => false,
+                JsParenthesizedExpression(_) => false,
                 // `[a = b]`. Biome intentionally doesn't add parentheses here, unlike Prettier.
                 JsComputedMemberName(_) => false,
 
@@ -452,6 +453,8 @@ fn is_in_for_initializer(expression: &JsInExpression) -> bool {
         .syntax()
         .ancestors()
         .skip(1)
+        // Parentheses that the formatter keeps already separate the `in` from the `for` head.
+        .take_while(|node| node.kind() != JsSyntaxKind::JS_PARENTHESIZED_EXPRESSION)
         .find_map(AnyJsStatement::cast);
     match statement {
         Some(AnyJsStatement::JsForInStatement(for_in_statement)) => for_in_statement
