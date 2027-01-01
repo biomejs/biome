@@ -207,8 +207,8 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@26.6.12)(tsx@4.23.16)(yaml@2.9.0))
       vitest-evals:
-        specifier: 0.18.1
-        version: 0.18.1(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@26.6.12)(tsx@4.23.16)(yaml@2.9.0)))(zod@4.6.7)
+        specifier: 0.19.0
+        version: 0.19.0(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@26.6.12)(tsx@4.23.16)(yaml@2.9.0)))(zod@4.6.7)
 
   crates/biome_formatter_test/src/prettier:
     dependencies:
@@ -1082,11 +1082,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vitest-evals/core@0.18.1':
-    resolution: {integrity: sha512-xls3rsp2o1p3y230HJSDQK/Mk0T+UQw4dOuifM+KgJBb7i+9TIJYuXBU1zP1xqGbsV6jFcga7sTyRmEGUx9kbg==}
+  '@vitest-evals/core@0.19.0':
+    resolution: {integrity: sha512-nnIq8gcQGSmmbblwcPSESzQaetV7DQp/g+MXDsgChRATUzutMoM4puLiUYEk+h9FyVGdm+nsL/xfum5M5rEhSg==}
 
-  '@vitest-evals/report-ui@0.18.1':
-    resolution: {integrity: sha512-f0xyyyoUPHAl+aAwvNYPydlZmI0WVpuNT0IwtQppR0oXgSpX8dgMCuM3vY+iopGz/Eu5D0YdmyWN1mBvIckVsg==}
+  '@vitest-evals/report-ui@0.19.0':
+    resolution: {integrity: sha512-q5SoPA9Nw70f1xqhld+IGAolL09ze9DSKEAtrOEgKK4eGN5UuaxQLbvDUYwajEC+nNL2IQs+DiOmdTP3743opw==}
 
   '@vitest/mocker@5.1.2':
     resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
@@ -1522,8 +1522,8 @@ packages:
       yaml:
         optional: true
 
-  vitest-evals@0.18.1:
-    resolution: {integrity: sha512-KlBlJ0SB6gpB4o1boCg55hOQre0SiWHZq1sW5IfNw7c389RPKoOC6ENdcOjvL7Q2xQjb15rPaviBf4am1r1Z4Q==}
+  vitest-evals@0.19.0:
+    resolution: {integrity: sha512-3x/wMfEz+Sn7gW5agmcvcJijSs9/y8Q7WSmN5rxjL78erAD260bOJ1chEmjsBO7MSZ6KYq06PWkhdcmudWLyww==}
     hasBin: true
     peerDependencies:
       ai: '>=4 <7'
@@ -2130,13 +2130,13 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@vitest-evals/core@0.18.1':
+  '@vitest-evals/core@0.19.0':
     dependencies:
       zod: 4.6.7
 
-  '@vitest-evals/report-ui@0.18.1':
+  '@vitest-evals/report-ui@0.19.0':
     dependencies:
-      '@vitest-evals/core': 0.18.1
+      '@vitest-evals/core': 0.19.0
 
   '@vitest/mocker@5.1.2(vite@7.3.8(@types/node@24.19.5)(tsx@4.23.16)(yaml@2.9.0))':
     dependencies:
@@ -2598,10 +2598,10 @@ snapshots:
       tsx: 4.23.16
       yaml: 2.9.0
 
-  vitest-evals@0.18.1(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@26.6.12)(tsx@4.23.16)(yaml@2.9.0)))(zod@4.6.7):
+  vitest-evals@0.19.0(tinyrainbow@3.2.0)(vitest@5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@26.6.12)(tsx@4.23.16)(yaml@2.9.0)))(zod@4.6.7):
     dependencies:
-      '@vitest-evals/core': 0.18.1
-      '@vitest-evals/report-ui': 0.18.1
+      '@vitest-evals/core': 0.19.0
+      '@vitest-evals/report-ui': 0.19.0
       tinyrainbow: 3.2.0
       vitest: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@26.6.12)(tsx@4.23.16)(yaml@2.9.0))
     optionalDependencies:
