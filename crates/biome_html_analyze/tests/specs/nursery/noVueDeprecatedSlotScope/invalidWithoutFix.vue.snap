@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: invalidWithoutFix.vue
 ---
 # Input
@@ -26,6 +27,10 @@ expression: invalidWithoutFix.vue
   <LinkList>
     <template slot-scope="{a}">{{ a }}</template>
     <template #default>Default</template>
+  </LinkList>
+  <LinkList>
+    <template slot-scope="{a}">{{ a }}</template>
+    <template #="props">Default</template>
   </LinkList>
   <LinkList>
     <a v-if="ready" slot-scope="{a}" />
@@ -174,16 +179,37 @@ invalidWithoutFix.vue:21:15 lint/nursery/noVueDeprecatedSlotScope ━━━━�
 ```
 
 ```
-invalidWithoutFix.vue:25:21 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidWithoutFix.vue:25:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The slot-scope attribute is deprecated.
   
     23 │   </LinkList>
     24 │   <LinkList>
-  > 25 │     <a v-if="ready" slot-scope="{a}" />
+  > 25 │     <template slot-scope="{a}">{{ a }}</template>
+       │               ^^^^^^^^^^^^^^^^
+    26 │     <template #="props">Default</template>
+    27 │   </LinkList>
+  
+  i Vue 3 doesn't support slot-scope, so the variables it declares are never set.
+  
+  i Use the v-slot directive on a <template> element instead.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalidWithoutFix.vue:29:21 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The slot-scope attribute is deprecated.
+  
+    27 │   </LinkList>
+    28 │   <LinkList>
+  > 29 │     <a v-if="ready" slot-scope="{a}" />
        │                     ^^^^^^^^^^^^^^^^
-    26 │   </LinkList>
-    27 │   <LinkList v-slot="outer">
+    30 │   </LinkList>
+    31 │   <LinkList v-slot="outer">
   
   i Vue 3 doesn't support slot-scope, so the variables it declares are never set.
   
@@ -195,16 +221,16 @@ invalidWithoutFix.vue:25:21 lint/nursery/noVueDeprecatedSlotScope ━━━━�
 ```
 
 ```
-invalidWithoutFix.vue:28:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidWithoutFix.vue:32:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The slot-scope attribute is deprecated.
   
-    26 │   </LinkList>
-    27 │   <LinkList v-slot="outer">
-  > 28 │     <template slot-scope="{a}">{{ a }}</template>
+    30 │   </LinkList>
+    31 │   <LinkList v-slot="outer">
+  > 32 │     <template slot-scope="{a}">{{ a }}</template>
        │               ^^^^^^^^^^^^^^^^
-    29 │   </LinkList>
-    30 │   <div>
+    33 │   </LinkList>
+    34 │   <div>
   
   i Vue 3 doesn't support slot-scope, so the variables it declares are never set.
   
@@ -216,16 +242,16 @@ invalidWithoutFix.vue:28:15 lint/nursery/noVueDeprecatedSlotScope ━━━━�
 ```
 
 ```
-invalidWithoutFix.vue:31:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidWithoutFix.vue:35:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The slot-scope attribute is deprecated.
   
-    29 │   </LinkList>
-    30 │   <div>
-  > 31 │     <template slot-scope="{a}">{{ a }}</template>
+    33 │   </LinkList>
+    34 │   <div>
+  > 35 │     <template slot-scope="{a}">{{ a }}</template>
        │               ^^^^^^^^^^^^^^^^
-    32 │   </div>
-    33 │   <component :is="list">
+    36 │   </div>
+    37 │   <component :is="list">
   
   i Vue 3 doesn't support slot-scope, so the variables it declares are never set.
   
@@ -237,16 +263,16 @@ invalidWithoutFix.vue:31:15 lint/nursery/noVueDeprecatedSlotScope ━━━━�
 ```
 
 ```
-invalidWithoutFix.vue:34:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidWithoutFix.vue:38:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The slot-scope attribute is deprecated.
   
-    32 │   </div>
-    33 │   <component :is="list">
-  > 34 │     <template slot-scope="{a}">{{ a }}</template>
+    36 │   </div>
+    37 │   <component :is="list">
+  > 38 │     <template slot-scope="{a}">{{ a }}</template>
        │               ^^^^^^^^^^^^^^^^
-    35 │   </component>
-    36 │   <math>
+    39 │   </component>
+    40 │   <math>
   
   i Vue 3 doesn't support slot-scope, so the variables it declares are never set.
   
@@ -258,16 +284,16 @@ invalidWithoutFix.vue:34:15 lint/nursery/noVueDeprecatedSlotScope ━━━━�
 ```
 
 ```
-invalidWithoutFix.vue:37:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalidWithoutFix.vue:41:15 lint/nursery/noVueDeprecatedSlotScope ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The slot-scope attribute is deprecated.
   
-    35 │   </component>
-    36 │   <math>
-  > 37 │     <template slot-scope="{a}">{{ a }}</template>
+    39 │   </component>
+    40 │   <math>
+  > 41 │     <template slot-scope="{a}">{{ a }}</template>
        │               ^^^^^^^^^^^^^^^^
-    38 │   </math>
-    39 │ </template>
+    42 │   </math>
+    43 │ </template>
   
   i Vue 3 doesn't support slot-scope, so the variables it declares are never set.
   

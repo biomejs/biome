@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: longhand-invalid.vue
 ---
 # Input
@@ -7,6 +8,8 @@ expression: longhand-invalid.vue
 <!-- should generate diagnostics -->
 <template>
   <div @click="onClick" />
+  <div @="handlers" />
+  <div @.once="handlers" />
 </template>
 
 ```
@@ -21,8 +24,8 @@ longhand-invalid.vue:3:8 lint/style/useVueConsistentVOnStyle  FIXABLE  ━━━
     2 │ <template>
   > 3 │   <div @click="onClick" />
       │        ^^^^^^^^^^^^^^^^
-    4 │ </template>
-    5 │ 
+    4 │   <div @="handlers" />
+    5 │   <div @.once="handlers" />
   
   i This project prefers to use longhand syntax for v-on.
   
@@ -32,8 +35,60 @@ longhand-invalid.vue:3:8 lint/style/useVueConsistentVOnStyle  FIXABLE  ━━━
     2 2 │   <template>
     3   │ - ··<div·@click="onClick"·/>
       3 │ + ··<div·v-on:click="onClick"·/>
-    4 4 │   </template>
-    5 5 │   
+    4 4 │     <div @="handlers" />
+    5 5 │     <div @.once="handlers" />
+  
+
+```
+
+```
+longhand-invalid.vue:4:8 lint/style/useVueConsistentVOnStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use longhand 'v-on' syntax instead of '@'.
+  
+    2 │ <template>
+    3 │   <div @click="onClick" />
+  > 4 │   <div @="handlers" />
+      │        ^^^^^^^^^^^^
+    5 │   <div @.once="handlers" />
+    6 │ </template>
+  
+  i This project prefers to use longhand syntax for v-on.
+  
+  i Unsafe fix: Rewrite to longhand 'v-on' syntax.
+  
+    2 2 │   <template>
+    3 3 │     <div @click="onClick" />
+    4   │ - ··<div·@="handlers"·/>
+      4 │ + ··<div·v-on="handlers"·/>
+    5 5 │     <div @.once="handlers" />
+    6 6 │   </template>
+  
+
+```
+
+```
+longhand-invalid.vue:5:8 lint/style/useVueConsistentVOnStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Use longhand 'v-on' syntax instead of '@'.
+  
+    3 │   <div @click="onClick" />
+    4 │   <div @="handlers" />
+  > 5 │   <div @.once="handlers" />
+      │        ^^^^^^^^^^^^^^^^^
+    6 │ </template>
+    7 │ 
+  
+  i This project prefers to use longhand syntax for v-on.
+  
+  i Unsafe fix: Rewrite to longhand 'v-on' syntax.
+  
+    3 3 │     <div @click="onClick" />
+    4 4 │     <div @="handlers" />
+    5   │ - ··<div·@.once="handlers"·/>
+      5 │ + ··<div·v-on.once="handlers"·/>
+    6 6 │   </template>
+    7 7 │   
   
 
 ```

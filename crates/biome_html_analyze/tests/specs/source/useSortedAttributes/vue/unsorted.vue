@@ -65,4 +65,7 @@
 
 <!-- argument-less v-bind shorthand sorts like v-bind (VueOtherAttribute), not like a custom directive -->
 <div v-mycustomdirective v-if="awesome" :="props" ref="my-ref"></div>
+
+<!-- argument-less v-on and v-slot shorthands sort like v-on and v-slot -->
+<div @="handlers" v-mycustomdirective #="props" v-if="awesome"></div>
 </template>

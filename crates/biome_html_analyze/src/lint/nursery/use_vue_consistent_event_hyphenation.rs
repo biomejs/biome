@@ -254,7 +254,7 @@ fn event_name_argument(directive: &AnyVueDirective) -> Option<VueStaticArgument>
         AnyVueDirective::VueDirective(directive) if directive.is_event_listener() => {
             directive.arg()?.arg()?
         }
-        AnyVueDirective::VueVOnShorthandDirective(directive) => directive.arg().ok()?,
+        AnyVueDirective::VueVOnShorthandDirective(directive) => directive.arg()?,
         _ => return None,
     };
     match argument {

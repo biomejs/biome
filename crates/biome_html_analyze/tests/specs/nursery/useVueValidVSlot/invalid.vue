@@ -30,6 +30,13 @@
     <template v-slot:default>2nd</template>
   </MyComponent>
   <MyComponent>
+    <template #="props">1st</template>
+    <template #default>2nd</template>
+  </MyComponent>
+  <MyComponent #="props">
+    <template #named></template>
+  </MyComponent>
+  <MyComponent>
     <template v-if="c1" v-slot:one>1st</template>
     <template v-slot:one>2nd</template>
   </MyComponent>

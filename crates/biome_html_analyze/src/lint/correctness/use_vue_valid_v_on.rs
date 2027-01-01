@@ -99,7 +99,10 @@ impl Rule for UseVueValidVOn {
                 None
             }
             AnyVueDirective::VueVOnShorthandDirective(dir) => {
-                // Shorthand always has an argument (parser enforces this)
+                // `@="handlers"` is the object syntax, like `v-on="handlers"`.
+                if dir.arg().is_none() && dir.initializer().is_none() {
+                    return Some(ViolationKind::MissingEventName);
+                }
 
                 let modifiers = dir.modifiers();
 

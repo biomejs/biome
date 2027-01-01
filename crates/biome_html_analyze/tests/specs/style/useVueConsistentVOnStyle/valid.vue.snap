@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: valid.vue
 ---
 # Input
@@ -7,6 +8,8 @@ expression: valid.vue
 <!-- should not generate diagnostics -->
 <template>
   <div @click="onClick" />
+  <div v-on="handlers" />
+  <div @="handlers" />
 </template>
 
 ```

@@ -235,7 +235,7 @@ fn v_on_parts(
             directive.modifiers(),
         )),
         AnyVueDirective::VueVOnShorthandDirective(directive) => {
-            Some((directive.arg().ok(), directive.modifiers()))
+            Some((directive.arg(), directive.modifiers()))
         }
         _ => None,
     }

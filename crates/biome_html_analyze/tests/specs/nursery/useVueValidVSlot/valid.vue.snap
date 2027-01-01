@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: valid.vue
 ---
 # Input
@@ -9,6 +10,7 @@ expression: valid.vue
   <MyComponent v-slot="{ data }">{{ data }}</MyComponent>
   <MyComponent v-slot:default="{ data }">{{ data }}</MyComponent>
   <MyComponent #default="{ data }">{{ data }}</MyComponent>
+  <MyComponent #="{ data }">{{ data }}</MyComponent>
   <MyComponent v-slot="props" />
   <my-component v-slot="{ data }">{{ data }}</my-component>
   <foo v-slot="{ data }">{{ data }}</foo>

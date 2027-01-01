@@ -963,17 +963,21 @@ VueVBindShorthandDirective =
 
 // <div @click="onClick" />
 //      ^^^^^^^^^^^^^^^^
+// <div @="handlers" />
+//      ^ (arg is absent for the argument-less v-on shorthand)
 VueVOnShorthandDirective =
 	'@'
-	arg: AnyVueDirectiveArgument
+	arg: AnyVueDirectiveArgument?
 	modifiers: VueModifierList
 	initializer: HtmlAttributeInitializerClause?
 
 // <template #foo>
 //           ^^^^
+// <Foo #="props" />
+//      ^ (arg is absent for the argument-less v-slot shorthand)
 VueVSlotShorthandDirective =
 	'#'
-	arg: AnyVueDirectiveArgument
+	arg: AnyVueDirectiveArgument?
 	modifiers: VueModifierList
 	initializer: HtmlAttributeInitializerClause?
 

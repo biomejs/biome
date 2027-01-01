@@ -4708,8 +4708,8 @@ impl VueVOnShorthandDirective {
     pub fn at_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn arg(&self) -> SyntaxResult<AnyVueDirectiveArgument> {
-        support::required_node(&self.syntax, 1usize)
+    pub fn arg(&self) -> Option<AnyVueDirectiveArgument> {
+        support::node(&self.syntax, 1usize)
     }
     pub fn modifiers(&self) -> VueModifierList {
         support::list(&self.syntax, 2usize)
@@ -4729,7 +4729,7 @@ impl Serialize for VueVOnShorthandDirective {
 #[derive(Serialize)]
 pub struct VueVOnShorthandDirectiveFields {
     pub at_token: SyntaxResult<SyntaxToken>,
-    pub arg: SyntaxResult<AnyVueDirectiveArgument>,
+    pub arg: Option<AnyVueDirectiveArgument>,
     pub modifiers: VueModifierList,
     pub initializer: Option<HtmlAttributeInitializerClause>,
 }
@@ -4758,8 +4758,8 @@ impl VueVSlotShorthandDirective {
     pub fn hash_token(&self) -> SyntaxResult<SyntaxToken> {
         support::required_token(&self.syntax, 0usize)
     }
-    pub fn arg(&self) -> SyntaxResult<AnyVueDirectiveArgument> {
-        support::required_node(&self.syntax, 1usize)
+    pub fn arg(&self) -> Option<AnyVueDirectiveArgument> {
+        support::node(&self.syntax, 1usize)
     }
     pub fn modifiers(&self) -> VueModifierList {
         support::list(&self.syntax, 2usize)
@@ -4779,7 +4779,7 @@ impl Serialize for VueVSlotShorthandDirective {
 #[derive(Serialize)]
 pub struct VueVSlotShorthandDirectiveFields {
     pub hash_token: SyntaxResult<SyntaxToken>,
-    pub arg: SyntaxResult<AnyVueDirectiveArgument>,
+    pub arg: Option<AnyVueDirectiveArgument>,
     pub modifiers: VueModifierList,
     pub initializer: Option<HtmlAttributeInitializerClause>,
 }
@@ -13669,8 +13669,8 @@ impl support::DebugNodeShapes for DebugShapes {
         "nVueVForTupleBinding,l_paren_token,value,?second,?third,r_paren_token\n",
         "nVueVForTupleElement,comma_token,binding\n",
         "nVueVForValue,l_quote,binding,operator,expression,r_quote\n",
-        "nVueVOnShorthandDirective,at_token,arg,modifiers,?initializer\n",
-        "nVueVSlotShorthandDirective,hash_token,arg,modifiers,?initializer\n",
+        "nVueVOnShorthandDirective,at_token,?arg,modifiers,?initializer\n",
+        "nVueVSlotShorthandDirective,hash_token,?arg,modifiers,?initializer\n",
         "bAstroBogusFrontmatter\n",
         "bHtmlBogus\n",
         "bHtmlBogusAttribute\n",
@@ -13798,25 +13798,25 @@ impl support::DebugNodeShapes for DebugShapes {
             VUE_V_FOR_TUPLE_ELEMENT => 5760u32,
             VUE_V_FOR_VALUE => 5801u32,
             VUE_V_ON_SHORTHAND_DIRECTIVE => 5859u32,
-            VUE_V_SLOT_SHORTHAND_DIRECTIVE => 5921u32,
-            ASTRO_BOGUS_FRONTMATTER => 5987u32,
-            HTML_BOGUS => 6010u32,
-            HTML_BOGUS_ATTRIBUTE => 6021u32,
-            HTML_BOGUS_ELEMENT => 6041u32,
-            HTML_BOGUS_TEXT_EXPRESSION => 6059u32,
-            SVELTE_BOGUS_BLOCK => 6084u32,
-            VUE_BOGUS_DIRECTIVE => 6102u32,
-            VUE_BOGUS_DIRECTIVE_ARGUMENT => 6121u32,
-            HTML_ATTRIBUTE_LIST => 6148u32,
-            HTML_ELEMENT_LIST => 6167u32,
-            HTML_ROOT_ITEM_LIST => 6184u32,
-            SVELTE_AWAIT_CLAUSES_LIST => 6202u32,
-            SVELTE_BINDING_LIST => 6226u32,
-            SVELTE_DIRECTIVE_MODIFIER_LIST => 6245u32,
-            SVELTE_ELSE_IF_CLAUSE_LIST => 6274u32,
-            SVELTE_TEMPLATE_ELEMENT_LIST => 6298u32,
-            VUE_MODIFIER_LIST => 6325u32,
-            VUE_V_FOR_BINDING_LIST => 6342u32,
+            VUE_V_SLOT_SHORTHAND_DIRECTIVE => 5922u32,
+            ASTRO_BOGUS_FRONTMATTER => 5989u32,
+            HTML_BOGUS => 6012u32,
+            HTML_BOGUS_ATTRIBUTE => 6023u32,
+            HTML_BOGUS_ELEMENT => 6043u32,
+            HTML_BOGUS_TEXT_EXPRESSION => 6061u32,
+            SVELTE_BOGUS_BLOCK => 6086u32,
+            VUE_BOGUS_DIRECTIVE => 6104u32,
+            VUE_BOGUS_DIRECTIVE_ARGUMENT => 6123u32,
+            HTML_ATTRIBUTE_LIST => 6150u32,
+            HTML_ELEMENT_LIST => 6169u32,
+            HTML_ROOT_ITEM_LIST => 6186u32,
+            SVELTE_AWAIT_CLAUSES_LIST => 6204u32,
+            SVELTE_BINDING_LIST => 6228u32,
+            SVELTE_DIRECTIVE_MODIFIER_LIST => 6247u32,
+            SVELTE_ELSE_IF_CLAUSE_LIST => 6276u32,
+            SVELTE_TEMPLATE_ELEMENT_LIST => 6300u32,
+            VUE_MODIFIER_LIST => 6327u32,
+            VUE_V_FOR_BINDING_LIST => 6344u32,
             _ => u32::MAX,
         }
     }

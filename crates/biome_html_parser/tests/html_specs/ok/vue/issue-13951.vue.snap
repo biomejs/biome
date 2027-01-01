@@ -1,0 +1,302 @@
+---
+source: crates/biome_html_parser/tests/spec_test.rs
+assertion_line: 157
+expression: snapshot
+---
+
+## Input
+
+```vue
+<Foo @="props" />
+<Foo #="props" />
+<Foo v-on="props" />
+<Foo v-slot="props" />
+<Foo @.once="handlers" />
+<Foo @ = "handlers" />
+<Foo # = "props" />
+
+```
+
+
+## AST
+
+```
+HtmlRoot {
+    bom_token: missing (optional),
+    frontmatter: missing (optional),
+    items: HtmlRootItemList [
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@0..1 "<" [] [],
+            name: HtmlComponentName {
+                value_token: HTML_COMPONENT_LITERAL@1..5 "Foo" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                VueVOnShorthandDirective {
+                    at_token: AT@5..6 "@" [] [],
+                    arg: missing (optional),
+                    modifiers: VueModifierList [],
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@6..7 "=" [] [],
+                        value: HtmlString {
+                            value_token: HTML_STRING_LITERAL@7..15 "\"props\"" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@15..16 "/" [] [],
+            r_angle_token: R_ANGLE@16..17 ">" [] [],
+        },
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@17..19 "<" [Newline("\n")] [],
+            name: HtmlComponentName {
+                value_token: HTML_COMPONENT_LITERAL@19..23 "Foo" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                VueVSlotShorthandDirective {
+                    hash_token: HASH@23..24 "#" [] [],
+                    arg: missing (optional),
+                    modifiers: VueModifierList [],
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@24..25 "=" [] [],
+                        value: HtmlString {
+                            value_token: HTML_STRING_LITERAL@25..33 "\"props\"" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@33..34 "/" [] [],
+            r_angle_token: R_ANGLE@34..35 ">" [] [],
+        },
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@35..37 "<" [Newline("\n")] [],
+            name: HtmlComponentName {
+                value_token: HTML_COMPONENT_LITERAL@37..41 "Foo" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                VueDirective {
+                    name_token: IDENT@41..45 "v-on" [] [],
+                    arg: missing (optional),
+                    modifiers: VueModifierList [],
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@45..46 "=" [] [],
+                        value: HtmlString {
+                            value_token: HTML_STRING_LITERAL@46..54 "\"props\"" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@54..55 "/" [] [],
+            r_angle_token: R_ANGLE@55..56 ">" [] [],
+        },
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@56..58 "<" [Newline("\n")] [],
+            name: HtmlComponentName {
+                value_token: HTML_COMPONENT_LITERAL@58..62 "Foo" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                VueDirective {
+                    name_token: IDENT@62..68 "v-slot" [] [],
+                    arg: missing (optional),
+                    modifiers: VueModifierList [],
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@68..69 "=" [] [],
+                        value: HtmlString {
+                            value_token: HTML_STRING_LITERAL@69..77 "\"props\"" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@77..78 "/" [] [],
+            r_angle_token: R_ANGLE@78..79 ">" [] [],
+        },
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@79..81 "<" [Newline("\n")] [],
+            name: HtmlComponentName {
+                value_token: HTML_COMPONENT_LITERAL@81..85 "Foo" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                VueVOnShorthandDirective {
+                    at_token: AT@85..86 "@" [] [],
+                    arg: missing (optional),
+                    modifiers: VueModifierList [
+                        VueModifier {
+                            dot_token: DOT@86..87 "." [] [],
+                            modifier_token: HTML_LITERAL@87..91 "once" [] [],
+                        },
+                    ],
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@91..92 "=" [] [],
+                        value: HtmlString {
+                            value_token: HTML_STRING_LITERAL@92..103 "\"handlers\"" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@103..104 "/" [] [],
+            r_angle_token: R_ANGLE@104..105 ">" [] [],
+        },
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@105..107 "<" [Newline("\n")] [],
+            name: HtmlComponentName {
+                value_token: HTML_COMPONENT_LITERAL@107..111 "Foo" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                VueVOnShorthandDirective {
+                    at_token: AT@111..113 "@" [] [Whitespace(" ")],
+                    arg: missing (optional),
+                    modifiers: VueModifierList [],
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@113..115 "=" [] [Whitespace(" ")],
+                        value: HtmlString {
+                            value_token: HTML_STRING_LITERAL@115..126 "\"handlers\"" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@126..127 "/" [] [],
+            r_angle_token: R_ANGLE@127..128 ">" [] [],
+        },
+        HtmlSelfClosingElement {
+            l_angle_token: L_ANGLE@128..130 "<" [Newline("\n")] [],
+            name: HtmlComponentName {
+                value_token: HTML_COMPONENT_LITERAL@130..134 "Foo" [] [Whitespace(" ")],
+            },
+            attributes: HtmlAttributeList [
+                VueVSlotShorthandDirective {
+                    hash_token: HASH@134..136 "#" [] [Whitespace(" ")],
+                    arg: missing (optional),
+                    modifiers: VueModifierList [],
+                    initializer: HtmlAttributeInitializerClause {
+                        eq_token: EQ@136..138 "=" [] [Whitespace(" ")],
+                        value: HtmlString {
+                            value_token: HTML_STRING_LITERAL@138..146 "\"props\"" [] [Whitespace(" ")],
+                        },
+                    },
+                },
+            ],
+            slash_token: SLASH@146..147 "/" [] [],
+            r_angle_token: R_ANGLE@147..148 ">" [] [],
+        },
+    ],
+    eof_token: EOF@148..149 "" [Newline("\n")] [],
+}
+```
+
+## CST
+
+```
+0: HTML_ROOT@0..149
+  0: (empty)
+  1: (empty)
+  2: HTML_ROOT_ITEM_LIST@0..148
+    0: HTML_SELF_CLOSING_ELEMENT@0..17
+      0: L_ANGLE@0..1 "<" [] []
+      1: HTML_COMPONENT_NAME@1..5
+        0: HTML_COMPONENT_LITERAL@1..5 "Foo" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@5..15
+        0: VUE_V_ON_SHORTHAND_DIRECTIVE@5..15
+          0: AT@5..6 "@" [] []
+          1: (empty)
+          2: VUE_MODIFIER_LIST@6..6
+          3: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@6..15
+            0: EQ@6..7 "=" [] []
+            1: HTML_STRING@7..15
+              0: HTML_STRING_LITERAL@7..15 "\"props\"" [] [Whitespace(" ")]
+      3: SLASH@15..16 "/" [] []
+      4: R_ANGLE@16..17 ">" [] []
+    1: HTML_SELF_CLOSING_ELEMENT@17..35
+      0: L_ANGLE@17..19 "<" [Newline("\n")] []
+      1: HTML_COMPONENT_NAME@19..23
+        0: HTML_COMPONENT_LITERAL@19..23 "Foo" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@23..33
+        0: VUE_V_SLOT_SHORTHAND_DIRECTIVE@23..33
+          0: HASH@23..24 "#" [] []
+          1: (empty)
+          2: VUE_MODIFIER_LIST@24..24
+          3: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@24..33
+            0: EQ@24..25 "=" [] []
+            1: HTML_STRING@25..33
+              0: HTML_STRING_LITERAL@25..33 "\"props\"" [] [Whitespace(" ")]
+      3: SLASH@33..34 "/" [] []
+      4: R_ANGLE@34..35 ">" [] []
+    2: HTML_SELF_CLOSING_ELEMENT@35..56
+      0: L_ANGLE@35..37 "<" [Newline("\n")] []
+      1: HTML_COMPONENT_NAME@37..41
+        0: HTML_COMPONENT_LITERAL@37..41 "Foo" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@41..54
+        0: VUE_DIRECTIVE@41..54
+          0: IDENT@41..45 "v-on" [] []
+          1: (empty)
+          2: VUE_MODIFIER_LIST@45..45
+          3: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@45..54
+            0: EQ@45..46 "=" [] []
+            1: HTML_STRING@46..54
+              0: HTML_STRING_LITERAL@46..54 "\"props\"" [] [Whitespace(" ")]
+      3: SLASH@54..55 "/" [] []
+      4: R_ANGLE@55..56 ">" [] []
+    3: HTML_SELF_CLOSING_ELEMENT@56..79
+      0: L_ANGLE@56..58 "<" [Newline("\n")] []
+      1: HTML_COMPONENT_NAME@58..62
+        0: HTML_COMPONENT_LITERAL@58..62 "Foo" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@62..77
+        0: VUE_DIRECTIVE@62..77
+          0: IDENT@62..68 "v-slot" [] []
+          1: (empty)
+          2: VUE_MODIFIER_LIST@68..68
+          3: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@68..77
+            0: EQ@68..69 "=" [] []
+            1: HTML_STRING@69..77
+              0: HTML_STRING_LITERAL@69..77 "\"props\"" [] [Whitespace(" ")]
+      3: SLASH@77..78 "/" [] []
+      4: R_ANGLE@78..79 ">" [] []
+    4: HTML_SELF_CLOSING_ELEMENT@79..105
+      0: L_ANGLE@79..81 "<" [Newline("\n")] []
+      1: HTML_COMPONENT_NAME@81..85
+        0: HTML_COMPONENT_LITERAL@81..85 "Foo" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@85..103
+        0: VUE_V_ON_SHORTHAND_DIRECTIVE@85..103
+          0: AT@85..86 "@" [] []
+          1: (empty)
+          2: VUE_MODIFIER_LIST@86..91
+            0: VUE_MODIFIER@86..91
+              0: DOT@86..87 "." [] []
+              1: HTML_LITERAL@87..91 "once" [] []
+          3: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@91..103
+            0: EQ@91..92 "=" [] []
+            1: HTML_STRING@92..103
+              0: HTML_STRING_LITERAL@92..103 "\"handlers\"" [] [Whitespace(" ")]
+      3: SLASH@103..104 "/" [] []
+      4: R_ANGLE@104..105 ">" [] []
+    5: HTML_SELF_CLOSING_ELEMENT@105..128
+      0: L_ANGLE@105..107 "<" [Newline("\n")] []
+      1: HTML_COMPONENT_NAME@107..111
+        0: HTML_COMPONENT_LITERAL@107..111 "Foo" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@111..126
+        0: VUE_V_ON_SHORTHAND_DIRECTIVE@111..126
+          0: AT@111..113 "@" [] [Whitespace(" ")]
+          1: (empty)
+          2: VUE_MODIFIER_LIST@113..113
+          3: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@113..126
+            0: EQ@113..115 "=" [] [Whitespace(" ")]
+            1: HTML_STRING@115..126
+              0: HTML_STRING_LITERAL@115..126 "\"handlers\"" [] [Whitespace(" ")]
+      3: SLASH@126..127 "/" [] []
+      4: R_ANGLE@127..128 ">" [] []
+    6: HTML_SELF_CLOSING_ELEMENT@128..148
+      0: L_ANGLE@128..130 "<" [Newline("\n")] []
+      1: HTML_COMPONENT_NAME@130..134
+        0: HTML_COMPONENT_LITERAL@130..134 "Foo" [] [Whitespace(" ")]
+      2: HTML_ATTRIBUTE_LIST@134..146
+        0: VUE_V_SLOT_SHORTHAND_DIRECTIVE@134..146
+          0: HASH@134..136 "#" [] [Whitespace(" ")]
+          1: (empty)
+          2: VUE_MODIFIER_LIST@136..136
+          3: HTML_ATTRIBUTE_INITIALIZER_CLAUSE@136..146
+            0: EQ@136..138 "=" [] [Whitespace(" ")]
+            1: HTML_STRING@138..146
+              0: HTML_STRING_LITERAL@138..146 "\"props\"" [] [Whitespace(" ")]
+      3: SLASH@146..147 "/" [] []
+      4: R_ANGLE@147..148 ">" [] []
+  3: EOF@148..149 "" [Newline("\n")] []
+
+```

@@ -56,6 +56,7 @@
        listeners onto the element. -->
   <div v-on="$listeners"></div>
   <div v-on="listeners"></div>
+  <div @="listeners"></div>
 
   <!-- Component event handlers -->
   <MyComponent @click="handler" @custom-event="customHandler"></MyComponent>

@@ -221,7 +221,7 @@ impl Rule for UseVueConsistentVSlotStyle {
         } else {
             options.named().into()
         };
-        (slot.style() != expected).then_some(expected)
+        (slot.style() != Some(expected)).then_some(expected)
     }
 
     fn diagnostic(ctx: &RuleContext<Self>, expected: &Self::State) -> Option<RuleDiagnostic> {
@@ -264,8 +264,8 @@ impl Rule for UseVueConsistentVSlotStyle {
 
         let replacement: AnyVueDirective = match expected {
             VueSlotStyle::Shorthand => {
-                let builder =
-                    make::vue_v_slot_shorthand_directive(make::token(T![#]), argument, modifiers);
+                let builder = make::vue_v_slot_shorthand_directive(make::token(T![#]), modifiers)
+                    .with_arg(argument);
                 match initializer {
                     Some(initializer) => builder.with_initializer(initializer),
                     None => builder,
@@ -304,7 +304,7 @@ impl Rule for UseVueConsistentVSlotStyle {
 struct SlotDirective {
     /// Whether the directive is written with `#`.
     is_shorthand: bool,
-    /// The slot name, or `None` for `v-slot` without a name.
+    /// The slot name, or `None` for `v-slot` or `#` without a name.
     argument: Option<AnyVueDirectiveArgument>,
     /// The range from the start of the directive to the end of its slot name. It leaves out
     /// modifiers and the value.
@@ -329,11 +329,13 @@ impl SlotDirective {
                     None => (false, None, directive.name_token().ok()?.text_trimmed_range().end()),
                 }
             }
-            AnyVueDirective::VueVSlotShorthandDirective(shorthand) => {
-                let argument = shorthand.arg().ok()?;
-                let end = argument.range().end();
-                (true, Some(argument), end)
-            }
+            AnyVueDirective::VueVSlotShorthandDirective(shorthand) => match shorthand.arg() {
+                Some(argument) => {
+                    let end = argument.range().end();
+                    (true, Some(argument), end)
+                }
+                None => (true, None, shorthand.hash_token().ok()?.text_trimmed_range().end()),
+            },
             _ => return None,
         };
         Some(Self {
@@ -343,13 +345,14 @@ impl SlotDirective {
         })
     }
 
-    fn style(&self) -> VueSlotStyle {
-        if self.is_shorthand {
-            VueSlotStyle::Shorthand
-        } else if self.argument.is_some() {
-            VueSlotStyle::Longhand
-        } else {
-            VueSlotStyle::VSlot
+    /// Returns `None` for `#` without a slot name, as in `#="props"`, which matches none of
+    /// the styles: the shorthand style spells the default slot `#default`.
+    fn style(&self) -> Option<VueSlotStyle> {
+        match (self.is_shorthand, self.argument.is_some()) {
+            (true, true) => Some(VueSlotStyle::Shorthand),
+            (true, false) => None,
+            (false, true) => Some(VueSlotStyle::Longhand),
+            (false, false) => Some(VueSlotStyle::VSlot),
         }
     }
 

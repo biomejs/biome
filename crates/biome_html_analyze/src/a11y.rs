@@ -304,7 +304,6 @@ pub fn has_event_handler(handler_types: &[&str], element: &AnyHtmlTagElement) ->
                 // @name="..."
                 AnyVueDirective::VueVOnShorthandDirective(d) => d
                     .arg()
-                    .ok()
                     .and_then(|arg| arg.as_vue_static_argument().cloned())
                     .and_then(|s| s.name_token().ok())
                     .is_some_and(|t| matches_event_handler(handler_types, t.text_trimmed())),

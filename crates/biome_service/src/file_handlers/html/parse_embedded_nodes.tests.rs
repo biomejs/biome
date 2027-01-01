@@ -584,6 +584,33 @@ fn vue_v_on_rejects_function_handler_with_trailing_statement() {
 }
 
 #[test]
+fn vue_v_on_without_event_name_accepts_handler_object() {
+    const FILE_PATH: &str = "/project/file.vue";
+    const FILE_CONTENT: &str = r#"<script setup>
+function onClick() {}
+function onKeyup() {}
+</script>
+<template>
+  <button @="{ click: onClick, keyup: onKeyup }"></button>
+  <button v-on="{ click: onClick, keyup: onKeyup }"></button>
+</template>
+"#;
+
+    assert_no_diagnostics(FILE_PATH, FILE_CONTENT);
+}
+
+#[test]
+fn vue_v_on_without_event_name_rejects_inline_statements() {
+    const FILE_PATH: &str = "/project/file.vue";
+    const FILE_CONTENT: &str = r#"<template>
+  <button @="counter++; counter++"></button>
+</template>
+"#;
+
+    assert_diagnostics(FILE_PATH, FILE_CONTENT);
+}
+
+#[test]
 fn vue_non_event_directives_stay_expression_only() {
     const FILE_PATH: &str = "/project/file.vue";
     const FILE_CONTENT: &str = r#"<script setup>
