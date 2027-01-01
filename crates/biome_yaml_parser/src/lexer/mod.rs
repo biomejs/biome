@@ -29,6 +29,13 @@ pub(crate) struct YamlLexer<'src> {
 
     /// Whether the current token boundary may start a document prefix.
     bom_allowed: bool,
+
+    /// Whether the lexer is inside a flow collection.
+    ///
+    /// Flow collections are lexed as one unit, so block `scopes` stay empty
+    /// for a top-level collection. Tabs inside that collection are separation
+    /// whitespace, not indentation.
+    in_flow_collection: bool,
 }
 
 impl<'src> YamlLexer<'src> {
@@ -40,6 +47,7 @@ impl<'src> YamlLexer<'src> {
             current_coordinate: Default::default(),
             tokens: VecDeque::from([LexToken::default()]),
             bom_allowed: true,
+            in_flow_collection: false,
         }
     }
 
@@ -514,6 +522,14 @@ impl<'src> YamlLexer<'src> {
 
     /// A yaml collection is a JSON-like data structure
     fn consume_flow_collection(&mut self) -> VecDeque<LexToken> {
+        let was_in_flow_collection = self.in_flow_collection;
+        self.in_flow_collection = true;
+        let tokens = self.consume_flow_collection_tokens();
+        self.in_flow_collection = was_in_flow_collection;
+        tokens
+    }
+
+    fn consume_flow_collection_tokens(&mut self) -> VecDeque<LexToken> {
         let mut current_depth: usize = 0;
         let mut already_warned_insufficient_indent = false;
         let mut collection_tokens = VecDeque::new();
@@ -1051,10 +1067,15 @@ impl<'src> YamlLexer<'src> {
         debug_assert!(self.current_byte().is_some_and(is_space));
         let start = self.current_coordinate;
         self.consume_whitespaces();
-        let tab_separates_root_flow = self.scopes.is_empty()
-            && self
-                .current_byte()
-                .is_some_and(is_flow_collection_indicator);
+        // A tab before `{` or `[` at the document root starts a flow
+        // collection. Inside a flow collection, including a nested one, a
+        // line-start tab is `s-separate-in-line` when no block indent is
+        // required. Required block indentation is still enforced below.
+        let tab_separates_flow = self.in_flow_collection
+            || (self.scopes.is_empty()
+                && self
+                    .current_byte()
+                    .is_some_and(is_flow_collection_indicator));
 
         if start.column == 0
             && self.current_byte().is_some_and(|byte| !is_break(byte))
@@ -1062,7 +1083,7 @@ impl<'src> YamlLexer<'src> {
                 .source
                 .get(start.offset..self.current_coordinate.offset)
                 .and_then(|text| text.bytes().position(|byte| byte == b'\t'))
-            && ((!allow_tab_after_space && !tab_separates_root_flow)
+            && ((!allow_tab_after_space && !tab_separates_flow)
                 || required_indent
                     .map_or(!self.scopes.is_empty() && relative_offset == 0, |indent| {
                         relative_offset < indent
