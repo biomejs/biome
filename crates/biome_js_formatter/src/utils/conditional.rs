@@ -779,6 +779,7 @@ impl Format<JsFormatContext> for FormatJsxChainExpression<'_> {
                 biome_js_syntax::AnyJsLiteralExpression::JsNullLiteralExpression(_),
             ) => true,
             JsConditionalExpression(_) if self.alternate => true,
+            JsParenthesizedExpression(_) => true,
             _ => false,
         };
 

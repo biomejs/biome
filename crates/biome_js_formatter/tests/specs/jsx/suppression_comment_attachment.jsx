@@ -27,3 +27,25 @@ function FragmentComponent() {
     </>
   );
 }
+
+const ternaryConsequent = (c, fn) => (
+  <div>
+    {c ? (
+      // biome-ignore lint/a11y/useKeyWithClickEvents: test
+      <div onClick={fn} />
+    ) : (
+      <span />
+    )}
+  </div>
+);
+
+const ternaryAlternate = (c, fn) => (
+  <div>
+    {c ? (
+      <span />
+    ) : (
+      // biome-ignore lint/a11y/useKeyWithClickEvents: test
+      <div onClick={fn} />
+    )}
+  </div>
+);
