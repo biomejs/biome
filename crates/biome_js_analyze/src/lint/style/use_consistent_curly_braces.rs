@@ -437,9 +437,10 @@ fn is_empty_or_has_leading_or_trailing_whitespace(literal: &JsStringLiteralExpre
 /// - `<` `>` - would be parsed as tag delimiters
 /// - `&` - would be parsed as HTML entity start
 /// - `"` `'` - included for consistency, though mainly relevant in attribute contexts
+/// - `\` - JSX text does not interpret string escape sequences (e.g. `{"\n"}`)
 ///
 /// See: https://github.com/biomejs/biome/issues/8011
-const FORBIDDEN_CHARS: [char; 7] = ['{', '}', '<', '>', '&', '"', '\''];
+const FORBIDDEN_CHARS: [char; 8] = ['{', '}', '<', '>', '&', '"', '\'', '\\'];
 
 fn contains_forbidden_chars(str_literal: &JsStringLiteralExpression) -> bool {
     str_literal.inner_string_text().is_ok_and(|text| {

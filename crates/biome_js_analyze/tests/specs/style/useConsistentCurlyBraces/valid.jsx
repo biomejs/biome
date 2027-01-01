@@ -44,6 +44,10 @@ let baz = 4;
 	<span>two</span>
 </p>
 
+<Foo>{"\n"}</Foo>
+
+<Foo>{"Hello\t"}</Foo>
+
 <Foo>Invalid closing tag {'}'}</Foo>
 
 <Foo>{'Invalid closing tag }'}</Foo>
