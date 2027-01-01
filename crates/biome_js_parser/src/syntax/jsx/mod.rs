@@ -37,6 +37,7 @@ pub(crate) fn parse_jsx_tag_expression(p: &mut JsParser) -> ParsedSyntax {
         return Absent;
     }
 
+    // Not `try_parse`: the result is almost always kept, and it needs error recovery.
     let checkpoint = p.checkpoint();
     let m = p.start();
 

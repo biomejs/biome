@@ -38,6 +38,7 @@ use biome_parser::ParserProgress;
 use biome_parser::diagnostic::expected_token;
 use biome_parser::parse_lists::ParseSeparatedList;
 use enumflags2::{BitFlags, bitflags, make_bitflags};
+use smallvec::{SmallVec, smallvec};
 
 pub const EXPR_RECOVERY_SET: TokenSet<JsSyntaxKind> =
     token_set![VAR_KW, R_PAREN, L_PAREN, L_BRACK, R_BRACK];
@@ -410,11 +411,15 @@ fn parse_conditional_expr_consequent(p: &mut JsParser, context: ExpressionContex
     let checkpoint = p.checkpoint();
 
     let arrow_expression = parse_arrow_function_expression(p, context);
-    if arrow_expression.is_present() && p.at(T![:]) {
-        return arrow_expression;
+    if arrow_expression.is_present() {
+        if p.at(T![:]) {
+            return arrow_expression;
+        }
+        // An absent arrow consumed no tokens, so only a present one needs rewinding. Skipping
+        // the rewind keeps the token source's lookahead.
+        p.rewind(checkpoint);
     }
 
-    p.rewind(checkpoint);
     parse_assignment_expression_or_higher_base(p, context)
 }
 
@@ -435,8 +440,9 @@ fn parse_binary_or_logical_expression(
 ) -> ParsedSyntax {
     let mut left = parse_unary_expr(p, context).or_else(|| parse_private_name(p));
 
-    let mut stack: Vec<(OperatorPrecedence, Option<(JsSyntaxKind, Marker)>)> =
-        vec![(left_precedence, None)];
+    // An entry is pushed only when the next operator binds tighter, or for a chain of the
+    // right-associative `**`, so the stack rarely outgrows its inline capacity.
+    let mut stack: SmallVec<[(_, Option<(_, Marker)>); 8]> = smallvec![(left_precedence, None)];
 
     while let Some((mut left_precedence, previous_marker)) = stack.pop() {
         if let Some((expression_kind, m)) = previous_marker {
@@ -1508,6 +1514,7 @@ pub(super) fn parse_unary_expr(p: &mut JsParser, context: ExpressionContext) -> 
 
     if p.at(T![await]) {
         let m = p.start();
+        // Not `try_parse`: the result is almost always kept, and it needs error recovery.
         let checkpoint = p.checkpoint();
         let await_range = p.cur_range();
         p.expect(T![await]);

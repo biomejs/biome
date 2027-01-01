@@ -30,6 +30,7 @@ pub mod parse_lists;
 pub mod parse_recovery;
 pub mod parsed_syntax;
 pub mod prelude;
+pub mod speculation;
 pub mod token_set;
 pub mod token_source;
 pub mod tree_sink;
@@ -41,6 +42,8 @@ pub const EOF_STR: &str = "EOF";
 pub struct ParserContext<K: SyntaxKind> {
     events: Vec<Event<K>>,
     skipping: bool,
+    /// Whether a [speculation::SpeculativeParser::try_parse] attempt is running.
+    speculating: bool,
     diagnostics: Vec<ParseDiagnostic>,
 }
 
@@ -54,6 +57,7 @@ impl<K: SyntaxKind> ParserContext<K> {
     pub fn new() -> Self {
         Self {
             skipping: false,
+            speculating: false,
             events: Vec::new(),
             diagnostics: Vec::new(),
         }
@@ -169,7 +173,7 @@ pub trait Parser: Sized {
     ///
     /// Returning `true` disables more involved error recovery.
     fn is_speculative_parsing(&self) -> bool {
-        false
+        self.context().speculating
     }
 
     /// Gets the source text of a range

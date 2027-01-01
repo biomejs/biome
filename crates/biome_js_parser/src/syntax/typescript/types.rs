@@ -23,7 +23,6 @@ use crate::syntax::object::{
     is_at_object_member_name, is_nth_at_type_member_name, parse_object_member_name,
 };
 use crate::syntax::stmt::optional_semi;
-use crate::syntax::typescript::try_parse;
 use crate::syntax::typescript::ts_parse_error::{
     expected_ts_type, expected_ts_type_parameter, infer_not_allowed,
     ts_const_modifier_cannot_appear_on_a_type_parameter,
@@ -627,7 +626,7 @@ fn try_parse_constraint_of_infer_type(p: &mut JsParser, context: TypeContext) ->
         return Absent;
     }
 
-    try_parse(p, |p| {
+    p.try_parse(|p| {
         let parsed = parse_ts_type_constraint_clause(p, context.and_allow_conditional_types(false))
             .expect("Type constraint clause because parser is positioned at expect clause");
 
@@ -1493,7 +1492,7 @@ pub(crate) fn parse_ts_type_arguments_in_expression(
         return Absent;
     }
 
-    try_parse(p, |p| {
+    p.try_parse(|p| {
         p.re_lex(JsReLexContext::TypeArgumentLessThan);
         let m = p.start();
         p.bump(T![<]);

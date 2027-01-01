@@ -332,6 +332,21 @@ pub trait ReLexer<'src>: Lexer<'src> + LexerWithCheckpoint<'src> {
     /// Re-lexes the current kind under a different lexing context.
     /// Useful when a token can have different interpretations based on context.
     fn re_lex(&mut self, context: Self::ReLexContext) -> Self::Kind;
+
+    /// Returns `false` when re-lexing the token `kind` at `range` in `context` is certain to
+    /// produce the same token, which lets [BufferedLexer::re_lex] skip the re-lex and keep its
+    /// lookahead.
+    ///
+    /// `self` may be positioned past `range` because of lookahead: read the source, not the
+    /// lexer's current token.
+    fn re_lex_may_change(
+        &self,
+        _kind: Self::Kind,
+        _range: TextRange,
+        _context: &Self::ReLexContext,
+    ) -> bool {
+        true
+    }
 }
 
 pub trait LexerWithCheckpoint<'src>: Lexer<'src> {
@@ -369,7 +384,8 @@ impl LexContext for () {
 /// only gets lexed once except if the buffer cached some lookahead tokens and:
 ///
 /// * `next_token` is called with a context other than `LexContext::default.
-/// * the lexer gets rewinded to a previous position
+/// * the lexer gets rewound to a previous position outside a speculative attempt (see
+///   [BufferedLexer::begin_speculation])
 /// * re-lexing the current token changes the kind of the token. That means,
 ///   that any following token may turn out to be different as well, thus, it's necessary to clear the
 ///   lookahead cache.
@@ -398,6 +414,90 @@ pub struct BufferedLexer<Kind, Lex> {
 
     /// Underlying lexer. May be ahead if iterated with lookahead
     inner: Lex,
+
+    /// Tokens lexed since the outermost speculative attempt started. Empty outside an attempt.
+    history: TokenHistory<Kind>,
+}
+
+/// Records the tokens lexed during a speculative attempt, so that rewinding inside the attempt
+/// reloads them as lookahead instead of lexing them again.
+///
+/// The entries form the inner lexer's timeline: `entries[0]` is the current token when the
+/// outermost attempt started, every later entry is the token lexed after the one before it, and
+/// `entries[cursor]` is the inner lexer's current token. Re-lexing a token drops the entries
+/// after it, because the tokens that follow may change.
+#[derive(Debug)]
+struct TokenHistory<Kind> {
+    entries: Vec<HistoryEntry<Kind>>,
+    cursor: usize,
+    /// The number of nested attempts that are running.
+    depth: u32,
+}
+
+#[derive(Debug)]
+struct HistoryEntry<Kind> {
+    checkpoint: LexerCheckpoint<Kind>,
+    /// Whether the token was lexed in the regular context and can be reloaded as lookahead.
+    /// Lookahead must hold the same tokens that lexing in the regular context returns.
+    replayable: bool,
+}
+
+impl<K: SyntaxKind> TokenHistory<K> {
+    fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+            cursor: 0,
+            depth: 0,
+        }
+    }
+
+    #[inline(always)]
+    fn is_recording(&self) -> bool {
+        self.depth > 0
+    }
+
+    /// Records the token that the inner lexer just lexed after `entries[cursor]`.
+    #[inline]
+    fn push(&mut self, checkpoint: LexerCheckpoint<K>, replayable: bool) {
+        self.entries.truncate(self.cursor + 1);
+        self.entries.push(HistoryEntry {
+            checkpoint,
+            replayable,
+        });
+        self.cursor = self.entries.len() - 1;
+    }
+
+    /// Replaces the entry at `index` with a token that the inner lexer re-lexed there, and drops
+    /// every later entry.
+    fn replace(&mut self, index: usize, checkpoint: LexerCheckpoint<K>) {
+        self.entries.truncate(index);
+        self.entries.push(HistoryEntry {
+            checkpoint,
+            replayable: false,
+        });
+        self.cursor = index;
+    }
+
+    /// Starts the timeline over at `checkpoint`.
+    fn restart(&mut self, checkpoint: LexerCheckpoint<K>) {
+        self.entries.clear();
+        self.cursor = 0;
+        self.entries.push(HistoryEntry {
+            checkpoint,
+            replayable: false,
+        });
+    }
+
+    /// Returns the index of the entry that `checkpoint` was taken at, if it is on the timeline.
+    fn position_of(&self, checkpoint: &LexerCheckpoint<K>) -> Option<usize> {
+        self.entries[..=self.cursor].iter().rposition(|entry| {
+            let entry = &entry.checkpoint;
+            entry.position == checkpoint.position
+                && entry.current_start == checkpoint.current_start
+                && entry.current_kind == checkpoint.current_kind
+                && entry.diagnostics_pos == checkpoint.diagnostics_pos
+        })
+    }
 }
 
 /// A structure that maintains two collections of lexer checkpoints:
@@ -476,14 +576,52 @@ impl<K: SyntaxKind> Lookahead<K> {
     }
 }
 
-impl<'l, Lex: Lexer<'l>> BufferedLexer<Lex::Kind, Lex> {
+impl<'l, Lex: LexerWithCheckpoint<'l>> BufferedLexer<Lex::Kind, Lex> {
     /// Creates a new [BufferedLexer] wrapping the passed in [Lexer].
     pub fn new(lexer: Lex) -> Self {
         Self {
             inner: lexer,
             current: None,
             lookahead: Lookahead::new(),
+            history: TokenHistory::new(),
         }
+    }
+
+    /// Starts recording lexed tokens for a speculative attempt. Each call must be paired with
+    /// [Self::end_speculation].
+    pub fn begin_speculation(&mut self) {
+        if self.history.depth == 0 {
+            self.history.restart(self.checkpoint());
+            for checkpoint in &self.lookahead.all_checkpoints {
+                self.history.push(checkpoint.clone(), true);
+            }
+        }
+        self.history.depth += 1;
+    }
+
+    /// Ends a speculative attempt, and stops recording when it was the outermost one.
+    pub fn end_speculation(&mut self) {
+        debug_assert!(self.history.depth > 0);
+        self.history.depth -= 1;
+        if self.history.depth == 0 {
+            self.history.entries.clear();
+        }
+    }
+
+    /// Lexes the next token with the inner lexer and records it in the history.
+    #[inline(always)]
+    fn lex_next(&mut self, context: Lex::LexContext) -> Lex::Kind {
+        let replayable = context.is_regular();
+        let kind = self.inner.next_token(context);
+        if self.history.is_recording() {
+            self.history.push(self.inner.checkpoint(), replayable);
+        }
+        kind
+    }
+
+    /// Returns the history index of the current token.
+    fn current_history_index(&self) -> usize {
+        self.history.cursor - self.lookahead.all_len()
     }
 
     pub fn lexer_mut(&mut self) -> &mut Lex {
@@ -523,7 +661,7 @@ impl<'l, Lex: Lexer<'l>> BufferedLexer<Lex::Kind, Lex> {
         // The [BufferedLexer] and [Lexer] are now both at the same position. Clear the cached
         // current token and lex out the next token.
         self.current = None;
-        self.inner.next_token(context)
+        self.lex_next(context)
     }
 
     /// Returns the kind of the current token
@@ -583,13 +721,52 @@ impl<'l, Lex: Lexer<'l>> BufferedLexer<Lex::Kind, Lex> {
     }
 
     /// Rewinds the lexer to the state stored in the checkpoint.
+    ///
+    /// During a speculative attempt, the tokens already lexed after `checkpoint` become lookahead
+    /// again instead of being lexed a second time.
     pub fn rewind(&mut self, checkpoint: LexerCheckpoint<Lex::Kind>) {
-        self.inner.rewind(checkpoint);
         self.lookahead.clear();
+
+        if self.history.is_recording() {
+            if let Some(index) = self.history.position_of(&checkpoint) {
+                self.replay_from(index, checkpoint);
+                return;
+            }
+            self.history.restart(checkpoint.clone());
+        }
+
+        self.inner.rewind(checkpoint);
         self.current = None;
     }
 
+    /// Makes the history entry at `index` the current token, and reloads the replayable entries
+    /// after it as lookahead.
+    fn replay_from(&mut self, index: usize, checkpoint: LexerCheckpoint<Lex::Kind>) {
+        let entries = &self.history.entries[..=self.history.cursor];
+        let replayed = entries[index + 1..]
+            .iter()
+            .take_while(|entry| entry.replayable)
+            .count();
+        let last = index + replayed;
+
+        // Rewinding to an entry on the timeline keeps the lexer diagnostics of every token up to
+        // that entry.
+        self.inner.rewind(entries[last].checkpoint.clone());
+        for entry in &entries[index + 1..=last] {
+            self.lookahead.push_back(entry.checkpoint.clone());
+        }
+        self.history.cursor = last;
+        self.current = if replayed == 0 {
+            None
+        } else {
+            Some(checkpoint)
+        };
+    }
+
     fn reset_lookahead(&mut self) {
+        if self.history.is_recording() {
+            self.history.cursor = self.current_history_index();
+        }
         if let Some(current) = self.current.take() {
             self.inner.rewind(current);
         } else if let Some(first) = self.lookahead.get_checkpoint(0).cloned() {
@@ -616,6 +793,14 @@ where
 {
     /// Re-lex the current token in the given context
     pub fn re_lex(&mut self, context: Lex::ReLexContext) -> Lex::Kind {
+        let kind = self.current();
+        if !self
+            .inner
+            .re_lex_may_change(kind, self.current_range(), &context)
+        {
+            return kind;
+        }
+
         if let Some(current) = self.current.take() {
             self.inner.rewind(current);
         } else if let Some(first) = self.lookahead.get_checkpoint(0).cloned() {
@@ -623,7 +808,12 @@ where
         }
 
         let new_kind = self.inner.re_lex(context);
-        self.current = Some(self.inner.checkpoint());
+        let current = self.inner.checkpoint();
+        if self.history.is_recording() {
+            self.history
+                .replace(self.current_history_index(), current.clone());
+        }
+        self.current = Some(current);
         self.lookahead.clear();
 
         new_kind
@@ -661,13 +851,21 @@ where
             diagnostics_pos: checkpoint.diagnostics_pos,
         };
 
+        let index = self
+            .history
+            .is_recording()
+            .then(|| self.current_history_index());
         self.inner.rewind(rewind_checkpoint);
         self.current = None;
         self.lookahead.clear();
 
         // Lex the token fresh in the new context
         let kind = self.inner.next_token(context);
-        self.current = Some(self.inner.checkpoint());
+        let current = self.inner.checkpoint();
+        if let Some(index) = index {
+            self.history.replace(index, current.clone());
+        }
+        self.current = Some(current);
 
         kind
     }
@@ -695,12 +893,20 @@ where
             diagnostics_pos: checkpoint.diagnostics_pos,
         };
 
+        let index = self
+            .history
+            .is_recording()
+            .then(|| self.current_history_index());
         self.inner.rewind(rewind_checkpoint);
         self.current = None;
         self.lookahead.clear();
 
         let kind = self.inner.next_token(context);
-        self.current = Some(self.inner.checkpoint());
+        let current = self.inner.checkpoint();
+        if let Some(index) = index {
+            self.history.replace(index, current.clone());
+        }
+        self.current = Some(current);
 
         kind
     }
@@ -808,6 +1014,9 @@ impl<'t, Lex: LexerWithCheckpoint<'t>> Iterator for LookaheadIterator<'_, 't, Le
         };
         let lookahead = LookaheadToken::from(&checkpoint);
 
+        if self.buffered.history.is_recording() {
+            self.buffered.history.push(checkpoint.clone(), true);
+        }
         self.buffered.lookahead.push_back(checkpoint);
 
         Some(lookahead)

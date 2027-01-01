@@ -42,7 +42,7 @@ impl SingleTokenParseRecovery {
             p.error(error);
         }
 
-        if p.state().speculative_parsing {
+        if p.is_speculative_parsing() {
             return;
         }
 
