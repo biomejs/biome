@@ -10,8 +10,8 @@
   "dependencies": {
     "@biomejs/js-api": "workspace:*",
     "@biomejs/wasm-nodejs": "workspace:*",
-    "@opentui/core": "^0.9.18",
-    "@opentui/react": "^0.9.18",
+    "@opentui/core": "^0.9.19",
+    "@opentui/react": "^0.9.19",
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^0.14.1",
     "prettier-plugin-svelte": "^4.2.0",
