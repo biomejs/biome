@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: invalid.vue
 ---
 # Input
@@ -9,7 +10,9 @@ expression: invalid.vue
   <MyComponent #default="data">{{ data }}</MyComponent>
   <MyComponent v-slot:default="data">{{ data }}</MyComponent>
   <MyComponent #default="data" />
+  <MyComponent #="data">{{ data }}</MyComponent>
   <MyComponent>
+    <template #="props">{{ props }}</template>
     <template v-slot>content</template>
     <template v-slot:default>content</template>
     <template v-slot:foo>content</template>
@@ -60,7 +63,7 @@ invalid.vue:4:16 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━�
   > 4 │   <MyComponent v-slot:default="data">{{ data }}</MyComponent>
       │                ^^^^^^^^^^^^^^
     5 │   <MyComponent #default="data" />
-    6 │   <MyComponent>
+    6 │   <MyComponent #="data">{{ data }}</MyComponent>
   
   i This project writes every slot the same way, so that templates are easier to read.
   
@@ -73,7 +76,7 @@ invalid.vue:4:16 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━�
      4    │ - ··<MyComponent·v-slot:default="data">{{·data·}}</MyComponent>
         4 │ + ··<MyComponent·v-slot="data">{{·data·}}</MyComponent>
      5  5 │     <MyComponent #default="data" />
-     6  6 │     <MyComponent>
+     6  6 │     <MyComponent #="data">{{ data }}</MyComponent>
   
 
 ```
@@ -87,8 +90,8 @@ invalid.vue:5:16 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━�
     4 │   <MyComponent v-slot:default="data">{{ data }}</MyComponent>
   > 5 │   <MyComponent #default="data" />
       │                ^^^^^^^^
-    6 │   <MyComponent>
-    7 │     <template v-slot>content</template>
+    6 │   <MyComponent #="data">{{ data }}</MyComponent>
+    7 │   <MyComponent>
   
   i This project writes every slot the same way, so that templates are easier to read.
   
@@ -100,36 +103,36 @@ invalid.vue:5:16 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━�
      4  4 │     <MyComponent v-slot:default="data">{{ data }}</MyComponent>
      5    │ - ··<MyComponent·#default="data"·/>
         5 │ + ··<MyComponent·v-slot="data"·/>
-     6  6 │     <MyComponent>
-     7  7 │       <template v-slot>content</template>
+     6  6 │     <MyComponent #="data">{{ data }}</MyComponent>
+     7  7 │     <MyComponent>
   
 
 ```
 
 ```
-invalid.vue:7:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:6:16 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  i This slot should be written as #default.
+  i This slot should be written as v-slot.
   
+    4 │   <MyComponent v-slot:default="data">{{ data }}</MyComponent>
     5 │   <MyComponent #default="data" />
-    6 │   <MyComponent>
-  > 7 │     <template v-slot>content</template>
-      │               ^^^^^^
-    8 │     <template v-slot:default>content</template>
-    9 │     <template v-slot:foo>content</template>
+  > 6 │   <MyComponent #="data">{{ data }}</MyComponent>
+      │                ^
+    7 │   <MyComponent>
+    8 │     <template #="props">{{ props }}</template>
   
   i This project writes every slot the same way, so that templates are easier to read.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
-  i Safe fix: Write it as #default.
+  i Safe fix: Write it as v-slot.
   
+     4  4 │     <MyComponent v-slot:default="data">{{ data }}</MyComponent>
      5  5 │     <MyComponent #default="data" />
-     6  6 │     <MyComponent>
-     7    │ - ····<template·v-slot>content</template>
-        7 │ + ····<template·#default>content</template>
-     8  8 │       <template v-slot:default>content</template>
-     9  9 │       <template v-slot:foo>content</template>
+     6    │ - ··<MyComponent·#="data">{{·data·}}</MyComponent>
+        6 │ + ··<MyComponent·v-slot="data">{{·data·}}</MyComponent>
+     7  7 │     <MyComponent>
+     8  8 │       <template #="props">{{ props }}</template>
   
 
 ```
@@ -139,12 +142,12 @@ invalid.vue:8:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━�
 
   i This slot should be written as #default.
   
-     6 │   <MyComponent>
-     7 │     <template v-slot>content</template>
-   > 8 │     <template v-slot:default>content</template>
-       │               ^^^^^^^^^^^^^^
-     9 │     <template v-slot:foo>content</template>
-    10 │     <template v-slot:[foo]>content</template>
+     6 │   <MyComponent #="data">{{ data }}</MyComponent>
+     7 │   <MyComponent>
+   > 8 │     <template #="props">{{ props }}</template>
+       │               ^
+     9 │     <template v-slot>content</template>
+    10 │     <template v-slot:default>content</template>
   
   i This project writes every slot the same way, so that templates are easier to read.
   
@@ -152,40 +155,35 @@ invalid.vue:8:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━�
   
   i Safe fix: Write it as #default.
   
-     6  6 │     <MyComponent>
-     7  7 │       <template v-slot>content</template>
-     8    │ - ····<template·v-slot:default>content</template>
-        8 │ + ····<template·#default>content</template>
-     9  9 │       <template v-slot:foo>content</template>
-    10 10 │       <template v-slot:[foo]>content</template>
-  
+    8 │ ····<template·#default="props">{{·props·}}</template>
+      │                +++++++                               
 
 ```
 
 ```
 invalid.vue:9:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  i This slot should be written as #foo.
+  i This slot should be written as #default.
   
-     7 │     <template v-slot>content</template>
-     8 │     <template v-slot:default>content</template>
-   > 9 │     <template v-slot:foo>content</template>
-       │               ^^^^^^^^^^
-    10 │     <template v-slot:[foo]>content</template>
-    11 │     <template v-slot:header="{ title }">{{ title }}</template>
+     7 │   <MyComponent>
+     8 │     <template #="props">{{ props }}</template>
+   > 9 │     <template v-slot>content</template>
+       │               ^^^^^^
+    10 │     <template v-slot:default>content</template>
+    11 │     <template v-slot:foo>content</template>
   
   i This project writes every slot the same way, so that templates are easier to read.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
-  i Safe fix: Write it as #foo.
+  i Safe fix: Write it as #default.
   
-     7  7 │       <template v-slot>content</template>
-     8  8 │       <template v-slot:default>content</template>
-     9    │ - ····<template·v-slot:foo>content</template>
-        9 │ + ····<template·#foo>content</template>
-    10 10 │       <template v-slot:[foo]>content</template>
-    11 11 │       <template v-slot:header="{ title }">{{ title }}</template>
+     7  7 │     <MyComponent>
+     8  8 │       <template #="props">{{ props }}</template>
+     9    │ - ····<template·v-slot>content</template>
+        9 │ + ····<template·#default>content</template>
+    10 10 │       <template v-slot:default>content</template>
+    11 11 │       <template v-slot:foo>content</template>
   
 
 ```
@@ -193,27 +191,27 @@ invalid.vue:9:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━�
 ```
 invalid.vue:10:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  i This slot should be written as #[foo].
+  i This slot should be written as #default.
   
-     8 │     <template v-slot:default>content</template>
-     9 │     <template v-slot:foo>content</template>
-  > 10 │     <template v-slot:[foo]>content</template>
-       │               ^^^^^^^^^^^^
-    11 │     <template v-slot:header="{ title }">{{ title }}</template>
-    12 │     <template v-slot:foo.bar>content</template>
+     8 │     <template #="props">{{ props }}</template>
+     9 │     <template v-slot>content</template>
+  > 10 │     <template v-slot:default>content</template>
+       │               ^^^^^^^^^^^^^^
+    11 │     <template v-slot:foo>content</template>
+    12 │     <template v-slot:[foo]>content</template>
   
   i This project writes every slot the same way, so that templates are easier to read.
   
   i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
   
-  i Safe fix: Write it as #[foo].
+  i Safe fix: Write it as #default.
   
-     8  8 │       <template v-slot:default>content</template>
-     9  9 │       <template v-slot:foo>content</template>
-    10    │ - ····<template·v-slot:[foo]>content</template>
-       10 │ + ····<template·#[foo]>content</template>
-    11 11 │       <template v-slot:header="{ title }">{{ title }}</template>
-    12 12 │       <template v-slot:foo.bar>content</template>
+     8  8 │       <template #="props">{{ props }}</template>
+     9  9 │       <template v-slot>content</template>
+    10    │ - ····<template·v-slot:default>content</template>
+       10 │ + ····<template·#default>content</template>
+    11 11 │       <template v-slot:foo>content</template>
+    12 12 │       <template v-slot:[foo]>content</template>
   
 
 ```
@@ -221,42 +219,14 @@ invalid.vue:10:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━
 ```
 invalid.vue:11:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  i This slot should be written as #header.
-  
-     9 │     <template v-slot:foo>content</template>
-    10 │     <template v-slot:[foo]>content</template>
-  > 11 │     <template v-slot:header="{ title }">{{ title }}</template>
-       │               ^^^^^^^^^^^^^
-    12 │     <template v-slot:foo.bar>content</template>
-    13 │   </MyComponent>
-  
-  i This project writes every slot the same way, so that templates are easier to read.
-  
-  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
-  
-  i Safe fix: Write it as #header.
-  
-     9  9 │       <template v-slot:foo>content</template>
-    10 10 │       <template v-slot:[foo]>content</template>
-    11    │ - ····<template·v-slot:header="{·title·}">{{·title·}}</template>
-       11 │ + ····<template·#header="{·title·}">{{·title·}}</template>
-    12 12 │       <template v-slot:foo.bar>content</template>
-    13 13 │     </MyComponent>
-  
-
-```
-
-```
-invalid.vue:12:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
   i This slot should be written as #foo.
   
-    10 │     <template v-slot:[foo]>content</template>
-    11 │     <template v-slot:header="{ title }">{{ title }}</template>
-  > 12 │     <template v-slot:foo.bar>content</template>
+     9 │     <template v-slot>content</template>
+    10 │     <template v-slot:default>content</template>
+  > 11 │     <template v-slot:foo>content</template>
        │               ^^^^^^^^^^
-    13 │   </MyComponent>
-    14 │ </template>
+    12 │     <template v-slot:[foo]>content</template>
+    13 │     <template v-slot:header="{ title }">{{ title }}</template>
   
   i This project writes every slot the same way, so that templates are easier to read.
   
@@ -264,12 +234,96 @@ invalid.vue:12:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━
   
   i Safe fix: Write it as #foo.
   
-    10 10 │       <template v-slot:[foo]>content</template>
-    11 11 │       <template v-slot:header="{ title }">{{ title }}</template>
-    12    │ - ····<template·v-slot:foo.bar>content</template>
-       12 │ + ····<template·#foo.bar>content</template>
-    13 13 │     </MyComponent>
-    14 14 │   </template>
+     9  9 │       <template v-slot>content</template>
+    10 10 │       <template v-slot:default>content</template>
+    11    │ - ····<template·v-slot:foo>content</template>
+       11 │ + ····<template·#foo>content</template>
+    12 12 │       <template v-slot:[foo]>content</template>
+    13 13 │       <template v-slot:header="{ title }">{{ title }}</template>
+  
+
+```
+
+```
+invalid.vue:12:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This slot should be written as #[foo].
+  
+    10 │     <template v-slot:default>content</template>
+    11 │     <template v-slot:foo>content</template>
+  > 12 │     <template v-slot:[foo]>content</template>
+       │               ^^^^^^^^^^^^
+    13 │     <template v-slot:header="{ title }">{{ title }}</template>
+    14 │     <template v-slot:foo.bar>content</template>
+  
+  i This project writes every slot the same way, so that templates are easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Write it as #[foo].
+  
+    10 10 │       <template v-slot:default>content</template>
+    11 11 │       <template v-slot:foo>content</template>
+    12    │ - ····<template·v-slot:[foo]>content</template>
+       12 │ + ····<template·#[foo]>content</template>
+    13 13 │       <template v-slot:header="{ title }">{{ title }}</template>
+    14 14 │       <template v-slot:foo.bar>content</template>
+  
+
+```
+
+```
+invalid.vue:13:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This slot should be written as #header.
+  
+    11 │     <template v-slot:foo>content</template>
+    12 │     <template v-slot:[foo]>content</template>
+  > 13 │     <template v-slot:header="{ title }">{{ title }}</template>
+       │               ^^^^^^^^^^^^^
+    14 │     <template v-slot:foo.bar>content</template>
+    15 │   </MyComponent>
+  
+  i This project writes every slot the same way, so that templates are easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Write it as #header.
+  
+    11 11 │       <template v-slot:foo>content</template>
+    12 12 │       <template v-slot:[foo]>content</template>
+    13    │ - ····<template·v-slot:header="{·title·}">{{·title·}}</template>
+       13 │ + ····<template·#header="{·title·}">{{·title·}}</template>
+    14 14 │       <template v-slot:foo.bar>content</template>
+    15 15 │     </MyComponent>
+  
+
+```
+
+```
+invalid.vue:14:15 lint/nursery/useVueConsistentVSlotStyle  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This slot should be written as #foo.
+  
+    12 │     <template v-slot:[foo]>content</template>
+    13 │     <template v-slot:header="{ title }">{{ title }}</template>
+  > 14 │     <template v-slot:foo.bar>content</template>
+       │               ^^^^^^^^^^
+    15 │   </MyComponent>
+    16 │ </template>
+  
+  i This project writes every slot the same way, so that templates are easier to read.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+  i Safe fix: Write it as #foo.
+  
+    12 12 │       <template v-slot:[foo]>content</template>
+    13 13 │       <template v-slot:header="{ title }">{{ title }}</template>
+    14    │ - ····<template·v-slot:foo.bar>content</template>
+       14 │ + ····<template·#foo.bar>content</template>
+    15 15 │     </MyComponent>
+    16 16 │   </template>
   
 
 ```

@@ -96,15 +96,16 @@ pub(crate) fn parse_vue_v_on_shorthand_directive(p: &mut HtmlParser) -> ParsedSy
     // is there any trivia after the @ and before argument?
     if let Some(last_trivia) = p.source().trivia_list.last()
         && pos < last_trivia.text_range().start()
+        && !p.at(T![=])
     {
         // `@ click="foo"` is not valid syntax
         // but we want to recover gracefully
         p.error(expected_vue_directive_argument(p, last_trivia.text_range()));
         return Present(m.complete(p, VUE_BOGUS_DIRECTIVE));
     }
-    parse_vue_dynamic_argument(p)
-        .or_else(|| parse_vue_static_argument(p))
-        .ok();
+    if !parse_vue_shorthand_argument(p) {
+        return Present(m.complete(p, VUE_BOGUS_DIRECTIVE));
+    }
     VueModifierList.parse_list(p);
     if p.at(T![=]) {
         parse_attribute_initializer(p, AttrInitializerContext::Regular).ok();
@@ -125,15 +126,16 @@ pub(crate) fn parse_vue_v_slot_shorthand_directive(p: &mut HtmlParser) -> Parsed
     // is there any trivia after the hash and before argument?
     if let Some(last_trivia) = p.source().trivia_list.last()
         && pos < last_trivia.text_range().start()
+        && !p.at(T![=])
     {
         // `# slot="5"` is not valid syntax
         // but we want to recover gracefully
         p.error(expected_vue_directive_argument(p, last_trivia.text_range()));
         return Present(m.complete(p, VUE_BOGUS_DIRECTIVE));
     }
-    parse_vue_dynamic_argument(p)
-        .or_else(|| parse_vue_static_argument(p))
-        .ok();
+    if !parse_vue_shorthand_argument(p) {
+        return Present(m.complete(p, VUE_BOGUS_DIRECTIVE));
+    }
     VueModifierList.parse_list(p);
     if p.at(T![=]) {
         parse_attribute_initializer(p, AttrInitializerContext::Regular).ok();
@@ -160,15 +162,34 @@ fn parse_vue_directive_argument(p: &mut HtmlParser) -> ParsedSyntax {
         p.error(expected_vue_directive_argument(p, last_trivia.text_range()));
         return Present(m.complete(p, VUE_BOGUS_DIRECTIVE));
     }
-    // `:="props"` (argument-less v-bind shorthand) is valid Vue syntax, identical
-    // to `v-bind="props"` -- the argument is optional here, unlike in v-on/v-slot.
-    if p.at_ts(token_set![T!['['], HTML_LITERAL]) {
-        parse_vue_dynamic_argument(p)
-            .or_else(|| parse_vue_static_argument(p))
-            .ok();
-    }
+    parse_optional_vue_argument(p).ok();
 
     Present(m.complete(p, VUE_DIRECTIVE_ARGUMENT))
+}
+
+/// Parses the argument of a `@` or `#` shorthand. Returns `false` after reporting a
+/// diagnostic when the argument is missing and neither a modifier nor an initializer follows.
+///
+/// `@="handlers"`, `@.once="handlers"`, and `#="props"` are the argument-less forms of
+/// `v-on="handlers"`, `v-on.once="handlers"`, and `v-slot="props"`. A bare `@` or `#`, or one
+/// followed by another sigil as in `@@click`, is malformed.
+fn parse_vue_shorthand_argument(p: &mut HtmlParser) -> bool {
+    if parse_optional_vue_argument(p).is_present() || p.at_ts(token_set![T![.], T![=]]) {
+        return true;
+    }
+    p.error(expected_vue_directive_argument(p, p.cur_range()));
+    false
+}
+
+/// The argument is optional after `:`, `@`, and `#`: `:="props"`, `@="handlers"`, and
+/// `#="props"` are the argument-less forms of `v-bind="props"`, `v-on="handlers"`, and
+/// `v-slot="props"`.
+fn parse_optional_vue_argument(p: &mut HtmlParser) -> ParsedSyntax {
+    if !p.at_ts(token_set![T!['['], HTML_LITERAL]) {
+        return Absent;
+    }
+
+    parse_vue_dynamic_argument(p).or_else(|| parse_vue_static_argument(p))
 }
 
 fn parse_vue_static_argument(p: &mut HtmlParser) -> ParsedSyntax {

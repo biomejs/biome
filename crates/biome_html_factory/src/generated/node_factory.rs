@@ -1900,23 +1900,26 @@ pub fn vue_v_for_value(
 }
 pub fn vue_v_on_shorthand_directive(
     at_token: SyntaxToken,
-    arg: AnyVueDirectiveArgument,
     modifiers: VueModifierList,
 ) -> VueVOnShorthandDirectiveBuilder {
     VueVOnShorthandDirectiveBuilder {
         at_token,
-        arg,
         modifiers,
+        arg: None,
         initializer: None,
     }
 }
 pub struct VueVOnShorthandDirectiveBuilder {
     at_token: SyntaxToken,
-    arg: AnyVueDirectiveArgument,
     modifiers: VueModifierList,
+    arg: Option<AnyVueDirectiveArgument>,
     initializer: Option<HtmlAttributeInitializerClause>,
 }
 impl VueVOnShorthandDirectiveBuilder {
+    pub fn with_arg(mut self, arg: AnyVueDirectiveArgument) -> Self {
+        self.arg = Some(arg);
+        self
+    }
     pub fn with_initializer(mut self, initializer: HtmlAttributeInitializerClause) -> Self {
         self.initializer = Some(initializer);
         self
@@ -1926,7 +1929,8 @@ impl VueVOnShorthandDirectiveBuilder {
             HtmlSyntaxKind::VUE_V_ON_SHORTHAND_DIRECTIVE,
             [
                 Some(SyntaxElement::Token(self.at_token)),
-                Some(SyntaxElement::Node(self.arg.into_syntax())),
+                self.arg
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
                 Some(SyntaxElement::Node(self.modifiers.into_syntax())),
                 self.initializer
                     .map(|token| SyntaxElement::Node(token.into_syntax())),
@@ -1936,23 +1940,26 @@ impl VueVOnShorthandDirectiveBuilder {
 }
 pub fn vue_v_slot_shorthand_directive(
     hash_token: SyntaxToken,
-    arg: AnyVueDirectiveArgument,
     modifiers: VueModifierList,
 ) -> VueVSlotShorthandDirectiveBuilder {
     VueVSlotShorthandDirectiveBuilder {
         hash_token,
-        arg,
         modifiers,
+        arg: None,
         initializer: None,
     }
 }
 pub struct VueVSlotShorthandDirectiveBuilder {
     hash_token: SyntaxToken,
-    arg: AnyVueDirectiveArgument,
     modifiers: VueModifierList,
+    arg: Option<AnyVueDirectiveArgument>,
     initializer: Option<HtmlAttributeInitializerClause>,
 }
 impl VueVSlotShorthandDirectiveBuilder {
+    pub fn with_arg(mut self, arg: AnyVueDirectiveArgument) -> Self {
+        self.arg = Some(arg);
+        self
+    }
     pub fn with_initializer(mut self, initializer: HtmlAttributeInitializerClause) -> Self {
         self.initializer = Some(initializer);
         self
@@ -1962,7 +1969,8 @@ impl VueVSlotShorthandDirectiveBuilder {
             HtmlSyntaxKind::VUE_V_SLOT_SHORTHAND_DIRECTIVE,
             [
                 Some(SyntaxElement::Token(self.hash_token)),
-                Some(SyntaxElement::Node(self.arg.into_syntax())),
+                self.arg
+                    .map(|token| SyntaxElement::Node(token.into_syntax())),
                 Some(SyntaxElement::Node(self.modifiers.into_syntax())),
                 self.initializer
                     .map(|token| SyntaxElement::Node(token.into_syntax())),

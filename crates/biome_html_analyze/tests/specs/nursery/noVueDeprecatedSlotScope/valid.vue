@@ -16,6 +16,9 @@
     <template #default="{a}"><a /></template>
   </LinkList>
   <LinkList>
+    <template #="{a}"><a /></template>
+  </LinkList>
+  <LinkList>
     <a slot="name" />
   </LinkList>
   <LinkList>

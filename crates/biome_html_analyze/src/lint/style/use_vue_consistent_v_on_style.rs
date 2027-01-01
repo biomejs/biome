@@ -78,8 +78,11 @@ impl Rule for UseVueConsistentVOnStyle {
                 if !dir.is_event_listener() {
                     return None;
                 }
-                // If prefer shorthand, normal form is invalid
-                if style == VueDirectiveStyle::Shorthand {
+                // The object syntax `v-on="handlers"` is left alone, as
+                // `useVueConsistentVBindStyle` does for `v-bind="props"`.
+                if style == VueDirectiveStyle::Shorthand
+                    && dir.arg().and_then(|arg| arg.arg()).is_some()
+                {
                     return Some(node.clone());
                 }
                 None
@@ -140,10 +143,10 @@ impl Rule for UseVueConsistentVOnStyle {
             (AnyVueDirective::VueDirective(dir), VueDirectiveStyle::Shorthand) => {
                 let modifiers = dir.modifiers();
                 let initializer = dir.initializer();
-                // Build VueVOnShorthandDirective: at_token '@' + arg + modifiers (+initializer)
                 let at_token = HtmlSyntaxToken::new_detached(T![@], "@", [], []);
                 let inner = dir.arg()?.arg()?;
-                let mut builder = make::vue_v_on_shorthand_directive(at_token, inner, modifiers);
+                let mut builder =
+                    make::vue_v_on_shorthand_directive(at_token, modifiers).with_arg(inner);
                 if let Some(init) = initializer {
                     builder = builder.with_initializer(init);
                 }
@@ -164,14 +167,15 @@ impl Rule for UseVueConsistentVOnStyle {
                 let name_token = make::ident("v-on");
                 let modifiers = sh.modifiers();
                 let initializer = sh.initializer();
-                let any_arg = sh.arg().ok()?;
-
-                // Build VueDirectiveArgument with ':' token and same inner arg
-                let colon = HtmlSyntaxToken::new_detached(HtmlSyntaxKind::COLON, ":", [], []);
-                let arg = make::vue_directive_argument(colon)
-                    .with_arg(any_arg)
-                    .build();
-                let mut builder = make::vue_directive(name_token, modifiers).with_arg(arg);
+                let mut builder = make::vue_directive(name_token, modifiers);
+                // `@="handlers"` becomes `v-on="handlers"`, without a `:`.
+                if let Some(any_arg) = sh.arg() {
+                    let colon = HtmlSyntaxToken::new_detached(HtmlSyntaxKind::COLON, ":", [], []);
+                    let arg = make::vue_directive_argument(colon)
+                        .with_arg(any_arg)
+                        .build();
+                    builder = builder.with_arg(arg);
+                }
                 if let Some(init) = initializer {
                     builder = builder.with_initializer(init);
                 }

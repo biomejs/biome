@@ -261,8 +261,13 @@ pub(crate) fn parse_embedded_nodes(params: ParseEmbeddedParams) -> ParseEmbedRes
                 // Handle @click shorthand (VueVOnShorthandDirective)
                 if let Some(directive) = VueVOnShorthandDirective::cast_ref(&element)
                     && let Some(initializer) = directive.initializer()
-                    && let Some(candidate) =
-                        build_vue_directive_candidate(&initializer, true, false, false)
+                    && let Some(candidate) = build_vue_directive_candidate(
+                        &initializer,
+                        // `@="handlers"` binds an object of handlers, like `v-on="handlers"`.
+                        directive.arg().is_some(),
+                        false,
+                        false,
+                    )
                 {
                     ctx.parse_and_push(
                         &candidate,

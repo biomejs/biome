@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: longhand-valid.vue
 ---
 # Input
@@ -7,6 +8,7 @@ expression: longhand-valid.vue
 <!-- should not generate diagnostics -->
 <template>
   <div v-on:click="onClick" />
+  <div v-on="handlers" />
 </template>
 
 ```

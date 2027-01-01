@@ -1,0 +1,29 @@
+---
+source: crates/biome_formatter_test/src/snapshot_builder.rs
+info: vue/issue-13951.vue
+---
+
+# Input
+
+```vue
+<template>
+	<Foo @="handlers" #="props" />
+	<Foo   @.once="handlers"   />
+	<Foo @="{   click: onClick,   keyup: onKeyup }" />
+	<Foo #="{   item,   index }" />
+</template>
+
+```
+
+
+# Formatted
+
+```vue
+<template>
+	<Foo @="handlers" #="props" />
+	<Foo @.once="handlers" />
+	<Foo @="{ click: onClick, keyup: onKeyup }" />
+	<Foo #="{ item, index }" />
+</template>
+
+```

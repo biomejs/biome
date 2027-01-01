@@ -4,6 +4,9 @@
   <!-- Missing event name: long-form without an argument or value -->
   <div v-on></div>
 
+  <!-- Missing event name: shorthand without an argument or value -->
+  <div @.prevent></div>
+
   <!-- Missing handler on long-form -->
   <div v-on:click></div>
 

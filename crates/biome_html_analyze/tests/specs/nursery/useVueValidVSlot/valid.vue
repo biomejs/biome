@@ -3,6 +3,7 @@
   <MyComponent v-slot="{ data }">{{ data }}</MyComponent>
   <MyComponent v-slot:default="{ data }">{{ data }}</MyComponent>
   <MyComponent #default="{ data }">{{ data }}</MyComponent>
+  <MyComponent #="{ data }">{{ data }}</MyComponent>
   <MyComponent v-slot="props" />
   <my-component v-slot="{ data }">{{ data }}</my-component>
   <foo v-slot="{ data }">{{ data }}</foo>

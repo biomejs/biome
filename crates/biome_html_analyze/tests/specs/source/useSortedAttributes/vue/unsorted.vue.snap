@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: unsorted.vue
 ---
 # Input
@@ -71,6 +72,9 @@ expression: unsorted.vue
 
 <!-- argument-less v-bind shorthand sorts like v-bind (VueOtherAttribute), not like a custom directive -->
 <div v-mycustomdirective v-if="awesome" :="props" ref="my-ref"></div>
+
+<!-- argument-less v-on and v-slot shorthands sort like v-on and v-slot -->
+<div @="handlers" v-mycustomdirective #="props" v-if="awesome"></div>
 </template>
 
 ```
@@ -488,8 +492,8 @@ unsorted.vue:67:1 assist/source/useSortedAttributes  FIXABLE  ━━━━━━
     66 │ <!-- argument-less v-bind shorthand sorts like v-bind (VueOtherAttribute), not like a custom directive -->
   > 67 │ <div v-mycustomdirective v-if="awesome" :="props" ref="my-ref"></div>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    68 │ </template>
-    69 │ 
+    68 │ 
+    69 │ <!-- argument-less v-on and v-slot shorthands sort like v-on and v-slot -->
   
   i Safe fix: Sort the HTML attributes.
   
@@ -497,8 +501,31 @@ unsorted.vue:67:1 assist/source/useSortedAttributes  FIXABLE  ━━━━━━
     66 66 │   <!-- argument-less v-bind shorthand sorts like v-bind (VueOtherAttribute), not like a custom directive -->
     67    │ - <div·v-mycustomdirective·v-if="awesome"·:="props"·ref="my-ref"></div>
        67 │ + <div·v-if="awesome"·ref="my-ref"·v-mycustomdirective·:="props"·></div>
-    68 68 │   </template>
-    69 69 │   
+    68 68 │   
+    69 69 │   <!-- argument-less v-on and v-slot shorthands sort like v-on and v-slot -->
+  
+
+```
+
+```
+unsorted.vue:70:1 assist/source/useSortedAttributes  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i The attributes are not sorted.
+  
+    69 │ <!-- argument-less v-on and v-slot shorthands sort like v-on and v-slot -->
+  > 70 │ <div @="handlers" v-mycustomdirective #="props" v-if="awesome"></div>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    71 │ </template>
+    72 │ 
+  
+  i Safe fix: Sort the HTML attributes.
+  
+    68 68 │   
+    69 69 │   <!-- argument-less v-on and v-slot shorthands sort like v-on and v-slot -->
+    70    │ - <div·@="handlers"·v-mycustomdirective·#="props"·v-if="awesome"></div>
+       70 │ + <div·v-if="awesome"·#="props"·v-mycustomdirective·@="handlers"·></div>
+    71 71 │   </template>
+    72 72 │   
   
 
 ```

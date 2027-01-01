@@ -384,15 +384,13 @@ enum SlotName {
 }
 
 impl SlotName {
-    /// Returns `None` when the argument can't be read, as in a `#` without a name.
+    /// Returns `None` when the argument can't be read, as in a bogus argument.
     fn from_directive(directive: &AnyVueSlotDirective) -> Option<Self> {
         let argument = match directive {
             AnyVueSlotDirective::VueDirective(directive) => {
                 directive.arg().and_then(|argument| argument.arg())
             }
-            AnyVueSlotDirective::VueVSlotShorthandDirective(directive) => {
-                Some(directive.arg().ok()?)
-            }
+            AnyVueSlotDirective::VueVSlotShorthandDirective(directive) => directive.arg(),
         };
         Some(match argument {
             None => Self::Default,

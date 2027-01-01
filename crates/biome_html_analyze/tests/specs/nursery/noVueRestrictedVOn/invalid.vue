@@ -5,6 +5,7 @@
   <input @focusin.once="onFocus" />
   <form @submit="save"></form>
   <div v-on="handlers"></div>
+  <div @="handlers"></div>
   <a @click.prevent="onClick"></a>
   <a v-on:click.stop.prevent="onClick"></a>
   <MyButton @click="onClick" />

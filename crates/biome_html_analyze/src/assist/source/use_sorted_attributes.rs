@@ -518,10 +518,10 @@ impl SortableAttribute for SortableHtmlAttribute {
                 vue_directive_arg_token(&dir.arg().ok()?.arg()?)
             }
             AnyHtmlAttribute::AnyVueDirective(AnyVueDirective::VueVSlotShorthandDirective(dir)) => {
-                vue_directive_arg_token(&dir.arg().ok()?)
+                vue_directive_arg_token(&dir.arg()?)
             }
             AnyHtmlAttribute::AnyVueDirective(AnyVueDirective::VueVOnShorthandDirective(dir)) => {
-                vue_directive_arg_token(&dir.arg().ok()?)
+                vue_directive_arg_token(&dir.arg()?)
             }
             _ => None,
         }

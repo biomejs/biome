@@ -304,7 +304,7 @@ fn fills_default_slot(child: &AnyHtmlElement) -> bool {
     }
     let slot_name = attributes.iter().find_map(|attribute| {
         match attribute.as_any_vue_directive()? {
-            AnyVueDirective::VueVSlotShorthandDirective(directive) => Some(directive.arg().ok()),
+            AnyVueDirective::VueVSlotShorthandDirective(directive) => Some(directive.arg()),
             AnyVueDirective::VueDirective(directive) if is_v_slot(&attribute) => {
                 Some(directive.arg().and_then(|argument| argument.arg()))
             }

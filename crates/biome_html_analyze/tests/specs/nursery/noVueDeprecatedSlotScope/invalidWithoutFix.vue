@@ -22,6 +22,10 @@
     <template #default>Default</template>
   </LinkList>
   <LinkList>
+    <template slot-scope="{a}">{{ a }}</template>
+    <template #="props">Default</template>
+  </LinkList>
+  <LinkList>
     <a v-if="ready" slot-scope="{a}" />
   </LinkList>
   <LinkList v-slot="outer">

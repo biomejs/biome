@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: valid.vue
 ---
 # Input
@@ -62,6 +63,7 @@ expression: valid.vue
        listeners onto the element. -->
   <div v-on="$listeners"></div>
   <div v-on="listeners"></div>
+  <div @="listeners"></div>
 
   <!-- Component event handlers -->
   <MyComponent @click="handler" @custom-event="customHandler"></MyComponent>

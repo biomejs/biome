@@ -273,7 +273,7 @@ fn updated_prop(directive: &AnyVueDirective) -> Option<HtmlSyntaxToken> {
             directive.initializer().is_some(),
         ),
         AnyVueDirective::VueVOnShorthandDirective(directive) => (
-            directive.arg().ok()?,
+            directive.arg()?,
             directive.modifiers(),
             directive.initializer().is_some(),
         ),

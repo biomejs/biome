@@ -1,5 +1,6 @@
 ---
 source: crates/biome_html_analyze/tests/spec_tests.rs
+assertion_line: 121
 expression: invalid.vue
 ---
 # Input
@@ -34,6 +35,13 @@ expression: invalid.vue
   <MyComponent>
     <template v-slot>1st</template>
     <template v-slot:default>2nd</template>
+  </MyComponent>
+  <MyComponent>
+    <template #="props">1st</template>
+    <template #default>2nd</template>
+  </MyComponent>
+  <MyComponent #="props">
+    <template #named></template>
   </MyComponent>
   <MyComponent>
     <template v-if="c1" v-slot:one>1st</template>
@@ -351,19 +359,19 @@ invalid.vue:34:15 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
   × This slot is already filled by another <template> in the same component.
   
     32 │   <MyComponent>
-    33 │     <template v-if="c1" v-slot:one>1st</template>
-  > 34 │     <template v-slot:one>2nd</template>
-       │               ^^^^^^^^^^
+    33 │     <template #="props">1st</template>
+  > 34 │     <template #default>2nd</template>
+       │               ^^^^^^^^
     35 │   </MyComponent>
-    36 │   <MyComponent>
+    36 │   <MyComponent #="props">
   
   i The slot is first filled here.
   
     31 │   </MyComponent>
     32 │   <MyComponent>
-  > 33 │     <template v-if="c1" v-slot:one>1st</template>
-       │                         ^^^^^^^^^^
-    34 │     <template v-slot:one>2nd</template>
+  > 33 │     <template #="props">1st</template>
+       │               ^^^^^^^^^
+    34 │     <template #default>2nd</template>
     35 │   </MyComponent>
   
   i A slot can receive content from only one <template>.
@@ -376,25 +384,46 @@ invalid.vue:34:15 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:39:25 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:36:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × The default slot must use a <template> when the component has other <template> slots.
+  
+    34 │     <template #default>2nd</template>
+    35 │   </MyComponent>
+  > 36 │   <MyComponent #="props">
+       │                ^^^^^^^^^
+    37 │     <template #named></template>
+    38 │   </MyComponent>
+  
+  i Vue doesn't allow v-slot on the component itself when <template> elements inside it also use v-slot.
+  
+  i Move the default slot content into a <template #default> inside the component.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.vue:41:15 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This slot is already filled by another <template> in the same component.
   
-    37 │     <template v-if="c1" v-slot:one>1st</template>
-    38 │     <template v-else v-slot:one>2nd</template>
-  > 39 │     <template v-if="c2" v-slot:one>3rd</template>
-       │                         ^^^^^^^^^^
-    40 │   </MyComponent>
-    41 │   <MyComponent>
+    39 │   <MyComponent>
+    40 │     <template v-if="c1" v-slot:one>1st</template>
+  > 41 │     <template v-slot:one>2nd</template>
+       │               ^^^^^^^^^^
+    42 │   </MyComponent>
+    43 │   <MyComponent>
   
   i The slot is first filled here.
   
-    35 │   </MyComponent>
-    36 │   <MyComponent>
-  > 37 │     <template v-if="c1" v-slot:one>1st</template>
+    38 │   </MyComponent>
+    39 │   <MyComponent>
+  > 40 │     <template v-if="c1" v-slot:one>1st</template>
        │                         ^^^^^^^^^^
-    38 │     <template v-else v-slot:one>2nd</template>
-    39 │     <template v-if="c2" v-slot:one>3rd</template>
+    41 │     <template v-slot:one>2nd</template>
+    42 │   </MyComponent>
   
   i A slot can receive content from only one <template>.
   
@@ -406,16 +435,46 @@ invalid.vue:39:25 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:42:50 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:46:25 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × This slot is already filled by another <template> in the same component.
+  
+    44 │     <template v-if="c1" v-slot:one>1st</template>
+    45 │     <template v-else v-slot:one>2nd</template>
+  > 46 │     <template v-if="c2" v-slot:one>3rd</template>
+       │                         ^^^^^^^^^^
+    47 │   </MyComponent>
+    48 │   <MyComponent>
+  
+  i The slot is first filled here.
+  
+    42 │   </MyComponent>
+    43 │   <MyComponent>
+  > 44 │     <template v-if="c1" v-slot:one>1st</template>
+       │                         ^^^^^^^^^^
+    45 │     <template v-else v-slot:one>2nd</template>
+    46 │     <template v-if="c2" v-slot:one>3rd</template>
+  
+  i A slot can receive content from only one <template>.
+  
+  i Remove one of the <template> elements, or give it another slot name. If only one of them should be shown at a time, use v-if and v-else.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+invalid.vue:49:50 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This <template> is repeated with v-for, but every repetition fills the same slot.
   
-    40 │   </MyComponent>
-    41 │   <MyComponent>
-  > 42 │     <template v-for="(key, value) in definition" v-slot:one>{{ value }}</template>
+    47 │   </MyComponent>
+    48 │   <MyComponent>
+  > 49 │     <template v-for="(key, value) in definition" v-slot:one>{{ value }}</template>
        │                                                  ^^^^^^^^^^
-    43 │   </MyComponent>
-    44 │   <MyComponent>
+    50 │   </MyComponent>
+    51 │   <MyComponent>
   
   i A slot can receive content from only one <template>, so only one of the repetitions is shown.
   
@@ -427,16 +486,16 @@ invalid.vue:42:50 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:45:37 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:52:37 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × This <template> is repeated with v-for, but every repetition fills the same slot.
   
-    43 │   </MyComponent>
-    44 │   <MyComponent>
-  > 45 │     <template v-for="item in items" #key>{{ item }}</template>
+    50 │   </MyComponent>
+    51 │   <MyComponent>
+  > 52 │     <template v-for="item in items" #key>{{ item }}</template>
        │                                     ^^^^
-    46 │   </MyComponent>
-    47 │ 
+    53 │   </MyComponent>
+    54 │ 
   
   i A slot can receive content from only one <template>, so only one of the repetitions is shown.
   
@@ -448,16 +507,16 @@ invalid.vue:45:37 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:48:22 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:55:22 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The v-slot directive doesn't support modifiers.
   
-    46 │   </MyComponent>
-    47 │ 
-  > 48 │   <MyComponent v-slot.foo="{ data }">{{ data }}</MyComponent>
+    53 │   </MyComponent>
+    54 │ 
+  > 55 │   <MyComponent v-slot.foo="{ data }">{{ data }}</MyComponent>
        │                      ^^^^
-    49 │   <MyComponent>
-    50 │     <template v-slot.foo></template>
+    56 │   <MyComponent>
+    57 │     <template v-slot.foo></template>
   
   i v-slot has no modifiers, so Vue either ignores the text after the dot or reads it as part of the slot name.
   
@@ -469,16 +528,16 @@ invalid.vue:48:22 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:50:21 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:57:21 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The v-slot directive doesn't support modifiers.
   
-    48 │   <MyComponent v-slot.foo="{ data }">{{ data }}</MyComponent>
-    49 │   <MyComponent>
-  > 50 │     <template v-slot.foo></template>
+    55 │   <MyComponent v-slot.foo="{ data }">{{ data }}</MyComponent>
+    56 │   <MyComponent>
+  > 57 │     <template v-slot.foo></template>
        │                     ^^^^
-    51 │   </MyComponent>
-    52 │   <MyComponent>
+    58 │   </MyComponent>
+    59 │   <MyComponent>
   
   i v-slot has no modifiers, so Vue either ignores the text after the dot or reads it as part of the slot name.
   
@@ -490,16 +549,16 @@ invalid.vue:50:21 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:53:19 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:60:19 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The v-slot directive doesn't support modifiers.
   
-    51 │   </MyComponent>
-    52 │   <MyComponent>
-  > 53 │     <template #foo.bar.baz></template>
+    58 │   </MyComponent>
+    59 │   <MyComponent>
+  > 60 │     <template #foo.bar.baz></template>
        │                   ^^^^^^^^
-    54 │   </MyComponent>
-    55 │ 
+    61 │   </MyComponent>
+    62 │ 
   
   i v-slot has no modifiers, so Vue either ignores the text after the dot or reads it as part of the slot name.
   
@@ -511,16 +570,16 @@ invalid.vue:53:19 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:56:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:63:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The v-slot directive on a component needs a value.
   
-    54 │   </MyComponent>
-    55 │ 
-  > 56 │   <MyComponent v-slot>content</MyComponent>
+    61 │   </MyComponent>
+    62 │ 
+  > 63 │   <MyComponent v-slot>content</MyComponent>
        │                ^^^^^^
-    57 │   <MyComponent v-slot="">content</MyComponent>
-    58 │   <MyComponent #default="  ">content</MyComponent>
+    64 │   <MyComponent v-slot="">content</MyComponent>
+    65 │   <MyComponent #default="  ">content</MyComponent>
   
   i Without a value, the directive has no effect: the content of the component already goes to its default slot.
   
@@ -532,15 +591,15 @@ invalid.vue:56:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:57:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:64:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The v-slot directive on a component needs a value.
   
-    56 │   <MyComponent v-slot>content</MyComponent>
-  > 57 │   <MyComponent v-slot="">content</MyComponent>
+    63 │   <MyComponent v-slot>content</MyComponent>
+  > 64 │   <MyComponent v-slot="">content</MyComponent>
        │                ^^^^^^^^^
-    58 │   <MyComponent #default="  ">content</MyComponent>
-    59 │   <mrow v-slot="x">content</mrow>
+    65 │   <MyComponent #default="  ">content</MyComponent>
+    66 │   <mrow v-slot="x">content</mrow>
   
   i Without a value, the directive has no effect: the content of the component already goes to its default slot.
   
@@ -552,16 +611,16 @@ invalid.vue:57:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:58:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:65:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The v-slot directive on a component needs a value.
   
-    56 │   <MyComponent v-slot>content</MyComponent>
-    57 │   <MyComponent v-slot="">content</MyComponent>
-  > 58 │   <MyComponent #default="  ">content</MyComponent>
+    63 │   <MyComponent v-slot>content</MyComponent>
+    64 │   <MyComponent v-slot="">content</MyComponent>
+  > 65 │   <MyComponent #default="  ">content</MyComponent>
        │                ^^^^^^^^^^^^^
-    59 │   <mrow v-slot="x">content</mrow>
-    60 │ </template>
+    66 │   <mrow v-slot="x">content</mrow>
+    67 │ </template>
   
   i Without a value, the directive has no effect: the content of the component already goes to its default slot.
   
@@ -573,16 +632,16 @@ invalid.vue:58:16 lint/nursery/useVueValidVSlot ━━━━━━━━━━�
 ```
 
 ```
-invalid.vue:59:9 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+invalid.vue:66:9 lint/nursery/useVueValidVSlot ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   × The v-slot directive must be used on a component, but <mrow> is not a component.
   
-    57 │   <MyComponent v-slot="">content</MyComponent>
-    58 │   <MyComponent #default="  ">content</MyComponent>
-  > 59 │   <mrow v-slot="x">content</mrow>
+    64 │   <MyComponent v-slot="">content</MyComponent>
+    65 │   <MyComponent #default="  ">content</MyComponent>
+  > 66 │   <mrow v-slot="x">content</mrow>
        │         ^^^^^^^^^^
-    60 │ </template>
-    61 │ 
+    67 │ </template>
+    68 │ 
   
   i Slots belong to components. Vue rejects v-slot anywhere else.
   

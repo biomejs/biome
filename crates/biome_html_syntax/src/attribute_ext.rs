@@ -284,7 +284,6 @@ impl AnyHtmlAttribute {
                     // @name="..."
                     AnyVueDirective::VueVOnShorthandDirective(d) => d
                         .arg()
-                        .ok()
                         .and_then(|arg| arg.as_vue_static_argument().cloned())
                         .and_then(|s| s.name_token().ok())
                         .is_some_and(|t| {
@@ -448,7 +447,6 @@ impl HtmlAttributeList {
                 // @name="..."
                 AnyVueDirective::VueVOnShorthandDirective(d) => d
                     .arg()
-                    .ok()
                     .and_then(|arg| arg.as_vue_static_argument().cloned())
                     .and_then(|s| s.name_token().ok())
                     .is_some_and(|t| t.text_trimmed().eq_ignore_ascii_case(name_to_lookup)),
