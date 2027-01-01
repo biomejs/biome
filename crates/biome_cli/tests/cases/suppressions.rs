@@ -844,3 +844,80 @@ fn suppress_rejects_plugin_name_unusable_in_suppressions() {
         result,
     ));
 }
+
+/// Regression test for https://github.com/biomejs/biome/issues/13904
+#[test]
+fn suppress_no_comment_text_in_jsx_children() {
+    let fs = MemoryFileSystem::default();
+    let mut console = BufferConsole::default();
+
+    fs.insert(
+        "biome.json".into(),
+        br#"{
+  "linter": {
+    "rules": {
+      "preset": "none",
+      "suspicious": {
+        "noCommentText": "on"
+      }
+    }
+  }
+}
+"#,
+    );
+
+    let file_path = Utf8Path::new("main.tsx");
+    fs.insert(
+        file_path.into(),
+        br#"export const OwnLine = () => (
+  <div>
+    // note
+  </div>
+);
+
+export const SameLine = () => <div>// note</div>;
+
+export const BlockOwnLine = () => (
+  <div>
+    /* note */
+  </div>
+);
+
+export const TwoLines = () => (
+  <div>
+    // first
+    // second
+  </div>
+);
+
+export const TextThenComment = () => (
+  <div>
+    hello
+    // note
+  </div>
+);
+
+export const NestedSameLine = () => (
+  <section>
+    <div>// note</div>
+  </section>
+);
+"#,
+    );
+
+    let (fs, result) = run_cli_with_server_workspace(
+        fs,
+        &mut console,
+        Args::from(["lint", "--suppress", "--reason=later", file_path.as_str()].as_slice()),
+    );
+
+    assert!(result.is_ok(), "run_cli returned {result:?}");
+
+    assert_cli_snapshot(SnapshotPayload::new(
+        module_path!(),
+        "suppress_no_comment_text_in_jsx_children",
+        fs,
+        console,
+        result,
+    ));
+}
