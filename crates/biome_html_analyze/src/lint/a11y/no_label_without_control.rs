@@ -10,7 +10,7 @@ use biome_languages::HtmlFileSource;
 use biome_rowan::{AstNode, WalkEvent};
 use biome_rule_options::no_label_without_control::NoLabelWithoutControlOptions;
 
-use crate::a11y::is_visible_slot;
+use crate::a11y::{get_truthy_aria_hidden_attribute, is_visible_slot};
 
 declare_lint_rule! {
     /// Enforce that a label element or component has a text label and an associated input.
@@ -190,7 +190,10 @@ fn has_accessible_label(
                     return true;
                 }
                 HtmlSyntaxKind::HTML_ELEMENT | HtmlSyntaxKind::HTML_SELF_CLOSING_ELEMENT => {
-                    if AnyHtmlElement::cast(child).is_some_and(|child| is_visible_slot(&child)) {
+                    if let Some(element) = AnyHtmlElement::cast(child)
+                        && is_visible_slot(&element)
+                        && !has_hidden_ancestor(&element, html_element)
+                    {
                         return true;
                     }
                 }
@@ -212,6 +215,19 @@ fn has_accessible_label(
         }
     }
     false
+}
+
+fn has_hidden_ancestor(element: &AnyHtmlElement, root: &AnyHtmlElement) -> bool {
+    element
+        .syntax()
+        .ancestors()
+        .skip(1)
+        .take_while(|ancestor| ancestor != root.syntax())
+        .any(|ancestor| {
+            AnyHtmlElement::cast(ancestor)
+                .and_then(|el| el.as_any_html_tag_element())
+                .is_some_and(|el| get_truthy_aria_hidden_attribute(&el).is_some())
+        })
 }
 
 /// Returns whether the passed `AnyHtmlElement` have a child that is considered an input component

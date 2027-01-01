@@ -14,6 +14,7 @@ expression: invalid.svelte
 <div><label>A label</label><input /></div>
 <!-- A hidden slot gives the label no text -->
 <label for="js_id"><slot aria-hidden="true" /></label>
+<label for="js_id"><span aria-hidden="true"><slot /></span></label>
 
 ```
 
@@ -163,7 +164,26 @@ invalid.svelte:10:1 lint/a11y/noLabelWithoutControl ━━━━━━━━━�
      9 │ <!-- A hidden slot gives the label no text -->
   > 10 │ <label for="js_id"><slot aria-hidden="true" /></label>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    11 │ 
+    11 │ <label for="js_id"><span aria-hidden="true"><slot /></span></label>
+    12 │ 
+  
+  i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
+  
+  i Consider adding an accessible text content to the label element.
+  
+
+```
+
+```
+invalid.svelte:11:1 lint/a11y/noLabelWithoutControl ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A form label must be associated with an input.
+  
+     9 │ <!-- A hidden slot gives the label no text -->
+    10 │ <label for="js_id"><slot aria-hidden="true" /></label>
+  > 11 │ <label for="js_id"><span aria-hidden="true"><slot /></span></label>
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    12 │ 
   
   i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
   
