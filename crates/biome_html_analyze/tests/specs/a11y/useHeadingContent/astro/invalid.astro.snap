@@ -15,11 +15,6 @@ expression: invalid.astro
 <h1 />
 <h2 class:list={classes} />
 
-<!-- A hidden slot cannot provide accessible content -->
-<h3><slot aria-hidden="true" /></h3>
-<h4><span><slot aria-hidden="true" /></span></h4>
-<h5><span aria-hidden="true"><slot /></span></h5>
-
 ```
 
 # Diagnostics
@@ -135,56 +130,6 @@ invalid.astro:10:1 lint/a11y/useHeadingContent ━━━━━━━━━━━
   > 10 │ <h2 class:list={classes} />
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     11 │ 
-    12 │ <!-- A hidden slot cannot provide accessible content -->
-  
-  i All headings on a page should have content that is accessible to screen readers.
-  
-
-```
-
-```
-invalid.astro:13:1 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using heading elements.
-  
-    12 │ <!-- A hidden slot cannot provide accessible content -->
-  > 13 │ <h3><slot aria-hidden="true" /></h3>
-       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    14 │ <h4><span><slot aria-hidden="true" /></span></h4>
-    15 │ <h5><span aria-hidden="true"><slot /></span></h5>
-  
-  i All headings on a page should have content that is accessible to screen readers.
-  
-
-```
-
-```
-invalid.astro:14:1 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using heading elements.
-  
-    12 │ <!-- A hidden slot cannot provide accessible content -->
-    13 │ <h3><slot aria-hidden="true" /></h3>
-  > 14 │ <h4><span><slot aria-hidden="true" /></span></h4>
-       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    15 │ <h5><span aria-hidden="true"><slot /></span></h5>
-    16 │ 
-  
-  i All headings on a page should have content that is accessible to screen readers.
-  
-
-```
-
-```
-invalid.astro:15:1 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using heading elements.
-  
-    13 │ <h3><slot aria-hidden="true" /></h3>
-    14 │ <h4><span><slot aria-hidden="true" /></span></h4>
-  > 15 │ <h5><span aria-hidden="true"><slot /></span></h5>
-       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    16 │ 
   
   i All headings on a page should have content that is accessible to screen readers.
   

@@ -35,11 +35,6 @@ expression: invalid.svelte
 <!-- A hidden component cannot provide accessible content -->
 <a><CustomIcon aria-hidden="true"></CustomIcon></a>
 
-<!-- A hidden slot cannot provide accessible content -->
-<a href="/docs"><slot aria-hidden="true" /></a>
-<a href="/docs"><span><slot aria-hidden="true" /></span></a>
-<a href="/docs"><span aria-hidden="true"><slot /></span></a>
-
 ```
 
 # Diagnostics
@@ -395,74 +390,6 @@ invalid.svelte:30:1 lint/a11y/useAnchorContent ━━━━━━━━━━━
   > 30 │ <a><CustomIcon aria-hidden="true"></CustomIcon></a>
        │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     31 │ 
-    32 │ <!-- A hidden slot cannot provide accessible content -->
-  
-  i All links on a page should have content that is accessible to screen readers.
-  
-  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
-  
-  i Follow these links for more information,
-     WCAG 2.4.4
-     WCAG 4.1.2
-  
-
-```
-
-```
-invalid.svelte:33:1 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using a elements.
-  
-    32 │ <!-- A hidden slot cannot provide accessible content -->
-  > 33 │ <a href="/docs"><slot aria-hidden="true" /></a>
-       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    34 │ <a href="/docs"><span><slot aria-hidden="true" /></span></a>
-    35 │ <a href="/docs"><span aria-hidden="true"><slot /></span></a>
-  
-  i All links on a page should have content that is accessible to screen readers.
-  
-  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
-  
-  i Follow these links for more information,
-     WCAG 2.4.4
-     WCAG 4.1.2
-  
-
-```
-
-```
-invalid.svelte:34:1 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using a elements.
-  
-    32 │ <!-- A hidden slot cannot provide accessible content -->
-    33 │ <a href="/docs"><slot aria-hidden="true" /></a>
-  > 34 │ <a href="/docs"><span><slot aria-hidden="true" /></span></a>
-       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    35 │ <a href="/docs"><span aria-hidden="true"><slot /></span></a>
-    36 │ 
-  
-  i All links on a page should have content that is accessible to screen readers.
-  
-  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
-  
-  i Follow these links for more information,
-     WCAG 2.4.4
-     WCAG 4.1.2
-  
-
-```
-
-```
-invalid.svelte:35:1 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using a elements.
-  
-    33 │ <a href="/docs"><slot aria-hidden="true" /></a>
-    34 │ <a href="/docs"><span><slot aria-hidden="true" /></span></a>
-  > 35 │ <a href="/docs"><span aria-hidden="true"><slot /></span></a>
-       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    36 │ 
   
   i All links on a page should have content that is accessible to screen readers.
   

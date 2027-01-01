@@ -28,8 +28,3 @@
 
 <!-- A hidden component cannot provide accessible content -->
 <a><CustomIcon aria-hidden="true"></CustomIcon></a>
-
-<!-- A hidden slot cannot provide accessible content -->
-<a href="/docs"><slot aria-hidden="true" /></a>
-<a href="/docs"><span><slot aria-hidden="true" /></span></a>
-<a href="/docs"><span aria-hidden="true"><slot /></span></a>

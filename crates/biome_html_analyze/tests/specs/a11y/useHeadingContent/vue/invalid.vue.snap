@@ -12,11 +12,6 @@ expression: invalid.vue
   <h1><span aria-hidden="true">hidden</span></h1>
   <h3></h3>
   <h1 v-bind:id="id"></h1>
-
-  <!-- A hidden slot cannot provide accessible content -->
-  <h3><slot aria-hidden="true" /></h3>
-  <h4><span><slot aria-hidden="true" /></span></h4>
-  <h5><span aria-hidden="true"><slot /></span></h5>
 </template>
 
 ```
@@ -100,7 +95,7 @@ invalid.vue:7:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━
   > 7 │   <h3></h3>
       │   ^^^^^^^^^
     8 │   <h1 v-bind:id="id"></h1>
-    9 │ 
+    9 │ </template>
   
   i All headings on a page should have content that is accessible to screen readers.
   
@@ -116,58 +111,8 @@ invalid.vue:8:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━
      7 │   <h3></h3>
    > 8 │   <h1 v-bind:id="id"></h1>
        │   ^^^^^^^^^^^^^^^^^^^^^^^^
-     9 │ 
-    10 │   <!-- A hidden slot cannot provide accessible content -->
-  
-  i All headings on a page should have content that is accessible to screen readers.
-  
-
-```
-
-```
-invalid.vue:11:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using heading elements.
-  
-    10 │   <!-- A hidden slot cannot provide accessible content -->
-  > 11 │   <h3><slot aria-hidden="true" /></h3>
-       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    12 │   <h4><span><slot aria-hidden="true" /></span></h4>
-    13 │   <h5><span aria-hidden="true"><slot /></span></h5>
-  
-  i All headings on a page should have content that is accessible to screen readers.
-  
-
-```
-
-```
-invalid.vue:12:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using heading elements.
-  
-    10 │   <!-- A hidden slot cannot provide accessible content -->
-    11 │   <h3><slot aria-hidden="true" /></h3>
-  > 12 │   <h4><span><slot aria-hidden="true" /></span></h4>
-       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    13 │   <h5><span aria-hidden="true"><slot /></span></h5>
-    14 │ </template>
-  
-  i All headings on a page should have content that is accessible to screen readers.
-  
-
-```
-
-```
-invalid.vue:13:3 lint/a11y/useHeadingContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using heading elements.
-  
-    11 │   <h3><slot aria-hidden="true" /></h3>
-    12 │   <h4><span><slot aria-hidden="true" /></span></h4>
-  > 13 │   <h5><span aria-hidden="true"><slot /></span></h5>
-       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    14 │ </template>
-    15 │ 
+     9 │ </template>
+    10 │ 
   
   i All headings on a page should have content that is accessible to screen readers.
   

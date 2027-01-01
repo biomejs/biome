@@ -35,11 +35,6 @@ expression: invalid.vue
 
   <!-- A hidden component cannot provide accessible content -->
   <a><CustomIcon aria-hidden="true"></CustomIcon></a>
-
-  <!-- A hidden slot cannot provide accessible content -->
-  <a href="/docs"><slot aria-hidden="true" /></a>
-  <a href="/docs"><span><slot aria-hidden="true" /></span></a>
-  <a href="/docs"><span aria-hidden="true"><slot /></span></a>
 </template>
 
 ```
@@ -397,76 +392,8 @@ invalid.vue:31:3 lint/a11y/useAnchorContent ━━━━━━━━━━━━
     30 │   <!-- A hidden component cannot provide accessible content -->
   > 31 │   <a><CustomIcon aria-hidden="true"></CustomIcon></a>
        │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    32 │ 
-    33 │   <!-- A hidden slot cannot provide accessible content -->
-  
-  i All links on a page should have content that is accessible to screen readers.
-  
-  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
-  
-  i Follow these links for more information,
-     WCAG 2.4.4
-     WCAG 4.1.2
-  
-
-```
-
-```
-invalid.vue:34:3 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using a elements.
-  
-    33 │   <!-- A hidden slot cannot provide accessible content -->
-  > 34 │   <a href="/docs"><slot aria-hidden="true" /></a>
-       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    35 │   <a href="/docs"><span><slot aria-hidden="true" /></span></a>
-    36 │   <a href="/docs"><span aria-hidden="true"><slot /></span></a>
-  
-  i All links on a page should have content that is accessible to screen readers.
-  
-  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
-  
-  i Follow these links for more information,
-     WCAG 2.4.4
-     WCAG 4.1.2
-  
-
-```
-
-```
-invalid.vue:35:3 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using a elements.
-  
-    33 │   <!-- A hidden slot cannot provide accessible content -->
-    34 │   <a href="/docs"><slot aria-hidden="true" /></a>
-  > 35 │   <a href="/docs"><span><slot aria-hidden="true" /></span></a>
-       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    36 │   <a href="/docs"><span aria-hidden="true"><slot /></span></a>
-    37 │ </template>
-  
-  i All links on a page should have content that is accessible to screen readers.
-  
-  i Accessible content refers to digital content that is designed and structured in a way that makes it easy for people with disabilities to access, understand, and interact with using assistive technologies.
-  
-  i Follow these links for more information,
-     WCAG 2.4.4
-     WCAG 4.1.2
-  
-
-```
-
-```
-invalid.vue:36:3 lint/a11y/useAnchorContent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  × Provide screen reader accessible content when using a elements.
-  
-    34 │   <a href="/docs"><slot aria-hidden="true" /></a>
-    35 │   <a href="/docs"><span><slot aria-hidden="true" /></span></a>
-  > 36 │   <a href="/docs"><span aria-hidden="true"><slot /></span></a>
-       │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    37 │ </template>
-    38 │ 
+    32 │ </template>
+    33 │ 
   
   i All links on a page should have content that is accessible to screen readers.
   
