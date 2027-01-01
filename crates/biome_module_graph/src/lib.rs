@@ -12,6 +12,7 @@ mod html_module_info;
 mod import_path_map;
 pub mod js_module_info;
 mod module_graph;
+mod module_source;
 mod resolution;
 mod traverse;
 pub mod type_inference;
@@ -60,6 +61,7 @@ pub use module_graph::{
     resolve_css_module, resolve_html_module, resolve_js_module,
     resolve_js_module_with_inference_mode, resolve_prepared_html_module,
 };
+pub use module_source::{ModuleParserOptions, ModuleSource};
 pub use resolution::{
     ResolutionMode, ResolutionRequest, resolve_module_import, resolve_module_request,
     resolve_specifier,

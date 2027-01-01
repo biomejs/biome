@@ -190,6 +190,23 @@ impl Settings {
         file_source
     }
 
+    /// Resolves the parser options of `L` for the file at `path`.
+    pub(crate) fn parse_options<L>(
+        &self,
+        path: &BiomePath,
+        file_source: &DocumentFileSource,
+    ) -> L::ParserOptions
+    where
+        L: ServiceLanguage,
+    {
+        L::resolve_parse_options(
+            &self.override_settings,
+            &L::lookup_settings(&self.languages).parser,
+            path,
+            file_source,
+        )
+    }
+
     pub fn format_options<L>(
         &self,
         override_indices: &[usize],
@@ -894,11 +911,8 @@ impl<'a> SettingsHandle<'a, SettingsEditorState> {
     where
         L: ServiceLanguage,
     {
-        let settings = self.effective_settings();
-        let overrides = &settings.override_settings;
-        let language_settings = &L::lookup_settings(&settings.languages).parser;
-
-        L::resolve_parse_options(overrides, language_settings, path, file_source)
+        self.effective_settings()
+            .parse_options::<L>(path, file_source)
     }
 
     /// Resolves the parser options of `L` with the overrides that match the

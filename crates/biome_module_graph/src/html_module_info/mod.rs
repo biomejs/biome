@@ -1,7 +1,9 @@
 mod visitor;
 
 use crate::css_module_info::{CssClassDefinition, CssClassReference};
-use crate::{ImportPathMap, ModuleDb, ModuleInfo, ResolutionMode, resolve_module_import};
+use crate::{
+    ImportPathMap, ModuleDb, ModuleInfo, ModuleSource, ResolutionMode, resolve_module_import,
+};
 use biome_css_syntax::TextRange;
 use biome_languages::css::EmbeddingStyleApplicability;
 use biome_resolver::ResolvedSpecifier;
@@ -44,6 +46,7 @@ impl HtmlModuleInfo {
             referenced_classes,
             imported_stylesheets,
             import_paths,
+            source: None,
         };
         Self(Arc::new(info))
     }
@@ -131,6 +134,9 @@ pub struct HtmlModuleInfoInner {
 
     /// Import specifiers from embedded `<script>` blocks in source order.
     pub import_paths: ImportPathMap<HtmlImport>,
+
+    /// The input that this module was collected from, if it was recorded.
+    pub(crate) source: Option<ModuleSource>,
 }
 
 impl HtmlModuleInfoInner {

@@ -2,7 +2,9 @@ mod tailwind;
 pub(crate) mod traverse;
 mod visitor;
 
-use crate::{ImportPathMap, ModuleDb, ModuleInfo, ResolutionMode, resolve_module_import};
+use crate::{
+    ImportPathMap, ModuleDb, ModuleInfo, ModuleSource, ResolutionMode, resolve_module_import,
+};
 use biome_languages::css::EmbeddingStyleApplicability;
 use biome_resolver::ResolvedSpecifier;
 use biome_rowan::{Text, TextRange, TextSize, TokenText};
@@ -150,6 +152,7 @@ impl CssModuleInfo {
             classes,
             tailwind,
             tailwind_imports,
+            source: None,
         };
         Self(Arc::new(info))
     }
@@ -194,6 +197,9 @@ pub struct CssModuleInfoInner {
     /// an import where it appears, so the configuration of an imported file
     /// goes at its position in `tailwind`.
     pub(crate) tailwind_imports: Box<[TailwindImport]>,
+
+    /// The input that this module was collected from, if it was recorded.
+    pub(crate) source: Option<ModuleSource>,
 }
 
 pub type CssImports = ImportPathMap<CssImport>;

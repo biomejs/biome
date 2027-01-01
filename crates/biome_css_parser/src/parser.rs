@@ -17,7 +17,7 @@ pub(crate) struct CssParser<'source> {
     options: CssParserOptions,
 }
 
-#[derive(Default, Debug, Clone, Copy)]
+#[derive(Default, Debug, Clone, Copy, Eq, PartialEq)]
 pub struct CssParserOptions {
     /// If this is `true`, **wrong** comments starting with `//` will be treated
     /// as a comment.

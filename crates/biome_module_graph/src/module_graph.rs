@@ -13,8 +13,8 @@ use crate::html_module_info::{
     prepare_html_module,
 };
 use crate::{
-    JsModuleInfo, ModuleDb, ModuleDiagnostic, SerializedJsModuleInfo, TypeInferenceMode,
-    js_module_info::JsModuleVisitor,
+    JsModuleInfo, ModuleDb, ModuleDiagnostic, ModuleSource, SerializedJsModuleInfo,
+    TypeInferenceMode, js_module_info::JsModuleVisitor,
 };
 use biome_css_syntax::AnyCssRoot;
 use biome_fs::BiomePath;
@@ -23,6 +23,7 @@ use biome_resolver::ResolverDb;
 use camino::Utf8PathBuf;
 use rustc_hash::FxHashSet;
 use std::ops::Deref;
+use std::sync::Arc;
 
 pub const SUPPORTED_EXTENSIONS: &[&str] = &[
     "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "json", "node",
@@ -180,6 +181,29 @@ impl ModuleInfo {
 }
 
 impl ModuleInfoKind {
+    /// Records the input that this module was collected from.
+    pub fn with_source(mut self, source: ModuleSource) -> Self {
+        let recorded = match &mut self {
+            Self::Js(module) => Arc::get_mut(&mut module.0).map(|inner| &mut inner.source),
+            Self::Css(module) => Arc::get_mut(&mut module.0).map(|inner| &mut inner.source),
+            Self::Html(module) => Arc::get_mut(&mut module.0).map(|inner| &mut inner.source),
+        };
+        if let Some(recorded) = recorded {
+            *recorded = Some(source);
+        }
+        self
+    }
+
+    /// Returns whether collecting a module from `source` gives this module.
+    pub fn is_collected_from(&self, source: &ModuleSource) -> bool {
+        let recorded = match self {
+            Self::Js(module) => &module.source,
+            Self::Css(module) => &module.source,
+            Self::Html(module) => &module.source,
+        };
+        recorded.as_ref() == Some(source)
+    }
+
     pub fn as_js_module_info(&self) -> Option<&JsModuleInfo> {
         match self {
             Self::Js(module) => Some(module),

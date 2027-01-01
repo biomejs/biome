@@ -23,7 +23,7 @@ use biome_fs::MemoryFileSystem;
 use biome_js_syntax::{JsLanguage, JsSyntaxNode};
 use biome_json_formatter::context::TrailingCommas;
 use biome_languages::css::CssEmbeddingKind;
-use biome_rowan::{TextRange, TextSize};
+use biome_rowan::{Text, TextRange, TextSize};
 use camino::Utf8Path;
 use salsa::plumbing::{AsId, ZalsaDatabase};
 use std::num::NonZeroU64;
@@ -9796,4 +9796,175 @@ fn fixing_a_broken_editorconfig_above_the_project_reloads_the_project() {
         settings.formatter.indent_width,
         Some(IndentWidth::try_from(8).unwrap())
     );
+}
+
+#[cfg(feature = "module_graph")]
+fn scan_modules<const N: usize>(
+    workspace: &LocalWorkspace,
+    project_key: ProjectKey,
+    scan_kind: ScanKind,
+    configuration: &str,
+    paths: [&str; N],
+) -> [ModuleInfo; N] {
+    workspace
+        .scan_project(ScanProjectParams {
+            project_key,
+            watch: false,
+            force: true,
+            scan_kind,
+            verbose: false,
+            load_configuration_only: false,
+            configuration: Some(ProjectConfiguration::Inline(Box::new(
+                serde_json::from_str(configuration).unwrap(),
+            ))),
+            inline_configuration: None,
+        })
+        .unwrap();
+    let db = workspace.get_db();
+    paths.map(|path| db.module_for_path(Utf8Path::new(path)).unwrap())
+}
+
+/// Editing one file of a project between two runs against the server.
+#[cfg(feature = "module_graph")]
+#[test]
+fn rescan_collects_only_the_edited_file_again() {
+    const CONFIGURATION: &str = r#"{"html":{"experimentalFullSupportEnabled":true}}"#;
+    const UNCHANGED: [&str; 4] = [
+        "/project/index.js",
+        "/project/style.css",
+        "/project/page.html",
+        "/project/App.vue",
+    ];
+    const EDITED: &str = "/project/edited.css";
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(UNCHANGED[0].into(), "import './edited.css';");
+    fs.insert(UNCHANGED[1].into(), "@import './edited.css';");
+    fs.insert(
+        UNCHANGED[2].into(),
+        r#"<link rel="stylesheet" href="./edited.css">"#,
+    );
+    fs.insert(
+        UNCHANGED[3].into(),
+        "<script>import './edited.css';</script>",
+    );
+    fs.insert(EDITED.into(), ".before {}");
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
+    let scan = || {
+        let [js, css, html, vue, edited] = scan_modules(
+            &workspace,
+            project_key,
+            ScanKind::Project,
+            CONFIGURATION,
+            [
+                UNCHANGED[0],
+                UNCHANGED[1],
+                UNCHANGED[2],
+                UNCHANGED[3],
+                EDITED,
+            ],
+        );
+        let db = workspace.get_db();
+        let unchanged = [js, css, html, vue].map(|module| {
+            assert!(module_dependencies(&db, module).contains(Utf8Path::new(EDITED)));
+            module.kind(&db).clone()
+        });
+        let edited = edited.kind(&db).as_css_module_info().unwrap().clone();
+        (unchanged, edited)
+    };
+    let is_reused = |before: &ModuleInfoKind, after: &ModuleInfoKind| match (before, after) {
+        (ModuleInfoKind::Js(before), ModuleInfoKind::Js(after)) => {
+            std::ptr::eq(&**before, &**after)
+        }
+        (ModuleInfoKind::Css(before), ModuleInfoKind::Css(after)) => {
+            std::ptr::eq(&**before, &**after)
+        }
+        (ModuleInfoKind::Html(before), ModuleInfoKind::Html(after)) => {
+            std::ptr::eq(&**before, &**after)
+        }
+        _ => false,
+    };
+
+    let (before, _) = scan();
+    fs.insert(EDITED.into(), ".after {}");
+    let (after, edited) = scan();
+
+    for (index, path) in UNCHANGED.iter().enumerate() {
+        assert!(is_reused(&before[index], &after[index]), "{path}");
+    }
+    assert!(edited.classes.values().map(Text::text).eq(["after"]));
+}
+
+/// Changing `biome.json` while the server runs must give the same information
+/// as starting the server with the new configuration.
+#[cfg(feature = "module_graph")]
+#[test]
+fn rescan_with_changed_parser_options_matches_a_new_server() {
+    const DEFAULT: &str = r#"{"html":{"experimentalFullSupportEnabled":true}}"#;
+    for (path, content, configuration) in [
+        (
+            "/project/index.js",
+            "export const element = <p>{import('./dependency.js')}</p>;",
+            r#"{"javascript":{"parser":{"jsxEverywhere":false}}}"#,
+        ),
+        (
+            "/project/index.css",
+            "// .comment {}\n.class {}",
+            r#"{"css":{"parser":{"allowWrongLineComments":true}}}"#,
+        ),
+        (
+            "/project/index.css",
+            "// .comment {}\n.class {}",
+            r#"{"overrides":[{"includes":["**/index.css"],"css":{"parser":{"allowWrongLineComments":true}}}]}"#,
+        ),
+        (
+            "/project/index.html",
+            "<style>// .comment {}\n.class {}</style>",
+            r#"{"css":{"parser":{"allowWrongLineComments":true}}}"#,
+        ),
+        (
+            "/project/index.html",
+            r#"{{ '<p class="text"></p>' }}"#,
+            r#"{"html":{"parser":{"interpolation":true}}}"#,
+        ),
+    ] {
+        let fs = Arc::new(MemoryFileSystem::default());
+        fs.insert(path.into(), content);
+        let dump = |(workspace, project_key): &(LocalWorkspace, ProjectKey), configuration| {
+            let [module] = scan_modules(
+                workspace,
+                *project_key,
+                ScanKind::Project,
+                configuration,
+                [path],
+            );
+            format!("{:?}", module.dump(&workspace.get_db()))
+        };
+
+        let running = lsp_workspace_with_project(&fs);
+        let before = dump(&running, DEFAULT);
+        let after = dump(&running, configuration);
+        let expected = dump(&lsp_workspace_with_project(&fs), configuration);
+
+        assert_ne!(before, expected, "{path} {configuration}");
+        assert_eq!(after, expected, "{path} {configuration}");
+    }
+}
+
+/// Running a rule that needs types after one that doesn't.
+#[cfg(feature = "module_graph")]
+#[test]
+fn rescan_infers_types_that_the_previous_scan_skipped() {
+    const PATH: &str = "/project/index.js";
+    let fs = Arc::new(MemoryFileSystem::default());
+    fs.insert(PATH.into(), "export const value = 1;");
+    let (workspace, project_key) = lsp_workspace_with_project(&fs);
+    let has_types = |scan_kind| {
+        let [module] = scan_modules(&workspace, project_key, scan_kind, "{}", [PATH]);
+        let db = workspace.get_db();
+        let info = module.kind(&db).as_js_module_info().unwrap();
+        !info.raw_expressions.is_empty()
+    };
+
+    assert!(!has_types(ScanKind::Project));
+    assert!(has_types(ScanKind::TypeAware));
 }

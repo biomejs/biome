@@ -8,7 +8,9 @@ mod utils;
 mod visitor;
 
 use crate::css_module_info::CssClassReference;
-use crate::{ImportPathMap, ModuleDb, ModuleInfo, ResolutionMode, resolve_module_import};
+use crate::{
+    ImportPathMap, ModuleDb, ModuleInfo, ModuleSource, ResolutionMode, resolve_module_import,
+};
 use biome_js_semantic::JsDeclarationKind;
 use biome_js_syntax::AnyJsImportLike;
 use biome_js_type_info::{
@@ -282,6 +284,9 @@ pub struct JsModuleInfoInner {
     /// For example, a module that starts with `"use client";` has the
     /// directive `use client`.
     pub directives: Box<[TokenText]>,
+
+    /// The input that this module was collected from, if it was recorded.
+    pub(crate) source: Option<ModuleSource>,
 }
 
 /// A binding declared directly inside a `namespace` or `module` declaration.
