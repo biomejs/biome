@@ -2288,3 +2288,28 @@ fn adding_and_removing_conditions_invalidates_flow_candidates_with_equal_semanti
         assert_function_query_was_not_run(&db, infer_module_types, module, &events);
     }
 }
+
+#[test]
+fn narrowed_reads_with_undetermined_members_stay_indeterminate_promises() {
+    const SOURCE: &str = r#"
+        interface Nodes {}
+        type Node = null | Nodes[keyof Nodes] | Promise<string>;
+        function f(value?: Node) {
+            const first = /*first*/value ? 1 : 2;
+            const second = /*second*/value ? 1 : 2;
+        }
+    "#;
+    let (db, module) = narrowing_db(SOURCE);
+    for marker in ["first", "second"] {
+        let range = marked_range(SOURCE, marker, "value");
+        assert_eq!(
+            execute_type_inference_request(
+                &db,
+                TypeInferenceCaller::new("test", "undeterminedPromiseMember"),
+                PromiseClassificationRequest::new(module, range),
+            ),
+            TypeInferenceClassification::Indeterminate,
+            "{marker}"
+        );
+    }
+}
