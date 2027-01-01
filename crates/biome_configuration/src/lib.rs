@@ -148,7 +148,7 @@ pub type RootEnabled = Bool<true>;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "schema", schemars(extend("allowTrailingCommas" = true)))] // mute VSCode warning
 #[serde(deny_unknown_fields, default, rename_all = "camelCase")]
-#[deserializable(with_validator)]
+#[deserializable(with_validator, json_root)]
 pub struct Configuration {
     /// The JSON Schema used to validate the configuration and provide editor completion. Biome
     /// emits a diagnostic when a `biomejs.dev` schema URL specifies a version that differs from the

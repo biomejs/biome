@@ -75,6 +75,12 @@ use syn::{DeriveInput, parse_macro_input};
 /// }
 /// ```
 ///
+/// ### `json_root`
+///
+/// Use `json_root` to share a non-generic struct's JSON deserializer across
+/// crates that read the struct at the root of a document.
+/// The struct must have named fields and cannot use `from` or `try_from`.
+///
 /// ### `with_validator`
 ///
 /// When the `with_validator` attribute is present, the deserializable type is

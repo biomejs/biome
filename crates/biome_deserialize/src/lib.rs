@@ -90,6 +90,14 @@ pub trait Deserializable: Sized {
         value: &V,
         name: &str,
     ) -> Option<Self>;
+
+    /// Deserializes a JSON root without a field name.
+    fn deserialize_json_root(
+        ctx: &mut dyn DeserializationContext<State = ()>,
+        value: &json::AnyJsonValue,
+    ) -> Option<Self> {
+        Self::deserialize(ctx, value, "")
+    }
 }
 
 /// Context used during deserialization.
