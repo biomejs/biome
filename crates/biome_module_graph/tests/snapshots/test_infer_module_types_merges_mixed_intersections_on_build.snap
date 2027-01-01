@@ -29,25 +29,69 @@ Binding readCallableObject "readCallableObject" => sync Function "readCallableOb
     params: [
       required value: Object {
         prototype: No prototype
-        members: ["value": number]
+        members: [
+          ():
+            sync Function {
+              accepts: {
+                params: []
+                type_args: []
+              }
+              returns: string
+            }
+          ,
+          "value": number
+        ]
       }
     ]
     type_args: []
   }
   returns: Object {
     prototype: No prototype
-    members: ["value": number]
+    members: [
+      ():
+        sync Function {
+          accepts: {
+            params: []
+            type_args: []
+          }
+          returns: string
+        }
+      ,
+      "value": number
+    ]
   }
 }
 
 Binding value "value" => Object {
   prototype: No prototype
-  members: ["value": number]
+  members: [
+    ():
+      sync Function {
+        accepts: {
+          params: []
+          type_args: []
+        }
+        returns: string
+      }
+    ,
+    "value": number
+  ]
 }
 
 Expression "value" => Object {
   prototype: No prototype
-  members: ["value": number]
+  members: [
+    ():
+      sync Function {
+        accepts: {
+          params: []
+          type_args: []
+        }
+        returns: string
+      }
+    ,
+    "value": number
+  ]
 }
 
 Binding readPrimitive "readPrimitive" => sync Function "readPrimitive" {

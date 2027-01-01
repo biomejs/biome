@@ -14,7 +14,3 @@ mapped.run().catch(() => {});
 
 declare const remapped: { [K in keyof Source as Uppercase<K>]: Source[K] };
 remapped.RUN();
-
-interface Merged { run: () => Promise<void> }
-declare const fromInterface: Mapped<Merged>;
-fromInterface.run();

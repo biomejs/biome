@@ -5,6 +5,7 @@ use super::{
         evaluate_mapped_type_with_resolver, find_member_key_type_with_resolver,
         find_member_type_with_resolver, substitutions_for_instance,
     },
+    normalize_structural_type,
     resolver::ResolutionCtx,
 };
 use crate::db::queries::{
@@ -1067,12 +1068,55 @@ impl<'db> ResolutionCtx<'db, '_> {
         infer_call_expression_return_type_from_args(self.db, callee, &args)
     }
 
+    /// Evaluates an instance of a generic alias whose body is a conditional
+    /// type, or returns `None` for any other type or when the conditional
+    /// can't be evaluated.
+    fn instantiate_conditional_alias(
+        &mut self,
+        ty: InferredTypeData<'db>,
+    ) -> Option<InferredTypeData<'db>> {
+        let db = self.db;
+        let InferredTypeData::InstanceOf(instance) = ty else {
+            return None;
+        };
+        if instance.type_parameters(db).is_empty() {
+            return None;
+        }
+        let InferredTypeData::InstanceOf(alias) = self.resolve_inferred_type(instance.ty(db))
+        else {
+            return None;
+        };
+        if !matches!(
+            self.resolve_inferred_type(alias.ty(db)),
+            InferredTypeData::Extends(_)
+        ) {
+            return None;
+        }
+        let evaluated =
+            normalize_structural_type(db, ty, |ty| self.resolve_inferred_type(ty)).ok()?;
+        (evaluated != ty && !matches!(evaluated, InferredTypeData::Extends(_))).then_some(evaluated)
+    }
+
     fn resolve_call_callee(&mut self, mut callee: InferredTypeData<'db>) -> InferredTypeData<'db> {
         let mut instances = Vec::new();
         let mut resolved = InferredTypeData::Unknown;
         for _ in 0..MAX_CALL_CALLEE_STEPS {
             callee = self.resolve_inferred_type(callee);
             callee = callee.expand_canonical_global(self.db);
+            // A conditional is called through the branch it selects. A generic
+            // alias of a conditional, such as `P<() => void>` for
+            // `type P<F> = F extends () => infer R ? () => Promise<R> : F`,
+            // selects it only once its arguments are substituted.
+            if let InferredTypeData::Extends(extends) = callee
+                && let Some(branch) = self.select_conditional_branch(extends)
+            {
+                callee = branch;
+                continue;
+            }
+            if let Some(evaluated) = self.instantiate_conditional_alias(callee) {
+                callee = evaluated;
+                continue;
+            }
             let InferredTypeData::InstanceOf(instance) = callee else {
                 while let Some(type_parameters) = instances.pop() {
                     callee = InferredTypeData::instance_of(self.db, callee, type_parameters);

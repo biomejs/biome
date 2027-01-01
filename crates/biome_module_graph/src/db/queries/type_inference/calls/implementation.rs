@@ -132,6 +132,17 @@ fn infer_function_call_type<'db>(
                 })
                 .collect(),
         ),
+        // Only one member may be callable, such as the function in
+        // `{ a: number } & (() => void)`. The signatures of several callable
+        // members are overloads, and the arguments would have to select one.
+        InferredTypeData::Intersection(intersection) => {
+            let mut return_types = intersection
+                .types(db)
+                .iter()
+                .filter_map(|callee| infer_function_call_type(db, *callee, args));
+            let return_ty = return_types.next()?;
+            return_types.next().is_none().then_some(return_ty)
+        }
         InferredTypeData::TypeofType(typeof_type) => {
             infer_function_call_type(db, typeof_type.ty(db), args)
         }

@@ -1654,7 +1654,13 @@ fn test_infer_module_types_merges_mixed_intersections_on_build() {
     let InferredTypeData::Object(callable_object) = callable_object_ty else {
         panic!("readCallableObject must return a merged object, got {callable_object_ty:?}");
     };
-    assert_eq!(callable_object.members(&db).len(), 1);
+    let members = callable_object.members(&db);
+    assert_eq!(members.len(), 2);
+    assert!(
+        members.iter().any(|member| member.kind.is_call_signature()
+            && matches!(member.ty, InferredTypeData::Function(_))),
+        "the merged object must keep the function as a call signature"
+    );
     let value_ty = inferred
         .find_member_type(&db, callable_object_ty, "value")
         .expect("merged callable object must expose value");

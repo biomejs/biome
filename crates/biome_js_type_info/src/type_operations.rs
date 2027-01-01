@@ -6,15 +6,18 @@
 //! possible key or element. This does not depend on which branches execute.
 
 use crate::interned_types::{
-    InternedIndexedAccessType, InternedLiteral, InternedMappedType, Literal, MappedTypeKeys,
-    ProjectedKey, ReturnType, TypeData, TypeDb, TypeMember, TypeMemberKind,
+    InternedIndexedAccessType, InternedInterface, InternedLiteral, InternedMappedType, Literal,
+    MappedTypeKeys, ProjectedKey, ReturnType, TypeData, TypeDb, TypeMember, TypeMemberKind,
     requires_escape_handling,
 };
-use crate::type_relation::TypeResolver;
+use crate::type_relation::{
+    TypeResolver, referenced_generic, substitute_all, type_parameter_substitutions,
+};
 use crate::type_transform::TypeSubstitution;
 use crate::{MappedTypeModifier, TypeOperator};
 use biome_rowan::Text;
 use rustc_hash::FxHashSet;
+use std::collections::VecDeque;
 
 const MAX_PROJECTION_MEMBERS: usize = 1024;
 
@@ -104,6 +107,112 @@ pub(crate) fn keyof<'db>(
     Some(TypeData::union_from_types(db, keys))
 }
 
+/// Returns the members that a mapped type over `keyof ty` maps, or `None` if
+/// the list may be incomplete.
+///
+/// An object contributes the members listed by [`complete_object_members`].
+/// An interface contributes its own members followed by those of the
+/// interfaces it extends, nearest first. A member that a nearer interface
+/// redeclares is skipped, so `Child` below maps `run` to `() => Promise<void>`
+/// and not to `() => void`:
+///
+/// ```ts
+/// interface Parent { run(): void }
+/// interface Child extends Parent { run(): Promise<void> }
+/// ```
+///
+/// Unlike for `keyof`, member types depend on type arguments. The arguments of
+/// an interface instance replace the parameters in its member types, and in
+/// the interfaces it extends. A missing argument falls back to the
+/// parameter's default.
+///
+/// Returns `None` for interfaces with overloaded members, which a mapped
+/// property can't represent as one type. The limits of [`keyof`] apply as
+/// well.
+fn complete_mapped_members<'db>(
+    db: &'db dyn TypeDb,
+    ty: TypeData<'db>,
+    resolve: &mut TypeResolver<'db, '_>,
+) -> Option<Vec<TypeMember<'db>>> {
+    if let Some(members) = complete_object_members(db, ty) {
+        return Some(members.to_vec());
+    }
+
+    let mut members = Vec::new();
+    let mut inherited_names = FxHashSet::default();
+    let mut pending = VecDeque::from([ty]);
+    let mut seen = FxHashSet::default();
+    while let Some(ty) = pending.pop_front() {
+        if !seen.insert(ty) {
+            continue;
+        }
+        if seen.len() > MAX_KEYOF_INTERFACES {
+            return None;
+        }
+        let (interface, type_arguments) = match resolve(ty) {
+            TypeData::Interface(interface) => (interface, &[][..]),
+            TypeData::InstanceOf(instance) => match resolve(instance.ty(db)) {
+                TypeData::Interface(interface) => (interface, &instance.type_parameters(db)[..]),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let substitutions = type_argument_substitutions(db, interface, type_arguments)?;
+
+        let mut own_names = FxHashSet::default();
+        for member in interface.members(db) {
+            let name = match member.projected_key() {
+                ProjectedKey::Name(name) => name,
+                ProjectedKey::NoKey => continue,
+                ProjectedKey::Unsupported => return None,
+            };
+            if !own_names.insert(name.clone()) {
+                return None;
+            }
+            if inherited_names.contains(name) {
+                continue;
+            }
+            members.push(TypeMember {
+                kind: member.kind.clone(),
+                ty: substitute_all(db, member.ty, substitutions.iter().copied())?,
+            });
+        }
+        if members.len() > MAX_PROJECTION_MEMBERS {
+            return None;
+        }
+        inherited_names.extend(own_names);
+
+        for parent in interface.extends(db) {
+            pending.push_back(substitute_all(db, *parent, substitutions.iter().copied())?);
+        }
+    }
+    Some(members)
+}
+
+/// Returns the substitutions that replace the type parameters of `interface`
+/// with `type_arguments`.
+///
+/// A parameter without an argument is replaced by its default, which may refer
+/// to the preceding parameters. A parameter that has neither is left in place.
+fn type_argument_substitutions<'db>(
+    db: &'db dyn TypeDb,
+    interface: InternedInterface<'db>,
+    type_arguments: &[TypeData<'db>],
+) -> Option<Vec<TypeSubstitution<'db>>> {
+    let mut substitutions = Vec::new();
+    for (index, type_parameter) in interface.type_parameters(db).iter().enumerate() {
+        let argument = match type_arguments.get(index) {
+            Some(argument) => *argument,
+            None => match referenced_generic(db, *type_parameter)?.default(db) {
+                Some(default) => substitute_all(db, default, substitutions.iter().copied())?,
+                None => continue,
+            },
+        };
+        substitutions.extend(type_parameter_substitutions(db, *type_parameter, argument)?.1);
+    }
+    Some(substitutions)
+}
+
 /// Returns the declaration that `ty` refers to or is an instance of.
 fn declaration<'db>(
     db: &'db dyn TypeDb,
@@ -166,8 +275,8 @@ fn string_literal<'db>(db: &'db dyn TypeDb, name: &Text) -> TypeData<'db> {
 /// `-?` makes every property required, as `Required<T>` does. The `readonly`
 /// modifier has no effect on the result, just as `Readonly<T>` has no effect.
 ///
-/// Returns `None` if the keys are not resolved, refer to an object with
-/// uncollected or inherited members, contain numeric or escaped names, number
+/// Returns `None` if the keys are not resolved, refer to a type whose members
+/// [`complete_mapped_members`] can't list, contain numeric or escaped names, number
 /// more than 1024, or if substituting into one property takes more than 1024
 /// steps. Such a mapped type must stay unevaluated: a generic one can still be
 /// instantiated later, and a partial result would incorrectly describe the
@@ -175,6 +284,7 @@ fn string_literal<'db>(db: &'db dyn TypeDb, name: &Text) -> TypeData<'db> {
 pub(crate) fn mapped_type<'db>(
     db: &'db dyn TypeDb,
     mapped: InternedMappedType<'db>,
+    resolve: &mut TypeResolver<'db, '_>,
 ) -> Option<TypeData<'db>> {
     let type_parameter = *mapped.type_parameter(db);
     let parameter_reference = TypeData::instance_of(db, type_parameter, Box::default());
@@ -194,7 +304,7 @@ pub(crate) fn mapped_type<'db>(
                 source,
                 parameter_reference,
             ));
-            for member in complete_object_members(db, source)? {
+            for member in &complete_mapped_members(db, source, resolve)? {
                 let name = match member.projected_key() {
                     ProjectedKey::Name(name) => name,
                     ProjectedKey::NoKey => continue,
