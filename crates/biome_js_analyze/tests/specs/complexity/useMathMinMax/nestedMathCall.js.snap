@@ -1,0 +1,111 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: nestedMathCall.js
+---
+# Input
+```js
+/* should generate diagnostics */
+
+val < Math.max(min, val) ? Math.max(min, val) : val;
+
+height > Math.min(maxA, maxB) ? Math.min(maxA, maxB) : height;
+
+height > Math.min(getMax(), 10) ? Math.min(getMax(), 10) : height;
+
+height > Math.min(...bounds) ? Math.min(...bounds) : height;
+
+```
+
+# Diagnostics
+```
+nestedMathCall.js:3:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the larger of the same two operands, which can be simplified.
+  
+    1 │ /* should generate diagnostics */
+    2 │ 
+  > 3 │ val < Math.max(min, val) ? Math.max(min, val) : val;
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    4 │ 
+    5 │ height > Math.min(maxA, maxB) ? Math.min(maxA, maxB) : height;
+  
+  i Dedicated min/max functions like Math.max() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.max() instead.
+  
+     1  1 │   /* should generate diagnostics */
+     2  2 │   
+     3    │ - val·<·Math.max(min,·val)·?·Math.max(min,·val)·:·val;
+        3 │ + Math.max(val·,·Math.max(min,·val));
+     4  4 │   
+     5  5 │   height > Math.min(maxA, maxB) ? Math.min(maxA, maxB) : height;
+  
+
+```
+
+```
+nestedMathCall.js:5:1 lint/complexity/useMathMinMax  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    3 │ val < Math.max(min, val) ? Math.max(min, val) : val;
+    4 │ 
+  > 5 │ height > Math.min(maxA, maxB) ? Math.min(maxA, maxB) : height;
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    6 │ 
+    7 │ height > Math.min(getMax(), 10) ? Math.min(getMax(), 10) : height;
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Unsafe fix: Use Math.min() instead.
+  
+     3  3 │   val < Math.max(min, val) ? Math.max(min, val) : val;
+     4  4 │   
+     5    │ - height·>·Math.min(maxA,·maxB)·?·Math.min(maxA,·maxB)·:·height;
+        5 │ + Math.min(height·,·Math.min(maxA,·maxB));
+     6  6 │   
+     7  7 │   height > Math.min(getMax(), 10) ? Math.min(getMax(), 10) : height;
+  
+
+```
+
+```
+nestedMathCall.js:7:1 lint/complexity/useMathMinMax ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+    5 │ height > Math.min(maxA, maxB) ? Math.min(maxA, maxB) : height;
+    6 │ 
+  > 7 │ height > Math.min(getMax(), 10) ? Math.min(getMax(), 10) : height;
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    8 │ 
+    9 │ height > Math.min(...bounds) ? Math.min(...bounds) : height;
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Consider using Math.min() instead.
+  
+  i Biome could not provide a fix because it can't guarantee that both arguments don't have side effects.
+  
+
+```
+
+```
+nestedMathCall.js:9:1 lint/complexity/useMathMinMax ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This ternary is selecting the smaller of the same two operands, which can be simplified.
+  
+     7 │ height > Math.min(getMax(), 10) ? Math.min(getMax(), 10) : height;
+     8 │ 
+   > 9 │ height > Math.min(...bounds) ? Math.min(...bounds) : height;
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    10 │ 
+  
+  i Dedicated min/max functions like Math.min() are clearer and more concise for this purpose.
+  
+  i Consider using Math.min() instead.
+  
+  i Biome could not provide a fix because it can't guarantee that both arguments don't have side effects.
+  
+
+```

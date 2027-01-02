@@ -488,7 +488,7 @@ fn operand_repeatability(expression: &AnyJsExpression) -> Option<OperandRepeatab
             return Some(OperandRepeatability::DefinitelyNonIdempotent);
         }
 
-        if JsCallExpression::can_cast(node.kind())
+        if JsCallExpression::cast_ref(&node).is_some_and(|call| !is_math_min_max_call(&call))
             || JsImportCallExpression::can_cast(node.kind())
             || JsNewExpression::can_cast(node.kind())
         {
@@ -763,15 +763,34 @@ const BIGINT_SEARCH_KINDS: SyntaxKindSet<JsLanguage> = JsBigintLiteralExpression
     .union(JsCallArguments::KIND_SET)
     .union(AnyJsFunction::KIND_SET);
 
+/// Is it a `Math.min()` or `Math.max()` call without spread arguments?
+fn is_math_min_max_call(call: &JsCallExpression) -> bool {
+    is_named_member_call(call, "Math", &["min", "max"])
+        && call.arguments().is_ok_and(|args| {
+            !args
+                .args()
+                .iter()
+                .any(|arg| matches!(arg, Ok(AnyJsCallArgument::JsSpread(_))))
+        })
+}
+
 /// Is it a `BigInt.asIntN()` or `BigInt.asUintN()` call?
 fn is_bigint_method_call(call: &JsCallExpression) -> bool {
+    is_named_member_call(call, "BigInt", &["asIntN", "asUintN"])
+}
+
+fn is_named_member_call(
+    call: &JsCallExpression,
+    object_name: &str,
+    method_names: &[&str],
+) -> bool {
     call.callee()
         .ok()
         .and_then(|callee| AnyJsMemberExpression::cast(callee.omit_parentheses().into_syntax()))
         .is_some_and(|member| {
             member
                 .member_name()
-                .is_some_and(|name| matches!(name.text(), "asIntN" | "asUintN"))
+                .is_some_and(|name| method_names.contains(&name.text()))
                 && member
                     .object()
                     .ok()
@@ -782,7 +801,7 @@ fn is_bigint_method_call(call: &JsCallExpression) -> bool {
                             .cloned()
                     })
                     .and_then(|identifier| identifier.name().ok())
-                    .is_some_and(|name| name.name().is_ok_and(|name| name == "BigInt"))
+                    .is_some_and(|name| name.name().is_ok_and(|name| name == object_name))
         })
 }
 
