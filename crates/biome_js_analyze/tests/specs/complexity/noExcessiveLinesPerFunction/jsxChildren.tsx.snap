@@ -1,0 +1,52 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: jsxChildren.tsx
+---
+# Input
+```tsx
+// should generate diagnostics
+export function Example() {
+	return (
+		<div>
+			<span />
+			<span />
+			<span />
+			<span />
+			<span />
+		</div>
+	);
+}
+
+function atLimit() {
+	return <div>
+		<span />
+
+		{/* another line */}
+		text
+	</div>;
+}
+
+```
+
+# Diagnostics
+```
+jsxChildren.tsx:2:8 lint/complexity/noExcessiveLinesPerFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function has too many lines (9). Maximum allowed is 5.
+  
+     1 │ // should generate diagnostics
+   > 2 │ export function Example() {
+       │        ^^^^^^^^^^^^^^^^^^^^
+   > 3 │ 	return (
+   > 4 │ 		<div>
+        ...
+  > 11 │ 	);
+  > 12 │ }
+       │ ^
+    13 │ 
+    14 │ function atLimit() {
+  
+  i Consider refactoring this function to split it into smaller functions.
+  
+
+```
