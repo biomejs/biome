@@ -161,6 +161,26 @@ impl Rule for NoExcessiveLinesPerFunction {
                 )
             })
             .fold(0, |acc, token| {
+                if token.kind() == biome_js_syntax::JsSyntaxKind::JSX_TEXT_LITERAL {
+                    // The first line already contains JSX. Subsequent lines can be blank.
+                    let mut non_blank = true;
+                    let mut count = acc;
+                    let mut chars = token.text_trimmed().chars().peekable();
+                    while let Some(ch) = chars.next() {
+                        if matches!(ch, '\n' | '\r' | '\u{2028}' | '\u{2029}') {
+                            if ch == '\r' {
+                                chars.next_if_eq(&'\n');
+                            }
+                            if non_blank || !options.skip_blank_lines() {
+                                count += 1;
+                            }
+                            non_blank = false;
+                        } else if !ch.is_whitespace() {
+                            non_blank = true;
+                        }
+                    }
+                    return count;
+                }
                 if options.skip_blank_lines() {
                     return acc + token.has_leading_newline() as usize;
                 };

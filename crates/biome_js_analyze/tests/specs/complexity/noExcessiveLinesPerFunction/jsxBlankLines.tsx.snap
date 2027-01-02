@@ -1,0 +1,35 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: jsxBlankLines.tsx
+---
+# Input
+```tsx
+// should generate diagnostics
+function withBlankLine() {
+	return <div>
+
+	</div>;
+}
+
+```
+
+# Diagnostics
+```
+jsxBlankLines.tsx:2:1 lint/complexity/noExcessiveLinesPerFunction ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function has too many lines (3). Maximum allowed is 2.
+  
+    1 │ // should generate diagnostics
+  > 2 │ function withBlankLine() {
+      │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  > 3 │ 	return <div>
+  > 4 │ 
+  > 5 │ 	</div>;
+  > 6 │ }
+      │ ^
+    7 │ 
+  
+  i Consider refactoring this function to split it into smaller functions.
+  
+
+```
