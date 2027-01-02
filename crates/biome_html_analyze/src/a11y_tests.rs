@@ -533,3 +533,54 @@ mod type_specific_variants {
         ));
     }
 }
+
+// ============================================================================
+// Tests for is_visible_slot
+// ============================================================================
+
+mod visible_slot {
+    use super::*;
+
+    fn parse_first_any_element(html: &str) -> AnyHtmlElement {
+        let parsed = parse_html(html, Default::default());
+        let root = HtmlRoot::cast(parsed.syntax()).unwrap();
+        root.syntax()
+            .descendants()
+            .find_map(AnyHtmlElement::cast)
+            .expect("No element found in parsed HTML")
+    }
+
+    #[test]
+    fn self_closing_slot_is_visible() {
+        assert!(is_visible_slot(&parse_first_any_element("<slot/>")));
+        assert!(is_visible_slot(&parse_first_any_element("<slot />")));
+    }
+
+    #[test]
+    fn paired_slot_is_visible() {
+        assert!(is_visible_slot(&parse_first_any_element("<slot></slot>")));
+    }
+
+    #[test]
+    fn slot_with_false_aria_hidden_is_visible() {
+        assert!(is_visible_slot(&parse_first_any_element(
+            r#"<slot aria-hidden="false" />"#
+        )));
+    }
+
+    #[test]
+    fn slot_with_truthy_aria_hidden_is_not_visible() {
+        assert!(!is_visible_slot(&parse_first_any_element(
+            r#"<slot aria-hidden="true" />"#
+        )));
+        assert!(!is_visible_slot(&parse_first_any_element(
+            r#"<slot aria-hidden="true"></slot>"#
+        )));
+    }
+
+    #[test]
+    fn non_slot_element_is_not_visible_slot() {
+        assert!(!is_visible_slot(&parse_first_any_element("<span></span>")));
+        assert!(!is_visible_slot(&parse_first_any_element("<div />")));
+    }
+}

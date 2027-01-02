@@ -13,6 +13,9 @@ expression: invalid.vue
 	<label>A label</label>
 	<div><label></label><input /></div>
 	<div><label>A label</label><input /></div>
+	<!-- A hidden slot gives the label no text -->
+	<label for="js_id"><slot aria-hidden="true" /></label>
+	<label for="js_id"><span aria-hidden="true"><slot /></span></label>
 </template>
 
 ```
@@ -125,7 +128,7 @@ invalid.vue:8:7 lint/a11y/noLabelWithoutControl ━━━━━━━━━━�
    > 8 │ 	<div><label></label><input /></div>
        │ 	     ^^^^^^^^^^^^^^^
      9 │ 	<div><label>A label</label><input /></div>
-    10 │ </template>
+    10 │ 	<!-- A hidden slot gives the label no text -->
   
   i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
   
@@ -145,12 +148,50 @@ invalid.vue:9:7 lint/a11y/noLabelWithoutControl ━━━━━━━━━━�
      8 │ 	<div><label></label><input /></div>
    > 9 │ 	<div><label>A label</label><input /></div>
        │ 	     ^^^^^^^^^^^^^^^^^^^^^^
-    10 │ </template>
-    11 │ 
+    10 │ 	<!-- A hidden slot gives the label no text -->
+    11 │ 	<label for="js_id"><slot aria-hidden="true" /></label>
   
   i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
   
   i Consider adding a "for" attribute to the label element or moving the input element to inside the label element.
+  
+
+```
+
+```
+invalid.vue:11:2 lint/a11y/noLabelWithoutControl ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A form label must be associated with an input.
+  
+     9 │ 	<div><label>A label</label><input /></div>
+    10 │ 	<!-- A hidden slot gives the label no text -->
+  > 11 │ 	<label for="js_id"><slot aria-hidden="true" /></label>
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    12 │ 	<label for="js_id"><span aria-hidden="true"><slot /></span></label>
+    13 │ </template>
+  
+  i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
+  
+  i Consider adding an accessible text content to the label element.
+  
+
+```
+
+```
+invalid.vue:12:2 lint/a11y/noLabelWithoutControl ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A form label must be associated with an input.
+  
+    10 │ 	<!-- A hidden slot gives the label no text -->
+    11 │ 	<label for="js_id"><slot aria-hidden="true" /></label>
+  > 12 │ 	<label for="js_id"><span aria-hidden="true"><slot /></span></label>
+       │ 	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │ </template>
+    14 │ 
+  
+  i Assistive technologies rely on a label being associated with a control to announce it. Without the association, screen reader users cannot tell what the control is for.
+  
+  i Consider adding an accessible text content to the label element.
   
 
 ```
