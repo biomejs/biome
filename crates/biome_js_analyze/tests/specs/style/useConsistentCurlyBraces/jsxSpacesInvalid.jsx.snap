@@ -1,0 +1,49 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: jsxSpacesInvalid.jsx
+---
+# Input
+```jsx
+<div title={" foo "} />;
+<div>{"Hello world"}</div>;
+
+```
+
+# Diagnostics
+```
+jsxSpacesInvalid.jsx:1:12 lint/style/useConsistentCurlyBraces  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Should not have curly braces around expression.
+  
+  > 1 │ <div title={" foo "} />;
+      │            ^^^^^^^^^
+    2 │ <div>{"Hello world"}</div>;
+    3 │ 
+  
+  i JSX attribute value does not need to be wrapped in curly braces.
+  
+  i Unsafe fix: Remove curly braces around the expression.
+  
+    1 │ <div·title={"·foo·"}·/>;
+      │            -       -    
+
+```
+
+```
+jsxSpacesInvalid.jsx:2:6 lint/style/useConsistentCurlyBraces  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i Should not have curly braces around expression.
+  
+    1 │ <div title={" foo "} />;
+  > 2 │ <div>{"Hello world"}</div>;
+      │      ^^^^^^^^^^^^^^^
+    3 │ 
+  
+  i JSX child does not need to be wrapped in curly braces.
+  
+  i Unsafe fix: Remove curly braces around the expression.
+  
+    2 │ <div>{"Hello·world"}</div>;
+      │      --           --       
+
+```

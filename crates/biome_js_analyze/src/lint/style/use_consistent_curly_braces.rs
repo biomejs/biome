@@ -370,8 +370,8 @@ fn handle_jsx_child(child: &AnyJsxChild, has_curly_braces: bool) -> Option<Curly
                 AnyJsLiteralExpression::JsStringLiteralExpression(literal),
             )) = child.expression().as_ref()
             {
-                // Don't suggest removing braces for single space or if forbidden chars found
-                if contains_only_spaces(literal) || contains_forbidden_chars(literal) {
+                // Don't suggest removing braces when leading/trailing whitespace or forbidden chars are present
+                if has_leading_or_trailing_whitespace(literal) || contains_forbidden_chars(literal) {
                     return None;
                 }
 
@@ -416,10 +416,11 @@ fn contains_jsx_tag(node: &JsxExpressionAttributeValue) -> bool {
         .is_ok_and(|expr| matches!(expr, AnyJsExpression::JsxTagExpression(_)))
 }
 
-fn contains_only_spaces(literal: &JsStringLiteralExpression) -> bool {
-    literal
-        .inner_string_text()
-        .is_ok_and(|text| text.bytes().all(|b| b == b' '))
+fn has_leading_or_trailing_whitespace(literal: &JsStringLiteralExpression) -> bool {
+    literal.inner_string_text().is_ok_and(|text| {
+        text.chars().next().is_some_and(char::is_whitespace)
+            || text.chars().next_back().is_some_and(char::is_whitespace)
+    })
 }
 
 /// Characters that would cause parsing issues or semantic changes if a JSX expression
