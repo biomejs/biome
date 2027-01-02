@@ -1,0 +1,193 @@
+---
+source: crates/biome_js_analyze/tests/spec_tests.rs
+expression: arrayMethodsInvalid.ts
+---
+# Input
+```ts
+export function includesName(names: string[]): boolean {
+  return names.some(async (name) => name === 'Ada');
+}
+
+export function findNameIndex(names: string[]): number {
+  return names.findIndex(async (name) => name === 'Ada');
+}
+
+export function checkReadonlyArray(names: ReadonlyArray<string>): void {
+  names.filter(async (name) => name === 'Ada');
+  names.find(async (name) => name === 'Ada');
+  names.every(async (name) => name === 'Ada');
+  names.some(async (name) => name === 'Ada');
+  names.findIndex(async (name) => name === 'Ada');
+  names.forEach(async (name) => {
+    await Promise.resolve(name);
+  });
+}
+
+```
+
+# Diagnostics
+```
+arrayMethodsInvalid.ts:2:21 lint/nursery/noMisusedPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise where a conditional was expected.
+  
+    1 │ export function includesName(names: string[]): boolean {
+  > 2 │   return names.some(async (name) => name === 'Ada');
+      │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    3 │ }
+    4 │ 
+  
+  i A Promise is always truthy, so this is most likely a mistake.
+  
+  i You may have intended to `await` the Promise, but this does not work inside a synchronous callback.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+arrayMethodsInvalid.ts:6:26 lint/nursery/noMisusedPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise where a conditional was expected.
+  
+    5 │ export function findNameIndex(names: string[]): number {
+  > 6 │   return names.findIndex(async (name) => name === 'Ada');
+      │                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    7 │ }
+    8 │ 
+  
+  i A Promise is always truthy, so this is most likely a mistake.
+  
+  i You may have intended to `await` the Promise, but this does not work inside a synchronous callback.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+arrayMethodsInvalid.ts:10:16 lint/nursery/noMisusedPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise where a conditional was expected.
+  
+     9 │ export function checkReadonlyArray(names: ReadonlyArray<string>): void {
+  > 10 │   names.filter(async (name) => name === 'Ada');
+       │                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    11 │   names.find(async (name) => name === 'Ada');
+    12 │   names.every(async (name) => name === 'Ada');
+  
+  i A Promise is always truthy, so this is most likely a mistake.
+  
+  i You may have intended to `await` the Promise, but this does not work inside a synchronous callback.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+arrayMethodsInvalid.ts:11:14 lint/nursery/noMisusedPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise where a conditional was expected.
+  
+     9 │ export function checkReadonlyArray(names: ReadonlyArray<string>): void {
+    10 │   names.filter(async (name) => name === 'Ada');
+  > 11 │   names.find(async (name) => name === 'Ada');
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    12 │   names.every(async (name) => name === 'Ada');
+    13 │   names.some(async (name) => name === 'Ada');
+  
+  i A Promise is always truthy, so this is most likely a mistake.
+  
+  i You may have intended to `await` the Promise, but this does not work inside a synchronous callback.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+arrayMethodsInvalid.ts:12:15 lint/nursery/noMisusedPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise where a conditional was expected.
+  
+    10 │   names.filter(async (name) => name === 'Ada');
+    11 │   names.find(async (name) => name === 'Ada');
+  > 12 │   names.every(async (name) => name === 'Ada');
+       │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    13 │   names.some(async (name) => name === 'Ada');
+    14 │   names.findIndex(async (name) => name === 'Ada');
+  
+  i A Promise is always truthy, so this is most likely a mistake.
+  
+  i You may have intended to `await` the Promise, but this does not work inside a synchronous callback.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+arrayMethodsInvalid.ts:13:14 lint/nursery/noMisusedPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise where a conditional was expected.
+  
+    11 │   names.find(async (name) => name === 'Ada');
+    12 │   names.every(async (name) => name === 'Ada');
+  > 13 │   names.some(async (name) => name === 'Ada');
+       │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    14 │   names.findIndex(async (name) => name === 'Ada');
+    15 │   names.forEach(async (name) => {
+  
+  i A Promise is always truthy, so this is most likely a mistake.
+  
+  i You may have intended to `await` the Promise, but this does not work inside a synchronous callback.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+arrayMethodsInvalid.ts:14:19 lint/nursery/noMisusedPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise where a conditional was expected.
+  
+    12 │   names.every(async (name) => name === 'Ada');
+    13 │   names.some(async (name) => name === 'Ada');
+  > 14 │   names.findIndex(async (name) => name === 'Ada');
+       │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    15 │   names.forEach(async (name) => {
+    16 │     await Promise.resolve(name);
+  
+  i A Promise is always truthy, so this is most likely a mistake.
+  
+  i You may have intended to `await` the Promise, but this does not work inside a synchronous callback.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```
+
+```
+arrayMethodsInvalid.ts:15:17 lint/nursery/noMisusedPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  i This function returns a Promise, but no return value was expected.
+  
+    13 │   names.some(async (name) => name === 'Ada');
+    14 │   names.findIndex(async (name) => name === 'Ada');
+  > 15 │   names.forEach(async (name) => {
+       │                 ^^^^^^^^^^^^^^^^^
+  > 16 │     await Promise.resolve(name);
+  > 17 │   });
+       │   ^
+    18 │ }
+    19 │ 
+  
+  i This may not have the desired result if you expect the Promise to be `await`-ed.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+```

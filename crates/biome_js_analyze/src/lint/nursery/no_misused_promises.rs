@@ -289,12 +289,18 @@ fn find_misused_promise_returning_callback(
         )?
     };
 
-    // Array methods such as `filter` declare a type guard overload, and use the
-    // callback's result as a condition whichever overload applies. Other callees
-    // may pair a type guard overload with one that accepts a Promise.
-    if argument_ty.function_returns_type_predicate()
-        && call_expression.is_some_and(|call| is_array_method_call(ctx, &call))
-    {
+    // Array/ReadonlyArray/tuple methods such as `filter` declare a type guard
+    // overload while `some` and `findIndex` return a boolean/index; all of
+    // them evaluate the callback's return value as a truthiness condition.
+    // Other callees may pair a type guard overload with one accepting a Promise.
+    if call_expression.is_some_and(|call| {
+        argument_index == 0
+            && is_array_conditional_callback_call(
+                ctx,
+                &call,
+                argument_ty.function_returns_type_predicate(),
+            )
+    }) {
         Some(NoMisusedPromisesState::ConditionalReturn)
     } else if argument_ty.function_returns_void() {
         Some(NoMisusedPromisesState::VoidReturn)
@@ -303,17 +309,34 @@ fn find_misused_promise_returning_callback(
     }
 }
 
-/// Returns whether `call` invokes a method on an array or a tuple, such as
-/// `items.filter(callback)`.
-fn is_array_method_call(ctx: &RuleContext<NoMisusedPromises>, call: &JsCallExpression) -> bool {
+/// Returns whether `call` invokes an array/`ReadonlyArray`/tuple method whose
+/// first callback argument is evaluated as a conditional predicate.
+fn is_array_conditional_callback_call(
+    ctx: &RuleContext<NoMisusedPromises>,
+    call: &JsCallExpression,
+    returns_type_predicate: bool,
+) -> bool {
     let Ok(AnyJsExpression::JsStaticMemberExpression(callee)) =
         call.callee().map(AnyJsExpression::omit_parentheses)
     else {
         return false;
     };
-    callee
-        .object()
-        .ok()
-        .and_then(|object| ctx.type_of_expression(&object))
-        .is_some_and(|ty| ty.is_all_array_or_tuple())
+    let is_conditional_method = returns_type_predicate
+        || callee
+            .member()
+            .ok()
+            .and_then(|member| member.as_js_name().cloned())
+            .and_then(|name| name.value_token().ok())
+            .is_some_and(|token| {
+                matches!(
+                    token.text_trimmed(),
+                    "some" | "findIndex" | "findLast" | "findLastIndex"
+                )
+            });
+    is_conditional_method
+        && callee
+            .object()
+            .ok()
+            .and_then(|object| ctx.type_of_expression(&object))
+            .is_some_and(|ty| ty.is_all_array_or_readonly_array_or_tuple())
 }

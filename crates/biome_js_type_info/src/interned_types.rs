@@ -20,8 +20,9 @@ use crate::{
     generated::global_types::ids::{
         ARRAY_ID_GLOBAL_TYPE_ID, ASYNC_DISPOSABLE_ID_GLOBAL_TYPE_ID, DATE_ID_GLOBAL_TYPE_ID,
         DISPOSABLE_ID_GLOBAL_TYPE_ID, ERROR_ID_GLOBAL_TYPE_ID, MAP_ID_GLOBAL_TYPE_ID,
-        PROMISE_ID_GLOBAL_TYPE_ID, PROMISE_LIKE_ID_GLOBAL_TYPE_ID, REG_EXP_ID_GLOBAL_TYPE_ID,
-        SET_ID_GLOBAL_TYPE_ID, SYMBOL_ID_GLOBAL_TYPE_ID, WEAK_MAP_ID_GLOBAL_TYPE_ID,
+        PROMISE_ID_GLOBAL_TYPE_ID, PROMISE_LIKE_ID_GLOBAL_TYPE_ID,
+        READONLY_ARRAY_ID_GLOBAL_TYPE_ID, REG_EXP_ID_GLOBAL_TYPE_ID, SET_ID_GLOBAL_TYPE_ID,
+        SYMBOL_ID_GLOBAL_TYPE_ID, WEAK_MAP_ID_GLOBAL_TYPE_ID,
     },
     globals_ids::GlobalTypeId,
     literal::{BooleanLiteral, NumberLiteral, RegexpLiteral, StringLiteral},
@@ -723,6 +724,14 @@ impl<'db> TypeData<'db> {
     pub fn is_array_class(self, db: &'db dyn TypeDb) -> bool {
         self == Self::GlobalType(ARRAY_ID_GLOBAL_TYPE_ID)
             || self.is_builtin_class_named(db, "Array")
+    }
+
+    pub fn is_readonly_array_interface(self, db: &'db dyn TypeDb) -> bool {
+        self == Self::GlobalType(READONLY_ARRAY_ID_GLOBAL_TYPE_ID)
+            || matches!(
+                self.expand_canonical_global(db),
+                Self::Interface(interface) if interface.name(db).text() == "ReadonlyArray"
+            )
     }
 
     pub fn is_promise_class(self, db: &'db dyn TypeDb) -> bool {
