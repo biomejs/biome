@@ -16,6 +16,7 @@ use crate::return_type_relation::{
 use crate::stringification::{
     StringificationAnalyzer, StringificationMode, StringificationUsefulness,
 };
+use crate::type_data::TypeOperator;
 use crate::type_traversal::{DepthFirstVisitor, TraversalOutcome, VisitContext};
 use biome_js_syntax::numbers::{
     canonicalize_js_bigint_literal, parse_js_number_with_single_rounding,
@@ -339,6 +340,29 @@ impl<'db> InferredType<'db> {
                     data,
                     TypeData::InstanceOf(instance)
                         if instance.ty(self.db).is_array_class(self.db)
+                )
+        })
+        .unwrap_or(false)
+    }
+
+    /// Returns whether every variant of this type is an array, `ReadonlyArray`,
+    /// or tuple (including `readonly` wrappers).
+    pub fn is_all_array_or_readonly_array_or_tuple(self) -> bool {
+        self.try_all_variants_match(|data| {
+            let unwrapped = match data {
+                TypeData::TypeOperator(operator)
+                    if operator.operator(self.db) == TypeOperator::Readonly =>
+                {
+                    operator.ty(self.db)
+                }
+                _ => data,
+            };
+            matches!(unwrapped, TypeData::Tuple(_))
+                || matches!(
+                    unwrapped,
+                    TypeData::InstanceOf(instance)
+                        if instance.ty(self.db).is_array_class(self.db)
+                            || instance.ty(self.db).is_readonly_array_interface(self.db)
                 )
         })
         .unwrap_or(false)
