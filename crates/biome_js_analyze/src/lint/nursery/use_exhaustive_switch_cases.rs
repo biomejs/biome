@@ -1,4 +1,4 @@
-use std::io;
+use std::{borrow::Cow, io};
 
 use biome_analyze::{
     FixKind, Rule, RuleDiagnostic, RuleDomain, RuleSource, context::RuleContext, declare_lint_rule,
@@ -364,7 +364,8 @@ impl Display for MissingCase {
             InferredSwitchCase::BigInt(bigint) => formatter.write_str(bigint.text()),
             InferredSwitchCase::Number(number) => formatter.write_str(number.text()),
             InferredSwitchCase::String(string) => {
-                formatter.write_fmt(format_args!("\"{}\"", string.text()))
+                let escaped = escape_double_quotes(string.text());
+                formatter.write_fmt(format_args!("\"{escaped}\""))
             }
             InferredSwitchCase::Null => formatter.write_str("null"),
             InferredSwitchCase::Undefined => formatter.write_str("undefined"),
@@ -393,8 +394,9 @@ fn missing_case_to_expression(case: &MissingCase) -> Option<AnyJsExpression> {
         }
         MissingCase(InferredSwitchCase::BigInt(_)) => None,
         MissingCase(InferredSwitchCase::String(string)) => {
+            let escaped = escape_double_quotes(string.text());
             Some(AnyJsExpression::AnyJsLiteralExpression(
-                make::js_string_literal_expression(make::js_string_literal(string.text())).into(),
+                make::js_string_literal_expression(make::js_string_literal(&escaped)).into(),
             ))
         }
         MissingCase(InferredSwitchCase::Null) => Some(AnyJsExpression::AnyJsLiteralExpression(
@@ -409,5 +411,29 @@ fn missing_case_to_expression(case: &MissingCase) -> Option<AnyJsExpression> {
             | InferredSwitchCase::Symbol
             | InferredSwitchCase::UnsupportedLiteral,
         ) => None,
+    }
+}
+
+fn escape_double_quotes(text: &str) -> Cow<'_, str> {
+    let mut escaped = String::new();
+    let mut bytes = text.bytes().enumerate();
+    let mut last_copied = 0;
+    while let Some((index, byte)) = bytes.next() {
+        if byte == b'\\' {
+            bytes.next();
+        } else if byte == b'"' {
+            if escaped.is_empty() {
+                escaped.reserve(text.len() + 1);
+            }
+            escaped.push_str(&text[last_copied..index]);
+            escaped.push('\\');
+            last_copied = index;
+        }
+    }
+    if escaped.is_empty() {
+        Cow::Borrowed(text)
+    } else {
+        escaped.push_str(&text[last_copied..]);
+        Cow::Owned(escaped)
     }
 }
